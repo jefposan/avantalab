@@ -16,7 +16,7 @@ function api(path,{method='GET',body:payload}={}){
  });
 }
 function reportBoardStatus(){
- window.parent.postMessage({crmBoard:true,type:'status',badge:Number($('returnBadge').textContent)||0,busy:pendingSaves>0||lifecycleBusy,unsaved:failedSave||modalStack.length>0||Boolean(quickNote&&quickNote.value!==quickNote.original),boardColor:state.settings.corPrimaria||null},hostOrigin);
+ window.parent.postMessage({crmBoard:true,type:'status',returns:state.cards.flatMap(c=>{const status=getReturnStatus(c.followUpDate);return status?[{id:c.id,name:c.name,date:c.followUpDate,status}]:[]}),busy:pendingSaves>0||lifecycleBusy,unsaved:failedSave||modalStack.length>0||Boolean(quickNote&&quickNote.value!==quickNote.original),boardColor:state.settings.corPrimaria||null},hostOrigin);
 }
 window.addEventListener('message',event=>{
  if(event.source!==window.parent||event.origin!==hostOrigin||event.data?.crmHost!==true)return;
@@ -32,7 +32,7 @@ window.addEventListener('message',event=>{
   if(/^#[\da-f]{6}$/i.test(event.data.corPrimaria))profile.corPrimaria=event.data.corPrimaria;
   applyTheme();
  }
- else if(type==='returns'&&activeId&&!modalStack.length){toggleReturnFilter();}
+ else if(type==='locate-client'&&activeId&&!modalStack.length){locateReturnClient(event.data.id);}
 });
 
 function banner(message){$('errorBanner').textContent=message;$('errorBanner').classList.toggle('hidden',!message)}
@@ -109,11 +109,31 @@ for (const type of ['pointerdown', 'click', 'focusin']) {
  });
 }
 
+function prioritizeToday(cards){
+ return [...cards.filter(card=>getReturnStatus(card.followUpDate)===1),
+  ...cards.filter(card=>getReturnStatus(card.followUpDate)!==1)];
+}
+let clearLocatedCard;
+function locateReturnClient(id){
+ const target=[...$('board').querySelectorAll('.card')].find(card=>card.dataset.id===id);
+ if(!target)return;
+ if(target.classList.contains('hidden')){
+  $('searchInput').value='';
+  applyFilters();
+ }
+ if(target.classList.contains('hidden'))return;
+ clearTimeout(clearLocatedCard);
+ $('board').querySelector('.crm-card-located')?.classList.remove('crm-card-located');
+ target.classList.add('crm-card-located');
+ target.focus({preventScroll:true});
+ target.scrollIntoView({block:'center',inline:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+ clearLocatedCard=setTimeout(()=>target.classList.remove('crm-card-located'),4500);
+}
 function renderBoard({ resetScroll = false } = {}){
  if (resetScroll || !state.columns.some(column => column.id === activeColumnId)) activeColumnId = null;
  const board=$('board');
  const positions=new Map(resetScroll?[]:[...board.children].map(column=>[column.dataset.id,column.querySelector('.column-body').scrollTop]));
- board.innerHTML=state.columns.map(col=>{const cards=state.cards.filter(c=>c.columnId===col.id);return `<section class="column${col.id === activeColumnId ? ' column-active' : ''}" data-id="${esc(col.id)}"><div class="column-header"><div class="column-title">${esc(col.title)} <span class="column-count">${cards.length}</span></div><div class="header-actions">${columnSortButton(col)}<button class="btn-icon" data-action="edit-column" data-item="${esc(col.id)}" aria-label="Renomear ${esc(col.title)}">✎</button><button class="btn-icon" data-action="delete-column" data-item="${esc(col.id)}" aria-label="Excluir ${esc(col.title)}">♲</button><button class="drag-handle" data-kind="column" data-item="${esc(col.id)}" aria-label="Reordenar coluna ${esc(col.title)}" title="Arrastar ou Alt + setas">⠿</button></div></div><button type="button" class="column-add" data-action="new-card" data-item="${esc(col.id)}"><span>+ Cliente</span></button><div class="column-body" tabindex="0" aria-label="Clientes de ${esc(col.title)}" data-col-id="${esc(col.id)}"><div class="column-list">${cards.map(createCardHTML).join('')}${cards.length?'':'<p class="empty-column">Nenhum cliente nesta coluna</p>'}</div></div><button type="button" class="column-back-top" data-action="column-top" hidden aria-label="Voltar ao topo de ${esc(col.title)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg></button></section>`}).join('');updateMetrics();checkReturnDates();applyFilters();refineIcons();
+ board.innerHTML=state.columns.map(col=>{const cards=prioritizeToday(state.cards.filter(c=>c.columnId===col.id));return `<section class="column${col.id === activeColumnId ? ' column-active' : ''}" data-id="${esc(col.id)}"><div class="column-header"><div class="column-title">${esc(col.title)} <span class="column-count">${cards.length}</span></div><div class="header-actions">${columnSortButton(col)}<button class="btn-icon" data-action="edit-column" data-item="${esc(col.id)}" aria-label="Renomear ${esc(col.title)}">✎</button><button class="btn-icon" data-action="delete-column" data-item="${esc(col.id)}" aria-label="Excluir ${esc(col.title)}">♲</button><button class="drag-handle" data-kind="column" data-item="${esc(col.id)}" aria-label="Reordenar coluna ${esc(col.title)}" title="Arrastar ou Alt + setas">⠿</button></div></div><button type="button" class="column-add" data-action="new-card" data-item="${esc(col.id)}"><span>+ Cliente</span></button><div class="column-body" tabindex="0" aria-label="Clientes de ${esc(col.title)}" data-col-id="${esc(col.id)}"><div class="column-list">${cards.map(createCardHTML).join('')}${cards.length?'':'<p class="empty-column">Nenhum cliente nesta coluna</p>'}</div></div><button type="button" class="column-back-top" data-action="column-top" hidden aria-label="Voltar ao topo de ${esc(col.title)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg></button></section>`}).join('');updateMetrics();checkReturnDates();applyFilters();refineIcons();
  for(const column of board.children){
   const body=column.querySelector('.column-body');
   body.scrollTop=positions.get(column.dataset.id)??0;
@@ -151,7 +171,7 @@ function toggleCardNote(id){
  reportBoardStatus();
  focusCardNote(id,quickNote?'textarea':'.crm-note-toggle');
 }
-function createCardHTML(c){const rs=getReturnStatus(c.followUpDate),digits=String(c.phone||'').replace(/\D/g,''),num=(digits.length<=11?'55':'')+digits;const msg=encodeURIComponent((state.settings.waTemplate||'').replace(/{nome}/g,String(c.name).split(' ')[0]).replace(/{empresa}/g,()=>profile.companyName||'AvantaLab'));return `<article class="card" data-id="${esc(c.id)}" data-kind="card" data-item="${esc(c.id)}" tabindex="0" aria-label="${esc(c.name)}" aria-roledescription="Cliente reordenável" aria-describedby="board-drag-help"><div class="card-header"><div class="card-title"><button data-action="edit-card" data-item="${esc(c.id)}">${esc(c.name)}</button></div><div class="card-actions"><button class="btn-icon" data-action="edit-card" data-item="${esc(c.id)}" aria-label="Editar ${esc(c.name)}">✎</button><button class="btn-icon" data-action="delete-card" data-item="${esc(c.id)}" aria-label="Excluir ${esc(c.name)}">♲</button></div></div><div class="card-info">${digits?`<a href="https://wa.me/${num}?text=${msg}" target="_blank" rel="noopener noreferrer" class="wa-link"><span aria-hidden="true" style="color:#168b4b">◉</span> ${esc(c.phone)}</a>`:''}${cardNoteHTML(c)}${c.email?`<a class="email-link" href="mailto:${encodeURIComponent(c.email).replace('%40','@')}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><span>${esc(c.email)}</span></a>`:''}${c.region?`<div class="card-info-row">⌖ ${esc(c.region)}</div>`:''}<div class="card-tags">${c.state?`<span class="tag tag-state">${esc(c.state)}</span>`:''}${`<button type="button" class="tag return-date ${rs===2?'tag-return-overdue':rs===1?'tag-return-today':c.followUpDate?'':'return-date-empty'}" data-action="return-date" data-item="${esc(c.id)}" aria-label="${c.followUpDate?'Reagendar':'Agendar'} retorno de ${esc(c.name)}" title="${c.followUpDate?'Reagendar retorno':'Agendar retorno'}">${rs===2?'! Retorno atrasado':rs===1?'◷ Retornar hoje':c.followUpDate?'Retorno: '+esc(c.followUpDate.split('-').reverse().join('/')):'Agendar retorno'}</button>`}</div></div></article>`;}
+function createCardHTML(c){const rs=getReturnStatus(c.followUpDate),digits=String(c.phone||'').replace(/\D/g,''),num=(digits.length<=11?'55':'')+digits;const msg=encodeURIComponent((state.settings.waTemplate||'').replace(/{nome}/g,String(c.name).split(' ')[0]).replace(/{empresa}/g,()=>profile.companyName||'AvantaLab'));return `<article class="card" data-id="${esc(c.id)}" data-kind="card" data-item="${esc(c.id)}" tabindex="0" aria-label="${esc(c.name)}" aria-roledescription="Cliente reordenável" aria-describedby="board-drag-help">${rs?`<span class="crm-return-corner">${rs===1?'Retornar hoje':'Retorno atrasado'}</span>`: ''}<div class="card-header"><div class="card-title"><button data-action="edit-card" data-item="${esc(c.id)}">${esc(c.name)}</button></div><div class="card-actions"><button class="btn-icon" data-action="edit-card" data-item="${esc(c.id)}" aria-label="Editar ${esc(c.name)}">✎</button><button class="btn-icon" data-action="delete-card" data-item="${esc(c.id)}" aria-label="Excluir ${esc(c.name)}">♲</button></div></div><div class="card-info">${digits?`<a href="https://wa.me/${num}?text=${msg}" target="_blank" rel="noopener noreferrer" class="wa-link"><span aria-hidden="true" style="color:#168b4b">◉</span> ${esc(c.phone)}</a>`:''}${cardNoteHTML(c)}${c.email?`<a class="email-link" href="mailto:${encodeURIComponent(c.email).replace('%40','@')}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><span>${esc(c.email)}</span></a>`:''}${c.region?`<div class="card-info-row">⌖ ${esc(c.region)}</div>`:''}<div class="card-tags">${c.state?`<span class="tag tag-state">${esc(c.state)}</span>`:''}${`<button type="button" class="tag return-date ${rs===2?'tag-return-overdue':rs===1?'tag-return-today':c.followUpDate?'':'return-date-empty'}" data-action="return-date" data-item="${esc(c.id)}" aria-label="${c.followUpDate?'Reagendar':'Agendar'} retorno de ${esc(c.name)}" title="${c.followUpDate?'Reagendar retorno':'Agendar retorno'}">${c.followUpDate?'Retorno: '+esc(c.followUpDate.split('-').reverse().join('/')):'Agendar retorno'}</button>`}</div></div></article>`;}
 function applyFilters(){const term=norm($('searchInput').value),digits=term.replace(/\D/g,'');document.querySelectorAll('.card').forEach(el=>{const c=state.cards.find(c=>c.id===el.dataset.id);const match=norm(c.name).includes(term)||norm(c.phone).includes(term)||norm(c.email).includes(term)||(digits&&digits===term.replace(/[\s()+.-]/g,'')&&String(c.phone||'').replace(/\D/g,'').includes(digits));el.classList.toggle('hidden',!match||(returnFilterActive&&getReturnStatus(c.followUpDate)===0));});$('clearSearch').classList.toggle('hidden',!term);}
 function clearSearch(){$('searchInput').value='';applyFilters();$('searchInput').focus()}
 function maskPhoneValue(v){const d=String(v).replace(/\D/g,'');if(d.length===11)return `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;if(d.length===10)return `(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`;return String(v)}
@@ -782,7 +802,16 @@ window.addEventListener('pointercancel', event => {
 }, true);
 window.addEventListener('blur', () => { void finishDrag(true); });
 $('board').addEventListener('dragstart', event => { if (drag) event.preventDefault(); });
-document.addEventListener('keydown',e=>{if(e.key==='Escape')finishDrag(true);const h=e.target.matches?.('.drag-handle,.card')?e.target:null;if(!podeEditar||drag||finishingDrag||!h||!e.altKey||!e.key.startsWith('Arrow'))return;e.preventDefault();const id=h.dataset.item,delta=['ArrowLeft','ArrowUp'].includes(e.key)?-1:1;if(h.dataset.kind==='column'){const i=state.columns.findIndex(c=>c.id===id);state.columns=AvantaDnd.moverItemNaOrdem(state.columns,i,Math.max(0,Math.min(state.columns.length-1,i+delta)))}else{const c=state.cards.find(c=>c.id===id);if(['ArrowLeft','ArrowRight'].includes(e.key)){const i=state.columns.findIndex(col=>col.id===c.columnId);c.columnId=state.columns[Math.max(0,Math.min(state.columns.length-1,i+delta))].id}else{const list=state.cards.filter(x=>x.columnId===c.columnId);const next=AvantaDnd.moverItemNaOrdem(list,list.indexOf(c),list.indexOf(c)+delta);state.cards=[...state.cards.filter(x=>x.columnId!==c.columnId),...next]}}saveData();renderBoard();document.querySelector(`:is(.drag-handle,.card)[data-item="${id}"]`)?.focus()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')finishDrag(true);const h=e.target.matches?.('.drag-handle,.card')?e.target:null;if(!podeEditar||drag||finishingDrag||!h||!e.altKey||!e.key.startsWith('Arrow'))return;e.preventDefault();const id=h.dataset.item,delta=['ArrowLeft','ArrowUp'].includes(e.key)?-1:1;if(h.dataset.kind==='column'){const i=state.columns.findIndex(c=>c.id===id);state.columns=AvantaDnd.moverItemNaOrdem(state.columns,i,Math.max(0,Math.min(state.columns.length-1,i+delta)))}else{const c=state.cards.find(c=>c.id===id);if(['ArrowLeft','ArrowRight'].includes(e.key)){const i=state.columns.findIndex(col=>col.id===c.columnId);c.columnId=state.columns[Math.max(0,Math.min(state.columns.length-1,i+delta))].id}else{const list=prioritizeToday(state.cards.filter(x=>x.columnId===c.columnId));const next=AvantaDnd.moverItemNaOrdem(list,list.indexOf(c),list.indexOf(c)+delta);state.cards=[...state.cards.filter(x=>x.columnId!==c.columnId),...next]}}saveData();renderBoard();document.querySelector(`:is(.drag-handle,.card)[data-item="${id}"]`)?.focus()});
+let returnStatusDay=new Date().toDateString();
+function refreshReturnDay(){
+ const day=new Date().toDateString();
+ if(day===returnStatusDay||!activeId||drag||finishingDrag||modalStack.length||quickNote)return;
+ returnStatusDay=day;
+ renderBoard();
+}
+setInterval(refreshReturnDay,30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshReturnDay()});
 window.addEventListener('beforeunload',e=>{if(pendingSaves||failedSave){e.preventDefault();e.returnValue=''}});window.addEventListener('resize',updateScrollVisibility);
 (async()=>{
  try{

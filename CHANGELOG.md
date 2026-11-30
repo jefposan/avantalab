@@ -1,3 +1,7 @@
+# 3.3.0.24.03 — CRM de Vendas: painel de retornos e prioridade no Kanban
+
+- O sino leva diretamente ao cliente e os retornos do dia aparecem no topo da coluna com etiqueta vermelha.
+
 # 3.3.0.24.02 — CRM de Vendas: observação rápida e agendamento compacto
 
 - Adiciona edição de observações no card e alinha os controles de retorno.

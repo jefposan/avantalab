@@ -508,3 +508,23 @@ textarea:focus, textarea:focus-visible {
   .crm-return-options { gap: 4px; }
   .crm-return-options .btn { padding-inline: 6px; font-size: 12px; }
 }
+
+.card:has(.crm-return-corner) { position: relative; padding-top: 36px; }
+.crm-return-corner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--crm-card-corner) 0 10px 0;
+  padding: 4px 9px;
+  background: color-mix(in srgb, #c52836 14%, var(--bg-card));
+  color: #a11d2a;
+  font-size: 11px;
+  font-weight: 650;
+}
+[data-theme="dark"] .crm-return-corner { color: #ffadb5; }
+.card.crm-card-located {
+  border-color: var(--primary);
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--primary) 30%, transparent);
+}

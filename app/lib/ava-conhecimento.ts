@@ -3275,3 +3275,5 @@ GUIAS['gestao-web'] += '\nNo CRM de Vendas, Importar aceita Excel e oferece Baix
 GUIAS['gestao-web'] += '\nNo CRM de Vendas, o Excel exportado segue o relatório de Vendas e Serviços. Para reimportar, mantenha os cabeçalhos e a aba Clientes. A identificação do perfil e o total do relatório ficam fora dos dados importados.\n';
 
 GUIAS['gestao-web'] += '\nNo CRM de Vendas, clique no balão abaixo do telefone para editar a observação no próprio card e use Concluir. O lápis continua editando o mesmo campo. Em Agendar retorno, Amanhã, Próxima semana e o seletor de data ficam na mesma linha.\n';
+
+GUIAS['gestao-web'] += '\nNo CRM de Vendas, o sino lista retornos de hoje e atrasados. Ir para cliente leva ao card e o destaca. Os retornos de hoje aparecem no topo da própria coluna e recebem etiqueta vermelha. Os atrasados mantêm o aviso no card.\n';

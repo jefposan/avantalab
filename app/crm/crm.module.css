@@ -5,3 +5,12 @@
 .action { position:relative; display:grid; place-items:center; width:40px; height:40px; border:1px solid var(--border); border-radius:6px 12px 12px; background:var(--surface); color:var(--text); cursor:pointer }
 .action small { position:absolute; right:2px; top:2px; padding:1px 4px; border-radius:999px; background:#b4232e; color:#fff; font-size:9px }
 .state { max-width:36rem; margin:48px auto; padding:24px; display:grid; gap:12px }
+
+.notices { padding: 0 18px 12px; }
+.notices header { display: flex; align-items: center; justify-content: space-between; }
+.notices h2 { font-size: 18px; font-weight: 600; }
+.notices ul { list-style: none; margin: 0; padding: 0; }
+.notices li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--border, #d8e2e8); }
+.notices li > div { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.notices li strong { font-weight: 600; text-transform: lowercase; }
+.notices small { color: inherit; opacity: .8; }

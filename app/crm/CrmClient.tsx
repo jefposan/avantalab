@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import AberturaModulo from '@/app/components/AberturaModulo';
+import CardExpandidoModal from '@/app/components/CardExpandidoModal';
+import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import ModuloHeader from '@/app/components/ModuloHeader';
 import SeletorModulos from '@/app/components/SeletorModulos';
 import RodapeAvanta from '@/app/components/RodapeAvanta';
@@ -14,6 +16,8 @@ import { demoRequest } from '@/app/modules/crm/demo';
 import { observarAparenciaPerfil, publicarAparenciaPerfil } from '@/app/lib/aparencia-perfil';
 import { newCrmBoard } from '@/app/modules/crm/model';
 import styles from './crm.module.css';
+
+type ReturnNotice = { id: string; name: string; date: string; status: number };
 
 type Access = {
   empresa: { nome: string; corPrimaria: string; temaEscuro: boolean; logoUrl?: string };
@@ -41,7 +45,9 @@ export default function CrmClient({ empresaId, demo }: { empresaId: string; demo
   const [boardColor, setBoardColor] = useState<string | null>(null);
   const [bridgeReady, setBridgeReady] = useState(false);
   const [boardReady, setBoardReady] = useState(false);
-  const [badge, setBadge] = useState(0);
+  const [returnNotices, setReturnNotices] = useState<ReturnNotice[]>([]);
+  const [returnsOpen, setReturnsOpen] = useState(false);
+  const badge = returnNotices.length;
   const [busy, setBusy] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
 
@@ -83,7 +89,7 @@ export default function CrmClient({ empresaId, demo }: { empresaId: string; demo
       if (event.origin !== window.location.origin || !source || event.source !== source || event.data?.crmBoard !== true) return;
       if (event.data.type === 'ready') { setBoardReady(true); return; }
       if (event.data.type === 'status') {
-        setBadge(Math.max(0, Number(event.data.badge) || 0));
+        setReturnNotices(Array.isArray(event.data.returns) ? event.data.returns : []);
         setBusy(event.data.busy === true);
         setBoardColor(/^#[\da-f]{6}$/i.test(event.data.boardColor) ? event.data.boardColor : null);
         setUnsaved(event.data.unsaved === true);
@@ -167,13 +173,28 @@ export default function CrmClient({ empresaId, demo }: { empresaId: string; demo
       <SeletorModulos compact empresaId={empresaId} moduloAtual="crm" corPrimaria={boardColor || access.empresa.corPrimaria}
         darkMode={access.empresa.temaEscuro} ocupado={busy} alteracoesPendentes={unsaved} />}>
       <button type="button" className={styles.action} title="Retornos" aria-label={`Retornos: ${badge} pendentes`}
-        onClick={() => send({ type: 'returns' })}>
+        aria-haspopup="dialog" aria-expanded={returnsOpen} onClick={() => setReturnsOpen(true)}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
         {badge > 0 && <small>{Math.min(badge, 99)}{badge > 99 ? '+' : ''}</small>}
       </button>
       {access.podeEditar && <button type="button" className={styles.action} title="Ajustes" aria-label="Abrir ajustes"
         onClick={() => send({ type: 'settings' })}><Icon name="settings" size={18} /></button>}
     </ModuloHeader>
+    <CardExpandidoModal aberto={returnsOpen} variante="avisos" darkMode={access.empresa.temaEscuro}
+      rotulo="Retornos do CRM" onFechar={() => setReturnsOpen(false)}>
+      <section className={styles.notices}>
+        <header><h2>Retornos</h2><BotaoAcaoCompacto variante="discreto" somenteIcone aria-label="Fechar retornos"
+          onClick={() => setReturnsOpen(false)}><Icon name="close" /></BotaoAcaoCompacto></header>
+        {returnNotices.length === 0 ? <p>Nenhum retorno pendente neste CRM.</p> :
+          <ul>{returnNotices.map(client => <li key={client.id}>
+            <div><strong>{client.name}</strong><small>{client.status === 1 ? 'Retornar hoje' : 'Retorno atrasado'} · {client.date.split('-').reverse().join('/')}</small></div>
+            <BotaoAcaoCompacto variante="secundario" aria-label={`Ir para cliente ${client.name}`} onClick={() => {
+              setReturnsOpen(false);
+              send({ type: 'locate-client', id: client.id });
+            }}>Ir para cliente <span aria-hidden="true">→</span></BotaoAcaoCompacto>
+          </li>)}</ul>}
+      </section>
+    </CardExpandidoModal>
     {demo && <p className={styles.preview}>Prévia local com dados fictícios</p>}
     {bridgeReady ? <iframe ref={frame} className={styles.board} src="/crm-board/index.html" title="Quadro do CRM de Vendas" /> : <div className={styles.board} role="status">Preparando CRM…</div>}
     <RodapeAvanta darkMode={access.empresa.temaEscuro} className={styles.footer}/>

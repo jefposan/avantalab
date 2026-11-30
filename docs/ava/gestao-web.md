@@ -1,4 +1,6 @@
-<!-- ava-version: 3.3.0.24.02 -->
+<!-- ava-version: 3.3.0.24.03 -->
+
+> Revisão 3.3.0.24.03: No CRM de Vendas, o sino lista retornos de hoje e atrasados. Ir para cliente leva ao card e o destaca. Os retornos de hoje aparecem no topo da própria coluna e recebem etiqueta vermelha. Os atrasados mantêm o aviso no card.
 
 > Revisão 3.3.0.24.02: No CRM de Vendas, clique no balão abaixo do telefone para editar a observação no próprio card e use Concluir. O lápis continua editando o mesmo campo. Em Agendar retorno, Amanhã, Próxima semana e o seletor de data ficam na mesma linha.
 
