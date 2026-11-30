@@ -1,3 +1,5 @@
+import { ESTADOS_BRASIL } from '../../lib/cadastro-perfil';
+
 const baseColumns = [
   { header: 'Nome', width: 30, key: 'name' },
   { header: 'Telefone', width: 22, key: 'phone' },
@@ -11,7 +13,7 @@ const exportColumns = [
   { header: 'Coluna', width: 22, key: 'columnTitle' },
 ];
 
-export async function gerarExcelCRM(rows: unknown[]) {
+export async function gerarExcelCRM(rows: unknown[], stages: string[] = []) {
   const hasClients = rows.length > 0;
   const headerRow = hasClients ? 2 : 1;
   const columns = hasClients ? [...baseColumns, ...exportColumns] : baseColumns;
@@ -26,7 +28,14 @@ export async function gerarExcelCRM(rows: unknown[]) {
     views: [{ state: 'frozen', ySplit: headerRow, showGridLines: false }],
   });
   sheet.columns = columns.map(({ key, width }) => ({ key, width }));
-  sheet.getColumn('phone').numFmt = '@';
+  sheet.getColumn('phone').numFmt = '[<10000000000](00) 0000-0000;(00) 00000-0000';
+  const options = workbook.addWorksheet('Opções', { state: 'veryHidden' });
+  ESTADOS_BRASIL.forEach((uf, index) => { options.getCell(index + 1, 1).value = uf; });
+  workbook.definedNames.add("'Opções'!$A$1:$A$27", 'CRM_UFs');
+  if (hasClients && stages.length) {
+    stages.forEach((stage, index) => { options.getCell(index + 1, 2).value = stage; });
+    workbook.definedNames.add(`'Opções'!$B$1:$B$${stages.length}`, 'CRM_Etapas');
+  }
   if (hasClients) {
     sheet.getColumn('followUpDate').numFmt = 'dd/mm/yyyy';
     sheet.mergeCells('A1:D1');
@@ -55,7 +64,7 @@ export async function gerarExcelCRM(rows: unknown[]) {
   header.alignment = { vertical: 'middle', horizontal: 'center' };
   header.height = 30;
 
-  const rowCount = hasClients ? rows.length : 100;
+  const rowCount = Math.max(1000, rows.length);
   for (let index = 0; index < rowCount; index += 1) {
     const row = sheet.getRow(headerRow + index + 1);
     row.height = 21;
@@ -68,7 +77,25 @@ export async function gerarExcelCRM(rows: unknown[]) {
       if (typeof value === 'string' && value) {
         const date = key === 'followUpDate' && /^\d{4}-\d{2}-\d{2}$/.test(value)
           ? new Date(value + 'T12:00:00Z') : null;
-        cell.value = date && !Number.isNaN(date.getTime()) ? date : value;
+        const digits = value.replace(/\D/g, '');
+        if (date && !Number.isNaN(date.getTime())) cell.value = date;
+        else if (key === 'phone' && /^[1-9]\d{9,10}$/.test(digits)) cell.value = Number(digits);
+        else if (key === 'name') cell.value = value.toLocaleLowerCase('pt-BR').replace(/(^|[^\p{L}])(\p{L})/gu, (_, prefix, initial) => prefix + initial.toLocaleUpperCase('pt-BR'));
+        else if (key === 'notes') cell.value = value.replace(/(^|[.!?]\s+|\n)([^\S\n]*)(\p{L})/gu, (_, prefix, spaces, initial) => prefix + spaces + initial.toLocaleUpperCase('pt-BR'));
+        else if (key === 'state') cell.value = value.toUpperCase();
+        else cell.value = value;
+      }
+      if (key === 'name' || key === 'notes') cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+      if (key === 'followUpDate') cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      if (key === 'state' || (key === 'columnTitle' && stages.length)) {
+        cell.dataValidation = { type: 'list', allowBlank: true, formulae: [key === 'state' ? 'CRM_UFs' : 'CRM_Etapas'],
+          showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Opção inválida', error: 'Escolha um item da lista.' };
+      }
+      if (key === 'email') {
+        const address = cell.address;
+        cell.dataValidation = { type: 'custom', allowBlank: true, showErrorMessage: true, errorStyle: 'stop',
+          formulae: [`IFERROR(AND(LEN(${address})<=254,ISERROR(SEARCH(" ",${address})),LEN(${address})-LEN(SUBSTITUTE(${address},"@",""))=1,FIND("@",${address})>1,FIND("@",${address})<LEN(${address})),FALSE)`],
+          errorTitle: 'E-mail inválido', error: 'Informe um endereço no formato nome@dominio.' };
       }
       if (index % 2 === 0) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F6FA' } };
     });

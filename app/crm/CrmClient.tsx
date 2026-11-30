@@ -14,6 +14,7 @@ import { destinoInicioModulo } from '@/app/lib/retorno-modulos';
 import { solicitarRetornoAoModuloHospedeiro } from '@/app/lib/navegacao-modulos';
 import { demoRequest } from '@/app/modules/crm/demo';
 import { observarAparenciaPerfil, publicarAparenciaPerfil } from '@/app/lib/aparencia-perfil';
+import { ESTADOS_BRASIL } from '@/app/lib/cadastro-perfil';
 import { newCrmBoard } from '@/app/modules/crm/model';
 import styles from './crm.module.css';
 
@@ -107,10 +108,12 @@ export default function CrmClient({ empresaId, demo }: { empresaId: string; demo
         : ((path === 'crms' && method === 'POST') || (id && !lifecycle && ['GET', 'PUT'].includes(method))) ? 'board' : '';
       try {
         if (path === 'excel' && method === 'POST') {
-          const { rows } = JSON.parse(payload ?? '{}') ?? {};
+          const { rows, stages } = JSON.parse(payload ?? '{}') ?? {};
           if (!Array.isArray(rows) || rows.length > 10000) throw new Error('Planilha inválida.');
           const { gerarExcelCRM } = await import('@/app/modules/crm/excel');
-          const data = await gerarExcelCRM(rows);
+          const stageNames = Array.isArray(stages) ? stages.filter((stage): stage is string =>
+            typeof stage === 'string' && stage.trim().length > 0 && stage.length <= 120).slice(0, 100) : [];
+          const data = await gerarExcelCRM(rows, stageNames);
           if (!abort.signal.aborted) source.postMessage({ crmHost: true, requestId, data }, window.location.origin);
           return;
         }
@@ -133,6 +136,7 @@ export default function CrmClient({ empresaId, demo }: { empresaId: string; demo
         }
         if (action === 'bootstrap') data = {
           ...data,
+          states: ESTADOS_BRASIL,
           defaultColumns: newCrmBoard('').columns,
           profile: {
             theme: effectiveAccess.empresa.temaEscuro ? 'dark' : 'light',

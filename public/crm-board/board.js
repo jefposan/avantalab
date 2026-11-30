@@ -5,6 +5,7 @@ const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLo
 let podeEditar=false,podeGerenciar=false,switchingBoard=false,renamingCRM=false;
 const pendingRequests=new Map();
 let quickNote=null;
+let brazilianStates=new Set();
 const hostOrigin=window.location.origin;
 function api(path,{method='GET',body:payload}={}){
  return new Promise((resolve,reject)=>{
@@ -487,7 +488,7 @@ async function exportExcel(model=false){
  }));
  const filename=rows.length?(state.name||'crm'):'Modelo CRM de Vendas';
  try {
-  const data=await api('excel',{method:'POST',body:JSON.stringify({rows})});
+  const data=await api('excel',{method:'POST',body:JSON.stringify({rows,stages:state.columns.map(column=>column.title)})});
   download(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),filename+'.xlsx');
  } catch(error) { showToast(error.message); }
  finally { exportingExcel=false;button.disabled=false;button.removeAttribute('aria-busy'); }
@@ -503,7 +504,21 @@ function openImport(){
  $('importColumn').replaceChildren(...options.map(c=>new Option(c.title,c.id)));
  openModal('importDialog');
 }
-function validDate(value){if(!value)return '';if(typeof value==='number'){const d=XLSX.SSF.parse_date_code(value);return d?`${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`:''}const s=String(value);if(/^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(Date.parse(s)))return s;const m=s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?`${m[3]}-${m[2]}-${m[1]}`:''}
+function validDate(value,date1904){
+ if(value==null||value==='')return '';
+ let iso=String(value).trim();
+ if(typeof value==='number'){
+  const date=XLSX.SSF.parse_date_code(value,{date1904});
+  if(!date)return null;
+  iso=`${date.y}-${String(date.m).padStart(2,'0')}-${String(date.d).padStart(2,'0')}`;
+ }else{
+  const br=iso.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if(br)iso=`${br[3]}-${br[2].padStart(2,'0')}-${br[1].padStart(2,'0')}`;
+ }
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(iso))return null;
+ const date=new Date(iso);
+ return Number.isFinite(+date)&&date.toISOString().slice(0,10)===iso?iso:null;
+}
 async function previewImport(){
  const f=$('importFile').files[0], boardId=activeId;
  pendingImport=null;
@@ -523,8 +538,9 @@ async function previewImport(){
  const contacts=rows.map(row=>{
   const values=Object.fromEntries(Object.entries(row).map(([key,value])=>[norm(key),value]));
   return {name:values.nome||values.name,phone:values.telefone??values.phone,email:values['e-mail']??values.email,
-   state:values.uf,region:values.regiao,notes:values.observacoes,
-   followUpDate:validDate(values.retorno),columnTitle:values.coluna};
+   state:String(values.uf??'').trim().toUpperCase(),region:String(values.regiao??'').trim(),
+   notes:String(values.observacoes??'').replace(/(^|[.!?]\s+|\n)([^\S\n]*)(\p{L})/gu,(_,prefix,spaces,initial)=>prefix+spaces+initial.toLocaleUpperCase('pt-BR')),
+   followUpDate:validDate(values.retorno??values['data de retorno'],Boolean(wb.Workbook?.WBProps?.date1904)),columnTitle:values.coluna};
  });
  const emailInput=document.createElement('input');emailInput.type='email';
  const keyForContact=contact=>{
@@ -533,9 +549,9 @@ async function previewImport(){
  };
  const seen=new Set(state.cards.map(keyForContact)),cards=[];let invalid=0,duplicate=0;
  for(const contact of contacts){
-  const name=String(contact?.name??'').trim(),phone=String(contact?.phone??'').trim(),email=String(contact?.email??'').trim();
+  const name=String(contact?.name??'').trim().toLocaleLowerCase('pt-BR').replace(/(^|[^\p{L}])(\p{L})/gu,(_,prefix,initial)=>prefix+initial.toLocaleUpperCase('pt-BR')),phone=String(contact?.phone??'').trim(),email=String(contact?.email??'').trim();
   const digits=phone.replace(/\D/g,'');emailInput.value=email;
-  if(!name||name.length>300||phone.length>40||(phone&&!/^\d{10,15}$/.test(digits))||email.length>254||emailInput.value!==email||!emailInput.validity.valid){invalid++;continue}
+  if(!name||name.length>300||phone.length>40||(phone&&!/^\d{10,15}$/.test(digits))||email.length>254||emailInput.value!==email||!emailInput.validity.valid||contact.followUpDate===null||(contact.state&&!brazilianStates.has(contact.state))||contact.region.length>500||contact.notes.length>20000){invalid++;continue}
   const key=keyForContact({name,phone,email});
   if(seen.has(key)){duplicate++;continue}
   seen.add(key);cards.push({...contact,name,phone:maskPhoneValue(phone),email});
@@ -829,7 +845,7 @@ window.addEventListener('beforeunload',e=>{if(pendingSaves||failedSave){e.preven
 (async()=>{
  try{
   const bootstrap=await api('bootstrap');
-  boards=bootstrap.crms;profile=bootstrap.profile;
+  boards=bootstrap.crms;profile=bootstrap.profile;brazilianStates=new Set(bootstrap.states);
   defaultColumns=bootstrap.defaultColumns;
   $('newCRMColumns').textContent=defaultColumns.map(column=>column.title).join(' → ');
   podeEditar=bootstrap.podeEditar;podeGerenciar=bootstrap.podeGerenciar;

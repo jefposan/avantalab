@@ -1,3 +1,7 @@
+# 3.3.0.24.06 — CRM de Vendas: formatar e validar campos do Excel
+
+- Aplica formatos e listas de seleção na planilha e valida datas, UF e dados do contato ao importar.
+
 # 3.3.0.24.05 — CRM de Vendas: total de clientes no topo do Excel
 
 - Move o total e a hora de geração para a primeira linha e congela as duas linhas do cabeçalho.

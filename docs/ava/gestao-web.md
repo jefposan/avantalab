@@ -1,4 +1,6 @@
-<!-- ava-version: 3.3.0.24.05 -->
+<!-- ava-version: 3.3.0.24.06 -->
+
+> Revisão 3.3.0.24.06: O Excel do CRM traz listas de UF e, nas exportações com clientes, das etapas do quadro. O modelo vazio continua sem Retorno e Coluna. Antes de importar, o CRM valida e-mail, UF e datas e informa as linhas inválidas no resumo.
 
 > Revisão 3.3.0.24.05: O Excel do CRM mostra o total de clientes e o horário de geração na primeira linha.
 

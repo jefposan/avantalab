@@ -3281,3 +3281,5 @@ GUIAS['gestao-web'] += '\nNo CRM de Vendas, o sino lista retornos de hoje e atra
 GUIAS['gestao-web'] += '\nNo CRM de Vendas, use Concluir ao lado da data para encerrar um retorno, inclusive antes da data. O lembrete sai do sino e o card perde a etiqueta e a prioridade de retorno.\n';
 
 GUIAS['gestao-web'] += '\nO Excel do CRM mostra o total de clientes e o horário de geração na primeira linha.\n';
+
+GUIAS['gestao-web'] += '\nO Excel do CRM traz listas de UF e, nas exportações com clientes, das etapas do quadro. O modelo vazio continua sem Retorno e Coluna. Antes de importar, o CRM valida e-mail, UF e datas e informa as linhas inválidas no resumo.\n';
