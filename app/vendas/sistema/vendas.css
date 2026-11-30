@@ -2731,3 +2731,25 @@ button.commercial-indicator-target[aria-disabled="true"] { cursor: default; }
 @media (max-width: 760px) {
   .sales-payment-filters, .payment-method-add { grid-template-columns:minmax(0,1fr); }
 }
+
+.commercial-app-dark {
+  color-scheme: dark;
+  --av-ink: #e5edf4;
+  --av-text-strong: #e5edf4;
+  --av-muted: #adc0d0;
+  --av-surface: #1c2b39;
+  --av-surface-soft: #233444;
+  --av-border: #3a4c5e;
+  --av-border-soft: #304354;
+  --av-bg: #14202c;
+  --av-tema-borda: var(--av-border);
+  --av-tema-fundo: var(--av-surface);
+  --av-tema-texto: var(--av-text-strong);
+  background: var(--av-bg);
+  color: var(--av-ink);
+}
+.commercial-app-dark :is(input,select,textarea) {
+  color: var(--av-text-strong);
+  background-color: var(--av-surface-soft);
+}
+.vendas-appearance { display: grid; gap: 12px; }

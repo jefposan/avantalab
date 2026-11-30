@@ -1,5 +1,7 @@
 'use client';
 
+import { ControlesAparenciaPerfil } from '@/app/components/AparenciaPerfil';
+import { consultarAparenciaPerfil, COR_PRIMARIA_PADRAO, observarAparenciaPerfil, type AparenciaPerfil } from '@/app/lib/aparencia-perfil';
 import { BASE_PAYMENT_METHODS, PAYMENT_METHOD_MAX_LENGTH, addCustomPaymentMethod, normalizePaymentSettings, paymentFilterOptions, paymentMethodKey, type PaymentSettings } from '../lib/payment-methods.mjs';
 import FinanceRevenueSettings from '../components/FinanceRevenueSettings';
 import {mergeConfirmedReceivables,applyConfirmedOperationPayment,reconcileConfirmedOperationSnapshot} from '../lib/confirmed-receivable-snapshot.mjs';
@@ -983,14 +985,14 @@ const viewInfo: Record<View, { title: string; subtitle: string; eyebrow: string 
   fiscal: { title: 'Notas Fiscais', subtitle: 'Consulte as notas emitidas, acompanhe os rascunhos e acesse as ações de cada documento.', eyebrow: '' },
   recebimentos: { title: 'Recebimentos', subtitle: '', eyebrow: 'Contas a receber' },
   relatorios: { title: 'Relatórios', subtitle: '', eyebrow: 'Análises' },
-  configuracoes: { title: 'Ajustes', subtitle: '', eyebrow: '' },
+  configuracoes: { title: 'Configurações', subtitle: '', eyebrow: '' },
 };
 
 const navGroups: Array<{ label: string; items: Array<[View, string, IconName]> }> = [
   { label: 'Resumo', items: [['painel', 'Visão geral', 'home']] },
   { label: 'Operação', items: [['vendas', 'Vendas', 'sale'], ['servicos', 'Serviços', 'service'], ['fiscal', 'Notas Fiscais', 'fiscal'], ['clientes', 'Clientes', 'users'], ['catalogo', 'Produtos e serviços', 'box']] },
   { label: 'Controle', items: [['estoque', 'Estoque', 'stock'], ['recebimentos', 'Recebimentos', 'money']] },
-  { label: 'Gestão', items: [['relatorios', 'Relatórios', 'chart'], ['configuracoes', 'Ajustes', 'settings']] },
+  { label: 'Gestão', items: [['relatorios', 'Relatórios', 'chart'], ['configuracoes', 'Configurações', 'settings']] },
 ];
 
 const newOptions: Array<{ type: NewActionType; title: string; description: string; icon: IconName }> = [
@@ -2238,7 +2240,7 @@ function NewServiceOrderView({ clientRecords, catalogRecords, settings, issuerRe
           <label className="field"><span>Forma de pagamento *</span><select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}>{!paymentMethod && <option value="" disabled>Selecione a forma de pagamento</option>}{servicePaymentMethods.map((method) => <option value={method} key={method}>{paymentMethodLabel(method)}</option>)}</select></label>
           <label className="field"><span>Parcelas</span><select value={installments} onChange={(event) => setInstallments(event.target.value)}><InstallmentOptions selected={Number(installments)}/></select></label>
           <label className="field"><span>Primeiro vencimento</span><input type="date" value={firstDueDate} onChange={(event) => setFirstDueDate(event.target.value)}/></label>
-          <label className="field"><span>Documento fiscal previsto</span><select value={fiscalDocument} onChange={(event) => setFiscalDocument(event.target.value as typeof fiscalDocument)}>{nfseEnabled && <option value="nfse">NFS-e após conclusão</option>}<option value="nenhum">Não definido</option></select>{!nfseEnabled && <small className="field-message">A NFS-e pode ser ativada em Ajustes → Empresa e notas → Dados para emissão.</small>}</label>
+          <label className="field"><span>Documento fiscal previsto</span><select value={fiscalDocument} onChange={(event) => setFiscalDocument(event.target.value as typeof fiscalDocument)}>{nfseEnabled && <option value="nfse">NFS-e após conclusão</option>}<option value="nenhum">Não definido</option></select>{!nfseEnabled && <small className="field-message">A NFS-e pode ser ativada em Configurações → Empresa e notas → Dados para emissão.</small>}</label>
           {fiscalDocument === 'nfse' && <div className="order-fiscal-note field-wide"><Icon name="fiscal" size={18}/><p><strong>Configuração automática.</strong> A empresa ativa e a rota fiscal serão aplicadas internamente quando a NFS-e for preparada. {issuerError || issuerRouteNotice || 'Nenhuma configuração técnica é necessária nesta ordem.'}</p></div>}
           <label className="field field-wide"><span>Instruções internas</span><textarea rows={3} value={internalNotes} onChange={(event) => setInternalNotes(event.target.value)} placeholder="Materiais, acesso ao local e orientações para execução"/></label>
           <label className="field field-wide"><span>Observações para o cliente</span><textarea rows={3} value={customerNotes} onChange={(event) => setCustomerNotes(event.target.value)} placeholder="Informações que poderão constar na ordem impressa"/></label>
@@ -6240,6 +6242,28 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
   const [supplierRecords, setSupplierRecords] = useState<SupplierRecord[]>([]);
   const [catalogRecords, setCatalogRecords] = useState<CatalogItem[]>(() => integratedManagementRuntime ? [] : inventory.map((item) => normalizeCatalogTaxProfile(item) as CatalogItem));
   const [managementCatalogBridge, setManagementCatalogBridge] = useState<ManagementCatalogBridge | null>(null);
+  const [profileAppearance, setProfileAppearance] = useState<{ empresaId: string; value: AparenciaPerfil } | null>(null);
+  const [appearanceDraft, setAppearanceDraft] = useState<AparenciaPerfil | null>(null);
+  const [appearanceSaving, setAppearanceSaving] = useState(false);
+  const [appearanceError, setAppearanceError] = useState('');
+  const appearanceCompanyId = managementCatalogBridge?.companyId || '';
+  useEffect(() => {
+    if (!appearanceCompanyId) return;
+    const abort = new AbortController();
+    let notified = false;
+    const stop = observarAparenciaPerfil(appearanceCompanyId, update => {
+      notified = true;
+      setProfileAppearance(current => ({
+        empresaId: appearanceCompanyId,
+        value: { temaEscuro: false, corPrimaria: '#003e73', ...current?.value, ...update },
+      }));
+    });
+    void consultarAparenciaPerfil(appearanceCompanyId, undefined, abort.signal)
+      .then(value => { if (!notified && !abort.signal.aborted) setProfileAppearance({ empresaId: appearanceCompanyId, value }); })
+      .catch(() => {});
+    return () => { abort.abort(); stop(); };
+  }, [appearanceCompanyId]);
+
   const [overviewSummary,setOverviewSummary]=useState<CommercialOverview|null>(null);
   const [overviewError,setOverviewError]=useState('');
   const [managementBridgeOrigin, setManagementBridgeOrigin] = useState('');
@@ -8734,7 +8758,33 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
   const gestaoHref = managementCatalogBridge?.companyId
     ? `/gestao?empresaId=${encodeURIComponent(managementCatalogBridge.companyId)}`
     : '/gestao';
-  const profileColor = managementCatalogBridge?.primaryColor || '#003e73';
+  const appearance = profileAppearance?.empresaId === appearanceCompanyId ? profileAppearance.value : null;
+  const profileDark = appearance?.temaEscuro === true;
+  const profileColor = appearance?.corPrimaria || managementCatalogBridge?.primaryColor || '#003e73';
+  const canEditAppearance = Boolean(appearanceCompanyId && activeUser?.active && ['gestor', 'administrador'].includes(activeUser.roleId));
+  const openAppearance = async () => {
+    if (appearanceSaving || !canEditAppearance) return;
+    setAppearanceError('');
+    setAppearanceDraft({ temaEscuro: profileDark, corPrimaria: profileColor });
+  };
+  const saveAppearance = async () => {
+    if (!appearanceDraft || appearanceSaving || !canEditAppearance) return;
+    setAppearanceSaving(true);
+    setAppearanceError('');
+    try {
+      const changes: Partial<AparenciaPerfil> = {
+        ...(appearanceDraft.corPrimaria.toLowerCase() !== profileColor.toLowerCase() ? { corPrimaria: appearanceDraft.corPrimaria } : {}),
+        ...(appearanceDraft.temaEscuro !== profileDark ? { temaEscuro: appearanceDraft.temaEscuro } : {}),
+      };
+      if (Object.keys(changes).length) {
+        const value = await consultarAparenciaPerfil(appearanceCompanyId, changes);
+        setProfileAppearance({ empresaId: appearanceCompanyId, value });
+      }
+      setAppearanceDraft(null);
+    } catch (error) {
+      setAppearanceError(error instanceof Error ? error.message : 'Não foi possível salvar a aparência.');
+    } finally { setAppearanceSaving(false); }
+  };
   const companyLogoUrl = managementCatalogBridge?.logoUrl || '';
   const retornarGestao = () => {
     if (integratedManagementRuntime && window.parent !== window) {
@@ -8744,11 +8794,11 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     moduleRouter.push(gestaoHref);
   };
 
-  return <PermissionContext.Provider value={{ can, user: activeUser, role: activeRole }}><div ref={commercialRootRef} className={`commercial-app${reportResult ? ' report-result-open' : ''}`} style={{ '--av-profile-primary': profileColor, '--av-profile-on-primary': corEhClara(profileColor) ? '#0f172a' : '#ffffff' } as CSSProperties}>
+  return <PermissionContext.Provider value={{ can, user: activeUser, role: activeRole }}><div ref={commercialRootRef} className={`commercial-app${profileDark ? ' commercial-app-dark' : ''}${reportResult ? ' report-result-open' : ''}`} style={{ '--av-profile-primary': profileColor, '--av-profile-on-primary': corEhClara(profileColor) ? '#0f172a' : '#ffffff' } as CSSProperties}>
     <header ref={topbarRef} className="topbar">
       <div className="topbar-start">
-        <ModuleHeaderNavigation title="Vendas e Serviços" corPrimaria={profileColor}>
-        {managementCatalogBridge?.companyId ? <SeletorModulos compact empresaId={managementCatalogBridge.companyId} moduloAtual="vendas" corPrimaria={profileColor} ocupado={editorSaving} alteracoesPendentes={view === 'novo_pedido'} descricaoPendencia={standaloneFiscal ? 'Existe uma nota fiscal não salva. Sair sem salvar perde os dados não salvos; Salvar e sair guarda o rascunho sem emitir.' : 'Existe um pedido não salvo. Sair sem salvar perde os dados não salvos; Salvar e sair guarda o rascunho sem confirmar o pedido.'} salvarAntesDeSair={async () => (await editorNavigationRef.current?.save()) === true} /> : <button type="button" onClick={retornarGestao} className="module-exit" aria-label="Voltar ao início do AvantaLab"><Icon name="back" size={16}/> Início</button>}
+        <ModuleHeaderNavigation title="Vendas e Serviços" corPrimaria={profileColor} darkMode={profileDark}>
+        {managementCatalogBridge?.companyId ? <SeletorModulos compact empresaId={managementCatalogBridge.companyId} moduloAtual="vendas" corPrimaria={profileColor} darkMode={profileDark} ocupado={editorSaving} alteracoesPendentes={view === 'novo_pedido'} descricaoPendencia={standaloneFiscal ? 'Existe uma nota fiscal não salva. Sair sem salvar perde os dados não salvos; Salvar e sair guarda o rascunho sem emitir.' : 'Existe um pedido não salvo. Sair sem salvar perde os dados não salvos; Salvar e sair guarda o rascunho sem confirmar o pedido.'} salvarAntesDeSair={async () => (await editorNavigationRef.current?.save()) === true} /> : <button type="button" onClick={retornarGestao} className="module-exit" aria-label="Voltar ao início do AvantaLab"><Icon name="back" size={16}/> Início</button>}
         </ModuleHeaderNavigation>
         <button type="button" className="mobile-menu-button" onClick={() => setMobileMenu(true)} aria-label="Abrir menu"><Icon name="menu"/></button>
       </div>
@@ -8759,9 +8809,20 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
       </div>
       <div className="topbar-actions">
         {managementContextReady&&stockControls.enabled&&can('stock.view')&&<Tooltip texto="Avisos de estoque" posicao="bottom"><button type="button" className="module-settings-button stock-notice-bell" aria-label={`Avisos de estoque: ${stockNotices.length}`} onClick={()=>setStockNoticesOpen(true)}><Icon name="bell" size={18}/>{stockNotices.length>0&&<small>{stockNotices.length>99?'99+':stockNotices.length}</small>}</button></Tooltip>}
-        {managementContextReady && can('settings.view') && <button type="button" className="module-settings-button" onClick={() => navigate('configuracoes')} aria-label="Abrir ajustes de Vendas e Serviços" title="Ajustes"><Icon name="settings" size={18}/></button>}
+        {managementContextReady && canEditAppearance && <button type="button" className="module-settings-button" onClick={() => void openAppearance()} aria-label="Abrir ajustes de Vendas e Serviços" title="Ajustes"><Icon name="settings" size={18}/></button>}
       </div>
     </header>
+    {appearanceDraft && <Dialog open title="Ajustes de Vendas e Serviços" description="Aparência do perfil" onClose={() => { if (!appearanceSaving) setAppearanceDraft(null); }}>
+      <div className="dialog-body vendas-appearance">
+        <ControlesAparenciaPerfil visual={appearanceDraft} disabled={appearanceSaving} onChange={setAppearanceDraft}
+          onRestaurar={() => setAppearanceDraft(current => current && ({ ...current, corPrimaria: COR_PRIMARIA_PADRAO }))} />
+        {appearanceError && <p role="alert">{appearanceError}</p>}
+      </div>
+      <footer className="dialog-footer">
+        <BotaoAcaoCompacto disabled={appearanceSaving} onClick={() => setAppearanceDraft(null)}>Cancelar</BotaoAcaoCompacto>
+        <BotaoAcaoCompacto variante="primario" disabled={appearanceSaving} onClick={() => void saveAppearance()}>{appearanceSaving ? 'Salvando…' : 'Salvar'}</BotaoAcaoCompacto>
+      </footer>
+    </Dialog>}
     {stockNoticesOpen&&stockControls.enabled&&<Dialog open title="Avisos de estoque" description="Produtos que atingiram ou ficaram abaixo do mínimo disponível." onClose={()=>setStockNoticesOpen(false)}><div className="dialog-body"><div className="record-action-options">{stockNotices.map(item=><button type="button" key={item.catalogItemId||item.sku} onClick={()=>{setStockNoticesOpen(false);navigate('estoque');setStockAlertTarget({sku:item.sku,requestId:crypto.randomUUID()});}}><span className="record-action-icon"><Icon name="warning" size={18}/></span><span><strong>{item.name}</strong><small>Disponível {item.available} {item.unit} · mínimo {item.minimum} {item.unit}</small><small>{can('stock.entry')?'Conferir e corrigir':'Conferir produto'}</small></span><Icon name="chevron" size={14}/></button>)}</div>{!stockNotices.length&&<EmptyState title="Nenhum aviso de estoque" description="Os produtos controlados estão acima do mínimo ou não possuem limite definido."/>}</div><footer className="dialog-footer"><BotaoAcaoCompacto onClick={()=>setStockNoticesOpen(false)}>Fechar</BotaoAcaoCompacto></footer></Dialog>}
     {newMenu && <button type="button" className="new-selection-backdrop" data-av-popup-open="true" aria-label="Fechar opções de novo cadastro" onClick={() => setNewMenu(false)}/>}
     <div className="app-body">

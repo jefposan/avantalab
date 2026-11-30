@@ -1,4 +1,5 @@
 'use client';
+import { observarAparenciaPerfil } from '@/app/lib/aparencia-perfil';
 import SeletorModulos from '@/app/components/SeletorModulos';
 
 import Link from 'next/link';
@@ -37,6 +38,11 @@ export default function RecebimentosPaginaClient({ empresaId, initialContext }: 
   useAvisarModuloPronto('recebimentos_presencial', empresaId, Boolean(erro));
   const [ajustesAbertos, setAjustesAbertos] = useState(false);
   const [operacaoEmAndamento, setOperacaoEmAndamento] = useState(false);
+
+  useEffect(() => {
+    if (!empresaId) return;
+    return observarAparenciaPerfil(empresaId, visual => setAcesso(current => current && ({ ...current, empresa: { ...current.empresa, ...visual } })));
+  }, [empresaId]);
 
   useEffect(() => {
     let ativo = true;
@@ -146,7 +152,7 @@ export default function RecebimentosPaginaClient({ empresaId, initialContext }: 
         repo={repo}
         temaEscuro={acesso.empresa.temaEscuro}
         onFechar={() => setAjustesAbertos(false)}
-        onTemaAtualizado={(temaEscuro) => setAcesso((atual) => atual ? { ...atual, empresa: { ...atual.empresa, temaEscuro } } : atual)}
+        corPrimaria={acesso.empresa.corPrimaria}
       />
     </main>
     </AberturaModulo>

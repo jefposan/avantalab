@@ -9,13 +9,14 @@ const require=createRequire(import.meta.url);
 test('salvar mostra apenas espera, mantém editor e libera troca de usuário sem mensagem ou recarga',async()=>{
   const users=[{id:'a',nome:'Ana',login:'ana',can_edit_stock:false},{id:'b',nome:'Bia',login:'bia',can_edit_stock:false}];
   const writes=[];const states=[];let cursor=0,first=true,reads=0,release,fail=false;const effects=[];
-  const hooks={useState(initial){const index=cursor++;if(!(index in states))states[index]=typeof initial==='function'?initial():initial;return[states[index],value=>{states[index]=typeof value==='function'?value(states[index]):value;}];},useCallback(fn){return fn;},useEffect(fn){if(first)effects.push(fn);}};
+  const hooks={useId(){return 'configuracoes';},useState(initial){const index=cursor++;if(!(index in states))states[index]=typeof initial==='function'?initial():initial;return[states[index],value=>{states[index]=typeof value==='function'?value(states[index]):value;}];},useCallback(fn){return fn;},useEffect(fn){if(first)effects.push(fn);}};
   const exports={};
   const source=ts.transpileModule(readFileSync('app/marketplaces/PriceUsersPanel.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
   vm.runInNewContext(source,{exports,Error,window:{requestAnimationFrame(fn){fn();return 1;},cancelAnimationFrame(){}},require(name){
     if(name==='react')return hooks;
     if(name.endsWith('.module.css'))return{default:new Proxy({},{get:(_,key)=>key})};
     if(name.includes('supabase'))return{supabase:{}};
+    if(name.includes('aparencia-perfil'))return{};
     if(name.includes('cores-avanta'))return{corTextoSobreFundo:()=> '#fff'};
     if(name.includes('BotaoAcaoCompacto'))return{default:'button'};
     if(name.includes('CardExpandidoModal'))return{default:'modal'};

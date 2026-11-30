@@ -1,4 +1,46 @@
-<!-- ava-version: 3.3.0 -->
+<!-- ava-version: 3.3.0.21 -->
+
+> Revisão 3.3.0.21: Sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.20: Sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.19: A engrenagem abre os blocos compartilhados de tema e cor. Restaurar padrão aparece junto ao seletor. Use Salvar para confirmar.
+
+> Revisão 3.3.0.18: Sem impacto operacional.
+
+> Revisão 3.3.0.17: Sem impacto operacional.
+
+> Revisão 3.3.0.16: Em Ajustes de Vendas e Serviços, Restaurar padrão seleciona o azul AvantaLab para a cor do perfil. Clique em Salvar para aplicar.
+
+> Revisão 3.3.0.15: Em Vendas e Serviços, Configurações continua no menu lateral. A engrenagem do cabeçalho abre os ajustes de tema e cor do perfil.
+
+> Revisão 3.3.0.14: Sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.13: Sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.12: Sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.11: Sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.10: Sem impacto operacional.
+
+> Revisão 3.3.0.09: Sem impacto operacional.
+
+> Revisão 3.3.0.08: Sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.07: Sem impacto operacional.
+
+> Revisão 3.3.0.06: Sem impacto operacional.
+
+> Revisão 3.3.0.05: Sem impacto operacional.
+
+> Revisão 3.3.0.04: Sem impacto operacional.
+
+> Revisão 3.3.0.03: Sem impacto operacional.
+
+> Revisão 3.3.0.02: Sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.01: Sem impacto operacional neste ambiente.
 
 > Revisão 3.3.0: Sem impacto operacional neste ambiente. CRM de Vendas disponível na Gestão Web.
 

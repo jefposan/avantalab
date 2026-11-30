@@ -1,3 +1,4 @@
+// Revisão 3.3.0.08: contorno único no foco dos campos do CRM Web; sem impacto operacional nos guias da Ava.
 // Revisão 3.2.0.564: Ajustes > Pagamentos em Vendas e Serviços permite cadastrar e ativar formas por empresa. Formas inativas continuam nos filtros quando usadas no histórico.
 // Revisão 3.2.0.563: Vendas e Serviços imprime o pedido no modelo compacto A4/A5 com campos de recebimento, conforme Ajustes > Comercial.
 // Revisão 3.2.0.562: Marketplaces Web: Consultar pendências fica ao lado de Atualizar. O período é ajustado pelas setas de mês ou por Selecionar datas. As vendas são consultadas no card Vendas.
@@ -3237,3 +3238,31 @@ GUIAS['vendas'] += ' ATUALIZAÇÃO 3.2.0.566-av216: Ao editar consignado ativo, 
 GUIAS['vendas'] += ' ATUALIZAÇÃO 3.2.0.567-av217 — Voz: confirme sugestões incertas e confira apresentação, quantidade e desconto. Depois de conexão interrompida, a aplicação tenta localizar a operação original sem novo lançamento. Se não confirmar, consulte o histórico ou tente novamente na mesma solicitação. Consultas de vendas percorrem todas as páginas. Nenhuma gravação dispensa confirmação.';
 
 GUIAS['gestao-web'] += '\nATUALIZAÇÃO 3.3.0: CRM de Vendas. Abra pelo catálogo ou por Navegar se estiver instalado e liberado no perfil empresarial. Selecione ou crie seu CRM, organize clientes em colunas e agende retorno pelo card. Importar e Exportar usam o quadro atual. Operador Simples somente visualiza. A disponibilidade e compra avulsa seguem as regras dos demais módulos.\n';
+
+GUIAS['gestao-web'] += '\nAbra o CRM instalado pelo menu Módulos instalados. Para remover, use Gerenciar módulos. A remoção preserva os quadros para reinstalação.\n';
+
+GUIAS['gestao-web'] += '\nNo CRM, use o lápis ao lado do seletor CRM em uso para renomear o quadro selecionado.\n';
+
+GUIAS['gestao-web'] += '\nNo CRM, o cabeçalho e o corpo destacam a coluna em uso. Ao mover um cliente, o destaque acompanha a coluna de destino.\n';
+
+GUIAS['gestao-web'] += '\nNo CRM, só o nome é obrigatório no cadastro do cliente. Telefone e e-mail são opcionais e aparecem no card como links para WhatsApp e para o aplicativo padrão de e-mail.\n';
+
+GUIAS['gestao-web'] += '\nAo arrastar um cliente no CRM, solte para confirmar a posição já indicada na coluna de destino. Use Escape para cancelar.\n';
+
+GUIAS['gestao-web'] += '\nNovos CRMs começam com Contatos, 1º contato, 2º contato, Respondeu, Negociação, Vendido e Retomar. O usuário pode editar e reordenar as colunas.\n';
+
+GUIAS['gestao-web'] += '\nEm Visual, use a chavinha Modo escuro para alterar a aparência compartilhada do perfil. No CRM, Ajustes reúne o tema, a mensagem do WhatsApp, a cor do quadro e Resetar CRM com confirmação. No Marketplace, Aparência usa a mesma chavinha, sem modo automático.\n';
+
+GUIAS['gestao-mobile'] += '\nA consulta do AvantaPreços usa o modo escuro definido para o perfil, sem substituição automática pelo tema do aparelho.\n';
+
+GUIAS['vendas'] += '\nEm Vendas e Serviços, Configurações continua no menu lateral. A engrenagem do cabeçalho abre os ajustes de tema e cor do perfil.\n';
+
+GUIAS['vendas'] += '\nEm Ajustes de Vendas e Serviços, Restaurar padrão seleciona o azul AvantaLab para a cor do perfil. Clique em Salvar para aplicar.\n';
+
+GUIAS['gestao-web'] += '\nOs ajustes de aparência compartilham Modo escuro, Cor do tema e Restaurar padrão. Use Salvar aparência para aplicar ao perfil. No CRM a cor pertence ao quadro. Controle de Ponto e Conteúdo AvantaVendas usam Visual da Gestão.\n';
+
+GUIAS['vendas'] += '\nA engrenagem abre os blocos compartilhados de tema e cor. Restaurar padrão aparece junto ao seletor. Use Salvar para confirmar.\n';
+
+GUIAS['gestao-web'] += '\nNo AvantaPreços, edite Aparência, Preços de venda e Faturamento e use Salvar alterações no rodapé. Usuários da consulta mantêm o formulário e o salvamento próprios.\n';
+
+GUIAS['gestao-web'] += '\nNa cortesia Business Básico, o CRM pode ser assinado avulso. Se faltarem os dados de cobrança, complete o cadastro do perfil e retorne a Gerenciar módulos para assinar. O módulo é liberado após a confirmação do pagamento.\n';

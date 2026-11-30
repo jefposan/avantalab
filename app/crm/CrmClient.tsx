@@ -11,6 +11,8 @@ import { supabase } from '@/app/lib/supabase';
 import { destinoInicioModulo } from '@/app/lib/retorno-modulos';
 import { solicitarRetornoAoModuloHospedeiro } from '@/app/lib/navegacao-modulos';
 import { demoRequest } from '@/app/modules/crm/demo';
+import { observarAparenciaPerfil, publicarAparenciaPerfil } from '@/app/lib/aparencia-perfil';
+import { newCrmBoard } from '@/app/modules/crm/model';
 import styles from './crm.module.css';
 
 type Access = {
@@ -36,6 +38,7 @@ export default function CrmClient({ empresaId, demo }: { empresaId: string; demo
   const frame = useRef<HTMLIFrameElement>(null);
   const [access, setAccess] = useState<Access | null>(demo ? demoAccess : null);
   const [error, setError] = useState('');
+  const [boardColor, setBoardColor] = useState<string | null>(null);
   const [bridgeReady, setBridgeReady] = useState(false);
   const [boardReady, setBoardReady] = useState(false);
   const [badge, setBadge] = useState(0);
@@ -64,6 +67,14 @@ export default function CrmClient({ empresaId, demo }: { empresaId: string; demo
   }, []);
 
   useEffect(() => {
+    if (demo || !empresaId) return;
+    return observarAparenciaPerfil(empresaId, aparencia => {
+      setAccess(current => current && ({ ...current, empresa: { ...current.empresa, ...aparencia } }));
+      send({ type: 'appearance', ...aparencia });
+    });
+  }, [demo, empresaId, send]);
+
+  useEffect(() => {
     if (!access) return;
     const abort = new AbortController();
     const effectiveAccess = access;
@@ -74,6 +85,7 @@ export default function CrmClient({ empresaId, demo }: { empresaId: string; demo
       if (event.data.type === 'status') {
         setBadge(Math.max(0, Number(event.data.badge) || 0));
         setBusy(event.data.busy === true);
+        setBoardColor(/^#[\da-f]{6}$/i.test(event.data.boardColor) ? event.data.boardColor : null);
         setUnsaved(event.data.unsaved === true);
         return;
       }
@@ -102,6 +114,7 @@ export default function CrmClient({ empresaId, demo }: { empresaId: string; demo
         }
         if (action === 'bootstrap') data = {
           ...data,
+          defaultColumns: newCrmBoard('').columns,
           profile: {
             theme: effectiveAccess.empresa.temaEscuro ? 'dark' : 'light',
             corPrimaria: effectiveAccess.empresa.corPrimaria,
@@ -109,13 +122,12 @@ export default function CrmClient({ empresaId, demo }: { empresaId: string; demo
           },
           podeEditar: effectiveAccess.podeEditar, podeGerenciar: effectiveAccess.podeGerenciarModulo,
         };
-        if (action === 'profile') {
-          const next = JSON.parse(payload);
-          setAccess(current => current && ({ ...current, empresa: {
-            ...current.empresa, temaEscuro: next.theme === 'dark', corPrimaria: next.corPrimaria,
-          }}));
-        }
         source.postMessage({ crmHost: true, requestId, data }, window.location.origin);
+        if (action === 'profile') {
+          const temaEscuro = JSON.parse(payload).theme === 'dark';
+          if (demo) setAccess(current => current && ({ ...current, empresa: { ...current.empresa, temaEscuro } }));
+          else publicarAparenciaPerfil(empresaId, { temaEscuro });
+        }
       } catch (error) {
         if (!abort.signal.aborted) source.postMessage({ crmHost: true, requestId, error: errText(error) }, window.location.origin);
       }
@@ -135,8 +147,8 @@ export default function CrmClient({ empresaId, demo }: { empresaId: string; demo
   </main></AberturaModulo>;
 
   return <AberturaModulo modulo="crm" titulo="CRM de Vendas" empresaId={empresaId} pronta={boardReady}><main className={styles.shell}>
-    <ModuloHeader empresa={access.empresa} onBack={voltar} moduleTitle="CRM de Vendas" navigation={demo ? undefined :
-      <SeletorModulos compact empresaId={empresaId} moduloAtual="crm" corPrimaria={access.empresa.corPrimaria}
+    <ModuloHeader empresa={{ ...access.empresa, corPrimaria: boardColor || access.empresa.corPrimaria }} onBack={voltar} moduleTitle="CRM de Vendas" navigation={demo ? undefined :
+      <SeletorModulos compact empresaId={empresaId} moduloAtual="crm" corPrimaria={boardColor || access.empresa.corPrimaria}
         darkMode={access.empresa.temaEscuro} ocupado={busy} alteracoesPendentes={unsaved} />}>
       <button type="button" className={styles.action} title="Retornos" aria-label={`Retornos: ${badge} pendentes`}
         onClick={() => send({ type: 'returns' })}>

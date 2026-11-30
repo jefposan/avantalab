@@ -1,4 +1,46 @@
-<!-- ava-version: 3.3.0 -->
+<!-- ava-version: 3.3.0.21 -->
+
+> Revisão 3.3.0.21: Sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.20: Sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.19: Sem impacto operacional nos aplicativos nativos nesta versão.
+
+> Revisão 3.3.0.18: Sem impacto operacional.
+
+> Revisão 3.3.0.17: Sem impacto operacional.
+
+> Revisão 3.3.0.16: Sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.15: A consulta do AvantaPreços usa o modo escuro definido para o perfil, sem substituição automática pelo tema do aparelho.
+
+> Revisão 3.3.0.14: Sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.13: Sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.12: Sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.11: Sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.10: Sem impacto operacional.
+
+> Revisão 3.3.0.09: Sem impacto operacional.
+
+> Revisão 3.3.0.08: Sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.07: Sem impacto operacional.
+
+> Revisão 3.3.0.06: Sem impacto operacional.
+
+> Revisão 3.3.0.05: Sem impacto operacional.
+
+> Revisão 3.3.0.04: Sem impacto operacional.
+
+> Revisão 3.3.0.03: Sem impacto operacional.
+
+> Revisão 3.3.0.02: Sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.01: Sem impacto operacional neste ambiente.
 
 > Revisão 3.3.0: Sem impacto operacional neste ambiente. CRM de Vendas disponível na Gestão Web.
 

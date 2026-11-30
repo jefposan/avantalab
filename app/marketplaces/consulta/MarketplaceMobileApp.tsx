@@ -1,5 +1,6 @@
 'use client';
 
+import useTemaResolvido from '@/app/hooks/useTemaResolvido';
 import Image from 'next/image';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/app/lib/supabase';
@@ -26,7 +27,6 @@ import PriceLabelReader from '../PriceLabelReader';
 import PriceSearchProgress from '../PriceSearchProgress';
 import InstalarPwa from '@/app/components/InstalarPwa';
 import useInstalacaoPwa from '@/app/hooks/useInstalacaoPwa';
-import useTemaResolvido from '@/app/hooks/useTemaResolvido';
 import usePriceLotCapture, { type LotRead } from '../usePriceLotCapture';
 import { lotTotals } from '@/app/modules/marketplaces/price-lots';
 import lotStyles from '../price-lots.module.css';
@@ -371,7 +371,7 @@ export default function MarketplaceMobileApp() {
   }, []);
   const lotCapture = usePriceLotCapture(company?.id || '', request);
   const priceSettings = usePriceSettings(company?.id || '', request);
-  const effectiveDark = useTemaResolvido(priceSettings.settings?.theme || 'profile', priceSettings.settings?.profileDark || false);
+  const effectiveDark = useTemaResolvido('profile', priceSettings.settings?.profileDark === true);
   const { capture: captureLotRead, resolve: resolveLotRead } = lotCapture;
 
   useEffect(() => {

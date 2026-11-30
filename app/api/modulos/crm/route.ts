@@ -77,8 +77,8 @@ async function handle(request: Request) {
   }
   if (method === 'PUT' && action === 'profile') {
     if (!acesso.podeGerenciar) return fail('Somente administradores podem alterar a aparência.', 403);
-    if (!['light', 'dark'].includes(body.theme) || !/^#[\da-f]{6}$/i.test(body.corPrimaria ?? '')) return fail('Aparência inválida.', 400);
-    const { data, error } = await db.from('configuracoes').update({ dark_mode: body.theme === 'dark', cor_primaria: body.corPrimaria })
+    if (!['light', 'dark'].includes(body.theme)) return fail('Aparência inválida.', 400);
+    const { data, error } = await db.from('configuracoes').update({ dark_mode: body.theme === 'dark' })
       .eq('empresa_id', empresaId).select('empresa_id').maybeSingle();
     return error || !data ? fail('Não foi possível salvar a aparência.', 503) : reply({ ok: true });
   }

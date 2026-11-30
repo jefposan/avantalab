@@ -139,13 +139,10 @@ test('Cabeçalho de Custos segue Projetos, retorna ao início autorizado e alter
   assert.match(cliente, /<ModuloHeader moduleTitle="Custos e Precificação" empresa=\{access\.empresa\} onBack=\{voltar\}/);
   assert.match(cabecalhoModulo, /className = styles\.moduleLogo/);
   assert.match(cliente, /Abrir ajustes de Custos e Precificação/);
-  assert.match(cliente, /\/api\/modulos\/custos\/ajustes/);
+  assert.match(cliente, /<EditorAparenciaPerfil[^>]*visual=\{access\.empresa\}/);
   assert.match(ajustes, /\.eq\('modulo_id', 'custos'\)/);
   assert.match(ajustes, /update\(\{ dark_mode: temaEscuro \}\)/);
   assert.match(estilos, /\.dark \.moduleLogo\{filter:brightness\(0\) invert\(1\)\}/);
-  assert.match(estilos, /\.settingsSection\{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var\(--border\);border-radius:14px;padding:15px;background:var\(--surface-soft\)\}/);
-  assert.match(estilos, /\.settingsThemeSwitch\{display:inline-flex;width:104px;min-width:104px;min-height:44px/);
-  assert.match(estilos, /\.settingsThemeSwitch\[aria-checked="true"\] i::after\{transform:translateX\(12px\)\}/);
   assert.match(estilos, /--quadrant-radius:8px 18px 18px 18px/);
   assert.doesNotMatch(estilos, /box-shadow:inset 3px 0/);
 });

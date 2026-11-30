@@ -78,6 +78,11 @@ export function criarClienteAsaas(dados: DadosClienteAsaas) {
   return asaasFetch<{ id: string }>('/customers', { method: 'POST', body: JSON.stringify(dados) });
 }
 
+export function listarClientesAsaasPorReferencia(referencia: string) {
+  const query = new URLSearchParams({ externalReference: referencia, limit: '2' });
+  return asaasFetch<{ data: Array<{ id: string; externalReference?: string }>; hasMore?: boolean }>(`/customers?${query}`);
+}
+
 export function atualizarClienteAsaas(id: string, dados: Partial<DadosClienteAsaas>) {
   return asaasFetch<{ id: string }>(`/customers/${id}`, { method: 'PUT', body: JSON.stringify(dados) });
 }

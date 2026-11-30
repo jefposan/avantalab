@@ -1,4 +1,6 @@
 'use client';
+import { EditorAparenciaPerfil } from '@/app/components/AparenciaPerfil';
+import { observarAparenciaPerfil } from '@/app/lib/aparencia-perfil';
 import SeletorModulos from '@/app/components/SeletorModulos';
 
 import Link from 'next/link';
@@ -63,13 +65,12 @@ function ProjectModuleHeader({ companyName, companyLogoUrl = '', returnCompanyId
   </header>;
 }
 
-function ProjectApp({ companyId, returnCompanyId, initialProjectId, access, acessoConfirmado, onAccessChange, sharedProjects, sharedProjectsState }: {
+function ProjectApp({ companyId, returnCompanyId, initialProjectId, access, acessoConfirmado, sharedProjects, sharedProjectsState }: {
   companyId: string;
   returnCompanyId: string;
   initialProjectId: string;
   access: ModuleAccess;
   acessoConfirmado: boolean;
-  onAccessChange: (next: ModuleAccess) => void;
   sharedProjects: SharedProjectSummary[];
   sharedProjectsState: SharedProjectsState;
 }) {
@@ -79,7 +80,6 @@ function ProjectApp({ companyId, returnCompanyId, initialProjectId, access, aces
   const [activeProjectId, setActiveProjectId] = useState<string | null>(initialProjectId || null);
   const [mapaEmFoco, setMapaEmFoco] = useState(false);
   const [ajustesAbertos, setAjustesAbertos] = useState(false);
-  const [atualizandoTema, setAtualizandoTema] = useState(false);
   const activeProject = collection.projects.find((project) => project.id === activeProjectId) ?? null;
   const effectiveReturnCompanyId = returnCompanyId || access.retornoEmpresaId || companyId;
   const activeSharedAccess = access.compartilhamentos?.find((item) => item.projetoId === activeProjectId)?.acesso;
@@ -115,31 +115,6 @@ function ProjectApp({ companyId, returnCompanyId, initialProjectId, access, aces
     router.push(`/projetos?empresaId=${encodeURIComponent(project.companyId)}&projetoId=${encodeURIComponent(project.projectId)}&retornoEmpresaId=${encodeURIComponent(effectiveReturnCompanyId)}`);
   };
 
-  const alterarTema = async () => {
-    if (atualizandoTema || !access.podeGerenciarModulo) return;
-    const temaEscuroAnterior = access.empresa.temaEscuro;
-    const temaEscuro = !temaEscuroAnterior;
-    const proximoAcesso = { ...access, empresa: { ...access.empresa, temaEscuro } };
-    onAccessChange(proximoAcesso);
-    setAtualizandoTema(true);
-    try {
-      const { data } = await supabase.auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) throw new Error('Sua sessão não está disponível. Volte ao AvantaLab e entre novamente.');
-      const resposta = await fetch('/api/modulos/projetos/ajustes', {
-        method: 'PATCH',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ empresaId: companyId, temaEscuro }),
-      });
-      const json = await resposta.json().catch(() => ({}));
-      if (!resposta.ok) throw new Error(json.mensagem || 'Não foi possível atualizar o modo visual.');
-      setMessage(temaEscuro ? 'Modo escuro ativado para este perfil.' : 'Modo claro ativado para este perfil.');
-    } catch (error) {
-      onAccessChange({ ...access, empresa: { ...access.empresa, temaEscuro: temaEscuroAnterior } });
-      setMessage(error instanceof Error ? error.message : 'Não foi possível atualizar o modo visual.');
-    } finally { setAtualizandoTema(false); }
-  };
-
   return <AberturaModulo key={companyId} modulo="projetos" titulo="Projetos" empresaId={companyId} pronta={acessoConfirmado && loaded}>
     <main className={`${styles.root} ${access.empresa.temaEscuro ? styles.darkTheme : ''} ${mapaEmFoco ? styles.mapFocusMode : ''} typography-system`} style={{ '--project-profile-color': access.empresa.corPrimaria } as React.CSSProperties}>
     <ProjectModuleHeader companyName={access.empresa.nome} companyLogoUrl={access.empresa.logoUrl} darkMode={access.empresa.temaEscuro} corPrimaria={access.empresa.corPrimaria} returnCompanyId={effectiveReturnCompanyId} navigationBlocked={access.podeEditar && loaded && ['saving', 'error', 'offline'].includes(saveState)} onReturn={retornarInicio} showSettings={access.podeGerenciarModulo} onSettings={() => setAjustesAbertos(true)} badge={activeProject ? activeProjectReadOnly ? 'Somente visualização' : access.compartilhado ? 'Projeto compartilhado' : undefined : access.compartilhado ? 'Acesso compartilhado' : !access.podeEditar ? 'Somente visualização' : undefined} />
@@ -151,12 +126,7 @@ function ProjectApp({ companyId, returnCompanyId, initialProjectId, access, aces
     </div>
     {!mapaEmFoco && <RodapeAvanta darkMode={access.empresa.temaEscuro} />}
     <Modal open={ajustesAbertos} onClose={() => setAjustesAbertos(false)} title="Ajustes do AvantaProjetos" description="Preferências do perfil que também orientam a aparência no AvantaLab.">
-      <section className={styles.settingsSection} aria-label="Ajustes visuais">
-        <div><strong>Modo escuro</strong><p>Aplica a aparência escura a este perfil no AvantaLab e nos módulos compatíveis.</p></div>
-        <button type="button" className={styles.settingsThemeSwitch} role="switch" aria-label="Modo escuro" aria-checked={access.empresa.temaEscuro} aria-busy={atualizandoTema || undefined} onClick={() => void alterarTema()} disabled={atualizandoTema}>
-          <span>{access.empresa.temaEscuro ? 'ON' : 'OFF'}</span><i aria-hidden="true" />
-        </button>
-      </section>
+      {ajustesAbertos && <EditorAparenciaPerfil key={companyId} empresaId={companyId} visual={access.empresa} disabled={!access.podeGerenciarModulo} />}
     </Modal>
     {message && <div className={styles.toast} role="status" aria-live="polite">{message}</div>}
   </main>
@@ -203,6 +173,11 @@ export default function ProjetosClient({ companyId, initialProjectId = '', retur
   useAvisarModuloPronto('projetos', companyId, Boolean(error) || sharedOnly);
 
   useEffect(() => {
+    if (!companyId) return;
+    return observarAparenciaPerfil(companyId, visual => setAccess(current => current && ({ ...current, empresa: { ...current.empresa, ...visual } })));
+  }, [companyId]);
+
+  useEffect(() => {
     let active = true;
     const verify = async () => {
       if (!companyId) { setError('Selecione um perfil empresarial na Gestão antes de abrir Projetos.'); return; }
@@ -244,5 +219,5 @@ export default function ProjetosClient({ companyId, initialProjectId = '', retur
   if (!access) {
     return <TransicaoNavegacaoInterna destino="Projetos" />;
   }
-  return <ProjectApp companyId={companyId} returnCompanyId={returnCompanyId} initialProjectId={initialProjectId} access={access} acessoConfirmado={acessoConfirmado} onAccessChange={setAccess} sharedProjects={sharedProjects} sharedProjectsState={sharedProjectsState} />;
+  return <ProjectApp companyId={companyId} returnCompanyId={returnCompanyId} initialProjectId={initialProjectId} access={access} acessoConfirmado={acessoConfirmado} sharedProjects={sharedProjects} sharedProjectsState={sharedProjectsState} />;
 }

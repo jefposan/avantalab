@@ -180,14 +180,28 @@
             .form-grid { grid-template-columns: 1fr; }
             .form-group.full { grid-column: span 1; }
         }
-    </style><link rel="stylesheet" href="./board.css"><link rel="stylesheet" href="./date.css">
+    </style><link rel="stylesheet" href="./board.css?v=3.3.0.19"><link rel="stylesheet" href="./date.css"><link rel="stylesheet" href="/avanta-aparencia.css?v=3.3.0.19">
 </head>
 <body>
 
 <div hidden><button id="btnReturnFilter" type="button"></button><span id="returnBadge"></span><button id="navButton" type="button"></button><div id="navMenu"></div></div>
     <main class="workspace">
 
-      <section class="tools" aria-label="Ferramentas do CRM"><div class="search-bar"><input id="searchInput" type="search" placeholder="Pesquisar nome ou telefone" aria-label="Pesquisar nome ou telefone"><button class="clear-search hidden" id="clearSearch" onclick="clearSearch()" aria-label="Limpar pesquisa">×</button></div><div class="crm-switch"><label for="crmSelect">CRM em uso</label><div><select id="crmSelect" onchange="switchBoard(this.value)"></select><button class="btn btn-outline" onclick="newCRM()">+ Novo CRM</button></div></div><button class="btn btn-primary" onclick="openCardModal()">+ Novo cliente</button><button class="btn btn-outline" onclick="openColumnModal()">+ Adicionar coluna</button><button class="btn btn-outline" onclick="openImport()">↓ Importar</button><button class="btn btn-outline" onclick="openExport()">↑ Exportar</button></section>
+      <section class="tools" aria-label="Ferramentas do CRM">
+        <div class="search-bar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/></svg><input id="searchInput" type="search" placeholder="Pesquisar nome, telefone ou e-mail" aria-label="Pesquisar nome, telefone ou e-mail"><button class="clear-search hidden" id="clearSearch" onclick="clearSearch()" aria-label="Limpar pesquisa">×</button></div>
+        <div class="crm-switch">
+          <div class="crm-switch-heading">
+            <label for="crmSelect">CRM em uso</label>
+            <button id="renameCRMButton" type="button" class="btn-icon" aria-label="Renomear CRM em uso" title="Renomear CRM em uso" onclick="openRenameCRM()" hidden></button>
+          </div>
+          <select id="crmSelect" onchange="switchBoard(this.value)"></select>
+        </div>
+        <button type="button" class="btn crm-tool-action crm-tool-action--soft" onclick="newCRM()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 20H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v7M9 4v16m6-16v8M5.5 8h1m4.5 0h2m4 0h2m-1 7v6m-3-3h6"/></svg><span>Novo CRM</span></button>
+        <button type="button" class="btn crm-tool-action crm-tool-action--primary" onclick="openCardModal()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="7" r="3.5"/><path d="M3 20v-2a4 4 0 0 1 4-4h5m6-1v8m-4-4h8"/></svg><span>Novo cliente</span></button>
+        <button type="button" class="btn crm-tool-action crm-tool-action--soft" onclick="openColumnModal()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v8M7 7h5m6 8v6m-3-3h6"/></svg><span>Adicionar coluna</span></button>
+        <button type="button" class="btn crm-tool-action crm-tool-action--file" onclick="openImport()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/></svg><span>Importar</span></button>
+        <button type="button" class="btn crm-tool-action crm-tool-action--file" onclick="openExport()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m-4 4 4-4 4 4M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/></svg><span>Exportar</span></button>
+      </section>
       <div class="metrics-panel"><div>Total de clientes: <strong id="metric-total">0</strong></div><button class="return-summary" onclick="toggleReturnFilter()" id="returnSummary">Retornos</button></div>
       <div id="errorBanner" class="error-banner hidden" role="alert"></div>
       <p class="board-help" id="board-drag-help">Arraste o card para mover o cliente. Use os seis pontos para reordenar colunas. Pelo teclado: Alt + setas; Escape cancela o arraste.</p>
@@ -205,22 +219,34 @@
     <div class="modal-overlay" id="settingsModal">
         <div class="modal">
             <div class="modal-header">
-                <h2>Ajustes</h2>
+                <h2>Ajustes do CRM</h2>
                 <button class="btn-icon" onclick="closeModal('settingsModal')"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
             </div>
             <div class="modal-body">
-                <div class="settings-profile"><strong>Aparência do perfil</strong><label class="toggle-row"><span>Modo escuro</span><input id="darkSetting" type="checkbox"></label><label for="primarySetting">Cor primária do perfil</label><input id="primarySetting" type="color"><small>A cor do módulo acompanha a corPrimaria deste perfil.</small></div>
-                <div class="form-group full">
-                    <label for="settingsWaTemplate">Mensagem padrão do WhatsApp deste CRM</label>
-                    <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">
-                        Use as tags <strong>{nome}</strong> e <strong>{empresa}</strong>.
-                    </p>
-                    <textarea id="settingsWaTemplate" rows="6"></textarea>
+                <div class="settings-profile av-aparencia-linha">
+                    <div class="av-aparencia-bloco av-aparencia-tema">
+                        <strong>Modo escuro</strong>
+                        <button id="darkSetting" class="av-tema-switch" type="button" role="switch" aria-label="Modo escuro" aria-checked="false"><span aria-hidden="true">OFF</span><i aria-hidden="true"></i></button>
+                    </div>
+                    <div class="av-aparencia-bloco av-aparencia-cor" id="crmColorRow">
+                        <label class="av-cor-tema"><i id="primarySwatch" aria-hidden="true"></i>Cor do tema<input id="primarySetting" type="color"></label>
+                        <button class="av-aparencia-restaurar" id="restorePrimary" type="button">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6M3.5 10a8.5 8.5 0 1 1 .9 7"/></svg>
+                            Restaurar padrão
+                        </button>
+                    </div>
                 </div>
+                <div class="form-group" id="crmWhatsAppSettings">
+                    <label for="settingsWaTemplate">Mensagem padrão do WhatsApp</label>
+                    <textarea id="settingsWaTemplate" rows="3" maxlength="10000" aria-describedby="waTemplateHelp"></textarea>
+                    <p class="muted" id="waTemplateHelp">Use <strong>{nome}</strong> e <strong>{empresa}</strong> para personalizar a mensagem.</p>
+                </div>
+                <p id="settingsError" role="alert" hidden></p>
             </div>
-            <div class="modal-footer">
-                <button class="btn btn-outline" onclick="closeModal('settingsModal')">Cancelar</button>
-                <button class="btn btn-primary" onclick="saveSettings()">Salvar Configurações</button>
+            <div class="modal-footer crm-settings-footer">
+                <button class="btn btn-outline crm-reset-action" id="crmResetAction" type="button" onclick="openResetModal()">Resetar CRM</button>
+                <button class="btn btn-outline" type="button" onclick="closeModal('settingsModal')">Cancelar</button>
+                <button class="btn btn-primary" type="button" onclick="saveSettings()">Salvar</button>
             </div>
         </div>
     </div>
@@ -234,8 +260,9 @@
             <div class="modal-body">
                 <form id="cardForm" class="form-grid">
                     <input type="hidden" id="cardId">
-                    <div class="form-group"><label>Nome *</label><input type="text" id="cardName" required></div>
-                    <div class="form-group"><label>Telefone *</label><input type="text" id="cardPhone" oninput="handlePhoneInput(this)" required></div>
+                    <div class="form-group"><label>Nome *</label><input type="text" id="cardName" required maxlength="300" pattern=".*\S.*" title="Informe o nome do cliente"></div>
+                    <div class="form-group"><label for="cardPhone">Telefone</label><input type="tel" id="cardPhone" maxlength="40" oninput="handlePhoneInput(this)"></div>
+                    <div class="form-group full"><label for="cardEmail">E-mail</label><input type="email" id="cardEmail" maxlength="254"></div>
                     <div class="form-group"><label>Estado (UF)</label><input type="text" id="cardState" placeholder="Ex: SP" maxlength="2"></div>
                     <div class="form-group"><label>Região</label><input type="text" id="cardRegion" placeholder="Ex: Zona Sul, Centro"></div>
                     <div class="form-group"><label for="cardFollowUp">Data de retorno</label><input type="date" id="cardFollowUp"></div>
@@ -253,23 +280,24 @@
     <div class="modal-overlay" id="resetModal">
         <div class="modal" style="max-width: 400px;">
             <div class="modal-header">
-                <h2 style="color: var(--danger);">Zerar CRM</h2>
+                <h2 style="color: var(--danger);">Resetar CRM?</h2>
                 <button class="btn-icon" onclick="closeModal('resetModal')"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
             </div>
             <div class="modal-body">
-                <p style="font-size: 14px; color: var(--text-muted); line-height: 1.5;">Atenção: Esta ação apaga somente os clientes e restaura as colunas do CRM em uso. Os outros CRMs serão preservados.</p>
+                <p style="font-size: 14px; color: var(--text-muted); line-height: 1.5;">Os clientes deste CRM serão apagados e as colunas voltarão ao padrão.</p>
                 <div class="form-group" style="margin-top: 10px;">
-                    <label>Digite <strong>ZERAR</strong> para confirmar:</label>
+                    <label for="resetInput">Digite <strong>ZERAR</strong> para confirmar:</label>
                     <input type="text" id="resetInput" placeholder="ZERAR" autocomplete="off">
                 </div>
+                <p id="resetError" role="alert" hidden></p>
             </div>
             <div class="modal-footer">
                 <button class="btn btn-outline" onclick="closeModal('resetModal')">Cancelar</button>
-                <button class="btn btn-danger" id="btnConfirmReset" onclick="confirmReset()" disabled>Zerar este CRM</button>
+                <button class="btn btn-danger" id="btnConfirmReset" onclick="confirmReset()" disabled>Resetar CRM</button>
             </div>
         </div>
     </div>
 
-    <script src="./base.js"></script>
-<script src="./date.js"></script><script src="./board.js"></script></body>
+    <script src="./base.js?v=3.3.0.15"></script>
+<script src="./date.js"></script><script src="./board.js?v=3.3.0.15"></script></body>
 </html>

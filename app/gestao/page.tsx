@@ -1,4 +1,6 @@
 'use client';
+import { EditorAparenciaPerfil } from '@/app/components/AparenciaPerfil';
+import { COR_PRIMARIA_PADRAO, observarAparenciaPerfil, publicarAparenciaPerfil } from '@/app/lib/aparencia-perfil';
 import {localRevenueLabActive,revenueLabKey} from '../vendas/lib/local-revenue-overlay.mjs';
 
 import CampoBusca from '@/app/components/CampoBusca';
@@ -2732,6 +2734,17 @@ useEffect(() => {
 // edição, confirmação ou exclusão, sem depender da troca manual de mês/centro.
 }, [anoSelecionado, centrosCusto, centrosCustoAtivo, empresaId, dashboardLiberada, faturamentosConsolidados, lancamentosConsolidados, mesCentrosCustoDashboard, mounted, carregandoPerfil, configuracoesCarregadas]);
 
+useEffect(() => {
+  if (!empresaId) return;
+  return observarAparenciaPerfil(empresaId, aparencia => {
+    if (typeof aparencia.temaEscuro === 'boolean') setDarkMode(aparencia.temaEscuro);
+    if (aparencia.corPrimaria) {
+      setCorPrimaria(aparencia.corPrimaria);
+      setCorTemporaria(aparencia.corPrimaria);
+    }
+  });
+}, [empresaId]);
+
   // 3. Salva Configurações Globais no Supabase
 useEffect(() => {
   if (!mounted || !empresaId || !configuracoesCarregadas) return;
@@ -3263,6 +3276,16 @@ useEffect(() => {
           body: JSON.stringify({ empresaId, moduloId }),
         });
         const json = await resposta.json();
+        if (json.codigo === 'cadastro_cobranca_incompleto') {
+          abrirConfirmacao({
+            titulo: 'Complete o cadastro para assinar',
+            mensagem: json.mensagem,
+            textoConfirmar: 'Abrir cadastro',
+            variante: 'primaria',
+            acao: () => { setModalModulos(false); setPerfilCadastroEdicaoId(empresaId); },
+          });
+          return;
+        }
         if (!resposta.ok) throw new Error(json.mensagem || 'Não foi possível iniciar a assinatura do módulo.');
         if (json.invoiceUrl) window.open(json.invoiceUrl, '_blank', 'noopener,noreferrer');
         abrirAviso(
@@ -6576,7 +6599,7 @@ const solicitarRestauracaoVisualPadrao = () => {
       const logoSettingsPadrao = { scale: 100, x: 0, y: 0 };
       const salvo = await salvarConfiguracoesBanco({
         empresaId,
-        corPrimaria: '#003E73',
+        corPrimaria: COR_PRIMARIA_PADRAO,
         darkMode: false,
         duplicadosAtivo,
         logoUrl: '',
@@ -6590,9 +6613,10 @@ const solicitarRestauracaoVisualPadrao = () => {
 
       setLogoUrl('');
       setLogoSettings(logoSettingsPadrao);
-      setCorPrimaria('#003E73');
-      setCorTemporaria('#003E73');
+      setCorPrimaria(COR_PRIMARIA_PADRAO);
+      setCorTemporaria(COR_PRIMARIA_PADRAO);
       setDarkMode(false);
+      publicarAparenciaPerfil(empresaId, { corPrimaria: COR_PRIMARIA_PADRAO, temaEscuro: false });
       setMenuAjuste(null);
       abrirAviso('Visual restaurado', 'A aparência padrão do AvantaLab foi aplicada a este perfil.', undefined, 'sucesso');
     },
@@ -11953,22 +11977,8 @@ if (validacaoTelefoneObrigatoria) {
             Logo
           </button>
 
-          <div className="relative flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-white hover:bg-slate-700 cursor-pointer">
-            <span className="w-3.5 h-3.5 rounded-full" style={{ backgroundColor: corPrimaria }}></span>
-            Cor do tema
-            {podeAcessarAjustes ? (
-              <input type="color" value={corPrimaria} onChange={(e) => setCorPrimaria(e.target.value)} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
-            ) : (
-              <button type="button" onClick={() => abrirAviso('Acesso não permitido', 'Você não tem permissão para alterar a cor tema da empresa.')} className="absolute inset-0 w-full h-full cursor-not-allowed opacity-0" aria-label="Sem permissao para alterar a cor tema" />
-            )}
-          </div>
-
-          <div className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-bold text-white hover:bg-slate-700 cursor-pointer" onClick={() => setDarkMode(!darkMode)}>
-            <span>Modo escuro</span>
-            <div className={`w-7 h-3.5 rounded-full relative transition-colors ${darkMode ? '' : 'bg-slate-600'}`} style={{ backgroundColor: darkMode ? corPrimaria : '', border: darkMode && corEhClara(corPrimaria) ? '1px solid rgba(15, 23, 42, 0.35)' : '' }}>
-              <span className={`absolute left-0.5 top-0.5 w-2.5 h-2.5 rounded-full transition-transform ${darkMode ? 'translate-x-3.5' : ''}`} style={{ backgroundColor: darkMode && corEhClara(corPrimaria) ? '#0f172a' : '#ffffff' }} />
-            </div>
-          </div>
+          <EditorAparenciaPerfil key={empresaId} empresaId={empresaId || ''} visual={{ corPrimaria, temaEscuro: darkMode }}
+            disabled={!empresaId || !podeAcessarAjustes} />
 
           <button
             type="button"

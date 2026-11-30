@@ -2,7 +2,7 @@
 let boards=[],activeId=null,revision=0,profile={theme:'light',corPrimaria:'#00b2a9'},pendingImport=null,columnEditing=null,saveQueue=Promise.resolve(),pendingSaves=0,failedSave=false;
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),uid=()=>crypto.randomUUID();
 const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
-let podeEditar=false,podeGerenciar=false;
+let podeEditar=false,podeGerenciar=false,switchingBoard=false,renamingCRM=false;
 const pendingRequests=new Map();
 const hostOrigin=window.location.origin;
 function api(path,{method='GET',body:payload}={}){
@@ -15,7 +15,7 @@ function api(path,{method='GET',body:payload}={}){
  });
 }
 function reportBoardStatus(){
- window.parent.postMessage({crmBoard:true,type:'status',badge:Number($('returnBadge').textContent)||0,busy:pendingSaves>0,unsaved:failedSave||modalStack.length>0},hostOrigin);
+ window.parent.postMessage({crmBoard:true,type:'status',badge:Number($('returnBadge').textContent)||0,busy:pendingSaves>0,unsaved:failedSave||modalStack.length>0,boardColor:state.settings.corPrimaria||null},hostOrigin);
 }
 window.addEventListener('message',event=>{
  if(event.source!==window.parent||event.origin!==hostOrigin||event.data?.crmHost!==true)return;
@@ -25,17 +25,31 @@ window.addEventListener('message',event=>{
   clearTimeout(pending.timeout);
   pendingRequests.delete(requestId);
   if(error)pending.reject(new Error(error));else pending.resolve(data);
- }else if(type==='settings'&&podeEditar&&activeId&&!modalStack.length){openSettingsModal();}
+ }else if(type==='settings'&&podeEditar&&(activeId||podeGerenciar)&&!modalStack.length){openSettingsModal();}
+ else if(type==='appearance'){
+  if(typeof event.data.temaEscuro==='boolean')profile.theme=event.data.temaEscuro?'dark':'light';
+  if(/^#[\da-f]{6}$/i.test(event.data.corPrimaria))profile.corPrimaria=event.data.corPrimaria;
+  applyTheme();
+ }
  else if(type==='returns'&&activeId&&!modalStack.length){toggleReturnFilter();}
 });
 
 function banner(message){$('errorBanner').textContent=message;$('errorBanner').classList.toggle('hidden',!message)}
+function luminance(channels) {
+ return channels.reduce((sum, channel, index) => {
+  const value = channel / 255;
+  return sum + [.2126, .7152, .0722][index] * (value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
+ }, 0);
+}
+function primaryForWhiteText(channels) {
+ let background = channels;
+ for (let percent = 99; luminance(background) > .183; percent--) {
+  background = channels.map(channel => Math.floor(channel * percent / 100));
+ }
+ return `rgb(${background.join(', ')})`;
+}
 function columnIconGray(primary, surface){
  const rgb = hex => hex.trim().slice(1).match(/../g).map(channel => parseInt(channel,16));
- const luminance = channels => channels.reduce((sum, channel, index)=>{
-  const value=channel/255;
-  return sum+[.2126,.7152,.0722][index]*(value<=.04045?value/12.92:((value+.055)/1.055)**2.4);
- },0);
  const base=rgb(surface);
  const background=luminance(rgb(primary).map((channel,index)=>channel*.2+base[index]*.8));
  for(let distance=0;distance<=128;distance++){
@@ -48,10 +62,13 @@ function columnIconGray(primary, surface){
   }
  }
 }
-function applyTheme(){document.documentElement.dataset.theme=profile.theme;document.documentElement.style.setProperty('--primary',profile.corPrimaria);const surface=getComputedStyle(document.body).getPropertyValue('--bg-card');document.documentElement.style.setProperty('--column-icon-gray',columnIconGray(profile.corPrimaria,surface));const h=profile.corPrimaria.replace('#','');const rgb=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));document.documentElement.style.setProperty('--on-primary',(rgb[0]*.299+rgb[1]*.587+rgb[2]*.114)>155?'#111827':'#fff');}
+function applyTheme(){document.documentElement.dataset.theme=profile.theme;document.documentElement.style.setProperty('--primary',state.settings.corPrimaria||profile.corPrimaria);const primary=state.settings.corPrimaria||profile.corPrimaria;const surface=getComputedStyle(document.body).getPropertyValue('--bg-card');document.documentElement.style.setProperty('--column-icon-gray',columnIconGray(primary,surface));const h=primary.replace('#','');const rgb=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));document.documentElement.style.setProperty('--crm-action-background', primaryForWhiteText(rgb));document.documentElement.style.setProperty('--on-primary',(rgb[0]*.299+rgb[1]*.587+rgb[2]*.114)>155?'#111827':'#fff');}
 function applyCompanyName(){document.title='CRM de Vendas — '+(state.name||'CRM');}
-function renderSelector(){reportBoardStatus();document.documentElement.toggleAttribute('data-empty-crm',!activeId);const select=$('crmSelect');select.replaceChildren(...boards.map(b=>{const o=document.createElement('option');o.value=b.id;o.textContent=b.name;return o}));select.value=activeId;$('crmSelect').disabled=pendingSaves>0;}
-async function switchBoard(id){if(failedSave){banner('Há alterações não salvas. Tente salvar novamente antes de trocar de CRM.');renderSelector();return;}await saveQueue;if(failedSave){renderSelector();return;}try{const data=await api('crms/'+encodeURIComponent(id));activeId=id;revision=data.revision;state=data.data;returnFilterActive=false;$('searchInput').value='';banner('');applyCompanyName();renderSelector();renderBoard({resetScroll:true});}catch(e){banner(e.message);renderSelector();}}
+function renderSelector(){reportBoardStatus();document.documentElement.toggleAttribute('data-empty-crm',!activeId);const select=$('crmSelect');select.replaceChildren(...boards.map(b=>{const o=document.createElement('option');o.value=b.id;o.textContent=b.name;return o}));select.value=activeId;select.disabled = pendingSaves > 0 || switchingBoard;
+ const rename = $('renameCRMButton');
+ rename.hidden = !podeEditar || !activeId;
+ rename.disabled = select.disabled || failedSave; }
+async function switchBoard(id){if(failedSave){banner('Há alterações não salvas. Tente salvar novamente antes de trocar de CRM.');renderSelector();return;}await saveQueue;if(failedSave||switchingBoard){renderSelector();return;}switchingBoard=true;renderSelector();try{const data=await api('crms/'+encodeURIComponent(id));activeId=id;revision=data.revision;state=data.data;returnFilterActive=false;$('searchInput').value='';banner('');applyCompanyName();applyTheme();renderSelector();renderBoard({resetScroll:true});}catch(e){banner(e.message);}finally{switchingBoard=false;renderSelector();}}
 function saveData(){if(!podeEditar)return Promise.resolve();const data=JSON.parse(JSON.stringify(state)),id=activeId;pendingSaves++;renderSelector();saveQueue=saveQueue.then(async()=>{try{if(failedSave)throw Error('Salvamento bloqueado. Exporte seu rascunho antes de recarregar.');const r=await api('crms/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify({revision,data})});revision=r.revision;banner('');}catch(e){failedSave=true;banner(e.message+' Exporte JSON para preservar seu rascunho.');}finally{pendingSaves--;renderSelector();}});updateMetrics();checkReturnDates();return saveQueue;}
 function checkReturnDates(){const relevant=state.cards.filter(c=>getReturnStatus(c.followUpDate)>0);$('returnBadge').textContent=relevant.length;$('returnBadge').classList.toggle('hidden',!relevant.length);$('btnReturnFilter').classList.toggle('active',returnFilterActive);$('btnReturnFilter').setAttribute('aria-label',`Retornos: ${relevant.length} clientes de hoje e atrasados`);const today=state.cards.filter(c=>getReturnStatus(c.followUpDate)===1).length;$('returnSummary').textContent=`Hoje: ${today} · Atrasados: ${relevant.length-today}`;$('returnSummary').classList.toggle('active',returnFilterActive);reportBoardStatus();}
 const columnNameOrder = new Intl.Collator('pt-BR', {sensitivity:'base', numeric:true});
@@ -74,23 +91,41 @@ function columnSortButton(column){
  const arrow=descending?'M12 16V8m-3 3 3-3 3 3':'M12 8v8m-3-3 3 3 3-3';
  return `<button type="button" class="btn-icon column-sort" data-action="sort-column" data-item="${esc(column.id)}" aria-label="${esc(label)}" title="${esc(label)}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="${arrow}"/></svg></button>`;
 }
+let activeColumnId = null;
+
+function highlightColumn(id) {
+ activeColumnId = id;
+ for (const column of $('board').children) {
+  column.classList.toggle('column-active', column.dataset.id === id);
+ }
+}
+
+for (const type of ['pointerdown', 'click', 'focusin']) {
+ $('board').addEventListener(type, event => {
+  if (type === 'pointerdown' && event.button !== 0) return;
+  const column = event.target.closest('.column');
+  if (column?.parentElement === $('board')) highlightColumn(column.dataset.id);
+ });
+}
+
 function renderBoard({ resetScroll = false } = {}){
+ if (resetScroll || !state.columns.some(column => column.id === activeColumnId)) activeColumnId = null;
  const board=$('board');
  const positions=new Map(resetScroll?[]:[...board.children].map(column=>[column.dataset.id,column.querySelector('.column-body').scrollTop]));
- board.innerHTML=state.columns.map(col=>{const cards=state.cards.filter(c=>c.columnId===col.id);return `<section class="column" data-id="${esc(col.id)}"><div class="column-header"><div class="column-title">${esc(col.title)} <span class="column-count">${cards.length}</span></div><div class="header-actions">${columnSortButton(col)}<button class="btn-icon" data-action="edit-column" data-item="${esc(col.id)}" aria-label="Renomear ${esc(col.title)}">✎</button><button class="btn-icon" data-action="delete-column" data-item="${esc(col.id)}" aria-label="Excluir ${esc(col.title)}">♲</button><button class="drag-handle" data-kind="column" data-item="${esc(col.id)}" aria-label="Reordenar coluna ${esc(col.title)}" title="Arrastar ou Alt + setas">⠿</button></div></div><button type="button" class="column-add" data-action="new-card" data-item="${esc(col.id)}"><span>+ Cliente</span></button><div class="column-body" tabindex="0" aria-label="Clientes de ${esc(col.title)}" data-col-id="${esc(col.id)}"><div class="column-list">${cards.map(createCardHTML).join('')}${cards.length?'':'<p class="empty-column">Nenhum cliente nesta coluna</p>'}</div></div><button type="button" class="column-back-top" data-action="column-top" hidden aria-label="Voltar ao topo de ${esc(col.title)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg></button></section>`}).join('');updateMetrics();checkReturnDates();applyFilters();refineIcons();
+ board.innerHTML=state.columns.map(col=>{const cards=state.cards.filter(c=>c.columnId===col.id);return `<section class="column${col.id === activeColumnId ? ' column-active' : ''}" data-id="${esc(col.id)}"><div class="column-header"><div class="column-title">${esc(col.title)} <span class="column-count">${cards.length}</span></div><div class="header-actions">${columnSortButton(col)}<button class="btn-icon" data-action="edit-column" data-item="${esc(col.id)}" aria-label="Renomear ${esc(col.title)}">✎</button><button class="btn-icon" data-action="delete-column" data-item="${esc(col.id)}" aria-label="Excluir ${esc(col.title)}">♲</button><button class="drag-handle" data-kind="column" data-item="${esc(col.id)}" aria-label="Reordenar coluna ${esc(col.title)}" title="Arrastar ou Alt + setas">⠿</button></div></div><button type="button" class="column-add" data-action="new-card" data-item="${esc(col.id)}"><span>+ Cliente</span></button><div class="column-body" tabindex="0" aria-label="Clientes de ${esc(col.title)}" data-col-id="${esc(col.id)}"><div class="column-list">${cards.map(createCardHTML).join('')}${cards.length?'':'<p class="empty-column">Nenhum cliente nesta coluna</p>'}</div></div><button type="button" class="column-back-top" data-action="column-top" hidden aria-label="Voltar ao topo de ${esc(col.title)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg></button></section>`}).join('');updateMetrics();checkReturnDates();applyFilters();refineIcons();
  for(const column of board.children){
   const body=column.querySelector('.column-body');
   body.scrollTop=positions.get(column.dataset.id)??0;
   updateColumnTopButton(body);
  }
  requestAnimationFrame(updateScrollVisibility);}
-function createCardHTML(c){const rs=getReturnStatus(c.followUpDate),digits=String(c.phone||'').replace(/\D/g,''),num=(digits.length<=11?'55':'')+digits;const msg=encodeURIComponent((state.settings.waTemplate||'').replace(/{nome}/g,String(c.name).split(' ')[0]).replace(/{empresa}/g,()=>profile.companyName||'AvantaLab'));return `<article class="card" data-id="${esc(c.id)}" data-kind="card" data-item="${esc(c.id)}" tabindex="0" aria-label="${esc(c.name)}" aria-roledescription="Cliente reordenável" aria-describedby="board-drag-help"><div class="card-header"><div class="card-title"><button data-action="edit-card" data-item="${esc(c.id)}">${esc(c.name)}</button></div><div class="card-actions"><button class="btn-icon" data-action="edit-card" data-item="${esc(c.id)}" aria-label="Editar ${esc(c.name)}">✎</button><button class="btn-icon" data-action="delete-card" data-item="${esc(c.id)}" aria-label="Excluir ${esc(c.name)}">♲</button></div></div><div class="card-info"><a href="https://wa.me/${num}?text=${msg}" target="_blank" rel="noopener noreferrer" class="wa-link"><span aria-hidden="true" style="color:#168b4b">◉</span> ${esc(c.phone)}</a>${c.notes?`<div class="card-notes"><span aria-hidden="true">▤</span><p>${esc(c.notes)}</p></div>`:''}${c.region?`<div class="card-info-row">⌖ ${esc(c.region)}</div>`:''}<div class="card-tags">${c.state?`<span class="tag tag-state">${esc(c.state)}</span>`:''}${`<button type="button" class="tag return-date ${rs===2?'tag-return-overdue':rs===1?'tag-return-today':c.followUpDate?'':'return-date-empty'}" data-action="return-date" data-item="${esc(c.id)}" aria-label="${c.followUpDate?'Reagendar':'Agendar'} retorno de ${esc(c.name)}" title="${c.followUpDate?'Reagendar retorno':'Agendar retorno'}">${rs===2?'! Retorno atrasado':rs===1?'◷ Retornar hoje':c.followUpDate?'Retorno: '+esc(c.followUpDate.split('-').reverse().join('/')):'Agendar retorno'}</button>`}</div></div></article>`;}
-function applyFilters(){const term=norm($('searchInput').value),digits=term.replace(/\D/g,'');document.querySelectorAll('.card').forEach(el=>{const c=state.cards.find(c=>c.id===el.dataset.id);const match=norm(c.name).includes(term)||norm(c.phone).includes(term)||(digits&&digits===term.replace(/[\s()+.-]/g,'')&&c.phone.replace(/\D/g,'').includes(digits));el.classList.toggle('hidden',!match||(returnFilterActive&&getReturnStatus(c.followUpDate)===0));});$('clearSearch').classList.toggle('hidden',!term);}
+function createCardHTML(c){const rs=getReturnStatus(c.followUpDate),digits=String(c.phone||'').replace(/\D/g,''),num=(digits.length<=11?'55':'')+digits;const msg=encodeURIComponent((state.settings.waTemplate||'').replace(/{nome}/g,String(c.name).split(' ')[0]).replace(/{empresa}/g,()=>profile.companyName||'AvantaLab'));return `<article class="card" data-id="${esc(c.id)}" data-kind="card" data-item="${esc(c.id)}" tabindex="0" aria-label="${esc(c.name)}" aria-roledescription="Cliente reordenável" aria-describedby="board-drag-help"><div class="card-header"><div class="card-title"><button data-action="edit-card" data-item="${esc(c.id)}">${esc(c.name)}</button></div><div class="card-actions"><button class="btn-icon" data-action="edit-card" data-item="${esc(c.id)}" aria-label="Editar ${esc(c.name)}">✎</button><button class="btn-icon" data-action="delete-card" data-item="${esc(c.id)}" aria-label="Excluir ${esc(c.name)}">♲</button></div></div><div class="card-info">${digits?`<a href="https://wa.me/${num}?text=${msg}" target="_blank" rel="noopener noreferrer" class="wa-link"><span aria-hidden="true" style="color:#168b4b">◉</span> ${esc(c.phone)}</a>`:''}${c.email?`<a class="email-link" href="mailto:${encodeURIComponent(c.email).replace('%40','@')}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><span>${esc(c.email)}</span></a>`:''}${c.notes?`<div class="card-notes"><span aria-hidden="true">▤</span><p>${esc(c.notes)}</p></div>`:''}${c.region?`<div class="card-info-row">⌖ ${esc(c.region)}</div>`:''}<div class="card-tags">${c.state?`<span class="tag tag-state">${esc(c.state)}</span>`:''}${`<button type="button" class="tag return-date ${rs===2?'tag-return-overdue':rs===1?'tag-return-today':c.followUpDate?'':'return-date-empty'}" data-action="return-date" data-item="${esc(c.id)}" aria-label="${c.followUpDate?'Reagendar':'Agendar'} retorno de ${esc(c.name)}" title="${c.followUpDate?'Reagendar retorno':'Agendar retorno'}">${rs===2?'! Retorno atrasado':rs===1?'◷ Retornar hoje':c.followUpDate?'Retorno: '+esc(c.followUpDate.split('-').reverse().join('/')):'Agendar retorno'}</button>`}</div></div></article>`;}
+function applyFilters(){const term=norm($('searchInput').value),digits=term.replace(/\D/g,'');document.querySelectorAll('.card').forEach(el=>{const c=state.cards.find(c=>c.id===el.dataset.id);const match=norm(c.name).includes(term)||norm(c.phone).includes(term)||norm(c.email).includes(term)||(digits&&digits===term.replace(/[\s()+.-]/g,'')&&String(c.phone||'').replace(/\D/g,'').includes(digits));el.classList.toggle('hidden',!match||(returnFilterActive&&getReturnStatus(c.followUpDate)===0));});$('clearSearch').classList.toggle('hidden',!term);}
 function clearSearch(){$('searchInput').value='';applyFilters();$('searchInput').focus()}
 function maskPhoneValue(v){const d=String(v).replace(/\D/g,'');if(d.length===11)return `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;if(d.length===10)return `(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`;return String(v)}
 function handlePhoneInput(el){el.value=maskPhoneValue(el.value);const d=el.value.replace(/\D/g,'').slice(0,2);if(dddMap[d]&&!$('cardState').value)$('cardState').value=dddMap[d]}
-function openCardModal(col,id){$('cardForm').reset();$('cardColumn').replaceChildren(...state.columns.map(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.title;return o}));$('cardModalTitle').textContent=id?'Editar cliente':'Novo cliente';$('cardColumnLabel').textContent=id?'Mudar coluna':'Coluna';$('cardId').value=id||'';if(id){const c=state.cards.find(c=>c.id===id);for(const [field,key] of [['cardName','name'],['cardPhone','phone'],['cardState','state'],['cardRegion','region'],['cardFollowUp','followUpDate'],['cardNotes','notes'],['cardColumn','columnId']])$(field).value=c[key]||'';}else if(col)$('cardColumn').value=col;openModal('cardModal');}
-function saveCard(){if(!$('cardForm').reportValidity())return;const digits=$('cardPhone').value.replace(/\D/g,'');if(digits.length<10||digits.length>15){$('cardPhone').setCustomValidity('Informe um telefone com DDD, de 10 a 15 dígitos.');$('cardPhone').reportValidity();return;}$('cardPhone').setCustomValidity('');const id=$('cardId').value||uid(),old=state.cards.find(c=>c.id===id);const c={id,name:$('cardName').value.trim(),phone:maskPhoneValue($('cardPhone').value),state:$('cardState').value.toUpperCase(),region:$('cardRegion').value.trim(),followUpDate:$('cardFollowUp').value,notes:$('cardNotes').value,columnId:$('cardColumn').value,createdAt:old?.createdAt||Date.now(),updatedAt:Date.now()};if(!c.name)return;if(old)state.cards[state.cards.indexOf(old)]=c;else state.cards.push(c);saveData();renderBoard();closeModal('cardModal');}
+function openCardModal(col,id){$('cardForm').reset();$('cardColumn').replaceChildren(...state.columns.map(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.title;return o}));$('cardModalTitle').textContent=id?'Editar cliente':'Novo cliente';$('cardColumnLabel').textContent=id?'Mudar coluna':'Coluna';$('cardId').value=id||'';if(id){const c=state.cards.find(c=>c.id===id);for(const [field,key] of [['cardName','name'],['cardPhone','phone'],['cardEmail','email'],['cardState','state'],['cardRegion','region'],['cardFollowUp','followUpDate'],['cardNotes','notes'],['cardColumn','columnId']])$(field).value=c[key]||'';}else if(col)$('cardColumn').value=col;openModal('cardModal');}
+function saveCard(){if(!$('cardForm').reportValidity())return;const phone=$('cardPhone').value.trim();const digits=phone.replace(/\D/g,'');if(phone&&(digits.length<10||digits.length>15)){$('cardPhone').setCustomValidity('Informe um telefone com DDD, de 10 a 15 dígitos.');$('cardPhone').reportValidity();return;}$('cardPhone').setCustomValidity('');const id=$('cardId').value||uid(),old=state.cards.find(c=>c.id===id);const c={id,name:$('cardName').value.trim(),phone:maskPhoneValue(phone),email:$('cardEmail').value.trim(),state:$('cardState').value.toUpperCase(),region:$('cardRegion').value.trim(),followUpDate:$('cardFollowUp').value,notes:$('cardNotes').value,columnId:$('cardColumn').value,createdAt:old?.createdAt||Date.now(),updatedAt:Date.now()};if(!c.name)return;if(old)state.cards[state.cards.indexOf(old)]=c;else state.cards.push(c);highlightColumn(c.columnId);saveData();renderBoard();closeModal('cardModal');}
 function openColumnModal(){columnEditing=null;$('columnName').value='';$('columnDialogTitle').textContent='Adicionar coluna';openModal('columnDialog')}
 function editColumn(id){columnEditing=id;$('columnName').value=state.columns.find(c=>c.id===id).title;$('columnDialogTitle').textContent='Renomear coluna';openModal('columnDialog')}
 function saveColumn(){if(!$('columnForm').reportValidity())return;const title=$('columnName').value.trim();if(!title)return;if(columnEditing)state.columns.find(c=>c.id===columnEditing).title=title;else state.columns.push({id:uid(),title});saveData();renderBoard();closeModal('columnDialog')}
@@ -127,39 +162,189 @@ async function confirmDeleteColumn(){
  closeModal('deleteColumnDialog');deletingColumnId=null;showToast(clients.length?`${clients.length} cliente(s) movidos e coluna excluída.`:'Coluna excluída.');
 }
 function deleteCard(id){ask('Excluir cliente?',`Excluir ${state.cards.find(c=>c.id===id).name} deste CRM?`,()=>{state.cards=state.cards.filter(c=>c.id!==id);saveData();renderBoard()})}
-function openSettingsModal(){$('settingsWaTemplate').value=state.settings.waTemplate;$('darkSetting').checked=profile.theme==='dark';$('primarySetting').value=profile.corPrimaria;openModal('settingsModal')}
-async function saveSettings(){
- const next={theme:$('darkSetting').checked?'dark':'light',corPrimaria:$('primarySetting').value};
- try{
-  if(podeGerenciar&&(next.theme!==profile.theme||next.corPrimaria!==profile.corPrimaria)){
-   await api('profile',{method:'PUT',body:JSON.stringify(next)});
-   profile={...profile,...next};applyTheme();
-  }
-  state.settings.waTemplate=$('settingsWaTemplate').value;
-  await saveData();
-  if(!failedSave){closeModal('settingsModal');showToast('Ajustes salvos.');}
- }catch(e){banner(e.message);}
+let settingsBusy=false;
+let resetBusy=false;
+let draftColor;
+let draftDark;
+let draftDarkChanged;
+function renderSettingsAppearance() {
+ const primary=draftColor||profile.corPrimaria;
+ $('primarySetting').value=primary;
+ $('primarySwatch').style.backgroundColor=primary;
+ $('darkSetting').setAttribute('aria-checked',String(draftDark));
+ $('darkSetting').firstElementChild.textContent=draftDark?'ON':'OFF';
 }
-function setupResetValidation(){$('resetInput').addEventListener('input',()=>$('btnConfirmReset').disabled=$('resetInput').value!=='ZERAR')}
-function confirmReset(){state.cards=[];state.columns=structuredClone(defaultData.columns);saveData();renderBoard();closeModal('resetModal');showToast('Somente este CRM foi zerado.')}
+function openSettingsModal() {
+ $('settingsWaTemplate').value=state.settings.waTemplate;
+ for(const id of ['crmColorRow','crmWhatsAppSettings','crmResetAction'])$(id).hidden=!activeId;
+ draftDarkChanged=false;
+ $('settingsError').hidden=true;
+ draftColor=state.settings.corPrimaria;
+ draftDark=profile.theme==='dark';
+ renderSettingsAppearance();
+ openModal('settingsModal');
+}
+$('primarySetting').addEventListener('input', event=>{
+ draftColor=event.target.value;
+ renderSettingsAppearance();
+});
+$('restorePrimary').addEventListener('click', ()=>{draftColor=undefined;renderSettingsAppearance()});
+$('darkSetting').addEventListener('click', ()=>{draftDark=!draftDark;draftDarkChanged=true;renderSettingsAppearance()});
+
+async function saveSettings() {
+ if(settingsBusy||resetBusy||failedSave)return;
+ settingsBusy=true;
+ const controls=[...$('settingsModal').querySelectorAll('button,input,textarea')];
+ controls.forEach(control=>{control.disabled=true});
+ $('settingsError').hidden=true;
+ try {
+  const theme=draftDark?'dark':'light';
+  if(podeGerenciar&&draftDarkChanged&&theme!==profile.theme){
+   await api('profile',{method:'PUT',body:JSON.stringify({theme})});
+   profile.theme=theme;
+   applyTheme();
+  }
+  const waTemplate=$('settingsWaTemplate').value;
+  const corPrimaria=podeGerenciar?draftColor:state.settings.corPrimaria;
+  if(activeId&&(waTemplate!==state.settings.waTemplate||corPrimaria!==state.settings.corPrimaria)){
+   state.settings={waTemplate,...(corPrimaria?{corPrimaria}:{})};
+   await saveData();
+   applyTheme();
+   if(failedSave)throw new Error('Não foi possível salvar os ajustes do quadro.');
+  }
+  settingsBusy=false;
+  closeModal('settingsModal');
+  showToast('Ajustes salvos.');
+ }catch(error){
+  $('settingsError').textContent=error.message;
+  $('settingsError').hidden=false;
+ }finally{
+  settingsBusy=false;
+  controls.forEach(control=>{control.disabled=false});
+ }
+}
+function setupResetValidation() {
+ $('resetInput').addEventListener('input',()=>$('btnConfirmReset').disabled=$('resetInput').value!=='ZERAR');
+}
+async function confirmReset() {
+ if(resetBusy||failedSave||!podeEditar||!activeId||$('resetInput').value!=='ZERAR')return;
+ resetBusy=true;
+ const controls=[...$('resetModal').querySelectorAll('button,input')];
+ controls.forEach(control=>{control.disabled=true});
+ $('resetError').hidden=true;
+ const id=activeId;
+ let saved=false;
+ await saveQueue;
+ pendingSaves++;
+ renderSelector();
+ try{
+  if(failedSave||id!==activeId)throw new Error('Recarregue o CRM antes de resetar.');
+  const data={...state,cards:[],columns:structuredClone(defaultColumns)};
+  const response=await api('crms/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify({revision,data})});
+  state=data;
+  revision=response.revision;
+  saved=true;
+ }catch(error){
+  $('resetError').textContent=error.message;
+  $('resetError').hidden=false;
+ }finally{
+  resetBusy=false;
+  pendingSaves--;
+  controls.forEach(control=>{control.disabled=false});
+  renderSelector();
+ }
+ if(saved){
+  closeModal('resetModal');
+  closeModal('settingsModal');
+  renderBoard();
+  showToast('CRM resetado.');
+ }
+}
 function toggleNav(){const open=$('navMenu').classList.toggle('hidden');$('navButton').setAttribute('aria-expanded',String(!open))}
 function closeNav(){$('navMenu').classList.add('hidden');$('navButton').setAttribute('aria-expanded','false')}
 async function showPicker(){if(pendingSaves)await saveQueue;$('pickerGrid').innerHTML=boards.map(b=>`<button class="picker-card" data-board="${esc(b.id)}"><strong>${esc(b.name)}</strong><small>${b.id===activeId?'Em uso · ':''}Salvamento independente</small></button>`).join('');openModal('pickerDialog')}
+function openRenameCRM() {
+ if ($('renameCRMButton').disabled || !activeId || !podeEditar) return;
+ const input = $('renameCRMName');
+ input.value = state.name;
+ input.setCustomValidity('');
+ $('renameCRMError').textContent = '';
+ openModal('renameCRMDialog');
+ requestAnimationFrame(() => { input.focus(); input.select(); });
+}
+
+async function renameCRM() {
+ if (renamingCRM || !activeId || !podeEditar || pendingSaves || failedSave || switchingBoard) return;
+ const input = $('renameCRMName');
+ const name = input.value.trim();
+ input.setCustomValidity(name ? '' : 'Informe o nome do CRM.');
+ if (!$('renameCRMForm').reportValidity()) return;
+ if (name === state.name) { closeModal('renameCRMDialog'); return; }
+
+ const id = activeId;
+ const controls = [...$('renameCRMDialog').querySelectorAll('input, button')];
+ renamingCRM = true;
+ pendingSaves++;
+ controls.forEach(control => { control.disabled = true; });
+ $('renameCRMError').textContent = '';
+ renderSelector();
+
+ let saved = false;
+ try {
+  const result = await api('crms/' + encodeURIComponent(id), {
+   method: 'PUT',
+   body: JSON.stringify({ revision, data: { ...state, name } }),
+  });
+  revision = result.revision;
+  state.name = name;
+  boards.find(board => board.id === id).name = name;
+  applyCompanyName();
+  saved = true;
+ } catch (error) {
+  $('renameCRMError').textContent = error.message;
+ } finally {
+  renamingCRM = false;
+  pendingSaves--;
+  controls.forEach(control => { control.disabled = false; });
+  renderSelector();
+ }
+ if (saved) {
+  closeModal('renameCRMDialog');
+  showToast('Nome do CRM atualizado.');
+ } else {
+  input.focus();
+ }
+}
+
 function newCRM(){if(!podeEditar)return;$('newCRMName').value='';openModal('newCRMDialog')}
 async function createCRM(){if(!$('newCRMForm').reportValidity())return;const name=$('newCRMName').value.trim();if(!name)return;$('createCRMButton').disabled=true;try{await saveQueue;if(failedSave)throw Error('Preserve o rascunho não salvo antes de criar outro CRM.');const b=await api('crms',{method:'POST',body:JSON.stringify({name})});boards.push(b);closeModal('newCRMDialog');closeModal('pickerDialog');await switchBoard(b.id);showToast('Novo CRM criado.')}catch(e){$('newCRMError').textContent=e.message}finally{$('createCRMButton').disabled=false}}
 function openExport(){openModal('exportDialog')}
 function download(blob,name){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function exportData(){download(new Blob([JSON.stringify({...state,exportVersion:1,exportedAt:new Date().toISOString()},null,2)],{type:'application/json'}),(state.name||'crm').replace(/[^\p{L}\p{N}_-]/gu,'_')+'.json');closeModal('exportDialog')}
-function exportExcel(){if(typeof XLSX==='undefined'){showToast('Leitor Excel indisponível. Recarregue e tente novamente.');return;}const rows=state.cards.map(c=>({Nome:c.name,Telefone:c.phone,UF:c.state||'',Região:c.region||'',Retorno:c.followUpDate||'',Observações:c.notes||'',Coluna:state.columns.find(col=>col.id===c.columnId)?.title||''}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{Nome:'',Telefone:'',UF:'',Região:'',Retorno:'',Observações:'',Coluna:''}]),'Clientes');XLSX.writeFile(wb,(state.name||'crm')+'.xlsx');closeModal('exportDialog')}
+function exportExcel(){if(typeof XLSX==='undefined'){showToast('Leitor Excel indisponível. Recarregue e tente novamente.');return;}const rows=state.cards.map(c=>({Nome:c.name,Telefone:c.phone||'','E-mail':c.email||'',UF:c.state||'',Região:c.region||'',Retorno:c.followUpDate||'',Observações:c.notes||'',Coluna:state.columns.find(col=>col.id===c.columnId)?.title||''}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{Nome:'',Telefone:'','E-mail':'',UF:'',Região:'',Retorno:'',Observações:'',Coluna:''}]),'Clientes');XLSX.writeFile(wb,(state.name||'crm')+'.xlsx');closeModal('exportDialog')}
 function openImport(){$('importFile').value='';$('importPreview').textContent='Selecione um JSON exportado do CRM ou uma planilha Excel. JSON adiciona colunas e clientes sem apagar os existentes.';$('confirmImport').disabled=true;pendingImport=null;$('importColumn').replaceChildren(...state.columns.map(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.title;return o}));openModal('importDialog')}
 function validDate(value){if(!value)return '';if(typeof value==='number'){const d=XLSX.SSF.parse_date_code(value);return d?`${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`:''}const s=String(value);if(/^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(Date.parse(s)))return s;const m=s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?`${m[3]}-${m[2]}-${m[1]}`:''}
-async function previewImport(){try{const f=$('importFile').files[0];if(!f)return;if(f.size>8e6)throw Error('Use arquivo de até 8 MB.');let data;if(/\.json$/i.test(f.name)){data=JSON.parse(await f.text());if(!Array.isArray(data.columns)||!Array.isArray(data.cards))throw Error('JSON deve conter columns e cards.');data={columns:data.columns,cards:data.cards};}else{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});data={columns:[],cards:rows.map(row=>{const normalized=Object.fromEntries(Object.entries(row).map(([k,v])=>[norm(k),v]));const values=Object.values(row);return {name:normalized.nome||normalized.name||values[0],phone:normalized.telefone||normalized.phone||values[1],state:normalized.uf||'',region:normalized.regiao||'',notes:normalized.observacoes||'',followUpDate:validDate(normalized.retorno),columnTitle:normalized.coluna||''}})};}const seen=new Set(state.cards.map(c=>norm(c.name)+'|'+c.phone.replace(/\D/g,''))),cards=[];let invalid=0,duplicate=0;for(const c of data.cards){const name=String(c.name||'').trim(),phone=String(c.phone||'').trim(),digits=phone.replace(/\D/g,'');if(!name||digits.length<10||digits.length>15){invalid++;continue}const key=norm(name)+'|'+digits;if(seen.has(key)){duplicate++;continue}seen.add(key);cards.push({...c,name,phone:maskPhoneValue(phone)})}pendingImport={columns:data.columns,cards};$('importPreview').textContent=`${cards.length} clientes válidos para adicionar · ${duplicate} duplicados ignorados · ${invalid} inválidos ignorados. Destino: ${state.name}. Os dados existentes serão preservados.`;$('confirmImport').disabled=!cards.length;}catch(e){pendingImport=null;$('confirmImport').disabled=true;$('importPreview').textContent=e.message}}
-function commitImport(){if(!pendingImport)return;const map=Object.create(null);for(const col of pendingImport.columns){if(!col.title||!col.id)continue;let target=state.columns.find(c=>norm(c.title)===norm(col.title));if(!target){target={id:uid(),title:String(col.title).slice(0,120)};state.columns.push(target)}map[col.id]=target.id}for(const c of pendingImport.cards){let columnId=map[c.columnId]||$('importColumn').value;if(c.columnTitle){let col=state.columns.find(x=>norm(x.title)===norm(c.columnTitle));if(!col){col={id:uid(),title:String(c.columnTitle).slice(0,120)};state.columns.push(col)}columnId=col.id}state.cards.push({id:uid(),name:c.name,phone:c.phone,state:String(c.state||'').slice(0,2),region:String(c.region||''),notes:String(c.notes||''),followUpDate:validDate(c.followUpDate),columnId,createdAt:Date.now(),updatedAt:Date.now()})}saveData();renderBoard();closeModal('importDialog');showToast('Importação adicionada ao CRM em uso.')}
+async function previewImport(){try{const f=$('importFile').files[0];if(!f)return;if(f.size>8e6)throw Error('Use arquivo de até 8 MB.');let data;if(/\.json$/i.test(f.name)){data=JSON.parse(await f.text());if(!Array.isArray(data.columns)||!Array.isArray(data.cards))throw Error('JSON deve conter columns e cards.');data={columns:data.columns,cards:data.cards};}else{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});data={columns:[],cards:rows.map(row=>{const normalized=Object.fromEntries(Object.entries(row).map(([k,v])=>[norm(k),v]));const values=Object.values(row);const hasContactHeaders=['telefone','phone','e-mail','email'].some(header=>Object.hasOwn(normalized,header));return {name:normalized.nome||normalized.name||values[0],phone:normalized.telefone??normalized.phone??(hasContactHeaders?'':values[1]),email:normalized['e-mail']??normalized.email,state:normalized.uf||'',region:normalized.regiao||'',notes:normalized.observacoes||'',followUpDate:validDate(normalized.retorno),columnTitle:normalized.coluna||''}})};}const emailInput=document.createElement('input');emailInput.type='email';
+ const keyForContact=contact=>{
+  const digits=String(contact.phone??'').replace(/\D/g,'');
+  return JSON.stringify([norm(contact.name),digits,digits?'':norm(contact.email)]);
+ };
+ const seen=new Set(state.cards.map(keyForContact)),cards=[];let invalid=0,duplicate=0;
+ for(const contact of data.cards){
+  const name=String(contact?.name??'').trim(),phone=String(contact?.phone??'').trim(),email=String(contact?.email??'').trim();
+  const digits=phone.replace(/\D/g,'');emailInput.value=email;
+  if(!name||name.length>300||phone.length>40||(phone&&!/^\d{10,15}$/.test(digits))||email.length>254||emailInput.value!==email||!emailInput.validity.valid){invalid++;continue}
+  const key=keyForContact({name,phone,email});
+  if(seen.has(key)){duplicate++;continue}
+  seen.add(key);cards.push({...contact,name,phone:maskPhoneValue(phone),email});
+ }
+ pendingImport={columns:data.columns,cards};$('importPreview').textContent=`${cards.length} clientes válidos para adicionar · ${duplicate} duplicados ignorados · ${invalid} inválidos ignorados. Destino: ${state.name}. Os dados existentes serão preservados.`;$('confirmImport').disabled=!cards.length;}catch(e){pendingImport=null;$('confirmImport').disabled=true;$('importPreview').textContent=e.message}}
+function commitImport(){if(!pendingImport)return;const map=Object.create(null);for(const col of pendingImport.columns){if(!col.title||!col.id)continue;let target=state.columns.find(c=>norm(c.title)===norm(col.title));if(!target){target={id:uid(),title:String(col.title).slice(0,120)};state.columns.push(target)}map[col.id]=target.id}for(const c of pendingImport.cards){let columnId=map[c.columnId]||$('importColumn').value;if(c.columnTitle){let col=state.columns.find(x=>norm(x.title)===norm(c.columnTitle));if(!col){col={id:uid(),title:String(c.columnTitle).slice(0,120)};state.columns.push(col)}columnId=col.id}state.cards.push({id:uid(),name:c.name,phone:c.phone,email:c.email,state:String(c.state||'').slice(0,2),region:String(c.region||''),notes:String(c.notes||''),followUpDate:validDate(c.followUpDate),columnId,createdAt:Date.now(),updatedAt:Date.now()})}saveData();renderBoard();closeModal('importDialog');showToast('Importação adicionada ao CRM em uso.')}
 // Modal compartilhado neste protótipo sem React: foco contido e restaurado.
 let modalStack=[],lastFocus=new Map();
 function openModal(id){lastFocus.set(id,document.activeElement);const m=$(id);m.classList.add('active');m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');const title=m.querySelector('h2');if(title){title.id=title.id||id+'Title';m.setAttribute('aria-labelledby',title.id)}modalStack=modalStack.filter(x=>x!==id);modalStack.push(id);reportBoardStatus();requestAnimationFrame(()=>m.querySelector('input:not([type=hidden]),select,textarea,button')?.focus())}
-function closeModal(id){if(id==='deleteColumnDialog'&&columnDeletionBusy)return;$(id).classList.remove('active');modalStack=modalStack.filter(x=>x!==id);lastFocus.get(id)?.focus();reportBoardStatus()}
-function addDialog(id,title,body,footer){const m=document.createElement('div');m.id=id;m.className='modal-overlay';m.innerHTML=`<div class="modal"><div class="modal-header"><h2 id="${id==='columnDialog'?'columnDialogTitle':id==='askDialog'?'askTitle':id+'Title'}">${title}</h2><button class="btn-icon" onclick="closeModal('${id}')" aria-label="Fechar">×</button></div><div class="modal-body">${body}</div><div class="modal-footer">${footer}</div></div>`;document.body.append(m)}
+function closeModal(id){if((id==='settingsModal'&&settingsBusy)||(id==='resetModal'&&resetBusy)||(id==='deleteColumnDialog'&&columnDeletionBusy)||(id==='renameCRMDialog'&&renamingCRM))return;$(id).classList.remove('active');modalStack=modalStack.filter(x=>x!==id);lastFocus.get(id)?.focus();reportBoardStatus()}
+function addDialog(id,title,body,footer){const m=document.createElement('div');m.id=id;m.className='modal-overlay';m.innerHTML=`<div class="modal"><div class="modal-header"><h2 id="${id==='columnDialog'?'columnDialogTitle':id==='askDialog'?'askTitle':id+'Title'}">${title}</h2><button class="btn-icon" onclick="closeModal('${id}')" aria-label="Fechar">×</button></div><div class="modal-body">${body}</div>${footer ? `<div class="modal-footer">${footer}</div>` : ''}</div>`;document.body.append(m)}
 let returnDateDraft=null;
 function openReturnDate(clientId){
  const client=state.cards.find(card=>card.id===clientId);
@@ -205,10 +390,24 @@ addDialog('askDialog','Confirmar','<p id="askText"></p>','<button class="btn btn
 
 addDialog('deleteColumnDialog','Excluir coluna','<div class="delete-column-summary"><span>COLUNA</span><strong id="deleteColumnName"></strong><p id="deleteColumnText"></p></div><div id="deleteColumnDestinationGroup" class="form-group"><label for="deleteColumnDestination">Mover para</label><select id="deleteColumnDestination" onchange="validateColumnDestination()" required></select></div><p id="deleteColumnError" role="alert"></p>','<button id="deleteColumnCancel" class="btn btn-outline" onclick="closeModal(\'deleteColumnDialog\')">Cancelar</button><button id="deleteColumnConfirm" class="btn btn-danger" onclick="confirmDeleteColumn()">Excluir coluna</button>');
 addDialog('pickerDialog','Meus CRMs','<p class="muted">Escolha em qual CRM trabalhar. Cada CRM deste perfil tem salvamento independente.</p><div class="picker-grid" id="pickerGrid"></div>','<button class="btn btn-primary" onclick="newCRM()">+ Novo CRM</button>');
-addDialog('newCRMDialog','Criar novo CRM','<form id="newCRMForm" onsubmit="event.preventDefault();createCRM()"><label for="newCRMName">Nome do CRM</label><input id="newCRMName" required maxlength="100" placeholder="Ex.: Clientes de equipamentos"><p class="muted">Começa vazio, com as cinco colunas originais. Não modifica os outros CRMs.</p><p id="newCRMError" role="alert"></p></form>','<button class="btn btn-outline" onclick="closeModal(\'newCRMDialog\')">Cancelar</button><button id="createCRMButton" class="btn btn-primary" onclick="createCRM()">Criar CRM</button>');
+addDialog('newCRMDialog','Criar novo CRM','<form id="newCRMForm" onsubmit="event.preventDefault();createCRM()"><label for="newCRMName">Nome do CRM</label><input id="newCRMName" required maxlength="100" placeholder="Ex.: Clientes de equipamentos"><p class="muted"><span id="newCRMColumns"></span></p><p id="newCRMError" role="alert"></p></form>','<button class="btn btn-outline" onclick="closeModal(\'newCRMDialog\')">Cancelar</button><button id="createCRMButton" class="btn btn-primary" onclick="createCRM()">Criar CRM</button>');
+addDialog('renameCRMDialog', 'Renomear CRM', `
+ <form id="renameCRMForm">
+  <div class="rename-crm-row">
+   <div class="form-group">
+    <label for="renameCRMName">Nome do CRM</label>
+    <input id="renameCRMName" required maxlength="100" aria-describedby="renameCRMError">
+   </div>
+   <button type="button" class="btn btn-outline" onclick="closeModal('renameCRMDialog')">Cancelar</button>
+   <button type="submit" class="btn btn-primary">Salvar</button>
+  </div>
+  <p id="renameCRMError" role="alert"></p>
+ </form>`);
+$('renameCRMButton').innerHTML = svgIcon('edit');
+$('renameCRMForm').addEventListener('submit', event => { event.preventDefault(); void renameCRM(); });
+$('renameCRMName').addEventListener('input', event => { event.target.setCustomValidity(''); $('renameCRMError').textContent = ''; });
 addDialog('exportDialog','Exportar CRM em uso','<p>Exporta somente o CRM selecionado. JSON preserva colunas, clientes e mensagem do WhatsApp. Excel exporta os clientes com suas colunas.</p><div class="format-options"><button class="btn btn-outline" onclick="exportData()">Exportar JSON</button><button class="btn btn-outline" onclick="exportExcel()">Exportar Excel</button></div>','<button class="btn btn-outline" onclick="closeModal(\'exportDialog\')">Fechar</button>');
 addDialog('importDialog','Importar para o CRM em uso','<label for="importFile">Arquivo JSON ou Excel</label><input id="importFile" type="file" accept=".json,.xlsx,.xls" onchange="previewImport()"><label for="importColumn">Coluna para clientes sem coluna no arquivo</label><select id="importColumn"></select><p class="import-summary" id="importPreview" role="status"></p>','<button class="btn btn-outline" onclick="closeModal(\'importDialog\')">Cancelar</button><button class="btn btn-primary" id="confirmImport" onclick="commitImport()" disabled>Confirmar importação</button>');
-$('settingsModal').querySelector('.modal-body').insertAdjacentHTML('beforeend','<div class="settings-danger"><button class="btn btn-outline" style="color:var(--danger)" onclick="closeModal(\'settingsModal\');openResetModal()">Zerar somente este CRM</button></div>');
 // Corrige associações dos campos herdados do modelo.
 document.querySelectorAll('.form-group').forEach(g=>{const label=g.querySelector('label'),input=g.querySelector('input,select,textarea');if(label&&input)label.htmlFor=input.id});
 $('cardPhone').addEventListener('input',()=>$('cardPhone').setCustomValidity(''));
@@ -248,29 +447,31 @@ function previewClientSlot(d, column, pointerY){
  const positions=cards.map(baseTop);
  positions.push(cards.length?baseTop(cards.at(-1))+cards.at(-1).rect.height+d.cardMargin:column.bodyTop);
  const slots=positions.map(top=>({top,left:column.rect.left,width:column.rect.width,height:d.rect.height}));
- const previous=d.previewColumn===column?d.targetIndex:-1;
- d.targetIndex=AvantaDnd.encontrarSlotKanbanEstavel({
+ const previous=d.cardDrop?.column===column?d.cardDrop.index:-1;
+ const dropIndex=AvantaDnd.encontrarSlotKanbanEstavel({
   ponto:{x:column.rect.left+column.rect.width/2,y:d.rect.top+d.rect.height/2+pointerY-d.startY},
   slots,indiceAtual:previous
  });
- d.previewColumn=column;
  for(const current of d.columns){
   const isTarget=current===column;
+  current.element.classList.toggle('column-drop-target', isTarget);
   const empty=current.empty;
   if(empty)empty.style.visibility=isTarget?'hidden':'';
   current.list.style.paddingBottom=isTarget&&current!==origin?gap+'px':'';
   const remaining=current.cards.filter(card=>card.id!==d.id);
   remaining.forEach((card,index)=>{
-   const offset=(current===origin&&card.rect.top>d.rect.top?-gap:0)+(isTarget&&index>=d.targetIndex?gap:0);
+   const offset=(current===origin&&card.rect.top>d.rect.top?-gap:0)+(isTarget&&index>=dropIndex?gap:0);
    card.element.style.transform=offset?`translateY(${offset}px)`:'';
   });
  }
- const top=positions[d.targetIndex];
+ const top=positions[dropIndex];
  Object.assign(d.placeholder.style,{left:column.bodyLeft+'px',top:top+'px',width:column.bodyWidth+'px',height:d.rect.height+'px'});
- d.placeholder.textContent=`Soltar aqui · posição ${d.targetIndex+1}`;
+ d.placeholder.textContent=`Soltar aqui · posição ${dropIndex+1}`;
+ // O encaixe pintado é o mesmo confirmado ao soltar.
+ d.cardDrop={column,index:dropIndex};
 }
 
-$('board').addEventListener('pointerdown',e=>{if(!podeEditar||e.button!==0||!e.isPrimary||drag||finishingDrag)return;
+$('board').addEventListener('pointerdown',e=>{if(!podeEditar||e.button!==0||!e.isPrimary||drag||finishingDrag||switchingBoard||modalStack.length)return;
  const handle=e.target.closest('.drag-handle');
  const card=e.target.closest('.card');
  const interactive=e.target.closest('a,button,input,select,textarea,label,[contenteditable],[role="button"],[role="link"]');
@@ -295,6 +496,8 @@ $('board').addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.point
  d.placeholder.className='column-drop-placeholder card-drop-placeholder';
  d.placeholder.setAttribute('aria-hidden','true');
  document.body.append(d.placeholder);
+   // O quadro permanece montado mesmo quando o card original fica invisível.
+  $('board').setPointerCapture(e.pointerId);
  }}d.copy.style.translate=`${e.clientX-d.startX}px ${e.clientY-d.startY}px`;const point=d.kind==='column'?{x:d.rect.left+d.rect.width/2+e.clientX-d.startX,y:d.rect.top+d.rect.height/2}:{x:e.clientX,y:e.clientY};const ci=AvantaDnd.encontrarSlotKanbanEstavel({ponto:point,slots:d.columns.map(c=>c.rect),indiceAtual:d.columns.findIndex(c=>c.id===d.targetColumn)});const col=d.columns[ci];d.targetColumn=col.id;if(d.kind==='column'){d.targetIndex=ci;previewColumnSlot(d,ci);}else previewClientSlot(d,col,e.clientY); });
 async function finishDrag(cancel=false){
  if(!drag||finishingDrag)return;const d=drag;drag=null;finishingDrag=true;
@@ -307,30 +510,44 @@ async function finishDrag(cancel=false){
  d.item.style.opacity='';d.item.style.visibility='';d.copy?.remove();d.placeholder?.remove();$('board').classList.remove('column-dragging','card-dragging');
  for(const column of d.columns){
   column.element.style.transform='';
+  column.element.classList.remove('column-drop-target');
   column.list.style.paddingBottom='';
   if(column.empty)column.empty.style.visibility='';
   column.cards.forEach(card=>card.element.style.transform='');
  }
- if(cancel||!d.copy){finishingDrag=false;d.h.focus();return;}
+ if(cancel||!d.copy||(d.kind==='card'&&!d.cardDrop)){finishingDrag=false;d.h.focus();return;}
  if(d.kind==='column'){const from=state.columns.findIndex(c=>c.id===d.id);state.columns=AvantaDnd.moverItemNaOrdem(state.columns,from,d.targetIndex);}else{
   const client=state.cards.find(card=>card.id===d.id);
-  const visible=d.previewColumn.cards.filter(card=>card.id!==d.id);
-  const next=visible[d.targetIndex];
-  const previous=visible[d.targetIndex-1];
+  const {column,index}=d.cardDrop;
+  const visible=column.cards.filter(card=>card.id!==d.id);
+  const next=visible[index];
+  const previous=visible[index-1];
   const remaining=state.cards.filter(card=>card.id!==d.id);
   const insertAt=next?remaining.findIndex(card=>card.id===next.id):previous?remaining.findIndex(card=>card.id===previous.id)+1:remaining.length;
-  client.columnId=d.targetColumn;
+  client.columnId=column.id;
+  highlightColumn(column.id);
   remaining.splice(insertAt,0,client);
   state.cards=remaining;
  }
  saveData();renderBoard();finishingDrag=false;requestAnimationFrame(()=>document.querySelector(`:is(.drag-handle,.card)[data-item="${d.id}"]`)?.focus());
 }
-$('board').addEventListener('pointerup',e=>{if(e.pointerId===drag?.pointerId)finishDrag()});$('board').addEventListener('pointercancel',e=>{if(e.pointerId===drag?.pointerId)finishDrag(true)});$('board').addEventListener('lostpointercapture',e=>{if(e.pointerId===drag?.pointerId)finishDrag(true)});document.addEventListener('keydown',e=>{if(e.key==='Escape')finishDrag(true);const h=e.target.matches?.('.drag-handle,.card')?e.target:null;if(!podeEditar||drag||finishingDrag||!h||!e.altKey||!e.key.startsWith('Arrow'))return;e.preventDefault();const id=h.dataset.item,delta=['ArrowLeft','ArrowUp'].includes(e.key)?-1:1;if(h.dataset.kind==='column'){const i=state.columns.findIndex(c=>c.id===id);state.columns=AvantaDnd.moverItemNaOrdem(state.columns,i,Math.max(0,Math.min(state.columns.length-1,i+delta)))}else{const c=state.cards.find(c=>c.id===id);if(['ArrowLeft','ArrowRight'].includes(e.key)){const i=state.columns.findIndex(col=>col.id===c.columnId);c.columnId=state.columns[Math.max(0,Math.min(state.columns.length-1,i+delta))].id}else{const list=state.cards.filter(x=>x.columnId===c.columnId);const next=AvantaDnd.moverItemNaOrdem(list,list.indexOf(c),list.indexOf(c)+delta);state.cards=[...state.cards.filter(x=>x.columnId!==c.columnId),...next]}}saveData();renderBoard();document.querySelector(`:is(.drag-handle,.card)[data-item="${id}"]`)?.focus()});
+// Perder a captura não equivale a cancelar: o pointerup pode chegar a outro elemento.
+window.addEventListener('pointerup', event => {
+ if (event.pointerId === drag?.pointerId) void finishDrag();
+}, true);
+window.addEventListener('pointercancel', event => {
+ if (event.pointerId === drag?.pointerId) void finishDrag(true);
+}, true);
+window.addEventListener('blur', () => { void finishDrag(true); });
+$('board').addEventListener('dragstart', event => { if (drag) event.preventDefault(); });
+document.addEventListener('keydown',e=>{if(e.key==='Escape')finishDrag(true);const h=e.target.matches?.('.drag-handle,.card')?e.target:null;if(!podeEditar||drag||finishingDrag||!h||!e.altKey||!e.key.startsWith('Arrow'))return;e.preventDefault();const id=h.dataset.item,delta=['ArrowLeft','ArrowUp'].includes(e.key)?-1:1;if(h.dataset.kind==='column'){const i=state.columns.findIndex(c=>c.id===id);state.columns=AvantaDnd.moverItemNaOrdem(state.columns,i,Math.max(0,Math.min(state.columns.length-1,i+delta)))}else{const c=state.cards.find(c=>c.id===id);if(['ArrowLeft','ArrowRight'].includes(e.key)){const i=state.columns.findIndex(col=>col.id===c.columnId);c.columnId=state.columns[Math.max(0,Math.min(state.columns.length-1,i+delta))].id}else{const list=state.cards.filter(x=>x.columnId===c.columnId);const next=AvantaDnd.moverItemNaOrdem(list,list.indexOf(c),list.indexOf(c)+delta);state.cards=[...state.cards.filter(x=>x.columnId!==c.columnId),...next]}}saveData();renderBoard();document.querySelector(`:is(.drag-handle,.card)[data-item="${id}"]`)?.focus()});
 window.addEventListener('beforeunload',e=>{if(pendingSaves||failedSave){e.preventDefault();e.returnValue=''}});window.addEventListener('resize',updateScrollVisibility);
 (async()=>{
  try{
   const bootstrap=await api('bootstrap');
   boards=bootstrap.crms;profile=bootstrap.profile;
+  defaultColumns=bootstrap.defaultColumns;
+  $('newCRMColumns').textContent=defaultColumns.map(column=>column.title).join(' → ');
   podeEditar=bootstrap.podeEditar;podeGerenciar=bootstrap.podeGerenciar;
   document.documentElement.toggleAttribute('data-read-only',!podeEditar);
   if(!podeGerenciar)document.querySelector('.settings-profile').hidden=true;

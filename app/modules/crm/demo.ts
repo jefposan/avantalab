@@ -30,8 +30,12 @@ export function demoRequest(action: string, method: string, id: string, payload?
     return { id: created.id, name };
   }
   if (method === 'PUT' && row && row.revision === body.revision) {
-    row.data = crmBoard.parse(body.data);
-    row.name = row.data.name;
+    const data = crmBoard.parse(body.data);
+    if (rows.some(item => item.id !== id && item.name.toLowerCase() === data.name.toLowerCase())) {
+      throw new Error('Já existe um CRM com este nome.');
+    }
+    row.data = data;
+    row.name = data.name;
     row.revision += 1;
     persist();
     return { revision: row.revision };

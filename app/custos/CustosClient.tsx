@@ -1,5 +1,7 @@
 'use client';
 
+import { EditorAparenciaPerfil } from '@/app/components/AparenciaPerfil';
+import { observarAparenciaPerfil } from '@/app/lib/aparencia-perfil';
 import { useRouter } from 'next/navigation';
 import { destinoInicioModulo } from '@/app/lib/retorno-modulos';
 import { useEffect, useState } from 'react';
@@ -39,8 +41,11 @@ export default function CustosClient({ companyId, initialNewType, initialProduct
   const [dadosIniciaisProntos, setDadosIniciaisProntos] = useState(false);
   useAvisarModuloPronto('custos', companyId, !embeddedProduct && Boolean(error));
   const [ajustesAbertos, setAjustesAbertos] = useState(false);
-  const [atualizandoTema, setAtualizandoTema] = useState(false);
-  const [mensagem, setMensagem] = useState('');
+
+  useEffect(() => {
+    if (!companyId) return;
+    return observarAparenciaPerfil(companyId, visual => setAccess(current => current && ({ ...current, empresa: { ...current.empresa, ...visual } })));
+  }, [companyId]);
 
   useEffect(() => {
     let ativo = true;
@@ -64,12 +69,6 @@ export default function CustosClient({ companyId, initialNewType, initialProduct
   }, [companyId, contextoInicial, router]);
 
   useEffect(() => {
-    if (!mensagem) return;
-    const timer = window.setTimeout(() => setMensagem(''), 4800);
-    return () => window.clearTimeout(timer);
-  }, [mensagem]);
-
-  useEffect(() => {
     router.prefetch(returnTo === 'vendas' ? returnHref : destinoInicioModulo(companyId));
   }, [returnHref, returnTo, companyId, router]);
 
@@ -78,29 +77,6 @@ export default function CustosClient({ companyId, initialNewType, initialProduct
     return <TransicaoNavegacaoInterna destino="Custos e Precificação" />;
   }
 
-  const alterarTema = async () => {
-    if (atualizandoTema || !access.podeGerenciarModulo) return;
-    const temaEscuroAnterior = access.empresa.temaEscuro;
-    const temaEscuro = !temaEscuroAnterior;
-    setAccess({ ...access, empresa: { ...access.empresa, temaEscuro } });
-    setAtualizandoTema(true);
-    try {
-      const { data } = await supabase.auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) throw new Error('Sua sessão não está disponível. Volte ao AvantaLab e entre novamente.');
-      const resposta = await fetch('/api/modulos/custos/ajustes', {
-        method: 'PATCH',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ empresaId: companyId, temaEscuro }),
-      });
-      const json = await resposta.json().catch(() => ({}));
-      if (!resposta.ok) throw new Error(json.mensagem || 'Não foi possível atualizar o modo visual.');
-      setMensagem('');
-    } catch (falha) {
-      setAccess({ ...access, empresa: { ...access.empresa, temaEscuro: temaEscuroAnterior } });
-      setMensagem(falha instanceof Error ? falha.message : 'Não foi possível atualizar o modo visual.');
-    } finally { setAtualizandoTema(false); }
-  };
   const returnLabel = returnTo === 'vendas' ? 'Voltar' : 'Início';
   const returnAriaLabel = returnTo === 'vendas' ? 'Voltar para Vendas e Serviços' : 'Voltar ao início do AvantaLab';
   const voltar = () => {
@@ -114,21 +90,15 @@ export default function CustosClient({ companyId, initialNewType, initialProduct
 
   return <AberturaModulo key={companyId} modulo="custos" titulo="Custos e Precificação" empresaId={companyId} pronta={acessoConfirmado && dadosIniciaisProntos}>
     <main className={`${styles.root} ${access.empresa.temaEscuro ? styles.dark : ''} typography-system`} style={{ '--custos-brand': access.empresa.corPrimaria } as React.CSSProperties}>
-    <ModuloHeader moduleTitle="Custos e Precificação" empresa={access.empresa} onBack={voltar} returnLabel={returnLabel} returnAriaLabel={returnAriaLabel} navigation={<SeletorModulos compact empresaId={companyId} moduloAtual="custos" corPrimaria={access.empresa.corPrimaria} darkMode={access.empresa.temaEscuro} alteracoesPendentes={edicaoPendente} ocupado={gravandoProduto || atualizandoTema} />}>
+    <ModuloHeader moduleTitle="Custos e Precificação" empresa={access.empresa} onBack={voltar} returnLabel={returnLabel} returnAriaLabel={returnAriaLabel} navigation={<SeletorModulos compact empresaId={companyId} moduloAtual="custos" corPrimaria={access.empresa.corPrimaria} darkMode={access.empresa.temaEscuro} alteracoesPendentes={edicaoPendente} ocupado={gravandoProduto} />}>
         {access.podeGerenciarModulo && <button type="button" className={styles.moduleSettingsButton} onClick={() => setAjustesAbertos(true)} aria-label="Abrir ajustes de Custos e Precificação" title="Ajustes"><Icon name="settings" size={18} /></button>}
         {!access.podeEditar && <span className={styles.readOnlyBadge}>Somente visualização</span>}
     </ModuloHeader>
     <CustosWorkspace onAberturaConcluida={setDadosIniciaisProntos} initialProductId={initialProductId} companyId={companyId} access={access} initialNewType={initialNewType} onProductDirtyChange={setEdicaoPendente} onProductBusyChange={setGravandoProduto} />
     <RodapeAvanta darkMode={access.empresa.temaEscuro} />
     <Modal open={ajustesAbertos} onClose={() => setAjustesAbertos(false)} title="Ajustes de Custos e Precificação" description="Preferências do perfil que também orientam a aparência no AvantaLab.">
-      <section className={styles.settingsSection} aria-label="Ajustes visuais">
-        <div><strong>Modo escuro</strong><p>Aplica a aparência escura a este perfil no AvantaLab e nos módulos compatíveis.</p></div>
-        <button type="button" className={styles.settingsThemeSwitch} role="switch" aria-label="Modo escuro" aria-checked={access.empresa.temaEscuro} aria-busy={atualizandoTema || undefined} onClick={() => void alterarTema()} disabled={atualizandoTema}>
-          <span>{access.empresa.temaEscuro ? 'ON' : 'OFF'}</span><i aria-hidden="true" />
-        </button>
-      </section>
+      {ajustesAbertos && <EditorAparenciaPerfil key={companyId} empresaId={companyId} visual={access.empresa} disabled={!access.podeGerenciarModulo} />}
     </Modal>
-    {mensagem && <div className={styles.themeToast} role="status" aria-live="polite">{mensagem}</div>}
   </main>
   </AberturaModulo>;
 }

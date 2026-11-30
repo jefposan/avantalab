@@ -1,4 +1,46 @@
-<!-- ava-version: 3.3.0 -->
+<!-- ava-version: 3.3.0.21 -->
+
+> Revisão 3.3.0.21: Na cortesia Business Básico, o CRM pode ser assinado avulso. Se faltarem os dados de cobrança, complete o cadastro do perfil e retorne a Gerenciar módulos para assinar. O módulo é liberado após a confirmação do pagamento.
+
+> Revisão 3.3.0.20: No AvantaPreços, edite Aparência, Preços de venda e Faturamento e use Salvar alterações no rodapé. Usuários da consulta mantêm o formulário e o salvamento próprios.
+
+> Revisão 3.3.0.19: Os ajustes de aparência compartilham Modo escuro, Cor do tema e Restaurar padrão. Use Salvar aparência para aplicar ao perfil. No CRM a cor pertence ao quadro. Controle de Ponto e Conteúdo AvantaVendas usam Visual da Gestão.
+
+> Revisão 3.3.0.18: Sem impacto operacional.
+
+> Revisão 3.3.0.17: Sem impacto operacional.
+
+> Revisão 3.3.0.16: Sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.15: Em Visual, use a chavinha Modo escuro para alterar a aparência compartilhada do perfil. No CRM, Ajustes reúne o tema, a mensagem do WhatsApp, a cor do quadro e Resetar CRM com confirmação. No Marketplace, Aparência usa a mesma chavinha, sem modo automático.
+
+> Revisão 3.3.0.14: Novos CRMs começam com Contatos, 1º contato, 2º contato, Respondeu, Negociação, Vendido e Retomar.
+
+> Revisão 3.3.0.13: Ao soltar um cliente, o CRM usa o encaixe mostrado na coluna de destino. Escape cancela o arraste.
+
+> Revisão 3.3.0.12: Somente o nome é obrigatório ao cadastrar um cliente. O card oferece links de WhatsApp e de e-mail quando preenchidos.
+
+> Revisão 3.3.0.11: A coluna em uso recebe destaque visual, que acompanha a movimentação do cliente.
+
+> Revisão 3.3.0.10: Sem impacto operacional.
+
+> Revisão 3.3.0.09: Sem impacto operacional.
+
+> Revisão 3.3.0.08: Sem impacto operacional. Foco visual dos campos do CRM com contorno único.
+
+> Revisão 3.3.0.07: Sem impacto operacional.
+
+> Revisão 3.3.0.06: Sem impacto operacional.
+
+> Revisão 3.3.0.05: Sem impacto operacional.
+
+> Revisão 3.3.0.04: Sem impacto operacional.
+
+> Revisão 3.3.0.03: Sem impacto operacional.
+
+> Revisão 3.3.0.02: Use o lápis ao lado do seletor CRM em uso para renomear o quadro selecionado.
+
+> Revisão 3.3.0.01: Depois de instalar o CRM em Gerenciar módulos, abra-o em Módulos instalados. Ao remover o CRM, o atalho sai do menu e os quadros ficam disponíveis após reinstalar.
 
 > Revisão 3.3.0: Abra CRM de Vendas pelo catálogo ou por Navegar se o módulo estiver instalado e liberado. Selecione ou crie um CRM para organizar clientes em colunas. Agende retornos pelo card. Use Importar e Exportar para o quadro atual.
 

@@ -15,6 +15,18 @@ type AvantaPreferencias = {
 };
 ```
 
+## Aparência compartilhada do perfil
+
+- Use a chavinha **Modo escuro** com rótulos OFF e ON em todos os módulos
+  compatíveis. O estado pertence ao perfil e usa a configuração compartilhada
+  `configuracoes.dark_mode`, sem opções de tema automáticas ou independentes.
+- Reutilize `ChaveModoEscuro`, `SeletorCorPerfil` e os estilos de
+  `public/avanta-aparencia.css`. Superfícies HTML incorporadas devem usar o
+  mesmo estilo e a semântica `role="switch"` com `aria-checked`.
+- Ao salvar, atualize as telas abertas do mesmo perfil. Ao abrir uma tela,
+  consulte a preferência do perfil. A cor personalizada de um quadro do CRM
+  pertence ao próprio quadro. Restaurar padrão volta a seguir a cor da Gestão.
+
 ## Regras
 
 - Separar preferência pessoal, configuração da empresa e configuração do módulo.

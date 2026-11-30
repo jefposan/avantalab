@@ -38,3 +38,12 @@ test('falha de banco não vira autorização e alteração de outro usuário usa
   const response=await api(alvo).protegerApiPorLiberacao(new Request('https://teste/api/atualizar-usuario-empresa',{method:'POST',headers:{authorization:'Bearer teste','content-type':'application/json'},body:JSON.stringify({acessoId:'alvo'})}));
   assert.equal(response.status,403);
 });
+
+test('CRM respeita a concessão explícita do vínculo em cada empresa', async () => {
+  const base = {user_id:'usuario', perfil:'administrador', status:'ativo', modulos_liberados:['projetos']};
+  const vinculos = [{...base, empresa_id:'teste', modulos_liberados:['projetos','crm']}, {...base, empresa_id:'outra'}];
+  const guard = api(vinculos);
+  const acesso = empresa => guard.protegerApiPorLiberacao(new Request('https://teste/api/modulos/crm?empresaId='+empresa,{headers:{authorization:'Bearer teste'}}));
+  assert.equal(await acesso('teste'),null);
+  assert.equal((await acesso('outra')).status,403);
+});

@@ -2,13 +2,8 @@ const dddMap = {11:'SP',12:'SP',13:'SP',14:'SP',15:'SP',16:'SP',17:'SP',18:'SP',
 
 let returnFilterActive = false;
 
-const defaultData = {
-            settings: { theme: 'light', companyName: 'CRM de Vendas', waTemplate: 'Olá {nome}, tudo bem? Aqui é da {empresa}. Recebemos o seu cadastro e ficamos felizes com o seu interesse!' },
-            columns: [ { id: 'col-1', title: 'Contato Feito' }, { id: 'col-2', title: 'Fazendo Apresentação' }, { id: 'col-3', title: 'Negociando' }, { id: 'col-4', title: 'Negativa / Não Perfil' }, { id: 'col-5', title: 'Fechou Pedido' } ],
-            cards: []
-        };
-
-let state = { ...defaultData };
+let defaultColumns = [];
+let state = { settings: { waTemplate: '' }, columns: [], cards: [] };
 
 function getReturnStatus(dateString) {
             if (!dateString) return 0;
@@ -24,7 +19,7 @@ function toggleReturnFilter() {
             applyFilters();
         }
 
-function openResetModal() { document.getElementById('resetInput').value = ''; openModal('resetModal'); }
+function openResetModal() { document.getElementById('resetInput').value = ''; document.getElementById('btnConfirmReset').disabled = true; document.getElementById('resetError').hidden = true; openModal('resetModal'); }
 
 function setupScrollSync() { const t = document.getElementById('topScrollContainer'), b = document.getElementById('boardContainer'); t.onscroll = () => b.scrollLeft = t.scrollLeft; b.onscroll = () => t.scrollLeft = b.scrollLeft; }
 

@@ -40,7 +40,7 @@ import ProductSearchShortcut, { type ProductSearchHandle } from './ProductSearch
 import PriceUsersPanel from './PriceUsersPanel';
 import PriceToolsActions from './PriceToolsActions';
 import usePriceSettings from './usePriceSettings';
-import useTemaResolvido from '@/app/hooks/useTemaResolvido';
+import { observarAparenciaPerfil } from '@/app/lib/aparencia-perfil';
 import PriceLotsPanel from './PriceLotsPanel';
 import { marketplaceDateTimeLabel } from '@/app/modules/marketplaces/date-format';
 import PriceLotWebReader, { type PendingLotRead } from './PriceLotWebReader';
@@ -102,6 +102,8 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
   const [canManage, setCanManage] = useState(() => context
     ? ['gestor_master', 'administrador', 'operador_completo'].includes(context.perfil)
     : false);
+  const [canManageAppearance, setCanManageAppearance] = useState(() =>
+    ['gestor_master', 'administrador'].includes(context?.perfil || ''));
   const [refreshKey, setRefreshKey] = useState(0);
   const [connecting, setConnecting] = useState(false);
   const [connectionsRefreshing, setConnectionsRefreshing] = useState(false);
@@ -152,7 +154,12 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
   const priceLotsRequest = useCallback((path: string, options?: RequestInit) => marketplaceClientRequest(path.replace('/api/modulos/marketplaces/', ''), options?.body ? JSON.parse(String(options.body)) : undefined, options?.signal || undefined, options?.method), []);
   const priceLotCapture = usePriceLotCapture(companyId, priceLotsRequest);
   const priceSettings = usePriceSettings(accessState === 'ready' ? companyId : '', priceLotsRequest);
-  const effectiveDark = useTemaResolvido(priceSettings.settings?.theme || 'profile', empresa.temaEscuro);
+  const effectiveDark = empresa.temaEscuro;
+  useEffect(() => {
+    if (!companyId) return;
+    return observarAparenciaPerfil(companyId, update => setEmpresa(current => ({ ...current, ...update })));
+  }, [companyId]);
+
   async function refreshPriceLot() {
     if (!priceLotCapture.active) return;
     const detail = await priceLotsRequest(`${lotsPath}?empresaId=${encodeURIComponent(companyId)}&id=${encodeURIComponent(priceLotCapture.active.lot.id)}`) as PriceLotDetail;
@@ -571,6 +578,7 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
         if (!response.ok || !payload?.empresa) throw new Error(payload?.mensagem || 'Não foi possível abrir este módulo.');
         if (controller.signal.aborted) return;
         setEmpresa(payload.empresa);
+        setCanManageAppearance(payload.podeGerenciarModulo === true);
         setCanManage(['gestor_master', 'administrador', 'operador_completo'].includes(payload.perfil));
         setAccessState('ready');
         setAcessoConfirmado(true);
@@ -886,7 +894,9 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
     {panelOrder.notice && <p className={styles.connectionMessage} role="status">{panelOrder.notice}</p>}
     <ProductSearchShortcut onClick={() => productSearchRef.current?.focusSearch()} />
     {priceSettings.error && <p className={styles.connectionMessage} role="alert">{priceSettings.error} Os preços sugeridos não puderam ser calculados. <button type="button" onClick={priceSettings.refresh}>Tentar novamente</button></p>}
-    {priceUsersOpen && <PriceUsersPanel key={companyId} companyId={companyId} settings={priceSettings.settings} settingsError={priceSettings.error} onSettingsSaved={priceSettings.accept} onReloadSettings={priceSettings.refresh} dark={effectiveDark} brand={empresa.corPrimaria} onClose={() => setPriceUsersOpen(false)} />}
+    {priceUsersOpen && <PriceUsersPanel key={companyId} companyId={companyId} settings={priceSettings.settings} settingsError={priceSettings.error} onSettingsSaved={priceSettings.accept} onReloadSettings={priceSettings.refresh} dark={effectiveDark} brand={empresa.corPrimaria}
+      canManageAppearance={canManageAppearance}
+      onClose={() => setPriceUsersOpen(false)} />}
     {priceLotsPanel && <PriceLotsPanel key={companyId} companyId={companyId} request={priceLotsRequest} initialId={priceLotsPanel.id} createInitially={priceLotsPanel.create} onClose={() => setPriceLotsPanel(null)} onActivate={detail => { setPriceLotPending(undefined); setPriceLotError(''); priceLotCapture.activate(detail); }} onUpdated={detail => { if (priceLotCapture.active?.lot.id === detail.lot.id) priceLotCapture.activate(detail.lot.status === 'open' && detail.canEdit ? detail : null); }} onResolve={(item, lot) => { void resolvePriceLotItem(item, lot); }} dark={effectiveDark} brand={empresa.corPrimaria} />}
     {cleanupAccount && <AccountCleanup key={`${companyId}:${cleanupAccount.id}`} companyId={companyId} account={cleanupAccount} dark={effectiveDark} brand={empresa.corPrimaria}
       onClose={() => setCleanupAccount(null)} onCleaned={() => {

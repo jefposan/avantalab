@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server';
-import { criarAssinaturaAsaas, listarCobrancasAssinaturaAsaas, removerAssinaturaAsaas } from '../../../../lib/asaas';
+import { criarAssinaturaAsaas, criarClienteAsaas, listarClientesAsaasPorReferencia, listarCobrancasAssinaturaAsaas, removerAssinaturaAsaas } from '../../../../lib/asaas';
 import { calcularFimPeriodoPago, STATUS_FATURA_PAGA } from '../../../../lib/cobranca-fluxo';
 import { autenticarPerfilCobranca, resolverEstadoAcesso } from '../../../../lib/cobranca-servidor';
+import { validarCpf, validarCnpj } from '../../../../lib/cadastro-perfil';
+import { normalizarEmail, validarEmail, emailTecnicoUsuario } from '../../../../lib/email';
 import { assinaturaVigente } from '../../../../lib/cobranca';
 import { normalizarPlanoComercial, VALOR_MODULO_AVULSO_MENSAL } from '../../../../lib/planos-comerciais';
+import { crmDisponivelEmTesteLocal } from '@/app/lib/crm-catalogo-local';
 import { MENSAGEM_MODULO_EM_FINALIZACAO, moduloDisponivelParaEmpresa } from '../../../../lib/modulos-disponibilidade';
 
 export const runtime = 'nodejs';
@@ -35,10 +38,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ erro: true, mensagem: 'Módulos avulsos estão disponíveis apenas para uma assinatura Business ativa.' }, { status: 409 });
   }
 
-  const { data: perfil } = await acesso.db.from('empresas')
+  const { data: perfil, error: erroPerfil } = await acesso.db.from('empresas')
     .select('assinatura_origem_empresa_id').eq('id', empresaId).maybeSingle();
+  if (erroPerfil || !perfil) return NextResponse.json({ erro: true, mensagem: 'Não foi possível conferir o perfil de cobrança.' }, { status: 503 });
   const empresaCobrancaId = perfil?.assinatura_origem_empresa_id || empresaId;
-  const [{ data: modulo }, { data: empresa }, { data: custos }, { data: assinaturaPrincipal }, { data: existente }] = await Promise.all([
+  const [{ data: modulo }, { data: empresa }, { data: custos }, { data: assinaturaPrincipal, error: erroPrincipal }, { data: existente, error: erroExistente }] = await Promise.all([
     acesso.db.from('modulos').select('id, nome, disponivel, perfis').eq('id', moduloId).maybeSingle(),
     acesso.db.from('empresas').select('tipo_perfil').eq('id', empresaId).maybeSingle(),
     moduloId === 'vendas'
@@ -47,7 +51,8 @@ export async function POST(request: Request) {
     acesso.db.from('assinaturas').select('gateway_customer_id').eq('empresa_id', empresaCobrancaId).maybeSingle(),
     acesso.db.from('assinaturas_modulos').select('status, gateway_subscription_id, valido_ate').eq('empresa_id', empresaId).eq('modulo_id', moduloId).maybeSingle(),
   ]);
-  if (!modulo?.disponivel) return NextResponse.json({ erro: true, mensagem: 'Módulo indisponível.' }, { status: 404 });
+  if (erroPrincipal || erroExistente) return NextResponse.json({ erro: true, mensagem: 'Não foi possível conferir as assinaturas deste perfil.' }, { status: 503 });
+  if (!modulo || (!modulo.disponivel && !(moduloId === 'crm' && crmDisponivelEmTesteLocal(empresaId)))) return NextResponse.json({ erro: true, mensagem: 'Módulo indisponível.' }, { status: 404 });
   const tipoPerfil = empresa?.tipo_perfil === 'pessoal' ? 'pessoal' : 'empresa';
   if (!Array.isArray(modulo.perfis) || !modulo.perfis.includes(tipoPerfil)) {
     return NextResponse.json({ erro: true, mensagem: 'Módulo indisponível para este tipo de perfil.' }, { status: 404 });
@@ -56,7 +61,6 @@ export async function POST(request: Request) {
   if (moduloId === 'vendas' && (custos?.ativo !== true || custosExpirado)) {
     return NextResponse.json({ erro: true, mensagem: 'Instale primeiro o módulo Custos e Precificação neste perfil.' }, { status: 409 });
   }
-  if (!assinaturaPrincipal?.gateway_customer_id) return NextResponse.json({ erro: true, mensagem: 'Não foi possível localizar o cadastro de cobrança deste perfil.' }, { status: 409 });
 
   if (existente?.status === 'ativa' || existente?.status === 'inadimplente') {
     return NextResponse.json({ erro: true, mensagem: 'Este módulo já possui uma assinatura. Use o gerenciamento do módulo.' }, { status: 409 });
@@ -91,8 +95,48 @@ export async function POST(request: Request) {
     }
   }
 
+  let clienteId = assinaturaPrincipal?.gateway_customer_id;
+  if (!clienteId && estado.status === 'cortesia') {
+    // Reutiliza o cliente da empresa em caso de interrupção após o cadastro no Asaas.
+    const referencia = await listarClientesAsaasPorReferencia(empresaCobrancaId);
+    if (!referencia.ok || !Array.isArray(referencia.data?.data)) {
+      return NextResponse.json({ erro: true, mensagem: 'Não foi possível verificar o cadastro no Asaas. Tente novamente.' }, { status: 502 });
+    }
+    const encontrados = referencia.data.data;
+    if (referencia.data.hasMore || encontrados.length > 1 || encontrados.some(item => item.externalReference !== empresaCobrancaId || !item.id)) {
+      return NextResponse.json({ erro: true, mensagem: 'O cadastro de cobrança precisa ser conferido pelo suporte.' }, { status: 409 });
+    }
+    clienteId = encontrados[0]?.id;
+    if (!clienteId) {
+      const { data: cadastro, error } = await acesso.db.from('cadastros_perfil')
+        .select('razao_social,nome_responsavel,nome_fantasia,documento,email_empresa,telefone,whatsapp')
+        .eq('empresa_id', empresaCobrancaId).maybeSingle();
+      if (error) return NextResponse.json({ erro: true, mensagem: 'Não foi possível consultar o cadastro do perfil.' }, { status: 503 });
+      const name = (cadastro?.razao_social || cadastro?.nome_responsavel || cadastro?.nome_fantasia || '').trim();
+      const cpfCnpj = String(cadastro?.documento || '').replace(/\D/g, '');
+      const email = normalizarEmail(cadastro?.email_empresa);
+      const mobilePhone = String(cadastro?.whatsapp || cadastro?.telefone || '').replace(/\D/g, '');
+      if (name.length < 3 || (!validarCpf(cpfCnpj) && !validarCnpj(cpfCnpj))) {
+        return NextResponse.json({
+          erro: true, codigo: 'cadastro_cobranca_incompleto',
+          mensagem: 'Complete o nome e o CPF ou CNPJ no cadastro do perfil para assinar o módulo.',
+        }, { status: 422 });
+      }
+      const cliente = await criarClienteAsaas({
+        name, cpfCnpj, externalReference: empresaCobrancaId,
+        ...(validarEmail(email) && !emailTecnicoUsuario(email) ? { email } : {}),
+        ...(mobilePhone.length >= 10 && mobilePhone.length <= 13 ? { mobilePhone } : {}),
+      });
+      if (!cliente.ok || !cliente.data?.id) {
+        return NextResponse.json({ erro: true, mensagem: 'Não foi possível preparar o cadastro de cobrança no Asaas.' }, { status: 502 });
+      }
+      clienteId = cliente.data.id;
+    }
+  }
+  if (!clienteId) return NextResponse.json({ erro: true, mensagem: 'Não foi possível localizar o cadastro de cobrança deste perfil.' }, { status: 409 });
+
   const criada = await criarAssinaturaAsaas({
-    customer: assinaturaPrincipal.gateway_customer_id,
+    customer: clienteId,
     billingType: 'UNDEFINED',
     value: VALOR_MODULO_AVULSO_MENSAL,
     nextDueDate: hojeSaoPaulo(),
@@ -111,7 +155,7 @@ export async function POST(request: Request) {
     ciclo: 'mensal',
     valor: VALOR_MODULO_AVULSO_MENSAL,
     gateway: 'asaas',
-    gateway_customer_id: assinaturaPrincipal.gateway_customer_id,
+    gateway_customer_id: clienteId,
     gateway_subscription_id: criada.data.id,
     valido_ate: null,
     atualizado_em: new Date().toISOString(),

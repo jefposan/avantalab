@@ -1,3 +1,93 @@
+# 3.3.0.21 — CRM de Vendas: corrigir contratação e liberações
+
+- Prepara a cobrança avulsa para a cortesia Business Básico, usando o cadastro do perfil.
+- Registra CRM entre as áreas permitidas no banco e usa a concessão oficial do vínculo.
+
+# 3.3.0.20 — Marketplace: reunir o salvamento dos ajustes
+
+- Organiza a aparência no topo e preços e faturamento lado a lado. Salvar alterações, no rodapé, confirma os três grupos.
+- Preserva o fluxo de cadastro e edição de usuários da consulta.
+
+# 3.3.0.19 — AvantaLab: compartilhar o padrão visual dos ajustes
+
+- Reúne modo escuro, seletor e restauração de cor na Gestão e nos módulos Web com ajustes próprios.
+- Módulos integrados herdam Visual da Gestão. O CRM preserva a cor personalizada por quadro.
+
+# 3.3.0.18 — CRM de Vendas: harmonizar o popup de ajustes
+
+- Agrupa o seletor e a restauração de cor. Destaca Resetar CRM em vermelho e integra o título da mensagem do WhatsApp ao seu campo.
+
+# 3.3.0.17 — CRM e Vendas e Serviços: compactar os ajustes visuais
+
+- Alinha modo escuro, seletor de cor e restauração na mesma linha quando há espaço.
+
+# 3.3.0.16 — Vendas e Serviços: restaurar a cor padrão
+
+- Adiciona Restaurar padrão ao lado do seletor de cor dos ajustes visuais.
+
+# 3.3.0.15 — AvantaLab: padronizar os ajustes de aparência
+
+- Compartilha o modo escuro do perfil e remove a substituição automática do Marketplace.
+- Reorganiza os ajustes do CRM, com cor do quadro, restauração da cor da Dashboard e reset com confirmação.
+- Em Vendas e Serviços, separa os ajustes visuais do cabeçalho das Configurações operacionais do menu.
+
+# 3.3.0.14 — CRM de Vendas: iniciar com o modelo de prospecção
+
+- Exibe a sequência aprovada na criação e a aplica aos novos quadros. A restauração das colunas usa o mesmo padrão.
+
+# 3.3.0.13 — CRM de Vendas: confirmar o encaixe exibido ao soltar
+
+- Mantém a captura do arraste no quadro e confirma a coluna e a posição da última prévia exibida ao soltar o cliente.
+
+# 3.3.0.12 — CRM de Vendas: incluir e-mail opcional no cliente
+
+- Somente o nome é obrigatório. Telefone e e-mail aparecem como links quando preenchidos. A pesquisa e os arquivos de importação e exportação passam a incluir e-mail.
+
+# 3.3.0.11 — CRM de Vendas: destacar a coluna em uso
+
+- Intensifica a cor do cabeçalho e da lista ao passar o mouse, selecionar a coluna ou mover um cliente para ela.
+
+# 3.3.0.10 — CRM de Vendas: usar branco no botão Novo cliente
+
+- Mantém texto e ícone brancos e ajusta o fundo derivado da cor primária quando necessário para garantir contraste.
+
+# 3.3.0.09 — CRM de Vendas: redesenhar a barra de ações
+
+- Adiciona SVGs aos cinco botões, usa a cor primária do perfil e inclui uma lupa na pesquisa.
+
+# 3.3.0.08 — CRM de Vendas: foco dos campos com contorno único
+
+- Corrige o foco no CRM integrado, incluindo Renomear CRM: um contorno contínuo de 2 px na cor do perfil, sem sombra ou halo externo duplicado.
+- Preserva teclado, dimensões dos campos e aparência dos botões. Sem impacto operacional na Ava.
+
+# 3.3.0.07 — CRM de Vendas: compactar o popup de renomear
+
+- Aplica a cor primária no topo e alinha o campo de nome aos botões Cancelar e Salvar.
+
+# 3.3.0.06 — CRM de Vendas: reduzir o vão acima do seletor
+
+- Sobrescreve a altura mínima do lápis no desktop para aproximar a linha do seletor.
+
+# 3.3.0.05 — CRM de Vendas: compactar o seletor
+
+- Reduz o espaço entre o rótulo, o lápis e o seletor de CRM.
+
+# 3.3.0.04 — CRM de Vendas: alinhar o lápis ao rótulo do seletor
+
+- Posiciona o lápis na linha de CRM em uso, junto à borda direita do seletor.
+
+# 3.3.0.03 — CRM de Vendas: ajustar o lápis do seletor
+
+- Usa o lápis com o mesmo tamanho dos cards e sem contorno permanente.
+
+# 3.3.0.02 — CRM de Vendas: renomear o quadro pelo seletor
+
+- Posiciona o rótulo CRM em uso acima do seletor e adiciona um lápis para alterar o nome do quadro ativo.
+
+# 3.3.0.01 — CRM de Vendas: habilitar acesso pelo menu na homologação local
+
+- Alinha o menu e as APIs do CRM com a instalação no perfil de teste, preservando as liberações gravadas.
+
 # 3.3.0 — CRM de Vendas: organizar clientes em quadros e agendar retornos
 
 - Módulo Web com múltiplos quadros por empresa, permissões e acesso pelo catálogo e por Navegar.

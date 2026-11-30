@@ -39,6 +39,7 @@ export function destinoAposLogin(empresaId: string, dashboard: boolean, modulos:
 
 /** Compartilhado entre APIs e banco; endpoints sem módulo são da Gestão. */
 export function areaDaApi(path: string, moduloId?: string | null): string {
+  if (path === '/api/perfil-aparencia') return 'contexto';
   if (path === '/api/modulos/acesso' || path === '/api/modulos/permissoes') return moduloId || 'contexto';
   const modulo = path.match(/^\/api\/modulos\/([^/]+)/)?.[1];
   if (modulo) return modulo === 'marketplaces' ? 'marketplaces' : modulo;

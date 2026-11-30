@@ -1,127 +1,150 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
-import { validPricePercentages, validPriceSettings, type FinanceRevenueBasis, type PriceSettings, type PriceTheme } from '@/app/modules/marketplaces/price-settings';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { validPricePercentages, validPriceSettings, type FinanceRevenueBasis, type PriceSettings } from '@/app/modules/marketplaces/price-settings';
+import { ControlesAparenciaPerfil } from '@/app/components/AparenciaPerfil';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
+import { COR_PRIMARIA_PADRAO, type AparenciaPerfil } from '@/app/lib/aparencia-perfil';
 import { priceSettingsPath, type PriceSettingsRequest } from './usePriceSettings';
 import styles from './marketplaces.module.css';
 
 export type SettingsSaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 const percentageFields = [['minimum', 'Mínimo (%)'], ['medium', 'Médio (%)'], ['ideal', 'Ideal (%)']] as const;
-const themeChoices = [['profile', 'Padrão do perfil'], ['light', 'Claro'], ['dark', 'Noturno'], ['system', 'Automático']] as const;
 const revenueChoices = [['gross', 'Bruto'], ['net', 'Líquido']] as const;
 
-export default function PriceCalculationSettings({ companyId, settings, request, onSaved, onReload, onStatus }: {
+export default function PriceCalculationSettings({ formId, companyId, settings, request, onSaved, onReload, onStatus, onCanSave, appearance, saveAppearance }: {
+  formId: string;
   companyId: string;
   settings: PriceSettings;
   request: PriceSettingsRequest;
   onSaved: (settings: PriceSettings) => void;
   onReload: () => void;
   onStatus: (status: SettingsSaveStatus) => void;
+  onCanSave: (canSave: boolean) => void;
+  appearance: AparenciaPerfil;
+  saveAppearance?: (patch: Partial<AparenciaPerfil>) => Promise<void>;
 }) {
   const [values, setValues] = useState(() => ({
     minimum: String(settings.percentages.minimum).replace('.', ','),
     medium: String(settings.percentages.medium).replace('.', ','),
     ideal: String(settings.percentages.ideal).replace('.', ','),
   }));
-  const [theme, setTheme] = useState<PriceTheme>(settings.theme);
   const [financeRevenueEnabled, setRevenueEnabled] = useState(settings.financeRevenueEnabled);
   const [financeRevenueBasis, setRevenueBasis] = useState<FinanceRevenueBasis | undefined>(settings.financeRevenueBasis);
+  const [appearanceDraft, setAppearanceDraft] = useState<Partial<AparenciaPerfil>>({});
   const [error, setError] = useState<{ message: string; conflict: boolean } | null>(null);
+  const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const mounted = useRef(false);
   const errorId = useId();
-  const minimum = Number(values.minimum.replace(',', '.'));
-  const medium = Number(values.medium.replace(',', '.'));
-  const ideal = Number(values.ideal.replace(',', '.'));
-  const invalid = !validPricePercentages({ minimum, medium, ideal });
-  const { revision, storageReady, percentages } = settings;
-  const changed = (!invalid && (minimum !== percentages.minimum || medium !== percentages.medium || ideal !== percentages.ideal))
-    || theme !== settings.theme || financeRevenueEnabled !== settings.financeRevenueEnabled
-    || financeRevenueBasis !== settings.financeRevenueBasis;
+  const percentages = {
+    minimum: Number(values.minimum.replace(',', '.')),
+    medium: Number(values.medium.replace(',', '.')),
+    ideal: Number(values.ideal.replace(',', '.')),
+  };
+  const invalid = !validPricePercentages(percentages);
+  const visual = { ...appearance, ...appearanceDraft };
+  const visualPatch: Partial<AparenciaPerfil> = {
+    ...(visual.corPrimaria.toLowerCase() !== appearance.corPrimaria.toLowerCase() ? { corPrimaria: visual.corPrimaria } : {}),
+    ...(visual.temaEscuro !== appearance.temaEscuro ? { temaEscuro: visual.temaEscuro } : {}),
+  };
+  const priceChanged = percentageFields.some(([name]) => percentages[name] !== settings.percentages[name])
+    || financeRevenueEnabled !== settings.financeRevenueEnabled || financeRevenueBasis !== settings.financeRevenueBasis;
+  const appearanceChanged = Boolean(saveAppearance && Object.keys(visualPatch).length);
+  const canSave = !saving && !error?.conflict && !invalid && (priceChanged || appearanceChanged) && (!priceChanged || settings.storageReady);
 
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
+  useEffect(() => { onCanSave(canSave); }, [canSave, onCanSave]);
 
-  useEffect(() => {
-    onStatus(error ? 'error' : (saving || changed) ? 'saving' : saved && !invalid ? 'saved' : 'idle');
-  }, [changed, error, invalid, onStatus, saved, saving]);
+  function markEdited() {
+    if (!error?.conflict) { setError(null); onStatus('idle'); }
+  }
 
-  useEffect(() => {
-    if (!changed || saving || error || !storageReady) return;
-    const timer = window.setTimeout(async () => {
-      setSaving(true);
-      try {
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canSave || savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    setError(null);
+    onStatus('saving');
+    let priceSaved = false;
+    try {
+      if (priceChanged) {
         const body = await request(priceSettingsPath, {
           method: 'PUT',
-          body: JSON.stringify({
-            empresaId: companyId, revision, theme, financeRevenueEnabled, financeRevenueBasis,
-            percentages: invalid ? percentages : { minimum, medium, ideal },
-          }),
+          body: JSON.stringify({ empresaId: companyId, revision: settings.revision, theme: 'profile', financeRevenueEnabled, financeRevenueBasis, percentages }),
           signal: AbortSignal.timeout(20_000),
         });
         const next = (body as { settings?: unknown })?.settings;
-        if (!validPriceSettings(next)) throw new Error('A resposta das configurações é inválida. Recarregue para conferir.');
-        if (!mounted.current) return;
+        if (!validPriceSettings(next)) throw new Error('Não foi possível confirmar os preços e o faturamento. Recarregue para conferir.');
         onSaved(next);
-        setSaved(true);
-      } catch (reason) {
-        if (mounted.current) setError({
-          message: reason instanceof Error ? reason.message : 'Não foi possível salvar as configurações.',
-          conflict: typeof reason === 'object' && reason !== null && 'status' in reason && reason.status === 409,
-        });
-      } finally {
-        if (mounted.current) setSaving(false);
+        setRevenueEnabled(next.financeRevenueEnabled);
+        setRevenueBasis(next.financeRevenueBasis);
+        priceSaved = true;
       }
-    }, 450);
-    return () => window.clearTimeout(timer);
-  }, [changed, companyId, error, financeRevenueBasis, financeRevenueEnabled, ideal, invalid, medium, minimum, onSaved, percentages, request, revision, saving, storageReady, theme]);
+      if (appearanceChanged && saveAppearance) {
+        await saveAppearance(visualPatch);
+        setAppearanceDraft({});
+      }
+      onStatus('saved');
+    } catch (reason) {
+      const detail = reason instanceof Error ? reason.message : 'Não foi possível salvar as configurações.';
+      setError({
+        message: priceSaved ? `Preços e faturamento foram salvos. A aparência ficou pendente. ${detail}` : detail,
+        conflict: !priceSaved && typeof reason === 'object' && reason !== null && 'status' in reason && reason.status === 409,
+      });
+      onStatus('error');
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }
 
-  return <form onSubmit={event => event.preventDefault()} className={styles.priceSettingsForm} aria-label="Preços, aparência e faturamento">
-    <div className={styles.priceSettingsSectors}>
-      <fieldset className={styles.priceSettingsSector} disabled={!storageReady}>
+  return <form id={formId} onSubmit={save} className={styles.priceSettingsForm} aria-label="Preços, aparência e faturamento">
+    <fieldset className={styles.priceSettingsSector}>
+      <legend>Aparência</legend>
+      <ControlesAparenciaPerfil visual={visual} disabled={saving || !saveAppearance}
+        onChange={next => {
+          markEdited();
+          setAppearanceDraft({
+            ...(next.corPrimaria.toLowerCase() !== appearance.corPrimaria.toLowerCase() ? { corPrimaria: next.corPrimaria } : {}),
+            ...(next.temaEscuro !== appearance.temaEscuro ? { temaEscuro: next.temaEscuro } : {}),
+          });
+        }}
+        onRestaurar={() => { markEdited(); setAppearanceDraft(current => ({ ...current, corPrimaria: COR_PRIMARIA_PADRAO })); }} />
+    </fieldset>
+    <div className={styles.marketplaceFinancialSettings}>
+      <fieldset className={styles.priceSettingsSector} disabled={saving || !settings.storageReady}>
         <legend>Preços de venda</legend>
         <div className={styles.pricePercentages}>
           {percentageFields.map(([key, label]) => <label key={key}>{label}
             <input aria-invalid={invalid || undefined} aria-describedby={invalid ? errorId : undefined}
               inputMode="decimal" value={values[key]} maxLength={8} onChange={event => {
                 const value = event.target.value;
+                markEdited();
                 setValues(current => ({ ...current, [key]: value }));
               }} />
           </label>)}
         </div>
         {invalid && <p id={errorId} className={styles.help}>Use de 0,01% a 1.000%, com até duas casas decimais, em ordem crescente.</p>}
       </fieldset>
-      <fieldset className={styles.priceSettingsSector} disabled={!storageReady}>
-        <legend>Aparência</legend>
-        <div className={styles.priceThemeChoices}>
-          {themeChoices.map(([mode, label]) => <BotaoAcaoCompacto key={mode} aria-pressed={theme === mode} onClick={() => setTheme(mode)}>{label}</BotaoAcaoCompacto>)}
+      <fieldset className={`${styles.priceSettingsSector} ${styles.priceSettingsRevenue}`} disabled={saving || !settings.storageReady}>
+        <legend>Faturamento</legend>
+        <label className={styles.priceRevenueSwitch}>
+          <input type="checkbox" role="switch" checked={financeRevenueEnabled ?? true} disabled={financeRevenueEnabled === undefined}
+            onChange={event => { markEdited(); setRevenueEnabled(event.target.checked); }} />
+          <span aria-hidden="true" />
+          Enviar para receitas
+        </label>
+        <div className={styles.priceRevenueChoices} role="group" aria-label="Valor enviado para as receitas">
+          {revenueChoices.map(([basis, label]) => <BotaoAcaoCompacto key={basis}
+            aria-pressed={(financeRevenueBasis ?? 'gross') === basis}
+            disabled={!financeRevenueEnabled || financeRevenueBasis === undefined}
+            onClick={() => { markEdited(); setRevenueBasis(basis); }}>{label}</BotaoAcaoCompacto>)}
         </div>
-        <p className={styles.help}>Automático segue o tema do aparelho, sem horário fixo.</p>
       </fieldset>
     </div>
-    <section className={styles.priceSettingsRevenue} aria-labelledby="marketplace-revenue-title">
-      <h3 id="marketplace-revenue-title">Faturamento</h3>
-      <label className={styles.priceRevenueSwitch}>
-        <input type="checkbox" role="switch" checked={financeRevenueEnabled ?? true} disabled={financeRevenueEnabled === undefined}
-          onChange={event => setRevenueEnabled(event.target.checked)} />
-        <span aria-hidden="true" />
-        Enviar para receitas
-      </label>
-      <div className={styles.priceRevenueChoices} role="group" aria-label="Valor enviado para as receitas">
-        {revenueChoices.map(([basis, label]) => <BotaoAcaoCompacto key={basis}
-          aria-pressed={(financeRevenueBasis ?? 'gross') === basis}
-          disabled={!financeRevenueEnabled || financeRevenueBasis === undefined}
-          onClick={() => setRevenueBasis(basis)}>{label}</BotaoAcaoCompacto>)}
-      </div>
-    </section>
-    {!storageReady && <p role="alert">As configurações poderão ser salvas após a atualização do banco.</p>}
+    {!settings.storageReady && <p role="status">Preços e faturamento aguardam a atualização do banco.</p>}
     {error && <div role="alert"><p>{error.message}</p>
-      {error.conflict ? <BotaoAcaoCompacto onClick={onReload}>Recarregar configurações</BotaoAcaoCompacto>
-        : <BotaoAcaoCompacto onClick={() => setError(null)}>Tentar novamente</BotaoAcaoCompacto>}
+      {error.conflict && <BotaoAcaoCompacto onClick={onReload}>Recarregar configurações</BotaoAcaoCompacto>}
     </div>}
   </form>;
 }

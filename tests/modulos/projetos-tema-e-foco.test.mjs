@@ -36,14 +36,11 @@ test('AvantaProjetos recebe o tema salvo no perfil, sem depender do sistema oper
   assert.match(estilos, /\.darkTheme \{[\s\S]*color-scheme: dark/);
   assert.doesNotMatch(estilos, /prefers-color-scheme/);
   assert.match(estilos, /\.darkTheme \.moduleLogo \{ filter: brightness\(0\) invert\(1\)/);
-  assert.match(cliente, /access\.empresa\.temaEscuro \? 'ON' : 'OFF'/);
-  assert.match(estilos, /\.settingsSection \{ display: flex; align-items: center; justify-content: space-between; gap: 10px;/);
-  assert.match(estilos, /\.settingsThemeSwitch \{ display: inline-flex; width: 104px; min-width: 104px;/);
   assert.match(cliente, /TransicaoNavegacaoInterna/);
   assert.match(cliente, /Ajustes do AvantaProjetos/);
+  assert.match(cliente, /<EditorAparenciaPerfil[^>]*visual=\{access\.empresa\}/);
   assert.match(cliente, /Voltar ao início do AvantaLab/);
   assert.match(cliente, /<Icon name="back" size=\{16\} \/> Início/);
-  assert.match(cliente, /const proximoAcesso = \{ \.\.\.access, empresa: \{ \.\.\.access\.empresa, temaEscuro \} \}/);
   assert.doesNotMatch(cliente, /Atualizando…/);
   assert.match(ajustes, /autenticarPerfilCobranca\(request, empresaId, true\)/);
   assert.match(ajustes, /update\(\{ dark_mode: temaEscuro \}\)/);
@@ -67,6 +64,7 @@ test('modo de foco do mapa oculta os cabeçalhos e preserva o retorno flutuante'
   assert.match(workspace, /action: 'Relação removida'/);
   assert.match(workspace, /Os cards foram mantidos/);
   assert.match(cliente, /Ajustes do AvantaProjetos/);
+  assert.match(cliente, /<EditorAparenciaPerfil[^>]*visual=\{access\.empresa\}/);
   assert.match(estilos, /\.mapFocusMode \.moduleHeader \{ display: none/);
   assert.match(estilos, /\.mapFocusMode \.workspaceHeader, \.mapFocusMode \.workspaceToolbar \{ display: none/);
   assert.match(estilos, /\.mapFocusMode \.workspace \{ height: 100dvh; min-height: 0; grid-template-rows: minmax\(0, 1fr\)/);

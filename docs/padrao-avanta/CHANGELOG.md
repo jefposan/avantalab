@@ -1,5 +1,9 @@
 # Histórico do PADRÃO AVANTA
 
+## 1.25.0 - 2026-11-30
+
+- Padroniza a chavinha de modo escuro, a preferência compartilhada por perfil e o seletor de cor da Gestão.
+
 ## 1.24.0 - 2026-11-17
 
 - AvisoFormulario compartilhado para falhas em formulários: faixa compacta com ícone, título e mensagem, dentro do card de ações e sem cópia acima/abaixo. Estilo aprovado na emissão fiscal, foco e associação acessível preservados.

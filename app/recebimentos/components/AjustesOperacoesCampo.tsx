@@ -1,7 +1,7 @@
 'use client';
 
+import { EditorAparenciaPerfil } from '@/app/components/AparenciaPerfil';
 import { useEffect, useMemo, useState } from 'react';
-import { supabase } from '@/app/lib/supabase';
 import { Modal } from '@/app/projetos/components/Modal';
 import type { IntegracaoFinanceiraRecebimentos, RecebimentosRepo } from '../data/repo';
 import styles from '../recebimentos.module.css';
@@ -12,10 +12,10 @@ type Props = {
   repo: RecebimentosRepo;
   temaEscuro: boolean;
   onFechar: () => void;
-  onTemaAtualizado: (temaEscuro: boolean) => void;
+  corPrimaria: string;
 };
 
-export default function AjustesOperacoesCampo({ aberto, empresaId, repo, temaEscuro, onFechar, onTemaAtualizado }: Props) {
+export default function AjustesOperacoesCampo({ aberto, empresaId, repo, temaEscuro, corPrimaria, onFechar }: Props) {
   const referencia = useMemo(() => {
     const hoje = new Date();
     return { ano: hoje.getFullYear(), mes: hoje.getMonth() + 1 };
@@ -27,7 +27,6 @@ export default function AjustesOperacoesCampo({ aberto, empresaId, repo, temaEsc
   const [enviarResultados, setEnviarResultados] = useState(false);
   const [carregando, setCarregando] = useState(false);
   const [salvando, setSalvando] = useState(false);
-  const [atualizandoTema, setAtualizandoTema] = useState(false);
   const [mensagem, setMensagem] = useState('');
   const [erro, setErro] = useState('');
 
@@ -76,33 +75,6 @@ export default function AjustesOperacoesCampo({ aberto, empresaId, repo, temaEsc
     }
   }
 
-  async function alterarTema() {
-    if (atualizandoTema) return;
-    const temaAnterior = temaEscuro;
-    const novoTema = !temaAnterior;
-    setErro('');
-    setMensagem('');
-    onTemaAtualizado(novoTema);
-    setAtualizandoTema(true);
-    try {
-      const { data } = await supabase.auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) throw new Error('Sua sessão não está disponível. Volte ao AvantaLab e entre novamente.');
-      const resposta = await fetch('/api/modulos/recebimentos/ajustes', {
-        method: 'PATCH',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ empresaId, temaEscuro: novoTema }),
-      });
-      const dados = await resposta.json().catch(() => ({}));
-      if (!resposta.ok) throw new Error(dados.mensagem || 'Não foi possível atualizar o modo visual.');
-    } catch (falha) {
-      onTemaAtualizado(temaAnterior);
-      setErro(falha instanceof Error ? falha.message : 'Não foi possível atualizar o modo visual.');
-    } finally {
-      setAtualizandoTema(false);
-    }
-  }
-
   return (
     <Modal open={aberto} onClose={onFechar} title="Ajustes de Operações de Campo" description="Integração financeira e aparência do perfil." wide>
       <div className={styles.ajustesOperacoes}>
@@ -124,11 +96,7 @@ export default function AjustesOperacoesCampo({ aberto, empresaId, repo, temaEsc
           <div className={styles.ajustesAcoes}><button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={() => void salvarFinanceiro()} disabled={carregando || salvando}>{salvando ? 'Salvando…' : 'Salvar resultados financeiros'}</button></div>
         </section>
 
-        <section className={`${styles.ajustesSecao} ${styles.ajustesSecaoCompacta}`} aria-label="Modo escuro">
-          <strong>Modo escuro</strong>
-          <button type="button" className={styles.ajustesTemaSwitch} role="switch" aria-label="Modo escuro" aria-checked={temaEscuro} aria-busy={atualizandoTema || undefined} onClick={() => void alterarTema()} disabled={atualizandoTema}><span>{temaEscuro ? 'ON' : 'OFF'}</span><i aria-hidden="true" /></button>
-        </section>
-
+        {aberto && <EditorAparenciaPerfil key={empresaId} empresaId={empresaId} visual={{ temaEscuro, corPrimaria }} />}
         {(erro || mensagem) && <p className={erro ? styles.ajustesErro : styles.ajustesSucesso} role={erro ? 'alert' : 'status'} aria-live="polite">{erro || mensagem}</p>}
       </div>
     </Modal>

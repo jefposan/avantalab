@@ -1,7 +1,17 @@
 {
-  "baseDeploymentId": "dpl_3v13ovgyqrZqnxuyfniYR9YxRgfD",
-  "version": "3.2.0.567",
-  "scope": "AvantaVendas: GPT-6 Luna sem raciocínio na voz, melhorias de interpretação, busca e conferência, atualização manual de preços de consignados e avisos de leitura",
-  "migrations": [],
-  "releaseStatus": "publicação autorizada, sem migração"
+  "baseDeploymentId": "dpl_GSDJnNahRrV3ys2s4af5ZNviNedh",
+  "migrations": [
+    {
+      "path": "supabase/migrations/20261130200000_crm_vendas.sql",
+      "sha256": "2d9f2c7b22bd590fca9484bf82176b842c802026319daba922e4f797083c1691"
+    },
+    {
+      "path": "supabase/migrations/20261130210000_crm_area_liberada.sql",
+      "sha256": "08d383ba24ffd827a8956582bd9af20792a005a04a184018f69c7ce0461b66a0"
+    },
+    {
+      "path": "supabase/migrations/20261130211000_crm_publicar_catalogo.sql",
+      "sha256": "1025cdbd7e1eef78627cf827355622d490eb64c1ba1d063bd875d056df66e4f3"
+    }
+  ]
 }
