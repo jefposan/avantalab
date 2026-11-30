@@ -504,6 +504,7 @@ function openImport(){
  $('importColumn').replaceChildren(...options.map(c=>new Option(c.title,c.id)));
  openModal('importDialog');
 }
+const formatImportLabel=value=>String(value??'').trim().toLocaleLowerCase('pt-BR').replace(/(^|[^\p{L}])(\p{L})/gu,(_,prefix,initial)=>prefix+initial.toLocaleUpperCase('pt-BR'));
 function validDate(value,date1904){
  if(value==null||value==='')return '';
  let iso=String(value).trim();
@@ -538,9 +539,9 @@ async function previewImport(){
  const contacts=rows.map(row=>{
   const values=Object.fromEntries(Object.entries(row).map(([key,value])=>[norm(key),value]));
   return {name:values.nome||values.name,phone:values.telefone??values.phone,email:values['e-mail']??values.email,
-   state:String(values.uf??'').trim().toUpperCase(),region:String(values.regiao??'').trim(),
+   state:String(values.uf??'').trim().toUpperCase(),region:formatImportLabel(values.regiao),
    notes:String(values.observacoes??'').replace(/(^|[.!?]\s+|\n)([^\S\n]*)(\p{L})/gu,(_,prefix,spaces,initial)=>prefix+spaces+initial.toLocaleUpperCase('pt-BR')),
-   followUpDate:validDate(values.retorno??values['data de retorno'],Boolean(wb.Workbook?.WBProps?.date1904)),columnTitle:values.coluna};
+   followUpDate:validDate(values['data de retorno']??values.retorno,Boolean(wb.Workbook?.WBProps?.date1904)),columnTitle:values['coluna a ser adicionado']??values.coluna};
  });
  const emailInput=document.createElement('input');emailInput.type='email';
  const keyForContact=contact=>{
@@ -549,7 +550,7 @@ async function previewImport(){
  };
  const seen=new Set(state.cards.map(keyForContact)),cards=[];let invalid=0,duplicate=0;
  for(const contact of contacts){
-  const name=String(contact?.name??'').trim().toLocaleLowerCase('pt-BR').replace(/(^|[^\p{L}])(\p{L})/gu,(_,prefix,initial)=>prefix+initial.toLocaleUpperCase('pt-BR')),phone=String(contact?.phone??'').trim(),email=String(contact?.email??'').trim();
+  const name=formatImportLabel(contact?.name),phone=String(contact?.phone??'').trim(),email=String(contact?.email??'').trim();
   const digits=phone.replace(/\D/g,'');emailInput.value=email;
   if(!name||name.length>300||phone.length>40||(phone&&!/^\d{10,15}$/.test(digits))||email.length>254||emailInput.value!==email||!emailInput.validity.valid||contact.followUpDate===null||(contact.state&&!brazilianStates.has(contact.state))||contact.region.length>500||contact.notes.length>20000){invalid++;continue}
   const key=keyForContact({name,phone,email});

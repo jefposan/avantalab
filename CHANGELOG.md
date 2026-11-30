@@ -1,3 +1,7 @@
+# 3.3.0.24.07 — CRM de Vendas: ajustar os rótulos e a região no Excel
+
+- Padroniza Região como Nome e atualiza os cabeçalhos de retorno e coluna.
+
 # 3.3.0.24.06 — CRM de Vendas: formatar e validar campos do Excel
 
 - Aplica formatos e listas de seleção na planilha e valida datas, UF e dados do contato ao importar.

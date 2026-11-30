@@ -1,4 +1,6 @@
-<!-- ava-version: 3.3.0.24.06 -->
+<!-- ava-version: 3.3.0.24.07 -->
+
+> Revisão 3.3.0.24.07: No Excel do CRM, Região segue a capitalização de Nome. Na exportação com clientes, os cabeçalhos Data de retorno e Coluna a ser adicionado substituem os rótulos anteriores, que continuam aceitos na importação.
 
 > Revisão 3.3.0.24.06: O Excel do CRM traz listas de UF e, nas exportações com clientes, das etapas do quadro. O modelo vazio continua sem Retorno e Coluna. Antes de importar, o CRM valida e-mail, UF e datas e informa as linhas inválidas no resumo.
 

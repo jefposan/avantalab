@@ -9,8 +9,8 @@ const baseColumns = [
   { header: 'Observações', width: 42, key: 'notes' },
 ];
 const exportColumns = [
-  { header: 'Retorno', width: 17, key: 'followUpDate' },
-  { header: 'Coluna', width: 22, key: 'columnTitle' },
+  { header: 'Data de retorno', width: 20, key: 'followUpDate' },
+  { header: 'Coluna a ser adicionado', width: 29, key: 'columnTitle' },
 ];
 
 export async function gerarExcelCRM(rows: unknown[], stages: string[] = []) {
@@ -80,12 +80,12 @@ export async function gerarExcelCRM(rows: unknown[], stages: string[] = []) {
         const digits = value.replace(/\D/g, '');
         if (date && !Number.isNaN(date.getTime())) cell.value = date;
         else if (key === 'phone' && /^[1-9]\d{9,10}$/.test(digits)) cell.value = Number(digits);
-        else if (key === 'name') cell.value = value.toLocaleLowerCase('pt-BR').replace(/(^|[^\p{L}])(\p{L})/gu, (_, prefix, initial) => prefix + initial.toLocaleUpperCase('pt-BR'));
+        else if (key === 'name' || key === 'region') cell.value = value.toLocaleLowerCase('pt-BR').replace(/(^|[^\p{L}])(\p{L})/gu, (_, prefix, initial) => prefix + initial.toLocaleUpperCase('pt-BR'));
         else if (key === 'notes') cell.value = value.replace(/(^|[.!?]\s+|\n)([^\S\n]*)(\p{L})/gu, (_, prefix, spaces, initial) => prefix + spaces + initial.toLocaleUpperCase('pt-BR'));
         else if (key === 'state') cell.value = value.toUpperCase();
         else cell.value = value;
       }
-      if (key === 'name' || key === 'notes') cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+      if (key === 'name' || key === 'region' || key === 'notes') cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
       if (key === 'followUpDate') cell.alignment = { vertical: 'middle', horizontal: 'center' };
       if (key === 'state' || (key === 'columnTitle' && stages.length)) {
         cell.dataValidation = { type: 'list', allowBlank: true, formulae: [key === 'state' ? 'CRM_UFs' : 'CRM_Etapas'],
