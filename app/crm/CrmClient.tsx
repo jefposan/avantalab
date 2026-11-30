@@ -1,0 +1,153 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import AberturaModulo from '@/app/components/AberturaModulo';
+import ModuloHeader from '@/app/components/ModuloHeader';
+import SeletorModulos from '@/app/components/SeletorModulos';
+import RodapeAvanta from '@/app/components/RodapeAvanta';
+import { Icon } from '@/app/projetos/components/Icon';
+import { supabase } from '@/app/lib/supabase';
+import { destinoInicioModulo } from '@/app/lib/retorno-modulos';
+import { solicitarRetornoAoModuloHospedeiro } from '@/app/lib/navegacao-modulos';
+import { demoRequest } from '@/app/modules/crm/demo';
+import styles from './crm.module.css';
+
+type Access = {
+  empresa: { nome: string; corPrimaria: string; temaEscuro: boolean; logoUrl?: string };
+  podeEditar: boolean;
+  podeGerenciarModulo: boolean;
+};
+const demoAccess: Access = {
+  empresa: { nome: 'Perfil de demonstração', corPrimaria: '#007f79', temaEscuro: false },
+  podeEditar: true,
+  podeGerenciarModulo: true,
+};
+const errText = (error: unknown) => error instanceof Error ? error.message : 'Não foi possível abrir o CRM.';
+
+async function tokenHeaders() {
+  const { data } = await supabase.auth.getSession();
+  if (!data.session?.access_token) throw new Error('Entre no AvantaLab para abrir o CRM.');
+  return { Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' };
+}
+
+export default function CrmClient({ empresaId, demo }: { empresaId: string; demo: boolean }) {
+  const router = useRouter();
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [access, setAccess] = useState<Access | null>(demo ? demoAccess : null);
+  const [error, setError] = useState('');
+  const [bridgeReady, setBridgeReady] = useState(false);
+  const [boardReady, setBoardReady] = useState(false);
+  const [badge, setBadge] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
+
+  useEffect(() => {
+    if (demo) return;
+    const abort = new AbortController();
+    async function load() {
+      if (!empresaId) throw new Error('Abra o CRM pelo perfil empresarial no catálogo de módulos.');
+      const url = new URLSearchParams({ empresaId, moduloId: 'crm' });
+      const response = await fetch(`/api/modulos/acesso?${url}`, {
+        headers: await tokenHeaders(), signal: abort.signal, cache: 'no-store',
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.mensagem || 'O CRM não está disponível para este perfil.');
+      if (!abort.signal.aborted) setAccess(data);
+    }
+    void load().catch(error => { if (!abort.signal.aborted) setError(errText(error)); });
+    return () => abort.abort();
+  }, [empresaId, demo]);
+
+  const send = useCallback((message: object) => {
+    frame.current?.contentWindow?.postMessage({ ...message, crmHost: true }, window.location.origin);
+  }, []);
+
+  useEffect(() => {
+    if (!access) return;
+    const abort = new AbortController();
+    const effectiveAccess = access;
+    async function receive(event: MessageEvent) {
+      const source = frame.current?.contentWindow;
+      if (event.origin !== window.location.origin || !source || event.source !== source || event.data?.crmBoard !== true) return;
+      if (event.data.type === 'ready') { setBoardReady(true); return; }
+      if (event.data.type === 'status') {
+        setBadge(Math.max(0, Number(event.data.badge) || 0));
+        setBusy(event.data.busy === true);
+        setUnsaved(event.data.unsaved === true);
+        return;
+      }
+      const { type, path, method, requestId, payload } = event.data;
+      if (type !== 'request' || typeof requestId !== 'string' || typeof path !== 'string'
+        || (payload !== undefined && (typeof payload !== 'string' || payload.length > 4_000_000))) return;
+
+      const id = /^crms\/([\w-]{1,100})$/.exec(path)?.[1] ?? '';
+      const action = path === 'bootstrap' && method === 'GET' ? 'bootstrap'
+        : path === 'profile' && method === 'PUT' ? 'profile'
+        : ((path === 'crms' && method === 'POST') || (id && ['GET', 'PUT'].includes(method))) ? 'board' : '';
+      try {
+        if (!action) throw new Error('Ação inválida.');
+        if (method !== 'GET' && !effectiveAccess.podeEditar) throw new Error('Seu acesso permite somente visualizar.');
+        if (action === 'profile' && !effectiveAccess.podeGerenciarModulo) throw new Error('Apenas administradores podem alterar a aparência.');
+        let data;
+        if (demo) {
+          data = demoRequest(action, method, id, payload);
+        } else {
+          const qs = new URLSearchParams({ empresaId, action, ...(id ? { id } : {}) });
+          const response = await fetch(`/api/modulos/crm?${qs}`, {
+            method, headers: await tokenHeaders(), body: payload, signal: abort.signal, cache: 'no-store',
+          });
+          data = await response.json();
+          if (!response.ok) throw new Error(data.error || data.mensagem || 'A operação não foi concluída.');
+        }
+        if (action === 'bootstrap') data = {
+          ...data,
+          profile: {
+            theme: effectiveAccess.empresa.temaEscuro ? 'dark' : 'light',
+            corPrimaria: effectiveAccess.empresa.corPrimaria,
+            companyName: effectiveAccess.empresa.nome,
+          },
+          podeEditar: effectiveAccess.podeEditar, podeGerenciar: effectiveAccess.podeGerenciarModulo,
+        };
+        if (action === 'profile') {
+          const next = JSON.parse(payload);
+          setAccess(current => current && ({ ...current, empresa: {
+            ...current.empresa, temaEscuro: next.theme === 'dark', corPrimaria: next.corPrimaria,
+          }}));
+        }
+        source.postMessage({ crmHost: true, requestId, data }, window.location.origin);
+      } catch (error) {
+        if (!abort.signal.aborted) source.postMessage({ crmHost: true, requestId, error: errText(error) }, window.location.origin);
+      }
+    }
+    window.addEventListener('message', receive);
+    setBridgeReady(true);
+    return () => { abort.abort(); window.removeEventListener('message', receive); };
+  }, [access, demo, empresaId]);
+
+  const voltar = () => {
+    if (!solicitarRetornoAoModuloHospedeiro()) router.push(destinoInicioModulo(empresaId));
+  };
+
+  if (error || !access) return <AberturaModulo modulo="crm" titulo="CRM de Vendas" empresaId={empresaId} pronta={Boolean(error)}><main className={styles.state}>
+    <h1>CRM de Vendas</h1><p role={error ? 'alert' : 'status'}>{error || 'Verificando acesso…'}</p>
+    {error && <button type="button" onClick={voltar}>Voltar ao início</button>}
+  </main></AberturaModulo>;
+
+  return <AberturaModulo modulo="crm" titulo="CRM de Vendas" empresaId={empresaId} pronta={boardReady}><main className={styles.shell}>
+    <ModuloHeader empresa={access.empresa} onBack={voltar} moduleTitle="CRM de Vendas" navigation={demo ? undefined :
+      <SeletorModulos compact empresaId={empresaId} moduloAtual="crm" corPrimaria={access.empresa.corPrimaria}
+        darkMode={access.empresa.temaEscuro} ocupado={busy} alteracoesPendentes={unsaved} />}>
+      <button type="button" className={styles.action} title="Retornos" aria-label={`Retornos: ${badge} pendentes`}
+        onClick={() => send({ type: 'returns' })}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+        {badge > 0 && <small>{Math.min(badge, 99)}{badge > 99 ? '+' : ''}</small>}
+      </button>
+      {access.podeEditar && <button type="button" className={styles.action} title="Ajustes" aria-label="Abrir ajustes"
+        onClick={() => send({ type: 'settings' })}><Icon name="settings" size={18} /></button>}
+    </ModuloHeader>
+    {demo && <p className={styles.preview}>Prévia local com dados fictícios</p>}
+    {bridgeReady ? <iframe ref={frame} className={styles.board} src="/crm-board/index.html" title="Quadro do CRM de Vendas" /> : <div className={styles.board} role="status">Preparando CRM…</div>}
+    <RodapeAvanta darkMode={access.empresa.temaEscuro} className={styles.footer}/>
+  </main></AberturaModulo>;
+}

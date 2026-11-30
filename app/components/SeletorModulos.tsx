@@ -13,7 +13,7 @@ import ModalConfirmacao from './ModalConfirmacao';
 import styles from './SeletorModulos.module.css';
 
 type Props = { compact?: boolean; empresaId: string; moduloAtual: string; darkMode?: boolean; corPrimaria?: string; ocupado?: boolean; alteracoesPendentes?: boolean; salvarAntesDeSair?: () => Promise<boolean>; descricaoPendencia?: string };
-const icons: Record<string, string> = { dashboard: 'grid', ponto: 'calendar', vendas_mobile: 'people', recebimentos_presencial: 'map', projetos: 'layout', custos: 'barcode', vendas: 'shoppingBag', marketplaces: 'storefront' };
+const icons: Record<string, string> = { dashboard: 'grid', ponto: 'calendar', vendas_mobile: 'people', recebimentos_presencial: 'map', projetos: 'layout', custos: 'barcode', vendas: 'shoppingBag', marketplaces: 'storefront', crm: 'people' };
 
 /** Apresentação apenas: o controlador revalida cada destino antes da navegação. */
 export function ListaDestinosNavegacao({ opcoes, moduloAtual, bloqueado, onSelecionar }: {

@@ -1,0 +1,9 @@
+# CRM de Vendas
+
+Módulo Web de página total. A rota usa os componentes oficiais de cabeçalho, navegação e rodapé. O quadro preserva o protótipo visual aprovado e recebe operações pela ponte de mesma origem, sem expor tokens ao quadro.
+
+O catálogo, a ativação e a compra avulsa seguem as regras dos demais módulos. A API verifica sessão, vínculo, liberação individual, assinatura vigente, instalação e papel a cada operação. O documento de cada quadro é gravado atomicamente com uma revisão e é restrito à empresa. RLS e privilégios do banco vedam acesso direto pelos clientes anon e authenticated.
+
+Para avaliar com dados fictícios, inicie o Next em modo desenvolvimento e abra `/crm?demo=1`. A sessão do navegador guarda esses dados. O modo demonstrativo não é ativado em produção e não consulta o banco nem dispara cobranças. Para validar integrações reais em homologação, aplique a migração do CRM somente em um banco de testes, ative o módulo para um perfil de teste e abra pelo catálogo. Confira também um perfil com assinatura vencida, um usuário sem concessão e um Operador Simples.
+
+O quadro e sua lógica estão em `public/crm-board`. A entrada `return-date-adapter.tsx` é empacotada em IIFE como `AvantaCRMHeader`, com JSX automático de React, para montar o CampoData oficial no quadro. Os arquivos JavaScript e CSS resultantes ficam juntos em `public/crm-board/date.*`.

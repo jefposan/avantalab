@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRM de Vendas</title>
+
+
+
+    <script src="./vendor/xlsx.full.min.js"></script><script src="./vendor/dnd.js"></script>
+
+    <style>
+        :root {
+            /* Paleta de Cores */
+            --primary: #00b2a9;
+            --primary-hover: #009990;
+            --bg-body: #f4f5f7;
+            --bg-header: #ffffff;
+            --bg-board: #f4f5f7;
+            --bg-column: #eef1f5;
+            --bg-card: #ffffff;
+            --text-main: #111827;
+            --text-muted: #6b7280;
+            --border-color: #e5e7eb;
+            --danger: #ef4444;
+            --danger-hover: #dc2626;
+            --success: #10b981;
+            --whatsapp: #25D366;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --radius-md: 8px;
+            --radius-lg: 12px;
+            --transition: all 0.2s ease;
+        }
+
+        [data-theme="dark"] {
+            --bg-body: #111827;
+            --bg-header: #1f2937;
+            --bg-board: #111827;
+            --bg-column: #1f2937;
+            --bg-card: #374151;
+            --text-main: #f9fafb;
+            --text-muted: #9ca3af;
+            --border-color: #374151;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { background-color: var(--bg-body); color: var(--text-main); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+        button { cursor: pointer; border: none; background: none; font-size: 14px; font-weight: 500; border-radius: var(--radius-md); transition: var(--transition); }
+        input, select, textarea { width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-card); color: var(--text-main); outline: none; transition: var(--transition); font-size: 14px;}
+        input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(0, 178, 169, 0.2); }
+
+        /* Botões */
+        .btn { padding: 8px 16px; display: inline-flex; align-items: center; gap: 8px; }
+        .btn-primary { background-color: var(--primary); color: white; }
+        .btn-primary:hover { background-color: var(--primary-hover); }
+        .btn-outline { border: 1px solid var(--border-color); color: var(--text-main); }
+        .btn-outline:hover { background-color: var(--bg-column); }
+        .btn-danger { background-color: var(--danger); color: white; }
+        .btn-danger:hover { background-color: var(--danger-hover); }
+        .btn-icon { padding: 6px; color: var(--text-muted); border-radius: 4px; }
+        .btn-icon:hover { background-color: rgba(0,0,0,0.05); color: var(--text-main); }
+        [data-theme="dark"] .btn-icon:hover { background-color: rgba(255,255,255,0.1); }
+
+        /* Header */
+        header { background: var(--bg-header); border-bottom: 1px solid var(--border-color); padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; z-index: 10; flex-shrink: 0;}
+        .header-left { display: flex; align-items: center; gap: 24px; }
+        .header-left h1 { font-size: 20px; font-weight: 700; color: var(--primary); cursor: text; padding: 4px 8px; border-radius: 4px; transition: var(--transition); border: 1px dashed transparent; }
+        .header-left h1:hover, .header-left h1:focus { border-color: var(--primary); background: rgba(0, 178, 169, 0.05); outline: none; }
+        .search-bar { position: relative; width: 300px; }
+        .search-bar input { padding-left: 36px; border-radius: 20px;}
+        .search-bar svg { position: absolute; left: 12px; top: 10px; color: var(--text-muted); width: 16px; height: 16px; }
+        .header-actions { display: flex; align-items: center; gap: 12px; }
+
+        /* Botão Banco de Dados */
+        #btnConnectDb { border-color: var(--primary); color: var(--primary); background: rgba(0, 178, 169, 0.05); }
+        #btnConnectDb:hover { background: var(--primary); color: white; }
+        #btnConnectDb.connected { border-color: var(--success); color: var(--success); background: rgba(16, 185, 129, 0.05); }
+        #btnConnectDb.reconnect { border-color: #f59e0b; color: #f59e0b; background: rgba(245, 158, 11, 0.05); animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4); } 70% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); } 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); } }
+
+        /* Botão de Notificação de Retorno */
+        .notification-btn { position: relative; }
+        .notification-badge { position: absolute; top: -2px; right: -2px; background: var(--danger); color: white; font-size: 10px; font-weight: 700; min-width: 16px; height: 16px; border-radius: 8px; display: flex; align-items: center; justify-content: center; padding: 0 4px; border: 2px solid var(--bg-header); }
+        .notification-btn.active { background-color: rgba(239, 68, 68, 0.1); color: var(--danger); }
+
+        /* Metrics Panel */
+        .metrics-panel { background: var(--bg-header); padding: 10px 24px; display: flex; gap: 24px; border-bottom: 1px solid var(--border-color); font-size: 13px; color: var(--text-muted); flex-shrink: 0;}
+        .metric { display: flex; gap: 8px; align-items: center; }
+        .metric strong { color: var(--text-main); font-size: 14px;}
+        .auto-save-indicator { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--success); }
+        .auto-save-indicator.saving { color: var(--text-muted); }
+        .auto-save-indicator.offline { color: var(--danger); }
+
+        /* ====== BARRAS DE ROLAGEM CUSTOMIZADAS ====== */
+        .top-scrollbar-container { overflow-x: auto; overflow-y: hidden; background: var(--bg-board); padding: 8px 24px 0 24px; flex-shrink: 0; display: none; }
+        .top-scrollbar-dummy { height: 1px; }
+        .top-scrollbar-container::-webkit-scrollbar, .board-container::-webkit-scrollbar { height: 14px; }
+        .top-scrollbar-container::-webkit-scrollbar-track, .board-container::-webkit-scrollbar-track { background: rgba(0,0,0,0.04); border-radius: 8px; margin: 0 24px;}
+        [data-theme="dark"] .top-scrollbar-container::-webkit-scrollbar-track, [data-theme="dark"] .board-container::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); }
+        .top-scrollbar-container::-webkit-scrollbar-thumb, .board-container::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 8px; border: 2px solid var(--bg-board); }
+        .top-scrollbar-container::-webkit-scrollbar-thumb:hover, .board-container::-webkit-scrollbar-thumb:hover { background: var(--primary-hover); }
+
+        /* Board Kanban */
+        .board-container { flex: 1; overflow-x: auto; overflow-y: hidden; padding: 12px 24px 24px 24px; background: var(--bg-board); }
+        .board { display: flex; align-items: flex-start; gap: 20px; height: 100%; }
+
+        /* Colunas - Destaque Turquesa/Verde */
+        .column { background: var(--bg-column); border-radius: var(--radius-lg); width: 320px; min-width: 320px; max-height: 100%; display: flex; flex-direction: column; }
+        .column-header {
+            padding: 14px;
+            margin: 10px;
+            background: rgba(0, 178, 169, 0.08);
+            border: 1.5px solid var(--primary);
+            border-radius: var(--radius-md);
+            display: flex; justify-content: space-between; align-items: center; cursor: grab;
+        }
+        .column-title { font-weight: 700; font-size: 14px; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+        .column-count { background: var(--primary); color: white; padding: 2px 8px; border-radius: 12px; font-size: 11px; }
+        .column-body { padding: 0 10px 16px 10px; overflow-y: auto; flex: 1; min-height: 50px; }
+
+        /* Cartões */
+        .card { background: var(--bg-card); border-radius: var(--radius-md); padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow-sm); cursor: grab; border: 1px solid var(--border-color); border-left: 4px solid var(--primary); position: relative; transition: var(--transition); }
+        .card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+        .card:active { cursor: grabbing; }
+        .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+        .card-title { font-weight: 600; font-size: 14px; color: var(--text-main); word-break: break-word;}
+        .card-actions { display: flex; gap: 4px; opacity: 0; transition: opacity 0.2s; }
+        .card:hover .card-actions { opacity: 1; }
+        .card-info { font-size: 13px; color: var(--text-muted); display: flex; flex-direction: column; gap: 6px; }
+        .card-info-row { display: flex; align-items: center; gap: 6px; }
+        .card-info-row svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+        /* Estilo do Link WhatsApp */
+        .wa-link { display: flex; align-items: center; gap: 6px; color: var(--text-main); text-decoration: none; transition: var(--transition); padding: 2px 0; }
+        .wa-link:hover { color: var(--whatsapp); }
+        .wa-link:hover span { text-decoration: underline; text-decoration-color: var(--whatsapp); }
+
+        .card-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+        .tag { font-size: 11px; padding: 2px 8px; border-radius: 12px; background: #e0f2fe; color: #0284c7; font-weight: 500; }
+        .tag-state { background: #f3e8ff; color: #7e22ce; }
+        .tag.tag-return-today { background: #ffedd5; color: #ea580c; font-weight: 700; border: 1px solid rgba(234, 88, 12, 0.2); }
+        .tag.tag-return-overdue { background: #fee2e2; color: #dc2626; font-weight: 700; border: 1px solid rgba(220, 38, 38, 0.2); }
+
+        .sortable-ghost { opacity: 0.4; background: var(--bg-column); }
+        .sortable-drag { cursor: grabbing !important; box-shadow: var(--shadow-md); }
+
+        /* Modais */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; z-index: 50; backdrop-filter: blur(2px); opacity: 0; transition: opacity 0.3s; }
+        .modal-overlay.active { display: flex; opacity: 1; }
+        .modal { background: var(--bg-header); width: 90%; max-width: 600px; border-radius: var(--radius-lg); box-shadow: var(--shadow-md); display: flex; flex-direction: column; max-height: 90vh; transform: scale(0.95); transition: transform 0.3s;}
+        .modal-overlay.active .modal { transform: scale(1); }
+        .modal-header { padding: 20px 24px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
+        .modal-header h2 { font-size: 18px; font-weight: 600; }
+        .modal-body { padding: 24px; overflow-y: auto; display: grid; gap: 16px; }
+        .modal-footer { padding: 16px 24px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 12px; }
+
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .form-group { display: flex; flex-direction: column; gap: 6px; }
+        .form-group.full { grid-column: span 2; }
+        .form-group label { font-size: 13px; font-weight: 500; color: var(--text-main); }
+
+        /* Toast Notifications */
+        .toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 100; display: flex; flex-direction: column; gap: 10px; }
+        .toast { background: var(--bg-header); border-left: 4px solid var(--primary); padding: 16px 20px; border-radius: var(--radius-md); box-shadow: var(--shadow-md); display: flex; align-items: center; gap: 12px; color: var(--text-main); font-size: 14px; animation: slideIn 0.3s forwards; max-width: 300px;}
+        .toast.success { border-color: var(--success); }
+        .toast.error { border-color: var(--danger); }
+        .toast.warning { border-color: #f59e0b; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @keyframes fadeOut { from { transform: translateX(0); opacity: 1; } to { transform: translateX(100%); opacity: 0; } }
+
+        .hidden { display: none !important; }
+
+        @media (max-width: 768px) {
+            header { flex-direction: column; align-items: flex-start; gap: 16px; }
+            .header-left { width: 100%; flex-direction: column; align-items: flex-start; }
+            .search-bar { width: 100%; }
+            .header-actions { width: 100%; overflow-x: auto; padding-bottom: 8px; }
+            .metrics-panel { flex-wrap: wrap; gap: 12px; }
+            .form-grid { grid-template-columns: 1fr; }
+            .form-group.full { grid-column: span 1; }
+        }
+    </style><link rel="stylesheet" href="./board.css"><link rel="stylesheet" href="./date.css">
+</head>
+<body>
+
+<div hidden><button id="btnReturnFilter" type="button"></button><span id="returnBadge"></span><button id="navButton" type="button"></button><div id="navMenu"></div></div>
+    <main class="workspace">
+
+      <section class="tools" aria-label="Ferramentas do CRM"><div class="search-bar"><input id="searchInput" type="search" placeholder="Pesquisar nome ou telefone" aria-label="Pesquisar nome ou telefone"><button class="clear-search hidden" id="clearSearch" onclick="clearSearch()" aria-label="Limpar pesquisa">×</button></div><div class="crm-switch"><label for="crmSelect">CRM em uso</label><div><select id="crmSelect" onchange="switchBoard(this.value)"></select><button class="btn btn-outline" onclick="newCRM()">+ Novo CRM</button></div></div><button class="btn btn-primary" onclick="openCardModal()">+ Novo cliente</button><button class="btn btn-outline" onclick="openColumnModal()">+ Adicionar coluna</button><button class="btn btn-outline" onclick="openImport()">↓ Importar</button><button class="btn btn-outline" onclick="openExport()">↑ Exportar</button></section>
+      <div class="metrics-panel"><div>Total de clientes: <strong id="metric-total">0</strong></div><button class="return-summary" onclick="toggleReturnFilter()" id="returnSummary">Retornos</button></div>
+      <div id="errorBanner" class="error-banner hidden" role="alert"></div>
+      <p class="board-help" id="board-drag-help">Arraste o card para mover o cliente. Use os seis pontos para reordenar colunas. Pelo teclado: Alt + setas; Escape cancela o arraste.</p>
+    </main>
+    <div class="top-scrollbar-container" id="topScrollContainer">
+        <div class="top-scrollbar-dummy" id="topScrollDummy"></div>
+    </div>
+
+    <div class="board-container" id="boardContainer">
+        <div class="board" id="board"></div>
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+
+    <div class="modal-overlay" id="settingsModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>Ajustes</h2>
+                <button class="btn-icon" onclick="closeModal('settingsModal')"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+            </div>
+            <div class="modal-body">
+                <div class="settings-profile"><strong>Aparência do perfil</strong><label class="toggle-row"><span>Modo escuro</span><input id="darkSetting" type="checkbox"></label><label for="primarySetting">Cor primária do perfil</label><input id="primarySetting" type="color"><small>A cor do módulo acompanha a corPrimaria deste perfil.</small></div>
+                <div class="form-group full">
+                    <label for="settingsWaTemplate">Mensagem padrão do WhatsApp deste CRM</label>
+                    <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">
+                        Use as tags <strong>{nome}</strong> e <strong>{empresa}</strong>.
+                    </p>
+                    <textarea id="settingsWaTemplate" rows="6"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeModal('settingsModal')">Cancelar</button>
+                <button class="btn btn-primary" onclick="saveSettings()">Salvar Configurações</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="cardModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 id="cardModalTitle">Novo Cliente</h2>
+                <button class="btn-icon" onclick="closeModal('cardModal')"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+            </div>
+            <div class="modal-body">
+                <form id="cardForm" class="form-grid">
+                    <input type="hidden" id="cardId">
+                    <div class="form-group"><label>Nome *</label><input type="text" id="cardName" required></div>
+                    <div class="form-group"><label>Telefone *</label><input type="text" id="cardPhone" oninput="handlePhoneInput(this)" required></div>
+                    <div class="form-group"><label>Estado (UF)</label><input type="text" id="cardState" placeholder="Ex: SP" maxlength="2"></div>
+                    <div class="form-group"><label>Região</label><input type="text" id="cardRegion" placeholder="Ex: Zona Sul, Centro"></div>
+                    <div class="form-group"><label for="cardFollowUp">Data de retorno</label><input type="date" id="cardFollowUp"></div>
+                    <div class="form-group"><label id="cardColumnLabel" for="cardColumn">Coluna</label><select id="cardColumn"></select></div>
+                    <div class="form-group full"><label>Observações</label><textarea id="cardNotes" rows="3"></textarea></div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeModal('cardModal')">Cancelar</button>
+                <button class="btn btn-primary" onclick="saveCard()">Salvar Cliente</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="resetModal">
+        <div class="modal" style="max-width: 400px;">
+            <div class="modal-header">
+                <h2 style="color: var(--danger);">Zerar CRM</h2>
+                <button class="btn-icon" onclick="closeModal('resetModal')"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size: 14px; color: var(--text-muted); line-height: 1.5;">Atenção: Esta ação apaga somente os clientes e restaura as colunas do CRM em uso. Os outros CRMs serão preservados.</p>
+                <div class="form-group" style="margin-top: 10px;">
+                    <label>Digite <strong>ZERAR</strong> para confirmar:</label>
+                    <input type="text" id="resetInput" placeholder="ZERAR" autocomplete="off">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeModal('resetModal')">Cancelar</button>
+                <button class="btn btn-danger" id="btnConfirmReset" onclick="confirmReset()" disabled>Zerar este CRM</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="./base.js"></script>
+<script src="./date.js"></script><script src="./board.js"></script></body>
+</html>

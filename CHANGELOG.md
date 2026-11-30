@@ -1,3 +1,9 @@
+# 3.3.0 — CRM de Vendas: organizar clientes em quadros e agendar retornos
+
+- Módulo Web com múltiplos quadros por empresa, permissões e acesso pelo catálogo e por Navegar.
+- Usa assinatura, cortesia e compra avulsa pelos fluxos existentes.
+- Preserva o quadro aprovado, com retornos, WhatsApp e importação/exportação. Inclui migração aditiva.
+
 # 3.2.0.567 — AvantaVendas: adotar Luna na voz e publicar correções de consignado e avisos
 
 ## 3.2.0.567-av217 - Solicitação por voz

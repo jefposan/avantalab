@@ -1,4 +1,6 @@
-<!-- ava-version: 3.2.0.567 -->
+<!-- ava-version: 3.3.0 -->
+
+> Revisão 3.3.0: Sem impacto operacional neste ambiente. CRM de Vendas disponível na Gestão Web.
 
 > Solicitação por Voz: a interpretação no AvantaVendas usa GPT-6 Luna sem raciocínio. O microfone, a confirmação obrigatória antes de gravar e os passos de uso não mudam por causa da troca de modelo.
 

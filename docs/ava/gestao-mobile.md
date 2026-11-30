@@ -1,4 +1,6 @@
-<!-- ava-version: 3.2.0.567 -->
+<!-- ava-version: 3.3.0 -->
+
+> Revisão 3.3.0: Sem impacto operacional neste ambiente. CRM de Vendas disponível na Gestão Web.
 
 > Revisão 3.2.0.567: Sem impacto operacional na Gestão Mobile; melhorias na voz do AvantaVendas.
 

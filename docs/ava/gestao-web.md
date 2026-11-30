@@ -1,4 +1,6 @@
-<!-- ava-version: 3.2.0.567 -->
+<!-- ava-version: 3.3.0 -->
+
+> Revisão 3.3.0: Abra CRM de Vendas pelo catálogo ou por Navegar se o módulo estiver instalado e liberado. Selecione ou crie um CRM para organizar clientes em colunas. Agende retornos pelo card. Use Importar e Exportar para o quadro atual.
 
 > Revisão 3.2.0.567: Sem impacto operacional na Gestão Web; melhorias na voz do AvantaVendas.
 

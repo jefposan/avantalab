@@ -10,7 +10,7 @@ const read=path=>readFileSync('app/'+path,'utf8');
 const registryExports={};
 vm.runInNewContext(ts.transpileModule(read('lib/modulos-registro.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:registryExports,require(name){if(name==='./planos-comerciais')return{VALOR_MODULO_AVULSO_MENSAL:1};throw Error('Importação inesperada: '+name);}});
 const REGISTRO_MODULOS=Array.from(registryExports.REGISTRO_MODULOS);
-const clients={projetos:'projetos/ProjetosClient.tsx',custos:'custos/CustosClient.tsx',recebimentos_presencial:'recebimentos/RecebimentosPaginaClient.tsx',vendas:'vendas/VendasIntegrado.tsx',marketplaces:'marketplaces/MarketplacesClient.tsx'};
+const clients={projetos:'projetos/ProjetosClient.tsx',custos:'custos/CustosClient.tsx',recebimentos_presencial:'recebimentos/RecebimentosPaginaClient.tsx',vendas:'vendas/VendasIntegrado.tsx',marketplaces:'marketplaces/MarketplacesClient.tsx',crm:'crm/CrmClient.tsx'};
 test('todo módulo Web de página própria reutiliza o rodapé oficial; novos módulos precisam declarar cobertura',()=>{
  for(const module of REGISTRO_MODULOS.filter(m=>m.superficies.includes('web')&&m.navegacao.modo==='pagina_total')){
   assert.ok(clients[module.id],`Declarar cliente e cobertura de rodapé para ${module.id}`);

@@ -121,6 +121,18 @@ export const REGISTRO_MODULOS: readonly RegistroModulo[] = [
     dados: { escopo: 'empresa', preservarAoRemover: true },
     permissoes: permissoesOperacionais,
   },
+  {
+    id: 'crm',
+    nome: 'CRM de Vendas',
+    descricao: 'Organize clientes em quadros e acompanhe retornos.',
+    icone: 'projetos',
+    ordem: 8,
+    superficies: ['web'],
+    navegacao: { modo: 'pagina_total', rotuloMenu: 'CRM de Vendas', rota: '/crm', retorno: '/gestao' },
+    comercial: { precoMensal: VALOR_MODULO_AVULSO_MENSAL, vendavelNoBusiness: true, incluidoNoBusinessPro: true },
+    dados: { escopo: 'empresa', preservarAoRemover: true },
+    permissoes: permissoesOperacionais,
+  },
 ] as const;
 
 export function obterRegistroModulo(id: string) {
