@@ -1,3 +1,7 @@
+# 3.3.0.25 — CRM de Vendas: Excel, etapas, observações e retornos
+
+- Consolida os ajustes locais do Excel, do Kanban, das observações e dos avisos de retorno.
+
 # 3.3.0.24.08 — CRM de Vendas: padronizar Etapa no quadro e no Excel
 
 - Adota Etapa na interface e no Excel. Amplia Região em 50% e centraliza os demais campos solicitados.

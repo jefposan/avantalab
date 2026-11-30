@@ -1,6 +1,6 @@
 {
   "baseDeploymentId": "dpl_FpNairiMJNSoipoZUUjGHzf1nNoQ",
-  "version": "3.3.0.24.08",
+  "version": "3.3.0.25",
   "scope": "CRM de Vendas: Excel, etapas, observações e retornos",
   "migrations": []
 }
