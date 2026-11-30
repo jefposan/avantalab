@@ -1,4 +1,6 @@
-<!-- ava-version: 3.3.0.22 -->
+<!-- ava-version: 3.3.0.23 -->
+
+> Revisão 3.3.0.23: Sem impacto operacional neste ambiente.
 
 > Revisão 3.3.0.22-av218: Com a página web do AvantaVendas já aberta, falha de conexão no acesso oferece Tentar novamente. Se a internet voltar, faz uma nova tentativa sem reenviar a senha ou iniciar o provedor automaticamente. Sessão salva e critérios de acesso offline são preservados; primeiro login continua precisando de internet. Não é recuperação nativa antes de o site abrir.
 

@@ -435,3 +435,36 @@ textarea:focus, textarea:focus-visible {
 }
 #crmTrashList li > div { display: grid; gap: 4px; overflow-wrap: anywhere; }
 #crmTrashList small { color: var(--text-muted); }
+
+#importDialog .modal { max-width: 640px; }
+#importDialog .modal-header {
+  background: var(--primary);
+  color: var(--on-primary, #fff);
+  padding-block: 10px;
+}
+#importDialog .modal-header .btn-icon { color: inherit; min-width: 44px; min-height: 44px; }
+#importDialog .modal-body { padding: 16px 22px; gap: 12px; }
+.crm-import-fields { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; }
+.crm-import-fields :is(input, select) { width: 100%; min-width: 0; }
+#importDialog .modal-footer { flex-wrap: wrap; padding-block: 12px; gap: 8px; }
+#importPreview:empty { display: none; }
+#importPreview { padding: 8px 12px; }
+#importDialog .crm-import-template {
+  margin-inline-end: auto;
+  align-items: center;
+  gap: 7px;
+  border-color: color-mix(in srgb, var(--primary) 40%, var(--border-color));
+  background: color-mix(in srgb, var(--primary) 13%, var(--bg-header));
+  color: var(--text-main);
+  font-weight: 600;
+}
+#importDialog .crm-import-template:hover {
+  background: color-mix(in srgb, var(--primary) 24%, var(--bg-header));
+}
+@media (max-width: 560px) {
+  #importDialog :is(.modal-header, .modal-body, .modal-footer) { padding-inline: 12px; }
+  #importDialog .modal-footer .btn { font-size: 12px; padding-inline: 8px; }
+}
+@media (max-width: 430px) {
+  .crm-import-fields { grid-template-columns: 1fr; gap: 8px; }
+}

@@ -422,19 +422,62 @@ async function renameCRM() {
 
 function newCRM(){if(!podeEditar)return;$('newCRMName').value='';openModal('newCRMDialog')}
 async function createCRM(){if(!$('newCRMForm').reportValidity())return;const name=$('newCRMName').value.trim();if(!name)return;$('createCRMButton').disabled=true;try{await saveQueue;if(failedSave)throw Error('Preserve o rascunho não salvo antes de criar outro CRM.');const b=await api('crms',{method:'POST',body:JSON.stringify({name})});boards.push(b);closeModal('newCRMDialog');closeModal('pickerDialog');await switchBoard(b.id);showToast('Novo CRM criado.')}catch(e){$('newCRMError').textContent=e.message}finally{$('createCRMButton').disabled=false}}
-function openExport(){openModal('exportDialog')}
+let exportingExcel=false;
+async function exportExcel(model=false){
+ if(exportingExcel)return;
+ exportingExcel=true;
+ const button=$(model?'crmExcelTemplate':'crmExcelExport');
+ button.disabled=true;
+ button.setAttribute('aria-busy','true');
+ const rows=model?[]:state.cards.map(c=>({
+  name:c.name,phone:c.phone,email:c.email,state:c.state,region:c.region,notes:c.notes,
+  followUpDate:c.followUpDate,columnTitle:state.columns.find(col=>col.id===c.columnId)?.title,
+ }));
+ const filename=rows.length?(state.name||'crm'):'Modelo CRM de Vendas';
+ try {
+  const data=await api('excel',{method:'POST',body:JSON.stringify(rows)});
+  download(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),filename+'.xlsx');
+ } catch(error) { showToast(error.message); }
+ finally { exportingExcel=false;button.disabled=false;button.removeAttribute('aria-busy'); }
+}
 function download(blob,name){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-function exportData(){download(new Blob([JSON.stringify({...state,exportVersion:1,exportedAt:new Date().toISOString()},null,2)],{type:'application/json'}),(state.name||'crm').replace(/[^\p{L}\p{N}_-]/gu,'_')+'.json');closeModal('exportDialog')}
-function exportExcel(){if(typeof XLSX==='undefined'){showToast('Leitor Excel indisponível. Recarregue e tente novamente.');return;}const rows=state.cards.map(c=>({Nome:c.name,Telefone:c.phone||'','E-mail':c.email||'',UF:c.state||'',Região:c.region||'',Retorno:c.followUpDate||'',Observações:c.notes||'',Coluna:state.columns.find(col=>col.id===c.columnId)?.title||''}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{Nome:'',Telefone:'','E-mail':'',UF:'',Região:'',Retorno:'',Observações:'',Coluna:''}]),'Clientes');XLSX.writeFile(wb,(state.name||'crm')+'.xlsx');closeModal('exportDialog')}
-function openImport(){$('importFile').value='';$('importPreview').textContent='Selecione um JSON exportado do CRM ou uma planilha Excel. JSON adiciona colunas e clientes sem apagar os existentes.';$('confirmImport').disabled=true;pendingImport=null;$('importColumn').replaceChildren(...state.columns.map(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.title;return o}));openModal('importDialog')}
+function openImport(){
+ if(!podeEditar||!activeId)return;
+ $('importFile').value='';
+ $('importPreview').textContent='';
+ $('confirmImport').disabled=true;
+ pendingImport=null;
+ const options=state.columns.length?state.columns:[{id:'',title:'Contatos (nova coluna)'}];
+ $('importColumn').replaceChildren(...options.map(c=>new Option(c.title,c.id)));
+ openModal('importDialog');
+}
 function validDate(value){if(!value)return '';if(typeof value==='number'){const d=XLSX.SSF.parse_date_code(value);return d?`${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`:''}const s=String(value);if(/^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(Date.parse(s)))return s;const m=s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?`${m[3]}-${m[2]}-${m[1]}`:''}
-async function previewImport(){try{const f=$('importFile').files[0];if(!f)return;if(f.size>8e6)throw Error('Use arquivo de até 8 MB.');let data;if(/\.json$/i.test(f.name)){data=JSON.parse(await f.text());if(!Array.isArray(data.columns)||!Array.isArray(data.cards))throw Error('JSON deve conter columns e cards.');data={columns:data.columns,cards:data.cards};}else{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});data={columns:[],cards:rows.map(row=>{const normalized=Object.fromEntries(Object.entries(row).map(([k,v])=>[norm(k),v]));const values=Object.values(row);const hasContactHeaders=['telefone','phone','e-mail','email'].some(header=>Object.hasOwn(normalized,header));return {name:normalized.nome||normalized.name||values[0],phone:normalized.telefone??normalized.phone??(hasContactHeaders?'':values[1]),email:normalized['e-mail']??normalized.email,state:normalized.uf||'',region:normalized.regiao||'',notes:normalized.observacoes||'',followUpDate:validDate(normalized.retorno),columnTitle:normalized.coluna||''}})};}const emailInput=document.createElement('input');emailInput.type='email';
+async function previewImport(){
+ const f=$('importFile').files[0], boardId=activeId;
+ pendingImport=null;
+ $('confirmImport').disabled=true;
+ $('importPreview').textContent='';
+ if(!f)return;
+ try{
+ if(!/\.xlsx?$/i.test(f.name))throw Error('Selecione um arquivo Excel (.xlsx ou .xls).');
+ if(f.size>8e6)throw Error('Use arquivo de até 8 MB.');
+ const buffer=await f.arrayBuffer();
+ if($('importFile').files[0]!==f||boardId!==activeId)return;
+ const wb=XLSX.read(buffer,{type:'array'});
+ const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+ const contacts=rows.map(row=>{
+  const values=Object.fromEntries(Object.entries(row).map(([key,value])=>[norm(key),value]));
+  return {name:values.nome||values.name,phone:values.telefone??values.phone,email:values['e-mail']??values.email,
+   state:values.uf,region:values.regiao,notes:values.observacoes,
+   followUpDate:validDate(values.retorno),columnTitle:values.coluna};
+ });
+ const emailInput=document.createElement('input');emailInput.type='email';
  const keyForContact=contact=>{
   const digits=String(contact.phone??'').replace(/\D/g,'');
   return JSON.stringify([norm(contact.name),digits,digits?'':norm(contact.email)]);
  };
  const seen=new Set(state.cards.map(keyForContact)),cards=[];let invalid=0,duplicate=0;
- for(const contact of data.cards){
+ for(const contact of contacts){
   const name=String(contact?.name??'').trim(),phone=String(contact?.phone??'').trim(),email=String(contact?.email??'').trim();
   const digits=phone.replace(/\D/g,'');emailInput.value=email;
   if(!name||name.length>300||phone.length>40||(phone&&!/^\d{10,15}$/.test(digits))||email.length>254||emailInput.value!==email||!emailInput.validity.valid){invalid++;continue}
@@ -442,8 +485,21 @@ async function previewImport(){try{const f=$('importFile').files[0];if(!f)return
   if(seen.has(key)){duplicate++;continue}
   seen.add(key);cards.push({...contact,name,phone:maskPhoneValue(phone),email});
  }
- pendingImport={columns:data.columns,cards};$('importPreview').textContent=`${cards.length} clientes válidos para adicionar · ${duplicate} duplicados ignorados · ${invalid} inválidos ignorados. Destino: ${state.name}. Os dados existentes serão preservados.`;$('confirmImport').disabled=!cards.length;}catch(e){pendingImport=null;$('confirmImport').disabled=true;$('importPreview').textContent=e.message}}
-function commitImport(){if(!pendingImport)return;const map=Object.create(null);for(const col of pendingImport.columns){if(!col.title||!col.id)continue;let target=state.columns.find(c=>norm(c.title)===norm(col.title));if(!target){target={id:uid(),title:String(col.title).slice(0,120)};state.columns.push(target)}map[col.id]=target.id}for(const c of pendingImport.cards){let columnId=map[c.columnId]||$('importColumn').value;if(c.columnTitle){let col=state.columns.find(x=>norm(x.title)===norm(c.columnTitle));if(!col){col={id:uid(),title:String(c.columnTitle).slice(0,120)};state.columns.push(col)}columnId=col.id}state.cards.push({id:uid(),name:c.name,phone:c.phone,email:c.email,state:String(c.state||'').slice(0,2),region:String(c.region||''),notes:String(c.notes||''),followUpDate:validDate(c.followUpDate),columnId,createdAt:Date.now(),updatedAt:Date.now()})}saveData();renderBoard();closeModal('importDialog');showToast('Importação adicionada ao CRM em uso.')}
+ pendingImport={boardId,cards};$('importPreview').textContent=`${cards.length} clientes válidos para adicionar · ${duplicate} duplicados ignorados · ${invalid} inválidos ignorados. Destino: ${state.name}. Os dados existentes serão preservados.`;$('confirmImport').disabled=!cards.length;}catch(e){pendingImport=null;$('confirmImport').disabled=true;$('importPreview').textContent=e.message}}
+function commitImport(){
+ if(!podeEditar||pendingImport?.boardId!==activeId||!pendingImport.cards.length)return;
+ const {cards}=pendingImport;
+ pendingImport=null;
+ if(!state.columns.length)state.columns.push({id:uid(),title:'Contatos'});
+ const fallback=state.columns.find(c=>c.id===$('importColumn').value)??state.columns[0];
+ for(const c of cards){
+  const column=state.columns.find(col=>norm(col.title)===norm(c.columnTitle))??fallback;
+  state.cards.push({id:uid(),name:c.name,phone:c.phone,email:c.email,state:String(c.state||'').slice(0,2),
+   region:String(c.region||''),notes:String(c.notes||''),followUpDate:c.followUpDate,columnId:column.id,
+   createdAt:Date.now(),updatedAt:Date.now()});
+ }
+ saveData();renderBoard();closeModal('importDialog');showToast('Importação adicionada ao CRM em uso.');
+}
 // Modal compartilhado neste protótipo sem React: foco contido e restaurado.
 let modalStack=[],lastFocus=new Map();
 function openModal(id){lastFocus.set(id,document.activeElement);const m=$(id);m.classList.add('active');m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');const title=m.querySelector('h2');if(title){title.id=title.id||id+'Title';m.setAttribute('aria-labelledby',title.id)}modalStack=modalStack.filter(x=>x!==id);modalStack.push(id);reportBoardStatus();requestAnimationFrame(()=>m.querySelector('input:not([type=hidden]),select,textarea,button')?.focus())}
@@ -516,8 +572,23 @@ addDialog('crmArchiveDialog', 'Excluir CRM?',
 addDialog('crmTrashDialog', 'Lixeira do CRM',
  '<p>Restaure um quadro até a data indicada. Depois do prazo, ele será excluído definitivamente.</p><p id="crmTrashStatus" role="status"></p><ul id="crmTrashList"></ul>',
  '<button type="button" class="btn btn-outline" onclick="closeModal(\'crmTrashDialog\')">Voltar aos ajustes</button>');
-addDialog('exportDialog','Exportar CRM em uso','<p>Exporta somente o CRM selecionado. JSON preserva colunas, clientes e mensagem do WhatsApp. Excel exporta os clientes com suas colunas.</p><div class="format-options"><button class="btn btn-outline" onclick="exportData()">Exportar JSON</button><button class="btn btn-outline" onclick="exportExcel()">Exportar Excel</button></div>','<button class="btn btn-outline" onclick="closeModal(\'exportDialog\')">Fechar</button>');
-addDialog('importDialog','Importar para o CRM em uso','<label for="importFile">Arquivo JSON ou Excel</label><input id="importFile" type="file" accept=".json,.xlsx,.xls" onchange="previewImport()"><label for="importColumn">Coluna para clientes sem coluna no arquivo</label><select id="importColumn"></select><p class="import-summary" id="importPreview" role="status"></p>','<button class="btn btn-outline" onclick="closeModal(\'importDialog\')">Cancelar</button><button class="btn btn-primary" id="confirmImport" onclick="commitImport()" disabled>Confirmar importação</button>');
+addDialog('importDialog','Importar clientes',
+ `<div class="crm-import-fields">
+    <div class="form-group">
+      <label for="importFile">Planilha Excel</label>
+      <input id="importFile" type="file" accept=".xlsx,.xls" onchange="previewImport()">
+    </div>
+    <div class="form-group">
+      <label for="importColumn">Destino do lote</label>
+      <select id="importColumn" title="Usado quando a etapa do arquivo estiver vazia ou não existir neste CRM"></select>
+    </div>
+  </div>
+  <p class="import-summary" id="importPreview" role="status"></p>`,
+ `<button type="button" class="btn btn-outline crm-import-template" id="crmExcelTemplate" onclick="exportExcel(true)">
+    <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg> Baixar modelo Excel
+  </button>
+  <button type="button" class="btn btn-outline" onclick="closeModal('importDialog')">Cancelar</button>
+  <button type="button" class="btn btn-primary" id="confirmImport" onclick="commitImport()" disabled>Confirmar importação</button>`);
 // Corrige associações dos campos herdados do modelo.
 document.querySelectorAll('.form-group').forEach(g=>{const label=g.querySelector('label'),input=g.querySelector('input,select,textarea');if(label&&input)label.htmlFor=input.id});
 $('cardPhone').addEventListener('input',()=>$('cardPhone').setCustomValidity(''));

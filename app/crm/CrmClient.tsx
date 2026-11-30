@@ -100,6 +100,14 @@ export default function CrmClient({ empresaId, demo }: { empresaId: string; demo
         : lifecycle && method === 'POST' ? lifecycle
         : ((path === 'crms' && method === 'POST') || (id && !lifecycle && ['GET', 'PUT'].includes(method))) ? 'board' : '';
       try {
+        if (path === 'excel' && method === 'POST') {
+          const rows: unknown = JSON.parse(payload ?? 'null');
+          if (!Array.isArray(rows) || rows.length > 10000) throw new Error('Planilha inválida.');
+          const { gerarExcelCRM } = await import('@/app/modules/crm/excel');
+          const data = await gerarExcelCRM(rows);
+          if (!abort.signal.aborted) source.postMessage({ crmHost: true, requestId, data }, window.location.origin);
+          return;
+        }
         if (!action) throw new Error('Ação inválida.');
         if (method !== 'GET' && !effectiveAccess.podeEditar) throw new Error('Seu acesso permite somente visualizar.');
         if (action === 'profile' && !effectiveAccess.podeGerenciarModulo) throw new Error('Apenas administradores podem alterar a aparência.');

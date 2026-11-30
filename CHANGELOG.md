@@ -1,3 +1,8 @@
+# 3.3.0.23 — CRM de Vendas: importar e exportar clientes em Excel
+
+- Modelo vazio sem Retorno e Coluna. Na importação, a primeira etapa é o destino padrão do lote.
+- Exportação formatada preserva a etapa de cada cliente. A importação reaproveita etapas existentes.
+
 # 3.3.0.22 — CRM e AvantaVendas: lixeira de quadros e recuperação do acesso web
 
 ## 3.3.0.22-av218 - Recuperação de conexão
