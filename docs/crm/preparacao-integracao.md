@@ -40,3 +40,5 @@ A branch `codex/crm-integracao` passou a incluir a rota, o registro central e a 
 A prévia de revisão em `http://127.0.0.1:4318/crm?demo=1` é exclusiva do servidor de desenvolvimento. Usa dados fictícios guardados na sessão do navegador. A rota regular confere o acesso real e usa o Supabase configurado no ambiente.
 
 Antes de publicar, aplicar a migração em homologação, testar a instalação com plano e cortesia, verificar compra avulsa em sandbox e confirmar o isolamento dos perfis pela API. Nenhuma compra é necessária para avaliar o quadro na prévia.
+
+Em 30/11/2026 a migração `20261130200000` foi aplicada e conferida no Supabase oficial. A tabela está protegida com RLS e o catálogo permanece indisponível. A rota web continua na branch de integração e o catálogo deve ser liberado somente quando a rota publicada estiver disponível.

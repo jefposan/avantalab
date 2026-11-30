@@ -32,6 +32,7 @@ test('migração cadastra o mesmo contrato comercial e isola quadros por perfil'
     await db.exec(await readFile(new URL('../../supabase/migrations/20261130200000_crm_vendas.sql', import.meta.url), 'utf8'));
     const catalog = (await db.query('select * from modulos where id=$1', ['crm'])).rows[0];
     assert.equal(catalog.preco_mensal, '14.90');
+    assert.equal(catalog.disponivel, false);
     assert.equal(catalog.vendavel_business, true);
     assert.equal(catalog.incluido_business_pro, true);
     assert.deepEqual(catalog.perfis, ['empresa']);

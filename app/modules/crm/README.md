@@ -9,3 +9,5 @@ Para avaliar com dados fictícios, inicie o Next em modo desenvolvimento e abra 
 O quadro e sua lógica estão em `public/crm-board`. A entrada `return-date-adapter.tsx` é empacotada em IIFE como `AvantaCRMHeader`, com JSX automático de React, para montar o CampoData oficial no quadro. Os arquivos JavaScript e CSS resultantes ficam juntos em `public/crm-board/date.*`.
 
 A prévia do catálogo em `/crm?demo=1&catalogo=1` usa o Gerenciar módulos oficial e permite alternar os cenários de plano e cortesia. Instalação, remoção e compra são simulações da sessão.
+
+A migração prepara o catálogo com `disponivel = false` para permitir instalação do banco antes da publicação web. Ao liberar a rota em produção, ativar a entrada do catálogo em uma operação separada e conferida.

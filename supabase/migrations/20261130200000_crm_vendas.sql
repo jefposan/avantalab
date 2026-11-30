@@ -3,7 +3,7 @@ begin;
 insert into public.modulos
   (id, nome, descricao, icone, disponivel, perfis, ordem, preco_mensal, vendavel_business, incluido_business_pro, modo_navegacao, rota_web, superficies)
 values
-  ('crm', 'CRM de Vendas', 'Organize clientes em quadros e acompanhe retornos.', 'crm', true, array['empresa'], 8, 14.90, true, true, 'pagina_total', '/crm', array['web'])
+  ('crm', 'CRM de Vendas', 'Organize clientes em quadros e acompanhe retornos.', 'crm', false, array['empresa'], 8, 14.90, true, true, 'pagina_total', '/crm', array['web'])
 on conflict (id) do nothing;
 
 -- Um documento por quadro mantém ordem e movimentação em uma atualização atômica.
