@@ -1,3 +1,11 @@
+# 3.3.0.24.02 — CRM de Vendas: observação rápida e agendamento compacto
+
+- Adiciona edição de observações no card e alinha os controles de retorno.
+
+# 3.3.0.24.01 — CRM de Vendas: alinhar os cantos do modal de importação
+
+- O cabeçalho colorido acompanha os raios do modal.
+
 # 3.3.0.24 — CRM de Vendas: padronizar a aparência do Excel
 
 - Exportação usa o gerador dos relatórios de Vendas e Serviços, com identificação do perfil, cabeçalho azul e linhas alternadas. A reimportação reconhece o relatório e ignora seu rodapé.

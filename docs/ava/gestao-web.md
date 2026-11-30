@@ -1,4 +1,8 @@
-<!-- ava-version: 3.3.0.24 -->
+<!-- ava-version: 3.3.0.24.02 -->
+
+> Revisão 3.3.0.24.02: No CRM de Vendas, clique no balão abaixo do telefone para editar a observação no próprio card e use Concluir. O lápis continua editando o mesmo campo. Em Agendar retorno, Amanhã, Próxima semana e o seletor de data ficam na mesma linha.
+
+> Revisão 3.3.0.24.01: Sem impacto operacional neste ambiente.
 
 > Revisão 3.3.0.24: No CRM de Vendas, o Excel exportado segue o relatório de Vendas e Serviços. Para reimportar, mantenha os cabeçalhos e a aba Clientes. A identificação do perfil e o total do relatório ficam fora dos dados importados.
 

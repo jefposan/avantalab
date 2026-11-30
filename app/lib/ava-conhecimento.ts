@@ -3273,3 +3273,5 @@ GUIAS['gestao-web'] += '\nGestor Master e Administrador podem usar Ajustes do CR
 GUIAS['gestao-web'] += '\nNo CRM de Vendas, Importar aceita Excel e oferece Baixar modelo Excel. Só Nome é obrigatório. O lote usa a primeira coluna do quadro por padrão, com opção de trocar o destino uma vez. Na reimportação de uma exportação, uma etapa existente informada no arquivo prevalece. Exportar baixa Excel com as etapas dos clientes.\n';
 
 GUIAS['gestao-web'] += '\nNo CRM de Vendas, o Excel exportado segue o relatório de Vendas e Serviços. Para reimportar, mantenha os cabeçalhos e a aba Clientes. A identificação do perfil e o total do relatório ficam fora dos dados importados.\n';
+
+GUIAS['gestao-web'] += '\nNo CRM de Vendas, clique no balão abaixo do telefone para editar a observação no próprio card e use Concluir. O lápis continua editando o mesmo campo. Em Agendar retorno, Amanhã, Próxima semana e o seletor de data ficam na mesma linha.\n';

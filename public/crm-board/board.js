@@ -4,6 +4,7 @@ const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,
 const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 let podeEditar=false,podeGerenciar=false,switchingBoard=false,renamingCRM=false;
 const pendingRequests=new Map();
+let quickNote=null;
 const hostOrigin=window.location.origin;
 function api(path,{method='GET',body:payload}={}){
  return new Promise((resolve,reject)=>{
@@ -15,7 +16,7 @@ function api(path,{method='GET',body:payload}={}){
  });
 }
 function reportBoardStatus(){
- window.parent.postMessage({crmBoard:true,type:'status',badge:Number($('returnBadge').textContent)||0,busy:pendingSaves>0||lifecycleBusy,unsaved:failedSave||modalStack.length>0,boardColor:state.settings.corPrimaria||null},hostOrigin);
+ window.parent.postMessage({crmBoard:true,type:'status',badge:Number($('returnBadge').textContent)||0,busy:pendingSaves>0||lifecycleBusy,unsaved:failedSave||modalStack.length>0||Boolean(quickNote&&quickNote.value!==quickNote.original),boardColor:state.settings.corPrimaria||null},hostOrigin);
 }
 window.addEventListener('message',event=>{
  if(event.source!==window.parent||event.origin!==hostOrigin||event.data?.crmHost!==true)return;
@@ -68,7 +69,7 @@ function renderSelector(){reportBoardStatus();document.documentElement.toggleAtt
  const rename = $('renameCRMButton');
  rename.hidden = !podeEditar || !activeId;
  rename.disabled = select.disabled || failedSave; }
-async function switchBoard(id){if(failedSave){banner('Há alterações não salvas. Tente salvar novamente antes de trocar de CRM.');renderSelector();return;}await saveQueue;if(failedSave||switchingBoard){renderSelector();return;}switchingBoard=true;renderSelector();try{const data=await api('crms/'+encodeURIComponent(id));activeId=id;revision=data.revision;state=data.data;returnFilterActive=false;$('searchInput').value='';banner('');applyCompanyName();applyTheme();renderSelector();renderBoard({resetScroll:true});}catch(e){banner(e.message);}finally{switchingBoard=false;renderSelector();}}
+async function switchBoard(id){if(failedSave){banner('Há alterações não salvas. Tente salvar novamente antes de trocar de CRM.');renderSelector();return;}await saveQueue;if(failedSave||switchingBoard){renderSelector();return;}switchingBoard=true;renderSelector();try{const data=await api('crms/'+encodeURIComponent(id));quickNote=null;activeId=id;revision=data.revision;state=data.data;returnFilterActive=false;$('searchInput').value='';banner('');applyCompanyName();applyTheme();renderSelector();renderBoard({resetScroll:true});}catch(e){banner(e.message);}finally{switchingBoard=false;renderSelector();}}
 function saveData(){if(!podeEditar)return Promise.resolve();const data=JSON.parse(JSON.stringify(state)),id=activeId;pendingSaves++;renderSelector();saveQueue=saveQueue.then(async()=>{try{if(failedSave)throw Error('Salvamento bloqueado. Exporte seu rascunho antes de recarregar.');const r=await api('crms/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify({revision,data})});revision=r.revision;banner('');}catch(e){failedSave=true;banner(e.message+' Exporte JSON para preservar seu rascunho.');}finally{pendingSaves--;renderSelector();}});updateMetrics();checkReturnDates();return saveQueue;}
 function checkReturnDates(){const relevant=state.cards.filter(c=>getReturnStatus(c.followUpDate)>0);$('returnBadge').textContent=relevant.length;$('returnBadge').classList.toggle('hidden',!relevant.length);$('btnReturnFilter').classList.toggle('active',returnFilterActive);$('btnReturnFilter').setAttribute('aria-label',`Retornos: ${relevant.length} clientes de hoje e atrasados`);const today=state.cards.filter(c=>getReturnStatus(c.followUpDate)===1).length;$('returnSummary').textContent=`Hoje: ${today} · Atrasados: ${relevant.length-today}`;$('returnSummary').classList.toggle('active',returnFilterActive);reportBoardStatus();}
 const columnNameOrder = new Intl.Collator('pt-BR', {sensitivity:'base', numeric:true});
@@ -119,13 +120,44 @@ function renderBoard({ resetScroll = false } = {}){
   updateColumnTopButton(body);
  }
  requestAnimationFrame(updateScrollVisibility);}
-function createCardHTML(c){const rs=getReturnStatus(c.followUpDate),digits=String(c.phone||'').replace(/\D/g,''),num=(digits.length<=11?'55':'')+digits;const msg=encodeURIComponent((state.settings.waTemplate||'').replace(/{nome}/g,String(c.name).split(' ')[0]).replace(/{empresa}/g,()=>profile.companyName||'AvantaLab'));return `<article class="card" data-id="${esc(c.id)}" data-kind="card" data-item="${esc(c.id)}" tabindex="0" aria-label="${esc(c.name)}" aria-roledescription="Cliente reordenável" aria-describedby="board-drag-help"><div class="card-header"><div class="card-title"><button data-action="edit-card" data-item="${esc(c.id)}">${esc(c.name)}</button></div><div class="card-actions"><button class="btn-icon" data-action="edit-card" data-item="${esc(c.id)}" aria-label="Editar ${esc(c.name)}">✎</button><button class="btn-icon" data-action="delete-card" data-item="${esc(c.id)}" aria-label="Excluir ${esc(c.name)}">♲</button></div></div><div class="card-info">${digits?`<a href="https://wa.me/${num}?text=${msg}" target="_blank" rel="noopener noreferrer" class="wa-link"><span aria-hidden="true" style="color:#168b4b">◉</span> ${esc(c.phone)}</a>`:''}${c.email?`<a class="email-link" href="mailto:${encodeURIComponent(c.email).replace('%40','@')}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><span>${esc(c.email)}</span></a>`:''}${c.notes?`<div class="card-notes"><span aria-hidden="true">▤</span><p>${esc(c.notes)}</p></div>`:''}${c.region?`<div class="card-info-row">⌖ ${esc(c.region)}</div>`:''}<div class="card-tags">${c.state?`<span class="tag tag-state">${esc(c.state)}</span>`:''}${`<button type="button" class="tag return-date ${rs===2?'tag-return-overdue':rs===1?'tag-return-today':c.followUpDate?'':'return-date-empty'}" data-action="return-date" data-item="${esc(c.id)}" aria-label="${c.followUpDate?'Reagendar':'Agendar'} retorno de ${esc(c.name)}" title="${c.followUpDate?'Reagendar retorno':'Agendar retorno'}">${rs===2?'! Retorno atrasado':rs===1?'◷ Retornar hoje':c.followUpDate?'Retorno: '+esc(c.followUpDate.split('-').reverse().join('/')):'Agendar retorno'}</button>`}</div></div></article>`;}
+const noteBubble='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H10l-5 2v-4a8.5 8.5 0 0 1 5-15h2.5a8.5 8.5 0 0 1 8.5 8.5Z"/></svg>';
+function cardNoteHTML(client){
+ const open=quickNote?.id===client.id;
+ const saved=Boolean(client.notes);
+ const id=esc(client.id);
+ if(!podeEditar)return saved?`<div class="card-notes">${noteBubble}<p>${esc(client.notes)}</p></div>`:'';
+ const toggle=`<button type="button" class="crm-note-toggle" data-action="quick-note" data-item="${id}" aria-expanded="${open}" aria-label="${saved?'Editar observação':'Adicionar observação'} de ${esc(client.name)}">${noteBubble}${!saved||open?'<span>Observações</span>':''}</button>`;
+ if(open)return `<form class="crm-note-form" data-note-item="${id}">${toggle}<textarea rows="3" maxlength="20000" aria-label="Observações de ${esc(client.name)}" placeholder="Escreva uma observação…">${esc(quickNote.value)}</textarea><button type="submit" class="btn btn-primary">Concluir</button></form>`;
+ return saved?`<div class="card-notes">${toggle}<p>${esc(client.notes)}</p></div>`:toggle;
+}
+function focusCardNote(id,selector){
+ const card=[...$('board').querySelectorAll('.card')].find(element=>element.dataset.id===id);
+ card?.querySelector(selector)?.focus({preventScroll:true});
+}
+function toggleCardNote(id){
+ if(quickNote?.saving)return;
+ if(quickNote&&quickNote.id!==id&&quickNote.value!==quickNote.original){
+  showToast('Conclua a observação aberta antes de editar outra.');
+  return;
+ }
+ const client=state.cards.find(card=>card.id===id);
+ if(!client)return;
+ if(quickNote?.id===id)quickNote=null;
+ else{
+  const note=client.notes||'';
+  quickNote={id,original:note,value:note,saving:false};
+ }
+ renderBoard();
+ reportBoardStatus();
+ focusCardNote(id,quickNote?'textarea':'.crm-note-toggle');
+}
+function createCardHTML(c){const rs=getReturnStatus(c.followUpDate),digits=String(c.phone||'').replace(/\D/g,''),num=(digits.length<=11?'55':'')+digits;const msg=encodeURIComponent((state.settings.waTemplate||'').replace(/{nome}/g,String(c.name).split(' ')[0]).replace(/{empresa}/g,()=>profile.companyName||'AvantaLab'));return `<article class="card" data-id="${esc(c.id)}" data-kind="card" data-item="${esc(c.id)}" tabindex="0" aria-label="${esc(c.name)}" aria-roledescription="Cliente reordenável" aria-describedby="board-drag-help"><div class="card-header"><div class="card-title"><button data-action="edit-card" data-item="${esc(c.id)}">${esc(c.name)}</button></div><div class="card-actions"><button class="btn-icon" data-action="edit-card" data-item="${esc(c.id)}" aria-label="Editar ${esc(c.name)}">✎</button><button class="btn-icon" data-action="delete-card" data-item="${esc(c.id)}" aria-label="Excluir ${esc(c.name)}">♲</button></div></div><div class="card-info">${digits?`<a href="https://wa.me/${num}?text=${msg}" target="_blank" rel="noopener noreferrer" class="wa-link"><span aria-hidden="true" style="color:#168b4b">◉</span> ${esc(c.phone)}</a>`:''}${cardNoteHTML(c)}${c.email?`<a class="email-link" href="mailto:${encodeURIComponent(c.email).replace('%40','@')}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><span>${esc(c.email)}</span></a>`:''}${c.region?`<div class="card-info-row">⌖ ${esc(c.region)}</div>`:''}<div class="card-tags">${c.state?`<span class="tag tag-state">${esc(c.state)}</span>`:''}${`<button type="button" class="tag return-date ${rs===2?'tag-return-overdue':rs===1?'tag-return-today':c.followUpDate?'':'return-date-empty'}" data-action="return-date" data-item="${esc(c.id)}" aria-label="${c.followUpDate?'Reagendar':'Agendar'} retorno de ${esc(c.name)}" title="${c.followUpDate?'Reagendar retorno':'Agendar retorno'}">${rs===2?'! Retorno atrasado':rs===1?'◷ Retornar hoje':c.followUpDate?'Retorno: '+esc(c.followUpDate.split('-').reverse().join('/')):'Agendar retorno'}</button>`}</div></div></article>`;}
 function applyFilters(){const term=norm($('searchInput').value),digits=term.replace(/\D/g,'');document.querySelectorAll('.card').forEach(el=>{const c=state.cards.find(c=>c.id===el.dataset.id);const match=norm(c.name).includes(term)||norm(c.phone).includes(term)||norm(c.email).includes(term)||(digits&&digits===term.replace(/[\s()+.-]/g,'')&&String(c.phone||'').replace(/\D/g,'').includes(digits));el.classList.toggle('hidden',!match||(returnFilterActive&&getReturnStatus(c.followUpDate)===0));});$('clearSearch').classList.toggle('hidden',!term);}
 function clearSearch(){$('searchInput').value='';applyFilters();$('searchInput').focus()}
 function maskPhoneValue(v){const d=String(v).replace(/\D/g,'');if(d.length===11)return `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;if(d.length===10)return `(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`;return String(v)}
 function handlePhoneInput(el){el.value=maskPhoneValue(el.value);const d=el.value.replace(/\D/g,'').slice(0,2);if(dddMap[d]&&!$('cardState').value)$('cardState').value=dddMap[d]}
-function openCardModal(col,id){$('cardForm').reset();$('cardColumn').replaceChildren(...state.columns.map(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.title;return o}));$('cardModalTitle').textContent=id?'Editar cliente':'Novo cliente';$('cardColumnLabel').textContent=id?'Mudar coluna':'Coluna';$('cardId').value=id||'';if(id){const c=state.cards.find(c=>c.id===id);for(const [field,key] of [['cardName','name'],['cardPhone','phone'],['cardEmail','email'],['cardState','state'],['cardRegion','region'],['cardFollowUp','followUpDate'],['cardNotes','notes'],['cardColumn','columnId']])$(field).value=c[key]||'';}else if(col)$('cardColumn').value=col;openModal('cardModal');}
-function saveCard(){if(!$('cardForm').reportValidity())return;const phone=$('cardPhone').value.trim();const digits=phone.replace(/\D/g,'');if(phone&&(digits.length<10||digits.length>15)){$('cardPhone').setCustomValidity('Informe um telefone com DDD, de 10 a 15 dígitos.');$('cardPhone').reportValidity();return;}$('cardPhone').setCustomValidity('');const id=$('cardId').value||uid(),old=state.cards.find(c=>c.id===id);const c={id,name:$('cardName').value.trim(),phone:maskPhoneValue(phone),email:$('cardEmail').value.trim(),state:$('cardState').value.toUpperCase(),region:$('cardRegion').value.trim(),followUpDate:$('cardFollowUp').value,notes:$('cardNotes').value,columnId:$('cardColumn').value,createdAt:old?.createdAt||Date.now(),updatedAt:Date.now()};if(!c.name)return;if(old)state.cards[state.cards.indexOf(old)]=c;else state.cards.push(c);highlightColumn(c.columnId);saveData();renderBoard();closeModal('cardModal');}
+function openCardModal(col,id){if(quickNote?.saving)return;$('cardForm').reset();$('cardColumn').replaceChildren(...state.columns.map(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.title;return o}));$('cardModalTitle').textContent=id?'Editar cliente':'Novo cliente';$('cardColumnLabel').textContent=id?'Mudar coluna':'Coluna';$('cardId').value=id||'';if(id){const c=state.cards.find(c=>c.id===id);for(const [field,key] of [['cardName','name'],['cardPhone','phone'],['cardEmail','email'],['cardState','state'],['cardRegion','region'],['cardFollowUp','followUpDate'],['cardNotes','notes'],['cardColumn','columnId']])$(field).value=c[key]||'';if(quickNote?.id===id)$('cardNotes').value=quickNote.value;}else if(col)$('cardColumn').value=col;openModal('cardModal');}
+function saveCard(){if(!$('cardForm').reportValidity())return;const phone=$('cardPhone').value.trim();const digits=phone.replace(/\D/g,'');if(phone&&(digits.length<10||digits.length>15)){$('cardPhone').setCustomValidity('Informe um telefone com DDD, de 10 a 15 dígitos.');$('cardPhone').reportValidity();return;}$('cardPhone').setCustomValidity('');const id=$('cardId').value||uid(),old=state.cards.find(c=>c.id===id);const c={id,name:$('cardName').value.trim(),phone:maskPhoneValue(phone),email:$('cardEmail').value.trim(),state:$('cardState').value.toUpperCase(),region:$('cardRegion').value.trim(),followUpDate:$('cardFollowUp').value,notes:$('cardNotes').value,columnId:$('cardColumn').value,createdAt:old?.createdAt||Date.now(),updatedAt:Date.now()};if(!c.name)return;if(quickNote?.id===id)quickNote=null;if(old)state.cards[state.cards.indexOf(old)]=c;else state.cards.push(c);highlightColumn(c.columnId);saveData();renderBoard();closeModal('cardModal');}
 function openColumnModal(){columnEditing=null;$('columnName').value='';$('columnDialogTitle').textContent='Adicionar coluna';openModal('columnDialog')}
 function editColumn(id){columnEditing=id;$('columnName').value=state.columns.find(c=>c.id===id).title;$('columnDialogTitle').textContent='Renomear coluna';openModal('columnDialog')}
 function saveColumn(){if(!$('columnForm').reportValidity())return;const title=$('columnName').value.trim();if(!title)return;if(columnEditing)state.columns.find(c=>c.id===columnEditing).title=title;else state.columns.push({id:uid(),title});saveData();renderBoard();closeModal('columnDialog')}
@@ -545,7 +577,7 @@ function applyReturnDate(days){
  else $('returnSummary').focus({preventScroll:true});
 }
 addDialog('returnDateDialog','Reagendar retorno',
- '<strong id="returnDateClient"></strong><div class="format-options"><button type="button" class="btn btn-outline" onclick="applyReturnDate(1)">Amanhã</button><button type="button" class="btn btn-outline" onclick="applyReturnDate(7)">Próxima semana</button></div><div class="form-group"><label for="quickReturnDate">Escolher data</label><div id="returnDateField"></div></div>',
+ '<strong id="returnDateClient"></strong><div class="crm-return-options"><button type="button" class="btn btn-outline" onclick="applyReturnDate(1)">Amanhã</button><button type="button" class="btn btn-outline" onclick="applyReturnDate(7)">Próxima semana</button><div class="form-group"><label class="sr-only" for="quickReturnDate">Escolher data</label><div id="returnDateField"></div></div></div>',
  '<button type="button" class="btn btn-outline" onclick="closeModal(\'returnDateDialog\')">Cancelar</button><button type="button" class="btn btn-primary" id="returnDateSave" onclick="applyReturnDate()">Salvar data</button>');
 addDialog('columnDialog','Adicionar coluna','<form id="columnForm" onsubmit="event.preventDefault();saveColumn()"><label for="columnName">Nome da coluna</label><input id="columnName" required maxlength="120"></form>','<button class="btn btn-outline" onclick="closeModal(\'columnDialog\')">Cancelar</button><button class="btn btn-primary" onclick="saveColumn()">Salvar</button>');
 addDialog('askDialog','Confirmar','<p id="askText"></p>','<button class="btn btn-outline" onclick="closeModal(\'askDialog\')">Cancelar</button><button class="btn btn-danger" id="askConfirm">Excluir</button>');
@@ -609,7 +641,34 @@ $('board').addEventListener('click',event=>{
  const body=button.parentElement.querySelector('.column-body');
  body.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 });
-$('board').addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b||!podeEditar)return;const id=b.dataset.item;({'return-date':()=>openReturnDate(id),'sort-column':()=>sortColumn(id),'edit-column':()=>editColumn(id),'delete-column':()=>deleteColumn(id),'new-card':()=>openCardModal(id),'edit-card':()=>openCardModal(null,id),'delete-card':()=>deleteCard(id)})[b.dataset.action]?.()});
+$('board').addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b||!podeEditar)return;const id=b.dataset.item;({'quick-note':()=>toggleCardNote(id),'return-date':()=>openReturnDate(id),'sort-column':()=>sortColumn(id),'edit-column':()=>editColumn(id),'delete-column':()=>deleteColumn(id),'new-card':()=>openCardModal(id),'edit-card':()=>openCardModal(null,id),'delete-card':()=>deleteCard(id)})[b.dataset.action]?.()});
+$('board').addEventListener('input',e=>{
+ if(e.target.matches('.crm-note-form textarea')&&quickNote){
+  quickNote.value=e.target.value;
+  reportBoardStatus();
+ }
+});
+$('board').addEventListener('submit',async e=>{
+ const form=e.target.closest('.crm-note-form');
+ if(!form)return;
+ e.preventDefault();
+ const draft=quickNote;
+ if(!podeEditar||!draft||draft.saving||failedSave||draft.id!==form.dataset.noteItem)return;
+ const client=state.cards.find(card=>card.id===draft.id);
+ if(!client)return;
+ draft.saving=true;
+ form.querySelector('button[type="submit"]').disabled=true;
+ form.querySelector('textarea').readOnly=true;
+ client.notes=draft.value;
+ client.updatedAt=Date.now();
+ await saveData();
+ if(quickNote!==draft)return;
+ if(failedSave)draft.saving=false;
+ else quickNote=null;
+ renderBoard();
+ reportBoardStatus();
+ focusCardNote(client.id,failedSave?'textarea':'.crm-note-toggle');
+});
 $('pickerGrid').addEventListener('click',async e=>{const b=e.target.closest('[data-board]');if(b){await switchBoard(b.dataset.board);if(!failedSave)closeModal('pickerDialog')}});
 document.addEventListener('click',e=>{if(!e.target.closest('#navButton,#navMenu'))closeNav()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(modalStack.length)closeModal(modalStack.at(-1));closeNav()}if(e.key==='Tab'&&modalStack.length){const nodes=[...$(modalStack.at(-1)).querySelectorAll('button:not(:disabled),input:not([type=hidden]),select,textarea,a[href]')].filter(n=>n.offsetParent!==null);const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}}});

@@ -1,4 +1,8 @@
-<!-- ava-version: 3.3.0.24 -->
+<!-- ava-version: 3.3.0.24.02 -->
+
+> Revisão 3.3.0.24.02: Sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.24.01: Sem impacto operacional neste ambiente.
 
 > Revisão 3.3.0.24: Sem impacto operacional neste ambiente.
 
