@@ -125,7 +125,7 @@ export const REGISTRO_MODULOS: readonly RegistroModulo[] = [
     id: 'crm',
     nome: 'CRM de Vendas',
     descricao: 'Organize clientes em quadros e acompanhe retornos.',
-    icone: 'projetos',
+    icone: 'crm',
     ordem: 8,
     superficies: ['web'],
     navegacao: { modo: 'pagina_total', rotuloMenu: 'CRM de Vendas', rota: '/crm', retorno: '/gestao' },

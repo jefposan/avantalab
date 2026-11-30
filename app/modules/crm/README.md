@@ -7,3 +7,5 @@ O catálogo, a ativação e a compra avulsa seguem as regras dos demais módulos
 Para avaliar com dados fictícios, inicie o Next em modo desenvolvimento e abra `/crm?demo=1`. A sessão do navegador guarda esses dados. O modo demonstrativo não é ativado em produção e não consulta o banco nem dispara cobranças. Para validar integrações reais em homologação, aplique a migração do CRM somente em um banco de testes, ative o módulo para um perfil de teste e abra pelo catálogo. Confira também um perfil com assinatura vencida, um usuário sem concessão e um Operador Simples.
 
 O quadro e sua lógica estão em `public/crm-board`. A entrada `return-date-adapter.tsx` é empacotada em IIFE como `AvantaCRMHeader`, com JSX automático de React, para montar o CampoData oficial no quadro. Os arquivos JavaScript e CSS resultantes ficam juntos em `public/crm-board/date.*`.
+
+A prévia do catálogo em `/crm?demo=1&catalogo=1` usa o Gerenciar módulos oficial e permite alternar os cenários de plano e cortesia. Instalação, remoção e compra são simulações da sessão.
