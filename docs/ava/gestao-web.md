@@ -1,4 +1,6 @@
-<!-- ava-version: 3.3.0.24.07 -->
+<!-- ava-version: 3.3.0.24.08 -->
+
+> Revisão 3.3.0.24.08: No CRM, as fases do Kanban são chamadas de etapas. Use Adicionar Etapa para criar uma fase. O Excel exporta o cabeçalho Etapa, e a importação aceita também os cabeçalhos antigos. Etapa do lote é o destino padrão dos clientes sem etapa válida no arquivo.
 
 > Revisão 3.3.0.24.07: No Excel do CRM, Região segue a capitalização de Nome. Na exportação com clientes, os cabeçalhos Data de retorno e Coluna a ser adicionado substituem os rótulos anteriores, que continuam aceitos na importação.
 

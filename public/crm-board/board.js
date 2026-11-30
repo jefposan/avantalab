@@ -134,7 +134,7 @@ function renderBoard({ resetScroll = false } = {}){
  if (resetScroll || !state.columns.some(column => column.id === activeColumnId)) activeColumnId = null;
  const board=$('board');
  const positions=new Map(resetScroll?[]:[...board.children].map(column=>[column.dataset.id,column.querySelector('.column-body').scrollTop]));
- board.innerHTML=state.columns.map(col=>{const cards=prioritizeToday(state.cards.filter(c=>c.columnId===col.id));return `<section class="column${col.id === activeColumnId ? ' column-active' : ''}" data-id="${esc(col.id)}"><div class="column-header"><div class="column-title">${esc(col.title)} <span class="column-count">${cards.length}</span></div><div class="header-actions">${columnSortButton(col)}<button class="btn-icon" data-action="edit-column" data-item="${esc(col.id)}" aria-label="Renomear ${esc(col.title)}">✎</button><button class="btn-icon" data-action="delete-column" data-item="${esc(col.id)}" aria-label="Excluir ${esc(col.title)}">♲</button><button class="drag-handle" data-kind="column" data-item="${esc(col.id)}" aria-label="Reordenar coluna ${esc(col.title)}" title="Arrastar ou Alt + setas">⠿</button></div></div><button type="button" class="column-add" data-action="new-card" data-item="${esc(col.id)}"><span>+ Cliente</span></button><div class="column-body" tabindex="0" aria-label="Clientes de ${esc(col.title)}" data-col-id="${esc(col.id)}"><div class="column-list">${cards.map(createCardHTML).join('')}${cards.length?'':'<p class="empty-column">Nenhum cliente nesta coluna</p>'}</div></div><button type="button" class="column-back-top" data-action="column-top" hidden aria-label="Voltar ao topo de ${esc(col.title)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg></button></section>`}).join('');updateMetrics();checkReturnDates();applyFilters();refineIcons();
+ board.innerHTML=state.columns.map(col=>{const cards=prioritizeToday(state.cards.filter(c=>c.columnId===col.id));return `<section class="column${col.id === activeColumnId ? ' column-active' : ''}" data-id="${esc(col.id)}"><div class="column-header"><div class="column-title">${esc(col.title)} <span class="column-count">${cards.length}</span></div><div class="header-actions">${columnSortButton(col)}<button class="btn-icon" data-action="edit-column" data-item="${esc(col.id)}" aria-label="Renomear ${esc(col.title)}">✎</button><button class="btn-icon" data-action="delete-column" data-item="${esc(col.id)}" aria-label="Excluir ${esc(col.title)}">♲</button><button class="drag-handle" data-kind="column" data-item="${esc(col.id)}" aria-label="Reordenar etapa ${esc(col.title)}" title="Arrastar ou Alt + setas">⠿</button></div></div><button type="button" class="column-add" data-action="new-card" data-item="${esc(col.id)}"><span>+ Cliente</span></button><div class="column-body" tabindex="0" aria-label="Clientes de ${esc(col.title)}" data-col-id="${esc(col.id)}"><div class="column-list">${cards.map(createCardHTML).join('')}${cards.length?'':'<p class="empty-column">Nenhum cliente nesta etapa</p>'}</div></div><button type="button" class="column-back-top" data-action="column-top" hidden aria-label="Voltar ao topo de ${esc(col.title)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg></button></section>`}).join('');updateMetrics();checkReturnDates();applyFilters();refineIcons();
  for(const column of board.children){
   const body=column.querySelector('.column-body');
   body.scrollTop=positions.get(column.dataset.id)??0;
@@ -177,22 +177,22 @@ function applyFilters(){const term=norm($('searchInput').value),digits=term.repl
 function clearSearch(){$('searchInput').value='';applyFilters();$('searchInput').focus()}
 function maskPhoneValue(v){const d=String(v).replace(/\D/g,'');if(d.length===11)return `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;if(d.length===10)return `(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`;return String(v)}
 function handlePhoneInput(el){el.value=maskPhoneValue(el.value);const d=el.value.replace(/\D/g,'').slice(0,2);if(dddMap[d]&&!$('cardState').value)$('cardState').value=dddMap[d]}
-function openCardModal(col,id){if(quickNote?.saving)return;$('cardForm').reset();$('cardColumn').replaceChildren(...state.columns.map(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.title;return o}));$('cardModalTitle').textContent=id?'Editar cliente':'Novo cliente';$('cardColumnLabel').textContent=id?'Mudar coluna':'Coluna';$('cardId').value=id||'';if(id){const c=state.cards.find(c=>c.id===id);for(const [field,key] of [['cardName','name'],['cardPhone','phone'],['cardEmail','email'],['cardState','state'],['cardRegion','region'],['cardFollowUp','followUpDate'],['cardNotes','notes'],['cardColumn','columnId']])$(field).value=c[key]||'';if(quickNote?.id===id)$('cardNotes').value=quickNote.value;}else if(col)$('cardColumn').value=col;openModal('cardModal');}
+function openCardModal(col,id){if(quickNote?.saving)return;$('cardForm').reset();$('cardColumn').replaceChildren(...state.columns.map(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.title;return o}));$('cardModalTitle').textContent=id?'Editar cliente':'Novo cliente';$('cardColumnLabel').textContent=id?'Mudar etapa':'Etapa';$('cardId').value=id||'';if(id){const c=state.cards.find(c=>c.id===id);for(const [field,key] of [['cardName','name'],['cardPhone','phone'],['cardEmail','email'],['cardState','state'],['cardRegion','region'],['cardFollowUp','followUpDate'],['cardNotes','notes'],['cardColumn','columnId']])$(field).value=c[key]||'';if(quickNote?.id===id)$('cardNotes').value=quickNote.value;}else if(col)$('cardColumn').value=col;openModal('cardModal');}
 function saveCard(){if(!$('cardForm').reportValidity())return;const phone=$('cardPhone').value.trim();const digits=phone.replace(/\D/g,'');if(phone&&(digits.length<10||digits.length>15)){$('cardPhone').setCustomValidity('Informe um telefone com DDD, de 10 a 15 dígitos.');$('cardPhone').reportValidity();return;}$('cardPhone').setCustomValidity('');const id=$('cardId').value||uid(),old=state.cards.find(c=>c.id===id);const c={id,name:$('cardName').value.trim(),phone:maskPhoneValue(phone),email:$('cardEmail').value.trim(),state:$('cardState').value.toUpperCase(),region:$('cardRegion').value.trim(),followUpDate:$('cardFollowUp').value,notes:$('cardNotes').value,columnId:$('cardColumn').value,createdAt:old?.createdAt||Date.now(),updatedAt:Date.now()};if(!c.name)return;if(quickNote?.id===id)quickNote=null;if(old)state.cards[state.cards.indexOf(old)]=c;else state.cards.push(c);highlightColumn(c.columnId);saveData();renderBoard();closeModal('cardModal');}
-function openColumnModal(){columnEditing=null;$('columnName').value='';$('columnDialogTitle').textContent='Adicionar coluna';openModal('columnDialog')}
-function editColumn(id){columnEditing=id;$('columnName').value=state.columns.find(c=>c.id===id).title;$('columnDialogTitle').textContent='Renomear coluna';openModal('columnDialog')}
+function openColumnModal(){columnEditing=null;$('columnName').value='';$('columnDialogTitle').textContent='Adicionar Etapa';openModal('columnDialog')}
+function editColumn(id){columnEditing=id;$('columnName').value=state.columns.find(c=>c.id===id).title;$('columnDialogTitle').textContent='Renomear etapa';openModal('columnDialog')}
 function saveColumn(){if(!$('columnForm').reportValidity())return;const title=$('columnName').value.trim();if(!title)return;if(columnEditing)state.columns.find(c=>c.id===columnEditing).title=title;else state.columns.push({id:uid(),title});saveData();renderBoard();closeModal('columnDialog')}
 function ask(title,text,action){$('askTitle').textContent=title;$('askText').textContent=text;$('askConfirm').onclick=()=>{closeModal('askDialog');action()};openModal('askDialog')}
 let deletingColumnId=null,columnDeletionBusy=false;
 function deleteColumn(id){
  const column=state.columns.find(c=>c.id===id);if(!column)return;
  deletingColumnId=id;const clients=state.cards.filter(c=>c.columnId===id),others=state.columns.filter(c=>c.id!==id);
- $('deleteColumnName').textContent=column.title;$('deleteColumnText').textContent=clients.length?`${clients.length} ${clients.length===1?'cliente será movido':'clientes serão movidos'} antes da exclusão.`:'Esta coluna está vazia. Deseja excluí-la?';
+ $('deleteColumnName').textContent=column.title;$('deleteColumnText').textContent=clients.length?`${clients.length} ${clients.length===1?'cliente será movido':'clientes serão movidos'} antes da exclusão.`:'Esta etapa está vazia. Deseja excluí-la?';
  $('deleteColumnDestinationGroup').hidden=!clients.length;
  const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Selecione o destino';
  $('deleteColumnDestination').replaceChildren(placeholder,...others.map(c=>{const option=document.createElement('option');option.value=c.id;option.textContent=c.title;return option}));
- $('deleteColumnError').textContent=others.length?'':'Crie outra coluna antes de excluir esta.';
- $('deleteColumnConfirm').textContent=clients.length?'Mover e excluir':'Excluir coluna';
+ $('deleteColumnError').textContent=others.length?'':'Crie outra etapa antes de excluir esta.';
+ $('deleteColumnConfirm').textContent=clients.length?'Mover e excluir':'Excluir etapa';
  $('deleteColumnConfirm').disabled=!others.length||Boolean(clients.length);
  openModal('deleteColumnDialog');
 }
@@ -201,9 +201,9 @@ async function confirmDeleteColumn(){
  if(columnDeletionBusy||!deletingColumnId)return;
  const id=deletingColumnId,column=state.columns.find(c=>c.id===id);if(!column)return;
  const clients=state.cards.filter(c=>c.columnId===id),target=$('deleteColumnDestination').value;
- if(state.columns.length<2){$('deleteColumnError').textContent='Crie outra coluna antes de excluir esta.';return;}
- if(clients.length&&!state.columns.some(c=>c.id===target&&c.id!==id)){$('deleteColumnError').textContent='Selecione uma coluna de destino válida.';return;}
- if(failedSave){$('deleteColumnError').textContent='Resolva o salvamento pendente antes de excluir uma coluna.';return;}
+ if(state.columns.length<2){$('deleteColumnError').textContent='Crie outra etapa antes de excluir esta.';return;}
+ if(clients.length&&!state.columns.some(c=>c.id===target&&c.id!==id)){$('deleteColumnError').textContent='Selecione uma etapa de destino válida.';return;}
+ if(failedSave){$('deleteColumnError').textContent='Resolva o salvamento pendente antes de excluir uma etapa.';return;}
  columnDeletionBusy=true;$('deleteColumnConfirm').disabled=true;$('deleteColumnConfirm').textContent='Salvando…';
  $('deleteColumnCancel').disabled=true;$('deleteColumnDestination').disabled=true;
  // Uma única gravação guarda a transferência e a exclusão no mesmo snapshot do CRM.
@@ -212,7 +212,7 @@ async function confirmDeleteColumn(){
  await saveData();renderBoard();columnDeletionBusy=false;
  $('deleteColumnCancel').disabled=false;$('deleteColumnDestination').disabled=false;
  if(failedSave){$('deleteColumnError').textContent='A alteração não foi salva. Preserve o rascunho pelo Exportar JSON e recarregue a página.';$('deleteColumnConfirm').textContent='Não salvo';return;}
- closeModal('deleteColumnDialog');deletingColumnId=null;showToast(clients.length?`${clients.length} cliente(s) movidos e coluna excluída.`:'Coluna excluída.');
+ closeModal('deleteColumnDialog');deletingColumnId=null;showToast(clients.length?`${clients.length} cliente(s) movidos e etapa excluída.`:'Etapa excluída.');
 }
 function deleteCard(id){ask('Excluir cliente?',`Excluir ${state.cards.find(c=>c.id===id).name} deste CRM?`,()=>{state.cards=state.cards.filter(c=>c.id!==id);saveData();renderBoard()})}
 let settingsBusy=false;
@@ -500,7 +500,7 @@ function openImport(){
  $('importPreview').textContent='';
  $('confirmImport').disabled=true;
  pendingImport=null;
- const options=state.columns.length?state.columns:[{id:'',title:'Contatos (nova coluna)'}];
+ const options=state.columns.length?state.columns:[{id:'',title:'Contatos (nova etapa)'}];
  $('importColumn').replaceChildren(...options.map(c=>new Option(c.title,c.id)));
  openModal('importDialog');
 }
@@ -541,7 +541,7 @@ async function previewImport(){
   return {name:values.nome||values.name,phone:values.telefone??values.phone,email:values['e-mail']??values.email,
    state:String(values.uf??'').trim().toUpperCase(),region:formatImportLabel(values.regiao),
    notes:String(values.observacoes??'').replace(/(^|[.!?]\s+|\n)([^\S\n]*)(\p{L})/gu,(_,prefix,spaces,initial)=>prefix+spaces+initial.toLocaleUpperCase('pt-BR')),
-   followUpDate:validDate(values['data de retorno']??values.retorno,Boolean(wb.Workbook?.WBProps?.date1904)),columnTitle:values['coluna a ser adicionado']??values.coluna};
+   followUpDate:validDate(values['data de retorno']??values.retorno,Boolean(wb.Workbook?.WBProps?.date1904)),columnTitle:values.etapa??values['coluna a ser adicionado']??values.coluna};
  });
  const emailInput=document.createElement('input');emailInput.type='email';
  const keyForContact=contact=>{
@@ -629,10 +629,10 @@ function applyReturnDate(days){
 addDialog('returnDateDialog','Reagendar retorno',
  '<strong id="returnDateClient"></strong><div class="crm-return-options"><button type="button" class="btn btn-outline" onclick="applyReturnDate(1)">Amanhã</button><button type="button" class="btn btn-outline" onclick="applyReturnDate(7)">Próxima semana</button><div class="form-group"><label class="sr-only" for="quickReturnDate">Escolher data</label><div id="returnDateField"></div></div></div>',
  '<button type="button" class="btn btn-outline" onclick="closeModal(\'returnDateDialog\')">Cancelar</button><button type="button" class="btn btn-primary" id="returnDateSave" onclick="applyReturnDate()">Salvar data</button>');
-addDialog('columnDialog','Adicionar coluna','<form id="columnForm" onsubmit="event.preventDefault();saveColumn()"><label for="columnName">Nome da coluna</label><input id="columnName" required maxlength="120"></form>','<button class="btn btn-outline" onclick="closeModal(\'columnDialog\')">Cancelar</button><button class="btn btn-primary" onclick="saveColumn()">Salvar</button>');
+addDialog('columnDialog','Adicionar Etapa','<form id="columnForm" onsubmit="event.preventDefault();saveColumn()"><label for="columnName">Nome da etapa</label><input id="columnName" required maxlength="120"></form>','<button class="btn btn-outline" onclick="closeModal(\'columnDialog\')">Cancelar</button><button class="btn btn-primary" onclick="saveColumn()">Salvar</button>');
 addDialog('askDialog','Confirmar','<p id="askText"></p>','<button class="btn btn-outline" onclick="closeModal(\'askDialog\')">Cancelar</button><button class="btn btn-danger" id="askConfirm">Excluir</button>');
 
-addDialog('deleteColumnDialog','Excluir coluna','<div class="delete-column-summary"><span>COLUNA</span><strong id="deleteColumnName"></strong><p id="deleteColumnText"></p></div><div id="deleteColumnDestinationGroup" class="form-group"><label for="deleteColumnDestination">Mover para</label><select id="deleteColumnDestination" onchange="validateColumnDestination()" required></select></div><p id="deleteColumnError" role="alert"></p>','<button id="deleteColumnCancel" class="btn btn-outline" onclick="closeModal(\'deleteColumnDialog\')">Cancelar</button><button id="deleteColumnConfirm" class="btn btn-danger" onclick="confirmDeleteColumn()">Excluir coluna</button>');
+addDialog('deleteColumnDialog','Excluir etapa','<div class="delete-column-summary"><span>ETAPA</span><strong id="deleteColumnName"></strong><p id="deleteColumnText"></p></div><div id="deleteColumnDestinationGroup" class="form-group"><label for="deleteColumnDestination">Mover para</label><select id="deleteColumnDestination" onchange="validateColumnDestination()" required></select></div><p id="deleteColumnError" role="alert"></p>','<button id="deleteColumnCancel" class="btn btn-outline" onclick="closeModal(\'deleteColumnDialog\')">Cancelar</button><button id="deleteColumnConfirm" class="btn btn-danger" onclick="confirmDeleteColumn()">Excluir etapa</button>');
 addDialog('pickerDialog','Meus CRMs','<p class="muted">Escolha em qual CRM trabalhar. Cada CRM deste perfil tem salvamento independente.</p><div class="picker-grid" id="pickerGrid"></div>','<button class="btn btn-primary" onclick="newCRM()">+ Novo CRM</button>');
 addDialog('newCRMDialog','Criar novo CRM','<form id="newCRMForm" onsubmit="event.preventDefault();createCRM()"><label for="newCRMName">Nome do CRM</label><input id="newCRMName" required maxlength="100" placeholder="Ex.: Clientes de equipamentos"><p class="muted"><span id="newCRMColumns"></span></p><p id="newCRMError" role="alert"></p></form>','<button class="btn btn-outline" onclick="closeModal(\'newCRMDialog\')">Cancelar</button><button id="createCRMButton" class="btn btn-primary" onclick="createCRM()">Criar CRM</button>');
 addDialog('renameCRMDialog', 'Renomear CRM', `
@@ -663,7 +663,7 @@ addDialog('importDialog','Importar clientes',
       <input id="importFile" type="file" accept=".xlsx,.xls" onchange="previewImport()">
     </div>
     <div class="form-group">
-      <label for="importColumn">Destino do lote</label>
+      <label for="importColumn">Etapa do lote</label>
       <select id="importColumn" title="Usado quando a etapa do arquivo estiver vazia ou não existir neste CRM"></select>
     </div>
   </div>

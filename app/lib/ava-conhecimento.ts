@@ -3285,3 +3285,5 @@ GUIAS['gestao-web'] += '\nO Excel do CRM mostra o total de clientes e o horário
 GUIAS['gestao-web'] += '\nO Excel do CRM traz listas de UF e, nas exportações com clientes, das etapas do quadro. O modelo vazio continua sem Retorno e Coluna. Antes de importar, o CRM valida e-mail, UF e datas e informa as linhas inválidas no resumo.\n';
 
 GUIAS['gestao-web'] += '\nNo Excel do CRM, Região segue a capitalização de Nome. Na exportação com clientes, os cabeçalhos Data de retorno e Coluna a ser adicionado substituem os rótulos anteriores, que continuam aceitos na importação.\n';
+
+GUIAS['gestao-web'] += '\nNo CRM, as fases do Kanban são chamadas de etapas. Use Adicionar Etapa para criar uma fase. O Excel exporta o cabeçalho Etapa, e a importação aceita também os cabeçalhos antigos. Etapa do lote é o destino padrão dos clientes sem etapa válida no arquivo.\n';

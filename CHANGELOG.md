@@ -1,3 +1,7 @@
+# 3.3.0.24.08 — CRM de Vendas: padronizar Etapa no quadro e no Excel
+
+- Adota Etapa na interface e no Excel. Amplia Região em 50% e centraliza os demais campos solicitados.
+
 # 3.3.0.24.07 — CRM de Vendas: ajustar os rótulos e a região no Excel
 
 - Padroniza Região como Nome e atualiza os cabeçalhos de retorno e coluna.

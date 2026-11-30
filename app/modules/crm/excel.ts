@@ -5,12 +5,12 @@ const baseColumns = [
   { header: 'Telefone', width: 22, key: 'phone' },
   { header: 'E-mail', width: 32, key: 'email' },
   { header: 'UF', width: 10, key: 'state' },
-  { header: 'Região', width: 24, key: 'region' },
+  { header: 'Região', width: 36, key: 'region' },
   { header: 'Observações', width: 42, key: 'notes' },
 ];
 const exportColumns = [
   { header: 'Data de retorno', width: 20, key: 'followUpDate' },
-  { header: 'Coluna a ser adicionado', width: 29, key: 'columnTitle' },
+  { header: 'Etapa', width: 29, key: 'columnTitle' },
 ];
 
 export async function gerarExcelCRM(rows: unknown[], stages: string[] = []) {
@@ -86,7 +86,9 @@ export async function gerarExcelCRM(rows: unknown[], stages: string[] = []) {
         else cell.value = value;
       }
       if (key === 'name' || key === 'region' || key === 'notes') cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
-      if (key === 'followUpDate') cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      if (['phone', 'email', 'state', 'followUpDate', 'columnTitle'].includes(key)) {
+        cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+      }
       if (key === 'state' || (key === 'columnTitle' && stages.length)) {
         cell.dataValidation = { type: 'list', allowBlank: true, formulae: [key === 'state' ? 'CRM_UFs' : 'CRM_Etapas'],
           showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Opção inválida', error: 'Escolha um item da lista.' };

@@ -180,7 +180,7 @@
             .form-grid { grid-template-columns: 1fr; }
             .form-group.full { grid-column: span 1; }
         }
-    </style><link rel="stylesheet" href="./board.css?v=3.3.0.24.07"><link rel="stylesheet" href="./date.css"><link rel="stylesheet" href="/avanta-aparencia.css?v=3.3.0.19">
+    </style><link rel="stylesheet" href="./board.css?v=3.3.0.24.08"><link rel="stylesheet" href="./date.css"><link rel="stylesheet" href="/avanta-aparencia.css?v=3.3.0.19">
 </head>
 <body>
 
@@ -198,13 +198,13 @@
         </div>
         <button type="button" class="btn crm-tool-action crm-tool-action--soft" onclick="newCRM()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 20H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v7M9 4v16m6-16v8M5.5 8h1m4.5 0h2m4 0h2m-1 7v6m-3-3h6"/></svg><span>Novo CRM</span></button>
         <button type="button" class="btn crm-tool-action crm-tool-action--primary" onclick="openCardModal()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="7" r="3.5"/><path d="M3 20v-2a4 4 0 0 1 4-4h5m6-1v8m-4-4h8"/></svg><span>Novo cliente</span></button>
-        <button type="button" class="btn crm-tool-action crm-tool-action--soft" onclick="openColumnModal()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v8M7 7h5m6 8v6m-3-3h6"/></svg><span>Adicionar coluna</span></button>
+        <button type="button" class="btn crm-tool-action crm-tool-action--soft" onclick="openColumnModal()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v8M7 7h5m6 8v6m-3-3h6"/></svg><span>Adicionar Etapa</span></button>
         <button type="button" class="btn crm-tool-action crm-tool-action--file" onclick="openImport()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/></svg><span>Importar</span></button>
         <button type="button" class="btn crm-tool-action crm-tool-action--file" id="crmExcelExport" onclick="exportExcel()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m-4 4 4-4 4 4M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/></svg><span>Exportar</span></button>
       </section>
       <div class="metrics-panel"><div>Total de clientes: <strong id="metric-total">0</strong></div><button class="return-summary" onclick="toggleReturnFilter()" id="returnSummary">Retornos</button></div>
       <div id="errorBanner" class="error-banner hidden" role="alert"></div>
-      <p class="board-help" id="board-drag-help">Arraste o card para mover o cliente. Use os seis pontos para reordenar colunas. Pelo teclado: Alt + setas; Escape cancela o arraste.</p>
+      <p class="board-help" id="board-drag-help">Arraste o card para mover o cliente. Use os seis pontos para reordenar etapas. Pelo teclado: Alt + setas; Escape cancela o arraste.</p>
     </main>
     <div class="top-scrollbar-container" id="topScrollContainer">
         <div class="top-scrollbar-dummy" id="topScrollDummy"></div>
@@ -272,7 +272,7 @@
                     <div class="form-group"><label>Estado (UF)</label><input type="text" id="cardState" placeholder="Ex: SP" maxlength="2"></div>
                     <div class="form-group"><label>Região</label><input type="text" id="cardRegion" placeholder="Ex: Zona Sul, Centro"></div>
                     <div class="form-group"><label for="cardFollowUp">Data de retorno</label><input type="date" id="cardFollowUp"></div>
-                    <div class="form-group"><label id="cardColumnLabel" for="cardColumn">Coluna</label><select id="cardColumn"></select></div>
+                    <div class="form-group"><label id="cardColumnLabel" for="cardColumn">Etapa</label><select id="cardColumn"></select></div>
                     <div class="form-group full"><label>Observações</label><textarea id="cardNotes" rows="3" maxlength="20000"></textarea></div>
                 </form>
             </div>
@@ -290,7 +290,7 @@
                 <button class="btn-icon" onclick="closeModal('resetModal')"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
             </div>
             <div class="modal-body">
-                <p style="font-size: 14px; color: var(--text-muted); line-height: 1.5;">Os clientes deste CRM serão apagados e as colunas voltarão ao padrão.</p>
+                <p style="font-size: 14px; color: var(--text-muted); line-height: 1.5;">Os clientes deste CRM serão apagados e as etapas voltarão ao padrão.</p>
                 <div class="form-group" style="margin-top: 10px;">
                     <label for="resetInput">Digite <strong>ZERAR</strong> para confirmar:</label>
                     <input type="text" id="resetInput" placeholder="ZERAR" autocomplete="off">
@@ -305,5 +305,5 @@
     </div>
 
     <script src="./base.js?v=3.3.0.15"></script>
-<script src="./date.js"></script><script src="./board.js?v=3.3.0.24.07"></script></body>
+<script src="./date.js"></script><script src="./board.js?v=3.3.0.24.08"></script></body>
 </html>
