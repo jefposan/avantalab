@@ -3279,3 +3279,5 @@ GUIAS['gestao-web'] += '\nNo CRM de Vendas, clique no balão abaixo do telefone 
 GUIAS['gestao-web'] += '\nNo CRM de Vendas, o sino lista retornos de hoje e atrasados. Ir para cliente leva ao card e o destaca. Os retornos de hoje aparecem no topo da própria coluna e recebem etiqueta vermelha. Os atrasados mantêm o aviso no card.\n';
 
 GUIAS['gestao-web'] += '\nNo CRM de Vendas, use Concluir ao lado da data para encerrar um retorno, inclusive antes da data. O lembrete sai do sino e o card perde a etiqueta e a prioridade de retorno.\n';
+
+GUIAS['gestao-web'] += '\nO Excel do CRM mostra o total de clientes e o horário de geração na primeira linha.\n';

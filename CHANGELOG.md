@@ -1,3 +1,7 @@
+# 3.3.0.24.05 — CRM de Vendas: total de clientes no topo do Excel
+
+- Move o total e a hora de geração para a primeira linha e congela as duas linhas do cabeçalho.
+
 # 3.3.0.24.04 — CRM de Vendas: concluir retornos no card
 
 - Permite concluir qualquer retorno agendado, inclusive antecipadamente.

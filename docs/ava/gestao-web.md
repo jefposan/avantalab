@@ -1,4 +1,6 @@
-<!-- ava-version: 3.3.0.24.04 -->
+<!-- ava-version: 3.3.0.24.05 -->
+
+> Revisão 3.3.0.24.05: O Excel do CRM mostra o total de clientes e o horário de geração na primeira linha.
 
 > Revisão 3.3.0.24.04: No CRM de Vendas, use Concluir ao lado da data para encerrar um retorno, inclusive antes da data. O lembrete sai do sino e o card perde a etiqueta e a prioridade de retorno.
 
