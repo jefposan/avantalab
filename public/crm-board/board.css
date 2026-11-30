@@ -528,3 +528,13 @@ textarea:focus, textarea:focus-visible {
   outline-offset: -2px;
   box-shadow: 0 3px 12px color-mix(in srgb, var(--primary) 30%, transparent);
 }
+
+.card-tags .crm-return-complete {
+  border: 1px solid color-mix(in srgb, var(--primary) 38%, var(--border-color));
+  background: color-mix(in srgb, var(--primary) 10%, var(--bg-card));
+  color: var(--text-main);
+  font-weight: 600;
+}
+.card-tags .crm-return-complete:hover {
+  background: color-mix(in srgb, var(--primary) 22%, var(--bg-card));
+}

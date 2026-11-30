@@ -1,3 +1,7 @@
+# 3.3.0.24.04 — CRM de Vendas: concluir retornos no card
+
+- Permite concluir qualquer retorno agendado, inclusive antecipadamente.
+
 # 3.3.0.24.03 — CRM de Vendas: painel de retornos e prioridade no Kanban
 
 - O sino leva diretamente ao cliente e os retornos do dia aparecem no topo da coluna com etiqueta vermelha.

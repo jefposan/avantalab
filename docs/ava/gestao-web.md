@@ -1,4 +1,6 @@
-<!-- ava-version: 3.3.0.24.03 -->
+<!-- ava-version: 3.3.0.24.04 -->
+
+> Revisão 3.3.0.24.04: No CRM de Vendas, use Concluir ao lado da data para encerrar um retorno, inclusive antes da data. O lembrete sai do sino e o card perde a etiqueta e a prioridade de retorno.
 
 > Revisão 3.3.0.24.03: No CRM de Vendas, o sino lista retornos de hoje e atrasados. Ir para cliente leva ao card e o destaca. Os retornos de hoje aparecem no topo da própria coluna e recebem etiqueta vermelha. Os atrasados mantêm o aviso no card.
 
