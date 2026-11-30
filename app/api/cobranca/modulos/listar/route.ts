@@ -1,3 +1,4 @@
+import { crmDisponivelEmTesteLocal } from '@/app/lib/crm-catalogo-local';
 import { NextResponse } from 'next/server';
 import { autenticarPerfilCobranca } from '@/app/lib/cobranca-servidor';
 import { listarProjetosCompartilhados } from '@/app/lib/projetos-compartilhados-servidor';
@@ -23,17 +24,17 @@ export async function GET(request: Request) {
     );
   }
 
+  const catalogQuery = acesso.db.from('modulos').select('id, nome, descricao, icone, perfis');
+  const catalogoPermitido = crmDisponivelEmTesteLocal(empresaId)
+    ? catalogQuery.or('disponivel.eq.true,id.eq.crm')
+    : catalogQuery.eq('disponivel', true);
   const [perfil, catalogo, instalacoes, assinaturasCanceladas] = await Promise.all([
     acesso.db
       .from('empresas')
       .select('tipo_perfil')
       .eq('id', empresaId)
       .maybeSingle(),
-    acesso.db
-      .from('modulos')
-      .select('id, nome, descricao, icone, perfis')
-      .eq('disponivel', true)
-      .order('ordem', { ascending: true }),
+    catalogoPermitido.order('ordem', { ascending: true }),
     acesso.db
       .from('empresa_modulos')
       .select('modulo_id, expira_em')

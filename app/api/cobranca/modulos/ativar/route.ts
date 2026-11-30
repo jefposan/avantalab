@@ -1,3 +1,4 @@
+import { crmDisponivelEmTesteLocal } from '@/app/lib/crm-catalogo-local';
 import { NextResponse } from 'next/server';
 import { notificarAcessosModulos } from '@/app/lib/navegacao-acessos-servidor';
 import { autenticarPerfilCobranca, resolverEstadoAcesso } from '../../../../lib/cobranca-servidor';
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
       ? acesso.db.from('empresa_modulos').select('ativo,expira_em').eq('empresa_id', empresaId).eq('modulo_id', 'custos').maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
-  if (!modulo?.disponivel) return NextResponse.json({ erro: true, mensagem: 'Módulo indisponível.' }, { status: 404 });
+  if (!modulo || (!modulo.disponivel && !(moduloId === 'crm' && crmDisponivelEmTesteLocal(empresaId)))) return NextResponse.json({ erro: true, mensagem: 'Módulo indisponível.' }, { status: 404 });
   const tipoPerfil = empresa?.tipo_perfil === 'pessoal' ? 'pessoal' : 'empresa';
   if (!Array.isArray(modulo.perfis) || !modulo.perfis.includes(tipoPerfil)) {
     return NextResponse.json({ erro: true, mensagem: 'Módulo indisponível para este tipo de perfil.' }, { status: 404 });

@@ -11,3 +11,5 @@ O quadro e sua lógica estão em `public/crm-board`. A entrada `return-date-adap
 A prévia do catálogo em `/crm?demo=1&catalogo=1` usa o Gerenciar módulos oficial e permite alternar os cenários de plano e cortesia. Instalação, remoção e compra são simulações da sessão.
 
 A migração prepara o catálogo com `disponivel = false` para permitir instalação do banco antes da publicação web. Ao liberar a rota em produção, ativar a entrada do catálogo em uma operação separada e conferida.
+
+A Gestão completa em desenvolvimento pode exibir a ficha ainda oculta com `AVANTA_CRM_TESTE_EMPRESA_ID` indicando um único perfil empresarial. Use servidor vinculado ao loopback e um login autorizado. A instalação e a remoção são reais no Supabase do perfil indicado e obedecem ao plano do perfil. A exceção não se aplica ao endpoint de compra avulsa nem a builds de produção. Para teste contra o Supabase oficial, inicie o servidor sem credenciais do gateway de pagamento.
