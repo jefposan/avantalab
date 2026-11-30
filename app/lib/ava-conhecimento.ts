@@ -3266,3 +3266,6 @@ GUIAS['vendas'] += '\nA engrenagem abre os blocos compartilhados de tema e cor. 
 GUIAS['gestao-web'] += '\nNo AvantaPreços, edite Aparência, Preços de venda e Faturamento e use Salvar alterações no rodapé. Usuários da consulta mantêm o formulário e o salvamento próprios.\n';
 
 GUIAS['gestao-web'] += '\nNa cortesia Business Básico, o CRM pode ser assinado avulso. Se faltarem os dados de cobrança, complete o cadastro do perfil e retorne a Gerenciar módulos para assinar. O módulo é liberado após a confirmação do pagamento.\n';
+
+GUIAS['vendas'] += '\nSe o AvantaVendas web já estiver aberto e não conseguir conectar no acesso, use Tentar novamente ou aguarde a volta da internet. Isso verifica a sessão sem reenviar credenciais; primeiro login exige internet. Se o aplicativo instalado não chegou a carregar a página, a recuperação web ainda não está disponível.\n';
+GUIAS['gestao-web'] += '\nGestor Master e Administrador podem usar Ajustes do CRM → Excluir CRM para enviar o quadro à lixeira. Mesmo sem quadro ativo, Ajustes do CRM → Lixeira mostra os quadros recuperáveis e a data limite de cada um. Restaurar recupera o quadro com seus dados em até 30 dias.\n';

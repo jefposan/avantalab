@@ -342,7 +342,7 @@ async function sincronizarLoginLembradoComSessaoVendas() {
     const contatoSalvo = String(localStorage.getItem(LOGIN_CONTATO_LEMBRADO_KEY) || '').trim();
     if (contatoSalvo) return;
 
-    const usuario = await window.VendasDb.currentUser();
+    const usuario = await limitarAcessoWebVendas(window.VendasDb.currentUser());
     const email = String(usuario?.email || '').trim();
     if (email) {
       salvarLoginLembradoVendas(true, email, 'email');
@@ -2306,7 +2306,8 @@ function agendarDestaqueClientes() {
 }
 
 function renderPreparandoAcessoEstavel() {
-  if (app.firstElementChild?.classList.contains('preparing-access-screen') && app.children.length === 1) {
+  if (app.firstElementChild?.classList.contains('preparing-access-screen') && app.children.length === 1
+    && !app.firstElementChild.querySelector?.('[data-vendas-recuperacao]')) {
     sincronizarProgressoPreparacao();
     return;
   }
@@ -2316,6 +2317,28 @@ function renderPreparandoAcessoEstavel() {
 
 function renderMarcaAcesso() {
   return `<div class="access-brand-zone"><img src="/avantavendas/recursos/assets/logo-avantavendas-positivo-20261110.png" alt="AvantaVendas"></div>`;
+}
+
+function mostrarRecuperacaoAcessoWebVendas(error = null, focar = false) {
+  if (ehAplicativoNativoVendas() || !window.__vendasMostrarRecuperacaoWeb) return false;
+  const status = Number(error?.status);
+  if (status >= 400 && status < 500 && status !== 408) return false;
+  if (navigator.onLine !== false && error?.code !== 'AVANTA_TIMEOUT' && !(status >= 500)
+    && (!error || !erroTemporarioPersistencia(error))) return false;
+  carregandoBackend = false;
+  preparandoRecursosSala = false;
+  state.autenticado = false;
+  state.usuarioSemAcesso = false;
+  liberarAlturaPreparacao();
+  return window.__vendasMostrarRecuperacaoWeb(() => {
+    // Restaurar/validar a sessão, nunca reenviar senha, SMS ou OAuth automaticamente.
+    void inicializarApp();
+  }, focar);
+}
+
+function limitarAcessoWebVendas(promessa) {
+  return ehAplicativoNativoVendas() ? promessa
+    : comLimiteDeTempo(promessa, 'A conexão demorou para responder.', 12000);
 }
 
 function renderLoadingPreparacaoVendas() {
@@ -3608,19 +3631,21 @@ async function entrarSistema(event) {
     abrirAvisoAcessoVendas('Senha necessária', 'Digite sua senha para continuar.', 'loginSenha');
     return;
   }
+  if (navigator.onLine === false && mostrarRecuperacaoAcessoWebVendas(null, true)) return;
   prepararAlturaPreparacao();
   window.__avantalabReiniciarProgressoVendas?.('Autenticando seu acesso');
   carregandoBackend = true;
   render();
   try {
-    if (loginTipo === 'email') await window.VendasDb.signIn(contato, senha);
-    else await window.VendasDb.signInPhone(`+55${contato.replace(/\D/g, '')}`, senha);
+    if (loginTipo === 'email') await limitarAcessoWebVendas(window.VendasDb.signIn(contato, senha));
+    else await limitarAcessoWebVendas(window.VendasDb.signInPhone(`+55${contato.replace(/\D/g, '')}`, senha));
     atualizarProgressoPreparacao('auth', 1, 1, 'Sessão autenticada');
     registrarPreferenciaSessaoVendas(lembrar === '1');
     salvarLoginLembradoVendas(lembrar === '1', contato, loginTipo);
     await concluirAcessoAutenticadoVendas();
   } catch (error) {
     carregandoBackend = false;
+    if (mostrarRecuperacaoAcessoWebVendas(error, true)) return;
     erroAcessoVendas = traduzErro(error);
     render();
     abrirAvisoAcessoVendas('Não foi possível entrar', erroAcessoVendas, 'loginSenha');
@@ -3787,6 +3812,7 @@ function removerListenersOAuthNativoVendas() {
 
 async function entrarComProvedorSocialVendas(provedor) {
   if (loginSocialPendente || carregandoBackend || concluindoOAuthNativoVendas) return;
+  if (navigator.onLine === false && mostrarRecuperacaoAcessoWebVendas(null, true)) return;
   const lembrar = lerLembrarLoginVendas();
   loginRascunho.lembrar = lembrar;
   retornoOAuthNativoConcluidoVendas = false;
@@ -4705,8 +4731,8 @@ async function atualizarProdutos() {
 
 async function prepararSelecaoSistemaAntesDosDadosVendas() {
   prepararOrigemAcessoVendas();
-  const user = await window.VendasDb.currentUser();
-  const acessoVendas = await window.VendasDb.buscarAcessoVendas(user);
+  const user = await limitarAcessoWebVendas(window.VendasDb.currentUser());
+  const acessoVendas = await limitarAcessoWebVendas(window.VendasDb.buscarAcessoVendas(user));
   let entradaPelaGestao = false;
   try { entradaPelaGestao = sessionStorage.getItem(ENTRADA_VENDAS_PELA_GESTAO_KEY) === '1'; } catch { /* armazenamento indisponível */ }
   state.autenticado = Boolean(user && acessoVendas.acesso);
@@ -4912,13 +4938,22 @@ async function inicializarApp() {
   });
   try {
     if (deveEncerrarSessaoSalvaVendas()) {
-      await window.VendasDb.signOut();
+      await limitarAcessoWebVendas(window.VendasDb.signOut());
       limparPreferenciaSessaoVendas();
       limparLoginSocialPendenteVendas();
       carregandoBackend = false;
       render();
       liberarAlturaPreparacao();
       return;
+    }
+    if (!ehAplicativoNativoVendas() && !loginSocialPendente && navigator.onLine === false) {
+      if (restaurarAcessoOfflineVendas()) {
+        atualizarProgressoPreparacao('auth', 1, 1, 'Modo offline restaurado');
+        carregandoBackend = false;
+        await carregarSistemaVendasCompleto();
+        return;
+      }
+      if (mostrarRecuperacaoAcessoWebVendas()) return;
     }
     const aguardandoProvedorNativo = ehAplicativoNativoVendas() && Boolean(loginSocialPendente);
     const sessaoAtiva = loginSocialPendente && !aguardandoProvedorNativo
@@ -4942,6 +4977,7 @@ async function inicializarApp() {
       carregandoBackend = false;
       provedorOAuthNativoPendente = '';
       limparLoginSocialPendenteVendas();
+      if (navigator.onLine === false && mostrarRecuperacaoAcessoWebVendas()) return;
       render();
       liberarAlturaPreparacao();
       return;
@@ -4965,6 +5001,7 @@ async function inicializarApp() {
     state.autenticado = false;
     state.usuarioSemAcesso = false;
     limparLoginSocialPendenteVendas();
+    if (mostrarRecuperacaoAcessoWebVendas(error)) return;
     render();
     liberarAlturaPreparacao();
     toast(`${traduzErro(error)} Atualize a página e tente novamente.`);

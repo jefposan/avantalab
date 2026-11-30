@@ -15,7 +15,7 @@ function api(path,{method='GET',body:payload}={}){
  });
 }
 function reportBoardStatus(){
- window.parent.postMessage({crmBoard:true,type:'status',badge:Number($('returnBadge').textContent)||0,busy:pendingSaves>0,unsaved:failedSave||modalStack.length>0,boardColor:state.settings.corPrimaria||null},hostOrigin);
+ window.parent.postMessage({crmBoard:true,type:'status',badge:Number($('returnBadge').textContent)||0,busy:pendingSaves>0||lifecycleBusy,unsaved:failedSave||modalStack.length>0,boardColor:state.settings.corPrimaria||null},hostOrigin);
 }
 window.addEventListener('message',event=>{
  if(event.source!==window.parent||event.origin!==hostOrigin||event.data?.crmHost!==true)return;
@@ -176,7 +176,9 @@ function renderSettingsAppearance() {
 }
 function openSettingsModal() {
  $('settingsWaTemplate').value=state.settings.waTemplate;
- for(const id of ['crmColorRow','crmWhatsAppSettings','crmResetAction'])$(id).hidden=!activeId;
+ for(const id of ['crmColorRow','crmWhatsAppSettings','crmSettingsDangerActions'])$(id).hidden=!activeId;
+ $('crmLifecycle').hidden=!podeGerenciar;
+ $('crmArchiveAction').hidden=!podeGerenciar;
  draftDarkChanged=false;
  $('settingsError').hidden=true;
  draftColor=state.settings.corPrimaria;
@@ -260,6 +262,108 @@ async function confirmReset() {
   showToast('CRM resetado.');
  }
 }
+let lifecycleBusy = false;
+const trashDate = new Intl.DateTimeFormat('pt-BR', {
+ dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo',
+});
+
+function openCRMArchive() {
+ if (!podeGerenciar || !activeId || lifecycleBusy) return;
+ const count = state.cards.length;
+ $('crmArchiveSummary').textContent = `“${state.name}” · ${count} ${count === 1 ? 'cliente' : 'clientes'}`;
+ $('crmArchiveError').textContent = '';
+ openModal('crmArchiveDialog');
+ requestAnimationFrame(() => $('crmArchiveCancel').focus());
+}
+
+async function archiveCRM() {
+ if (!podeGerenciar || !activeId || lifecycleBusy || switchingBoard) return;
+ const id = activeId;
+ lifecycleBusy = true;
+ reportBoardStatus();
+ $('crmArchiveConfirm').disabled = true;
+ try {
+  await saveQueue;
+  if (failedSave || id !== activeId) throw new Error('Resolva o salvamento pendente antes de excluir.');
+  await api('crms/'+encodeURIComponent(id)+'/archive', { method:'POST', body:JSON.stringify({revision}) });
+  boards = boards.filter(board => board.id !== id);
+  activeId = null;
+  state = { settings: { waTemplate: '' }, columns: [], cards: [] };
+  lifecycleBusy = false;
+  closeModal('crmArchiveDialog');
+  closeModal('settingsModal');
+  applyTheme();
+  renderSelector();
+  renderBoard({resetScroll:true});
+  if (boards.length) await switchBoard(boards[0].id);
+  else { banner('Crie um CRM para começar ou restaure um quadro nos Ajustes.'); $('board').replaceChildren(); }
+  showToast('CRM movido para a lixeira.');
+ } catch (error) {
+  $('crmArchiveError').textContent = error.message;
+ } finally {
+  lifecycleBusy = false;
+  $('crmArchiveConfirm').disabled = false;
+  reportBoardStatus();
+ }
+}
+
+async function openCRMTrash() {
+ if (!podeGerenciar || lifecycleBusy) return;
+ const list = $('crmTrashList');
+ list.replaceChildren();
+ $('crmTrashStatus').textContent = 'Carregando…';
+ openModal('crmTrashDialog');
+ try {
+  const result = await api('trash');
+  $('crmTrashStatus').textContent = result.crms.length ? '' : 'A lixeira está vazia.';
+  for (const item of result.crms) {
+   const row = document.createElement('li');
+   const info = document.createElement('div');
+   const name = document.createElement('strong');
+   name.textContent = item.name;
+   const deadline = document.createElement('small');
+   deadline.textContent = 'Restaurar até ' + trashDate.format(new Date(item.expiresAt));
+   info.append(name, deadline);
+   const button = document.createElement('button');
+   button.type = 'button';
+   button.className = 'btn btn-outline';
+   button.textContent = 'Restaurar';
+   button.setAttribute('aria-label', 'Restaurar ' + item.name);
+   button.addEventListener('click', () => void restoreCRM(item.id));
+   row.append(info, button);
+   list.append(row);
+  }
+ } catch (error) {
+  $('crmTrashStatus').textContent = error.message;
+ }
+}
+
+async function restoreCRM(id) {
+ if (!podeGerenciar || lifecycleBusy) return;
+ const controls = [...$('crmTrashDialog').querySelectorAll('button')];
+ lifecycleBusy = true;
+ reportBoardStatus();
+ controls.forEach(control => { control.disabled = true; });
+ try {
+  await saveQueue;
+  if (failedSave) throw new Error('Resolva o salvamento pendente antes de restaurar.');
+  const board = await api('crms/'+encodeURIComponent(id)+'/restore', { method:'POST' });
+  if (!boards.some(item => item.id === id)) boards.push(board);
+  renderSelector();
+  lifecycleBusy = false;
+  closeModal('crmTrashDialog');
+  closeModal('settingsModal');
+  await switchBoard(id);
+  showToast('CRM restaurado.');
+ } catch (error) {
+  $('crmTrashStatus').textContent = error.message;
+ } finally {
+  lifecycleBusy = false;
+  controls.forEach(control => { control.disabled = false; });
+  reportBoardStatus();
+ }
+}
+
 function toggleNav(){const open=$('navMenu').classList.toggle('hidden');$('navButton').setAttribute('aria-expanded',String(!open))}
 function closeNav(){$('navMenu').classList.add('hidden');$('navButton').setAttribute('aria-expanded','false')}
 async function showPicker(){if(pendingSaves)await saveQueue;$('pickerGrid').innerHTML=boards.map(b=>`<button class="picker-card" data-board="${esc(b.id)}"><strong>${esc(b.name)}</strong><small>${b.id===activeId?'Em uso · ':''}Salvamento independente</small></button>`).join('');openModal('pickerDialog')}
@@ -343,7 +447,7 @@ function commitImport(){if(!pendingImport)return;const map=Object.create(null);f
 // Modal compartilhado neste protótipo sem React: foco contido e restaurado.
 let modalStack=[],lastFocus=new Map();
 function openModal(id){lastFocus.set(id,document.activeElement);const m=$(id);m.classList.add('active');m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');const title=m.querySelector('h2');if(title){title.id=title.id||id+'Title';m.setAttribute('aria-labelledby',title.id)}modalStack=modalStack.filter(x=>x!==id);modalStack.push(id);reportBoardStatus();requestAnimationFrame(()=>m.querySelector('input:not([type=hidden]),select,textarea,button')?.focus())}
-function closeModal(id){if((id==='settingsModal'&&settingsBusy)||(id==='resetModal'&&resetBusy)||(id==='deleteColumnDialog'&&columnDeletionBusy)||(id==='renameCRMDialog'&&renamingCRM))return;$(id).classList.remove('active');modalStack=modalStack.filter(x=>x!==id);lastFocus.get(id)?.focus();reportBoardStatus()}
+function closeModal(id){if((lifecycleBusy&&['crmTrashDialog','crmArchiveDialog'].includes(id))||(id==='settingsModal'&&settingsBusy)||(id==='resetModal'&&resetBusy)||(id==='deleteColumnDialog'&&columnDeletionBusy)||(id==='renameCRMDialog'&&renamingCRM))return;$(id).classList.remove('active');modalStack=modalStack.filter(x=>x!==id);lastFocus.get(id)?.focus();reportBoardStatus()}
 function addDialog(id,title,body,footer){const m=document.createElement('div');m.id=id;m.className='modal-overlay';m.innerHTML=`<div class="modal"><div class="modal-header"><h2 id="${id==='columnDialog'?'columnDialogTitle':id==='askDialog'?'askTitle':id+'Title'}">${title}</h2><button class="btn-icon" onclick="closeModal('${id}')" aria-label="Fechar">×</button></div><div class="modal-body">${body}</div>${footer ? `<div class="modal-footer">${footer}</div>` : ''}</div>`;document.body.append(m)}
 let returnDateDraft=null;
 function openReturnDate(clientId){
@@ -406,6 +510,12 @@ addDialog('renameCRMDialog', 'Renomear CRM', `
 $('renameCRMButton').innerHTML = svgIcon('edit');
 $('renameCRMForm').addEventListener('submit', event => { event.preventDefault(); void renameCRM(); });
 $('renameCRMName').addEventListener('input', event => { event.target.setCustomValidity(''); $('renameCRMError').textContent = ''; });
+addDialog('crmArchiveDialog', 'Excluir CRM?',
+ '<strong id="crmArchiveSummary"></strong><p>O quadro e os clientes vão para a lixeira por 30 dias.</p><p id="crmArchiveError" role="alert"></p>',
+ '<button id="crmArchiveCancel" type="button" class="btn btn-outline" onclick="closeModal(\'crmArchiveDialog\')">Cancelar</button><button id="crmArchiveConfirm" type="button" class="btn btn-danger" onclick="archiveCRM()">Mover para lixeira</button>');
+addDialog('crmTrashDialog', 'Lixeira do CRM',
+ '<p>Restaure um quadro até a data indicada. Depois do prazo, ele será excluído definitivamente.</p><p id="crmTrashStatus" role="status"></p><ul id="crmTrashList"></ul>',
+ '<button type="button" class="btn btn-outline" onclick="closeModal(\'crmTrashDialog\')">Voltar aos ajustes</button>');
 addDialog('exportDialog','Exportar CRM em uso','<p>Exporta somente o CRM selecionado. JSON preserva colunas, clientes e mensagem do WhatsApp. Excel exporta os clientes com suas colunas.</p><div class="format-options"><button class="btn btn-outline" onclick="exportData()">Exportar JSON</button><button class="btn btn-outline" onclick="exportExcel()">Exportar Excel</button></div>','<button class="btn btn-outline" onclick="closeModal(\'exportDialog\')">Fechar</button>');
 addDialog('importDialog','Importar para o CRM em uso','<label for="importFile">Arquivo JSON ou Excel</label><input id="importFile" type="file" accept=".json,.xlsx,.xls" onchange="previewImport()"><label for="importColumn">Coluna para clientes sem coluna no arquivo</label><select id="importColumn"></select><p class="import-summary" id="importPreview" role="status"></p>','<button class="btn btn-outline" onclick="closeModal(\'importDialog\')">Cancelar</button><button class="btn btn-primary" id="confirmImport" onclick="commitImport()" disabled>Confirmar importação</button>');
 // Corrige associações dos campos herdados do modelo.

@@ -93,14 +93,19 @@ export default function CrmClient({ empresaId, demo }: { empresaId: string; demo
       if (type !== 'request' || typeof requestId !== 'string' || typeof path !== 'string'
         || (payload !== undefined && (typeof payload !== 'string' || payload.length > 4_000_000))) return;
 
-      const id = /^crms\/([\w-]{1,100})$/.exec(path)?.[1] ?? '';
+      const [, id = '', lifecycle] = /^crms\/([\w-]{1,100})(?:\/(archive|restore))?$/.exec(path) ?? [];
       const action = path === 'bootstrap' && method === 'GET' ? 'bootstrap'
         : path === 'profile' && method === 'PUT' ? 'profile'
-        : ((path === 'crms' && method === 'POST') || (id && ['GET', 'PUT'].includes(method))) ? 'board' : '';
+        : path === 'trash' && method === 'GET' ? 'trash'
+        : lifecycle && method === 'POST' ? lifecycle
+        : ((path === 'crms' && method === 'POST') || (id && !lifecycle && ['GET', 'PUT'].includes(method))) ? 'board' : '';
       try {
         if (!action) throw new Error('Ação inválida.');
         if (method !== 'GET' && !effectiveAccess.podeEditar) throw new Error('Seu acesso permite somente visualizar.');
         if (action === 'profile' && !effectiveAccess.podeGerenciarModulo) throw new Error('Apenas administradores podem alterar a aparência.');
+        if (['trash', 'archive', 'restore'].includes(action) && !effectiveAccess.podeGerenciarModulo) {
+          throw new Error('Apenas administradores podem acessar a lixeira.');
+        }
         let data;
         if (demo) {
           data = demoRequest(action, method, id, payload);

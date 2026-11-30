@@ -89,6 +89,7 @@ function fluxo({ nativo = true, local = armazenamento(), sessao = armazenamento(
     prepararSelecaoSistemaAntesDosDadosVendas: async () => { contexto.state.autenticado = true; return false; },
     carregarSistemaVendasCompleto: async () => { cargas++; eventos.push('sala-carregada'); contexto.state.autenticado = true; },
     restaurarAcessoOfflineVendas: () => false,
+    erroTemporarioPersistencia: (erro) => /fetch|network|conex|offline|timeout|demorou/i.test(erro.message),
     comLimiteDeTempo: (promessa) => promessa,
     setTimeout: (acao, prazo) => { relogio += prazo; queueMicrotask(acao); },
   });
@@ -113,6 +114,7 @@ function fluxo({ nativo = true, local = armazenamento(), sessao = armazenamento(
     let loginRascunho = { contato: '', senha: '', lembrar: true };`, contexto);
   vm.runInContext(trecho('function lerLoginSocialPendenteVendas()', 'let recuperacaoSenhaVendas ='), contexto);
   vm.runInContext(trecho('function cancelarLoginSocialVendas()', 'function reconstruirSalaAposRotacao()'), contexto);
+  vm.runInContext(trecho('function mostrarRecuperacaoAcessoWebVendas(', 'function renderLoadingPreparacaoVendas()'), contexto);
   vm.runInContext(trecho('async function entrarSistema(event)', 'function adicionarBotoesGoogle()'), contexto);
   vm.runInContext(trecho('async function inicializarApp()', 'function renderConteudo()'), contexto);
   return {
@@ -123,6 +125,33 @@ function fluxo({ nativo = true, local = armazenamento(), sessao = armazenamento(
     async executarTimers() { while (temporizadores.length) { temporizadores.shift()(); await pausa(); } },
   };
 }
+
+test('web offline sem sessão entra em recuperação e tenta restaurar sem repetir credenciais', async () => {
+  const f = fluxo({ nativo: false });
+  f.contexto.navigator.onLine = false;
+  let retry;
+  f.contexto.window.__vendasMostrarRecuperacaoWeb = (acao) => { retry = acao; return true; };
+  let verificacoes = 0;
+  f.banco.hasSession = async () => { verificacoes++; return false; };
+  await f.contexto.inicializarApp();
+  assert.equal(verificacoes, 0);
+  assert.equal(typeof retry, 'function');
+  f.contexto.navigator.onLine = true;
+  retry();
+  await pausa();
+  assert.equal(verificacoes, 1);
+  assert.equal(f.telas.at(-1), 'login');
+  assert.deepEqual(f.eventos, []);
+});
+
+test('web offline mantém a restauração existente da conta já autorizada', async () => {
+  const f = fluxo({ nativo: false });
+  f.contexto.navigator.onLine = false;
+  f.contexto.restaurarAcessoOfflineVendas = () => true;
+  f.contexto.window.__vendasMostrarRecuperacaoWeb = () => { assert.fail('cache válido não vai para o card de recuperação'); };
+  await f.contexto.inicializarApp();
+  assert.equal(f.cargas, 1);
+});
 
 for (const provedor of ['google', 'apple']) {
   test(`${provedor}: browserFinished durante callback não cancela nem limpa lembrar-me`, async () => {

@@ -1,3 +1,15 @@
+# 3.3.0.22 — CRM e AvantaVendas: lixeira de quadros e recuperação do acesso web
+
+## 3.3.0.22-av218 - Recuperação de conexão
+
+- Quando a página web já abriu, o acesso informa falta de internet ou falha de conexão e permite tentar novamente. A reconexão dispara uma tentativa, sem ciclo de recarga nem reenvio automático de credenciais.
+- Preserva logo e fundo oficiais, sessão já salva e condições de acesso offline. Sem alteração de binários nativos.
+
+## CRM de Vendas
+
+- Gestor Master e Administrador podem mover quadros para a lixeira e restaurá-los em até 30 dias.
+- A limpeza de quadros vencidos é automática. A lixeira continua disponível quando não há quadros ativos.
+
 # 3.3.0.21 — CRM de Vendas: corrigir contratação e liberações
 
 - Prepara a cobrança avulsa para a cortesia Business Básico, usando o cadastro do perfil.

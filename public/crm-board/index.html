@@ -180,7 +180,7 @@
             .form-grid { grid-template-columns: 1fr; }
             .form-group.full { grid-column: span 1; }
         }
-    </style><link rel="stylesheet" href="./board.css?v=3.3.0.19"><link rel="stylesheet" href="./date.css"><link rel="stylesheet" href="/avanta-aparencia.css?v=3.3.0.19">
+    </style><link rel="stylesheet" href="./board.css?v=3.3.0.22"><link rel="stylesheet" href="./date.css"><link rel="stylesheet" href="/avanta-aparencia.css?v=3.3.0.19">
 </head>
 <body>
 
@@ -241,10 +241,16 @@
                     <textarea id="settingsWaTemplate" rows="3" maxlength="10000" aria-describedby="waTemplateHelp"></textarea>
                     <p class="muted" id="waTemplateHelp">Use <strong>{nome}</strong> e <strong>{empresa}</strong> para personalizar a mensagem.</p>
                 </div>
+                <section class="crm-lifecycle" id="crmLifecycle" hidden>
+                    <button type="button" class="btn btn-outline" onclick="openCRMTrash()">Lixeira</button>
+                </section>
                 <p id="settingsError" role="alert" hidden></p>
             </div>
             <div class="modal-footer crm-settings-footer">
-                <button class="btn btn-outline crm-reset-action" id="crmResetAction" type="button" onclick="openResetModal()">Resetar CRM</button>
+                <div class="crm-settings-danger-actions" id="crmSettingsDangerActions" hidden>
+                    <button class="btn btn-outline crm-reset-action" id="crmResetAction" type="button" onclick="openResetModal()">Resetar CRM</button>
+                    <button type="button" class="btn btn-outline crm-reset-action" id="crmArchiveAction" onclick="openCRMArchive()">Excluir CRM</button>
+                </div>
                 <button class="btn btn-outline" type="button" onclick="closeModal('settingsModal')">Cancelar</button>
                 <button class="btn btn-primary" type="button" onclick="saveSettings()">Salvar</button>
             </div>
@@ -299,5 +305,5 @@
     </div>
 
     <script src="./base.js?v=3.3.0.15"></script>
-<script src="./date.js"></script><script src="./board.js?v=3.3.0.15"></script></body>
+<script src="./date.js"></script><script src="./board.js?v=3.3.0.22"></script></body>
 </html>

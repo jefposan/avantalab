@@ -1,4 +1,6 @@
-<!-- ava-version: 3.3.0.21 -->
+<!-- ava-version: 3.3.0.22 -->
+
+> Revisão 3.3.0.22: Sem impacto operacional na Gestão Mobile; recuperação do acesso restrita à página web do AvantaVendas.
 
 > Revisão 3.3.0.21: Sem impacto operacional neste ambiente.
 

@@ -6,6 +6,9 @@ import NativeShareBridge from './NativeShareBridge';
 import NativeHapticsBridge from './NativeHapticsBridge';
 import { AVANTAVENDAS_VERSION } from './version';
 import LoadingPontos from '../components/LoadingPontos';
+import { recuperacaoAcessoWebScript } from './recuperacao-acesso';
+
+const logoAcesso = '/avantavendas/recursos/assets/logo-avantavendas-positivo-20261110.png';
 
 const shareImage = 'https://vendas.avantalab.com.br/images/avantavendas-share-meta.jpg?v=20261001-01';
 
@@ -104,10 +107,10 @@ export default function AvantaVendasPage() {
         />
       ))}
       <div id="app" className="app-shell">
-        <section className="login-screen preparing-access-screen">
+        <section className="login-screen preparing-access-screen" data-vendas-bootstrap-inicial>
           <div className="access-brand-zone">
             <img
-              src="/avantavendas/recursos/assets/logo-avantavendas-positivo-20261110.png"
+              src={logoAcesso}
               alt="AvantaVendas"
             />
           </div>
@@ -123,6 +126,23 @@ export default function AvantaVendasPage() {
         </section>
       </div>
       <template id="vendasAccessLoadingTemplate"><LoadingPontos /></template>
+      <template id="vendasAccessRecoveryTemplate">
+        <section className="login-screen preparing-access-screen">
+          <div className="access-brand-zone"><img src={logoAcesso} alt="AvantaVendas" /></div>
+          <div className="preparing-access-card access-recovery-card" data-vendas-recuperacao>
+            <span className="access-recovery-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 8a14 14 0 0 1 15-2m3 2-1-1M6 12a10 10 0 0 1 7-2m5 2-2-1M9 16a5 5 0 0 1 6 0M12 20h.01M3 3l18 18" /></svg>
+            </span>
+            <div role="status" aria-live="polite"><h1>Sem conexão</h1><p>Verifique o Wi-Fi ou os dados móveis para continuar.</p></div>
+            <button type="button" className="primary" data-vendas-tentar-acesso>
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 7v5h-5M20 12a8 8 0 1 0-2 5.3" /></svg>
+              <span>Tentar novamente</span>
+            </button>
+            <small>Assim que a conexão voltar, tentaremos novamente.</small>
+          </div>
+        </section>
+      </template>
+      <script dangerouslySetInnerHTML={{ __html: recuperacaoAcessoWebScript }} />
       <AvantaVendasBootstrap
         assetVersion={assetVersion}
         caminhoRecursos={caminhoRecursos}

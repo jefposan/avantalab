@@ -392,9 +392,10 @@ textarea:focus, textarea:focus-visible {
   --av-aparencia-primaria: var(--primary);
 }
 #crmColorRow input[type="color"] { min-height: 0; padding: 0; }
+.crm-settings-footer { flex-wrap: wrap; }
+.crm-settings-danger-actions { display: flex; gap: inherit; margin-inline-end: auto; }
 .crm-settings-footer .crm-reset-action {
   --crm-reset-red: #b42332;
-  margin-inline-end: auto;
   color: var(--crm-reset-red);
   border-color: var(--crm-reset-red);
   background: color-mix(in srgb, var(--crm-reset-red) 7%, var(--bg-header));
@@ -422,3 +423,15 @@ textarea:focus, textarea:focus-visible {
 #crmWhatsAppSettings > label { font-size: 13px; font-weight: 600; }
 #crmWhatsAppSettings > textarea { background: var(--bg-header); }
 #waTemplateHelp { margin: 0; }
+
+.crm-lifecycle { display: flex; }
+:is(#crmArchiveDialog,#crmTrashDialog).active { z-index: 501; }
+:is(#crmArchiveError,#crmTrashStatus):empty { display: none; }
+#crmArchiveError { color: var(--danger); }
+#crmTrashList { display: grid; gap: 8px; list-style: none; }
+#crmTrashList li {
+  display: flex; align-items: center; justify-content: space-between;
+  border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 8px 12px; gap: 8px;
+}
+#crmTrashList li > div { display: grid; gap: 4px; overflow-wrap: anywhere; }
+#crmTrashList small { color: var(--text-muted); }

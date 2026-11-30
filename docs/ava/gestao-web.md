@@ -1,4 +1,6 @@
-<!-- ava-version: 3.3.0.21 -->
+<!-- ava-version: 3.3.0.22 -->
+
+> Revisão 3.3.0.22: Gestor Master e Administrador podem usar Ajustes do CRM → Excluir CRM para enviar o quadro à lixeira. Mesmo sem quadro ativo, Ajustes do CRM → Lixeira mostra os quadros recuperáveis e a data limite de cada um. Restaurar recupera o quadro com seus dados em até 30 dias.
 
 > Revisão 3.3.0.21: Na cortesia Business Básico, o CRM pode ser assinado avulso. Se faltarem os dados de cobrança, complete o cadastro do perfil e retorne a Gerenciar módulos para assinar. O módulo é liberado após a confirmação do pagamento.
 

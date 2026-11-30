@@ -13,12 +13,14 @@ type ModuloPdfJs = typeof import('pdfjs-dist');
 type JanelaAvantaVendas = Window & typeof globalThis & {
   Capacitor?: {
     getPlatform?: () => string;
+    isNativePlatform?: () => boolean;
   };
   VENDAS_MOBILE_CONFIG?: {
     supabaseUrl: string;
     supabaseAnonKey: string;
   };
   __AVANTAVENDAS_BOOTSTRAP_INICIADO__?: boolean;
+  __vendasMostrarRecuperacaoWeb?: (acao: () => void, focar?: boolean) => boolean;
   __VENDAS_MOBILE_EMBEDDED__?: boolean;
   __VENDAS_MOBILE_VERSION__?: string;
   __AVANTALAB_VENDAS_PROGRESSO__?: ProgressoVendas;
@@ -200,6 +202,7 @@ export default function AvantaVendasBootstrap({
     };
 
     const falhar = (arquivo: string) => {
+      if (janela.__vendasMostrarRecuperacaoWeb?.(() => janela.location.reload())) return;
       const app = document.getElementById('app');
       if (!app) return;
       app.innerHTML = [
@@ -219,7 +222,14 @@ export default function AvantaVendasBootstrap({
       const script = document.createElement('script');
       script.src = `${arquivo}?v=${encodeURIComponent(assetVersion)}`;
       script.dataset.avantavendasRecurso = arquivo;
+      const timer = janela.Capacitor?.isNativePlatform?.() ? undefined : janela.setTimeout(() => {
+        script.onload = null;
+        script.onerror = null;
+        script.remove();
+        falhar(arquivo);
+      }, 12000);
       script.onload = () => {
+        janela.clearTimeout(timer);
         janela.__avantalabAtualizarProgressoVendas?.(
           'scripts',
           indice + 1,
@@ -234,7 +244,10 @@ export default function AvantaVendasBootstrap({
         }
         carregar(indice + 1);
       };
-      script.onerror = () => falhar(arquivo);
+      script.onerror = () => {
+        janela.clearTimeout(timer);
+        falhar(arquivo);
+      };
       document.body.appendChild(script);
     };
 

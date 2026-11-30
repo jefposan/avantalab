@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export const CRM_TRASH_MS = 30 * 24 * 60 * 60 * 1000;
+
 export const CRM_COLUMNS = ['Contatos', '1º contato', '2º contato', 'Respondeu', 'Negociação', 'Vendido', 'Retomar'];
 export const crmName = z.string().trim().min(1).max(100);
 const key = z.string().regex(/^[\w-]{1,100}$/);

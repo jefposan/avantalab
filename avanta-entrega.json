@@ -1,17 +1,11 @@
 {
-  "baseDeploymentId": "dpl_GSDJnNahRrV3ys2s4af5ZNviNedh",
+  "baseDeploymentId": "dpl_Cr1GTZKFUEua2RtpsUmbcFVeLq6k",
+  "version": "3.3.0.22",
+  "scope": "CRM e AvantaVendas: lixeira de quadros e recuperação do acesso web",
   "migrations": [
     {
-      "path": "supabase/migrations/20261130200000_crm_vendas.sql",
-      "sha256": "2d9f2c7b22bd590fca9484bf82176b842c802026319daba922e4f797083c1691"
-    },
-    {
-      "path": "supabase/migrations/20261130210000_crm_area_liberada.sql",
-      "sha256": "08d383ba24ffd827a8956582bd9af20792a005a04a184018f69c7ce0461b66a0"
-    },
-    {
-      "path": "supabase/migrations/20261130211000_crm_publicar_catalogo.sql",
-      "sha256": "1025cdbd7e1eef78627cf827355622d490eb64c1ba1d063bd875d056df66e4f3"
+      "path": "supabase/migrations/20261130212000_crm_lixeira.sql",
+      "sha256": "10bb2307eb11d15998b01989d67291d4ad9351eb070d1ef0675fad4aafb62640"
     }
   ]
 }

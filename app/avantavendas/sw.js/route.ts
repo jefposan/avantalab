@@ -9,6 +9,7 @@ const caminhoRecursos = '/avantavendas/recursos';
 const recursosEssenciais = [
   '/avantavendas',
   '/avantavendas/manifest.webmanifest',
+  '/images/bg-avantalab-mobile-1080x1920-sem-logo.webp',
   `${caminhoRecursos}/styles.css?v=${AVANTAVENDAS_VERSION}`,
   `${caminhoRecursos}/avanta-voice-actions.css?v=${AVANTAVENDAS_VERSION}`,
   `${caminhoRecursos}/avanta-voice-actions.js?v=${AVANTAVENDAS_VERSION}`,
@@ -102,6 +103,10 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname === '/images/bg-avantalab-mobile-1080x1920-sem-logo.webp') {
+    event.respondWith(buscarComFallback(event.request));
+    return;
+  }
   if (!url.pathname.startsWith('/avantavendas')) return;
   if (url.pathname === '/avantavendas/versao') return;
   // A Gestão possui bootstrap, versão e recuperação próprios. Deixar esta

@@ -44,6 +44,19 @@ test('migração cadastra o mesmo contrato comercial e isola quadros por perfil'
     const insert = 'insert into crm_quadros (empresa_id,nome,documento) values ($1,$2,$3) returning id';
     const row = (await db.query(insert, [a, 'CRM', '{}'])).rows[0];
     await db.query(insert, [b, 'CRM', '{}']);
+    await db.exec('reset role; create schema cron; create function cron.schedule(text,text,text) returns integer language sql as $$ select 1 $$;');
+    await db.exec(await readFile(new URL('../../supabase/migrations/20261130212000_crm_lixeira.sql', import.meta.url), 'utf8'));
+    await db.exec('set role service_role');
+    await db.query('update crm_quadros set excluido_em = now() where id = $1 and empresa_id = $2', [row.id, a]);
+    assert.equal((await db.query('select id from crm_quadros where empresa_id=$1 and excluido_em is null', [a])).rows.length, 0);
+    assert.equal((await db.query('select id from crm_quadros where empresa_id=$1 and excluido_em is null', [b])).rows.length, 1);
+    const restaurar = "update crm_quadros set excluido_em=null where id=$1 and empresa_id=$2 and excluido_em > now()-interval '720 hours' returning documento";
+    assert.equal((await db.query(restaurar, [row.id, b])).rows.length, 0);
+    await db.query("update crm_quadros set excluido_em=now()-interval '721 hours' where id=$1", [row.id]);
+    assert.equal((await db.query(restaurar, [row.id, a])).rows.length, 0);
+    await db.query('update crm_quadros set excluido_em=now() where id=$1', [row.id]);
+    assert.deepEqual((await db.query(restaurar, [row.id, a])).rows[0].documento, {});
+
     await assert.rejects(db.query(insert, [a, 'crm', '{}']), { code: '23505' });
     const update = 'update crm_quadros set revisao=revisao+1 where empresa_id=$1 and id=$2 and revisao=$3 returning revisao';
     assert.equal((await db.query(update, [b, row.id, 0])).rows.length, 0);
