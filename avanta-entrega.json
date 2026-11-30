@@ -1,11 +1,6 @@
 {
-  "baseDeploymentId": "dpl_Cr1GTZKFUEua2RtpsUmbcFVeLq6k",
-  "version": "3.3.0.22",
-  "scope": "CRM e AvantaVendas: lixeira de quadros e recuperação do acesso web",
-  "migrations": [
-    {
-      "path": "supabase/migrations/20261130212000_crm_lixeira.sql",
-      "sha256": "10bb2307eb11d15998b01989d67291d4ad9351eb070d1ef0675fad4aafb62640"
-    }
-  ]
+  "baseDeploymentId": "dpl_FpNairiMJNSoipoZUUjGHzf1nNoQ",
+  "version": "3.3.0.24.08",
+  "scope": "CRM de Vendas: Excel, etapas, observações e retornos",
+  "migrations": []
 }
