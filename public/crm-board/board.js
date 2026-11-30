@@ -435,7 +435,7 @@ async function exportExcel(model=false){
  }));
  const filename=rows.length?(state.name||'crm'):'Modelo CRM de Vendas';
  try {
-  const data=await api('excel',{method:'POST',body:JSON.stringify(rows)});
+  const data=await api('excel',{method:'POST',body:JSON.stringify({rows,board:state.name})});
   download(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),filename+'.xlsx');
  } catch(error) { showToast(error.message); }
  finally { exportingExcel=false;button.disabled=false;button.removeAttribute('aria-busy'); }
@@ -464,7 +464,9 @@ async function previewImport(){
  const buffer=await f.arrayBuffer();
  if($('importFile').files[0]!==f||boardId!==activeId)return;
  const wb=XLSX.read(buffer,{type:'array'});
- const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+ const sheet=wb.Sheets.Clientes??wb.Sheets[wb.SheetNames[0]];
+ const reportRange=sheet?.A2?.v==='Clientes do CRM de Vendas'?sheet['!autofilter']?.ref:undefined;
+ const rows=XLSX.utils.sheet_to_json(sheet,{defval:'',...(reportRange?{range:reportRange}:{})});
  const contacts=rows.map(row=>{
   const values=Object.fromEntries(Object.entries(row).map(([key,value])=>[norm(key),value]));
   return {name:values.nome||values.name,phone:values.telefone??values.phone,email:values['e-mail']??values.email,

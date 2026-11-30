@@ -3271,3 +3271,5 @@ GUIAS['vendas'] += '\nSe o AvantaVendas web já estiver aberto e não conseguir 
 GUIAS['gestao-web'] += '\nGestor Master e Administrador podem usar Ajustes do CRM → Excluir CRM para enviar o quadro à lixeira. Mesmo sem quadro ativo, Ajustes do CRM → Lixeira mostra os quadros recuperáveis e a data limite de cada um. Restaurar recupera o quadro com seus dados em até 30 dias.\n';
 
 GUIAS['gestao-web'] += '\nNo CRM de Vendas, Importar aceita Excel e oferece Baixar modelo Excel. Só Nome é obrigatório. O lote usa a primeira coluna do quadro por padrão, com opção de trocar o destino uma vez. Na reimportação de uma exportação, uma etapa existente informada no arquivo prevalece. Exportar baixa Excel com as etapas dos clientes.\n';
+
+GUIAS['gestao-web'] += '\nNo CRM de Vendas, o Excel exportado segue o relatório de Vendas e Serviços. Para reimportar, mantenha os cabeçalhos e a aba Clientes. A identificação do perfil e o total do relatório ficam fora dos dados importados.\n';

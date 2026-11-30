@@ -101,10 +101,13 @@ export default function CrmClient({ empresaId, demo }: { empresaId: string; demo
         : ((path === 'crms' && method === 'POST') || (id && !lifecycle && ['GET', 'PUT'].includes(method))) ? 'board' : '';
       try {
         if (path === 'excel' && method === 'POST') {
-          const rows: unknown = JSON.parse(payload ?? 'null');
+          const { rows, board } = JSON.parse(payload ?? '{}') ?? {};
           if (!Array.isArray(rows) || rows.length > 10000) throw new Error('Planilha inválida.');
           const { gerarExcelCRM } = await import('@/app/modules/crm/excel');
-          const data = await gerarExcelCRM(rows);
+          const data = await gerarExcelCRM(rows, {
+            name: effectiveAccess.empresa.nome,
+            board: typeof board === 'string' ? board.slice(0, 120) : '',
+          });
           if (!abort.signal.aborted) source.postMessage({ crmHost: true, requestId, data }, window.location.origin);
           return;
         }

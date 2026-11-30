@@ -1,3 +1,5 @@
+import { buildReportExcel } from '../../vendas/lib/report-export';
+
 const baseColumns = [
   { header: 'Nome', width: 30, key: 'name' },
   { header: 'Telefone', width: 22, key: 'phone' },
@@ -11,7 +13,23 @@ const exportColumns = [
   { header: 'Coluna', width: 22, key: 'columnTitle' },
 ];
 
-export async function gerarExcelCRM(rows: unknown[]) {
+export async function gerarExcelCRM(rows: unknown[], identity = { name: 'AvantaLab', board: '' }) {
+  if (rows.length) {
+    const columns = [...baseColumns, ...exportColumns].map(({ key, header }) => ({
+      id: key, label: header, format: key === 'followUpDate' ? 'date' : 'text',
+    }));
+    const data = rows.map(row => Object.fromEntries(columns.map(({ id }) => {
+      const value = (row as Record<string, unknown> | null)?.[id];
+      return [id, typeof value === 'string' ? value : ''];
+    })));
+    const workbook = await buildReportExcel({
+      title: 'Clientes do CRM de Vendas', columns, rows: data,
+      totals: { records: data.length }, generatedAt: new Date().toISOString(), notes: [],
+    }, { name: identity.name }, identity.board ? [identity.board] : []);
+    workbook.worksheets[0].name = 'Clientes';
+    return workbook.xlsx.writeBuffer();
+  }
+
   const excel = await import('exceljs/dist/exceljs.min.js') as unknown as
     typeof import('exceljs') & { default?: typeof import('exceljs') };
   const ExcelJS = excel.default ?? excel;
@@ -19,32 +37,27 @@ export async function gerarExcelCRM(rows: unknown[]) {
   const sheet = workbook.addWorksheet('Clientes', {
     views: [{ state: 'frozen', ySplit: 1, showGridLines: false }],
   });
-  const columns = rows.length ? [...baseColumns, ...exportColumns] : baseColumns;
+  const columns = baseColumns;
   sheet.columns = columns;
   sheet.getColumn('phone').numFmt = '@';
-  if (rows.length) sheet.getColumn('followUpDate').numFmt = 'dd/mm/yyyy';
 
   const header = sheet.getRow(1);
-  header.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } };
+  header.font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+  header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF003E73' } };
   header.alignment = { vertical: 'middle', horizontal: 'center' };
-  header.height = 24;
+  header.height = 30;
 
-  const lastRow = rows.length ? rows.length + 1 : 101;
+  const lastRow = 101;
   for (let index = 2; index <= lastRow; index += 1) {
     const row = sheet.getRow(index);
-    const contact = rows[index - 2] as Record<string, unknown> | undefined;
-    row.height = 20;
+    row.height = 21;
+    row.font = { name: 'Arial', size: 11 };
     row.alignment = { vertical: 'middle', wrapText: true };
-    columns.forEach(({ key }, columnIndex) => {
-      const cell = row.getCell(columnIndex + 1);
-      const value = contact?.[key];
-      if (typeof value === 'string' && value) {
-        const date = key === 'followUpDate' ? new Date(value + 'T00:00:00Z') : null;
-        cell.value = date && !Number.isNaN(date.getTime()) ? date : value;
-      }
-      cell.border = { bottom: { style: 'thin', color: { argb: 'FFDCE5E3' } } };
-    });
+    if (index % 2 === 0) {
+      columns.forEach((_, columnIndex) => {
+        row.getCell(columnIndex + 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F6FA' } };
+      });
+    }
   }
   sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: lastRow, column: columns.length } };
   return workbook.xlsx.writeBuffer();

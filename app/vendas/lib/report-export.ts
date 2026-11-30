@@ -6,7 +6,7 @@ const safe=(v:unknown)=>String(v??'').normalize('NFC').replace(/[^\x20-\x7e\xa0-
 
 /** Mesma identidade das planilhas de Clientes: Arial, cabeçalho da empresa,
  * títulos coloridos, linhas alternadas, filtro, congelamento e valores numéricos. */
-export async function buildReportExcel(report:ReportDocument,company:ReportIdentity,filters:string[]){
+export async function buildReportExcel(report:Pick<ReportDocument,'title'|'columns'|'rows'|'totals'|'generatedAt'|'notes'>,company:ReportIdentity,filters:string[]){
  const ExcelJS=(await import('exceljs')).default;const workbook=new ExcelJS.Workbook();
  workbook.creator='AvantaLab';workbook.subject=report.title;workbook.created=new Date(report.generatedAt);
  const sheet=workbook.addWorksheet('Relatório',{views:[{state:'frozen',ySplit:6,showGridLines:false}],pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'1:6'}});

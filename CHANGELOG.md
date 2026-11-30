@@ -1,3 +1,7 @@
+# 3.3.0.24 — CRM de Vendas: padronizar a aparência do Excel
+
+- Exportação usa o gerador dos relatórios de Vendas e Serviços, com identificação do perfil, cabeçalho azul e linhas alternadas. A reimportação reconhece o relatório e ignora seu rodapé.
+
 # 3.3.0.23 — CRM de Vendas: importar e exportar clientes em Excel
 
 - Modelo vazio sem Retorno e Coluna. Na importação, a primeira etapa é o destino padrão do lote.

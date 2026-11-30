@@ -1,4 +1,6 @@
-<!-- ava-version: 3.3.0.23 -->
+<!-- ava-version: 3.3.0.24 -->
+
+> Revisão 3.3.0.24: No CRM de Vendas, o Excel exportado segue o relatório de Vendas e Serviços. Para reimportar, mantenha os cabeçalhos e a aba Clientes. A identificação do perfil e o total do relatório ficam fora dos dados importados.
 
 > Revisão 3.3.0.23: No CRM de Vendas, Importar aceita Excel e oferece Baixar modelo Excel. Só Nome é obrigatório. O lote usa a primeira coluna do quadro por padrão, com opção de trocar o destino uma vez. Na reimportação de uma exportação, uma etapa existente informada no arquivo prevalece. Exportar baixa Excel com as etapas dos clientes.
 
