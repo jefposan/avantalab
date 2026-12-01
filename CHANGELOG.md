@@ -1,3 +1,12 @@
+## 3.3.0.35 — Vendas e Serviços: padronizar o topo de Orçamentos
+
+- Remove o rótulo Operação comercial e mantém os controles do topo alinhados à direita, com o tamanho padrão dos botões de Vendas.
+
+## 3.3.0.34 — Vendas e Serviços: retomar NF-e preparada sem reserva
+
+- Ao reabrir NF-e sem reserva, consultar a sequência ativa e atualizar a prévia. Revisar uma nota preparada e ainda sem número invalida a preparação antiga e mantém o mesmo vínculo. A próxima preparação usa a sequência do servidor, preservando números já reservados e tentativas existentes.
+- O diálogo de numeração exibe o ambiente informado pelo servidor.
+
 ## 3.3.0.33 — AvantaPreços: editar a referência no post com link de compra
 
 - O campo De ajusta a referência da arte e da legenda. O preço Por continua vindo do anúncio selecionado e é conferido ao gerar o link.

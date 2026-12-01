@@ -30,7 +30,7 @@ export function createFiscalNumberingConfigurationService({pool,issuerResolver,d
    const active=rows.find(row=>row.active);
    if(!write){
     const free=active ? (await client.query(`select min(r.number)::int as number from fiscal_private.number_reservations r where r.company_id=$1 and r.establishment_id=$2 and r.document_type='nfe' and r.environment=$3 and r.series=$4 and r.status='released' and not exists(select 1 from fiscal_private.number_reservations occupied where occupied.company_id=r.company_id and occupied.establishment_id=r.establishment_id and occupied.document_type=r.document_type and occupied.environment=r.environment and occupied.series=r.series and occupied.number=r.number and occupied.status<>'released') and not exists(select 1 from fiscal_private.number_voids v where v.company_id=r.company_id and v.establishment_id=r.establishment_id and v.document_type=r.document_type and v.environment=r.environment and v.series=r.series and v.status<>'rejected' and r.number between v.start_number and v.end_number)`,[context.companyId,establishmentId,environment,active.series])).rows[0] : null;
-    await client.query('commit');return {ok:true,message:'',numbering:map(active && free?.number ? {...active,next_number:free.number}:active)};
+    await client.query('commit');return {ok:true,message:'',numbering:{...map(active && free?.number ? {...active,next_number:free.number}:active),environment}};
    }
    if(Number(active?.version||0)!==input.expectedVersion){await client.query('rollback');return fail('AV-NUMBERING-CONFLICT','A numeração foi alterada em outro acesso. Feche e abra este ajuste para atualizar antes de salvar.');}
    const equivalent=rows.filter(row=>Number(row.series)===Number(input.series));
@@ -46,7 +46,7 @@ export function createFiscalNumberingConfigurationService({pool,issuerResolver,d
    await client.query(`update fiscal_private.number_sequences set active=false,version=version+1,updated_at=now() where company_id=$1 and establishment_id=$2 and document_type='nfe' and environment=$3 and active and series<>$4`,[context.companyId,establishmentId,environment,series]);
    const saved=(await client.query(`insert into fiscal_private.number_sequences(company_id,establishment_id,document_type,environment,series,next_number) values($1,$2,'nfe',$3,$4,$5)
     on conflict(company_id,establishment_id,document_type,environment,series) do update set next_number=excluded.next_number,active=true,version=fiscal_private.number_sequences.version+1,updated_at=now() returning *`,[context.companyId,establishmentId,environment,series,input.nextNumber])).rows[0];
-   await client.query('commit');return {ok:true,message:'Numeração salva no perfil empresarial. Nenhuma nota foi enviada.',numbering:map(saved)};
+   await client.query('commit');return {ok:true,message:'Numeração salva no perfil empresarial. Nenhuma nota foi enviada.',numbering:{...map(saved),environment}};
   }catch{await client.query('rollback').catch(()=>{});return fail('AV-NUMBERING-STORAGE','Não foi possível confirmar o salvamento da numeração. Reabra o ajuste antes de tentar novamente.');}
   finally{client.release();}
  }};

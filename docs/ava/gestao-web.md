@@ -1,3 +1,11 @@
+<!-- ava-version: 3.3.0.35 -->
+
+> Revisão 3.3.0.35: sem impacto operacional.
+
+<!-- ava-version: 3.3.0.34 -->
+
+> Revisão 3.3.0.34: Ao reabrir NF-e sem reserva, a série ativa e o próximo número são consultados novamente. O número é confirmado pelo servidor no fluxo de emissão. Se a nota já tem reserva, conserve a série e o número vinculados.
+
 <!-- ava-version: 3.3.0.33 -->
 
 > Revisão 3.3.0.33. No AvantaPreços, em Criar post → Online · Link de compra, edite De para ajustar a referência apenas na arte e na legenda do post. Por vem do anúncio escolhido e é conferido ao gerar o link.

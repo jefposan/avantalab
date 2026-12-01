@@ -328,6 +328,19 @@ export function createCommercialOperationService({ repository, customerResolver,
           if((excess||itemExcess)&&context.effectivePermissions?.["sales.approve_discount"]!==true) prepared.errors.push(error("AV-COMMERCIAL-DISCOUNT-PERMISSION","generalDiscount",`O desconto ultrapassa o limite de ${limit}%. Solicite a aprovação de um usuário autorizado.`));
         }
         if (prepared.errors.length) return { ok: false, errors: prepared.errors, warnings: prepared.warnings };
+        if (input?.convertedFromId) {
+          const sourceId = text(input.convertedFromId);
+          if (prepared.operation.type !== 'pedido' || prepared.operation.channel !== 'vendas' || !UUID.test(sourceId)) {
+            return { ok: false, errors: [error('AV-COMMERCIAL-OPERATION-ID', 'convertedFromId', 'Orçamento de origem inválido.')] };
+          }
+          const channels = ['vendas', 'servicos'].filter(source => !accessError(context, requiredPermission(source, 'view')));
+          const source = await repository.get({ companyId: context.companyId, operationId: sourceId });
+          if (source?.type !== 'orcamento' || !channels.includes(source.channel)) {
+            return { ok: false, errors: [error('AV-COMMERCIAL-OPERATION-NOT-FOUND', 'convertedFromId', 'Orçamento de origem não localizado.')] };
+          }
+          prepared.operation.convertedFromId = sourceId;
+          prepared.operation.contentHash = fingerprint({ contentHash: prepared.operation.contentHash, sourceId });
+        }
         const paymentError = await paymentAvailability(prepared.operation);
         const result = paymentError
           ? await repository.create(prepared.operation, { existingOnly: true })

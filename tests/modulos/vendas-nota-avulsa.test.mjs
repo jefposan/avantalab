@@ -8,6 +8,7 @@ import { handleStandaloneFiscalRequest } from '../../app/vendas/lib/server/stand
 import { createCommercialFiscalEmissionBridge, createPostgresCommercialFiscalDraftRepository } from '../../app/vendas/lib/server/commercial-fiscal-emission-bridge.mjs';
 import { createPostgresCommercialFiscalCenterRepository } from '../../app/vendas/lib/server/commercial-fiscal-center.mjs';
 import { parseFiscalDocumentsMessage, FISCAL_DOCUMENTS_MESSAGE_TYPE } from '../../app/vendas/lib/fiscal-documents-bridge.mjs';
+import { newFiscalNoteFields } from '../../app/vendas/lib/fiscal-note-editor.mjs';
 import { fiscalDraftOriginReady } from '../../app/vendas/lib/server/fiscal-draft-origin.mjs';
 import { createCommercialNfePreparationService, buildCommercialNfePreparationInput } from '../../app/vendas/lib/server/commercial-nfe-preparation.mjs';
 
@@ -17,7 +18,7 @@ const customerId = '33333333-3333-4333-8333-333333333333';
 const productId = '55555555-5555-4555-8555-555555555555';
 const draftId = '66666666-6666-4666-8666-666666666666';
 const context = { companyId, actorId, moduleId: 'vendas', active: true, moduleActive: true, effectivePermissions: { 'fiscal.prepare': true } };
-const input = { draftId, customerId, fiscalDocument: 'nfe', additionalInfo: 'Referência comercial externa 123', items: [{ catalogItemId: productId, quantity: 2, unitPrice: 99 }], payment: { method: 'pix', installments: 1, firstDueDate: '2026-11-05' } };
+const input = { draftId, customerId, fiscalDocument: 'nfe', fiscalForm: { ...newFiscalNoteFields(), series: '1', number: '1' }, additionalInfo: 'Referência comercial externa 123', items: [{ catalogItemId: productId, quantity: 2, unitPrice: 99 }], payment: { method: 'PIX estático', installments: 1, firstDueDate: '2026-11-05' } };
 const customer = { id: customerId, status: 'ativo', document: '12345678901', legalName: 'Cliente de teste', displayName: 'Cliente de teste' };
 const issuer = { establishmentId: companyId, document: '12345678000190', legalName: 'Empresa do perfil', state: 'SP', cityCode: '3550308' };
 const product = { id: productId, sku: 'T01', name: 'Produto', type: 'produto', unit: 'UN', salePrice: 99, controlsStock: true, active: true, published: true, fiscalReady: true, fiscal: { ncm: '96032900', taxableUnit: 'UN' } };
@@ -77,11 +78,14 @@ test('PostgreSQL: nota avulsa usa somente registro fiscal e chega à preparaçã
     let transition;
     const preparer = createCommercialNfePreparationService({ repository: { findPreparedOperation: async () => null, load: async () => ({ draft, emission: { id: draftId, draftId, originId: draftId, establishmentId: companyId, companyId, documentType: 'nfe', model: '55', environment: 'homologacao', state: 'draft', version: 1 } }) },
       fiscalRuleResolver: async () => ({ valid: true, items: {} }),
-      preparationBuilder: async value => { fiscalMapped = value; return { valid: true, schemaValid: true, preparationId: 'teste', series: '1', candidateNumber: 1, accessKeyPreview: 'teste' }; },
+      preparationBuilder: async value => { fiscalMapped = value; return { valid: true, schemaValid: true, preparationId: 'teste', series: '1', candidateNumber: 2, accessKeyPreview: 'teste' }; },
       emissionLifecycle: { transition: async value => { transition = value; return { ok: true, emission: { id: draftId, state: 'prepared', version: 2 } }; } } });
     const prepared = await preparer.prepare({ context, draftId, idempotencyKey: 'avulsa:preparar:xml' });
     assert.equal(prepared.ok, true, JSON.stringify(prepared.errors));
     assert.equal(fiscalMapped.draft.total, 198);
+    assert.equal(draft.totalsSnapshot.fiscalForm.number, '1');
+    assert.equal(fiscalMapped.draft.fiscalForm.number, '');
+    assert.equal(prepared.result.candidateNumber, 2);
     assert.equal(fiscalMapped.draft.items[0].quantity, 2);
     assert.equal(fiscalMapped.draft.additionalInfo, input.additionalInfo);
     assert.equal(transition.toState, 'prepared');

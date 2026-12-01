@@ -19,8 +19,8 @@ function render(created, period = { start: '', end: '' }){
 }
 const order={id:'PED-1',type:'pedido',client:'Cliente sintético',createdAt:'2026-11-19T12:00:00Z',total:100,status:'Confirmado',order:{fiscalDocument:'nenhum'}};
 const quote={id:'ORC-1',type:'orcamento',client:'Cliente sintético',createdAt:'2026-11-19T12:00:00Z',total:80,quote:{source:'vendas'}};
-test('sem orçamento salvo não renderiza card vazio, mas mantém botão no topo',()=>{
- const html=render([order]);assert.match(html,/>Novo orçamento<\/button>/);assert.match(html,/> Novo pedido<\/button>/);assert.doesNotMatch(html,/<h2>Vendas<\/h2>/);assert.doesNotMatch(html,/<h2>Orçamentos<\/h2>|Orçamentos salvos|Criar primeiro orçamento|Nenhum orçamento salvo/);assert.match(html,/PED-1/);assert.match(html,/Pesquisar vendas/);
+test('sem orçamento salvo não renderiza card vazio, e mantém o botão de novo pedido',()=>{
+ const html=render([order]);assert.doesNotMatch(html,/>Novo orçamento<\/button>/);assert.match(html,/> Novo pedido<\/button>/);assert.doesNotMatch(html,/<h2>Vendas<\/h2>/);assert.doesNotMatch(html,/<h2>Orçamentos<\/h2>|Orçamentos salvos|Criar primeiro orçamento|Nenhum orçamento salvo/);assert.match(html,/PED-1/);assert.match(html,/Pesquisar vendas/);
 });
 test('orçamentos salvos aparecem somente depois de Vendas e mantêm lista e ações',()=>{
  const html=render([order,quote]);assert.ok(html.indexOf('<table>')<html.indexOf('<h2>Orçamentos</h2>'));assert.match(html,/ORC-1/);assert.match(html,/Compartilhar orçamento/);assert.match(html,/Ações da venda/);assert.doesNotMatch(html,/Operações comerciais|Orçamentos salvos/);

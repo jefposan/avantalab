@@ -31,6 +31,24 @@ test('uma única ação valida, numera, assina e envia; não encerra como apenas
  const repeat=await f.run();assert.equal(repeat.ok,true);assert.deepEqual(f.calls,['open','validate','number','sign-send']);
 });
 
+test('revisão que retorna a rascunho usa nova preparação, sem reaproveitar a chave da anterior', async () => {
+ const f = fixture('draft');
+ let version = 2;
+ const keys = [];
+ f.runtime.fiscalDraftRepository.get = async () => ({ companyId, documentType:'nfe', emission:{id:emissionId,state:'draft',version} });
+ f.runtime.nfePreparationService.prepare = async ({idempotencyKey}) => {
+  keys.push(idempotencyKey);
+  return {ok:false,errors:[{code:'TEST-PREPARE',message:'Validação simulada'}]};
+ };
+ for (const current of [2, 2, 4]) {
+  version = current;
+  assert.equal((await f.run()).code,'TEST-PREPARE');
+ }
+ assert.equal(keys[0],keys[1]);
+ assert.notEqual(keys[1],keys[2]);
+ assert.deepEqual(f.calls,[]);
+});
+
 test('Salvar não prepara, numera, transmite nem altera financeiro/estoque',async()=>{
  for(const state of [undefined,'draft','prepared','number_reserved']){const f=fixture(state);const before=structuredClone(f.getEmission());const result=await f.run({action:'save'});assert.equal(result.ok,true);assert.deepEqual(f.calls,[]);assert.deepEqual(f.getEmission(),before);}
  const f=fixture();const result=await f.run({action:'save',draftId:undefined,originOrderId:orderId,expectedVersion:4});assert.equal(result.draftId,draftId);assert.deepEqual(f.calls,['persist-order']);

@@ -54,7 +54,7 @@ export async function runFiscalCheckout({ runtime, context, input }) {
       draft = await load(); emission = draft?.emission;
     }
     if (emission?.state === 'draft') {
-      const prepared = await runtime.nfePreparationService.prepare({ context, draftId, idempotencyKey: stageKey('checkout-validate',input.idempotencyKey,draftId) });
+      const prepared = await runtime.nfePreparationService.prepare({ context, draftId, idempotencyKey: stageKey('checkout-validate',input.idempotencyKey,`${draftId}:${emission.version}`) });
       if (!prepared?.ok) return errorOf(prepared);
       draft = await load(); emission = draft?.emission;
     }

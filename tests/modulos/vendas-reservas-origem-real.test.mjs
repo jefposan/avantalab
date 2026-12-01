@@ -49,5 +49,20 @@ test('reservas de outras notas não tomam o lugar da série ativa de um novo ras
   const persisted=(await db.query("select version,number,reservation_id from fiscal_private.emissions where id='new-draft'")).rows[0];assert.equal(persisted.version,2);assert.equal(persisted.number,null);assert.equal(persisted.reservation_id,null);
   assert.equal((await db.query("select totais_retrato from vendas_fiscal_rascunhos where id='new-draft'")).rows[0].totais_retrato,null);
 
+  // A mesma emissão preparada sem reserva pode ser revisada sem gravar numeração.
+  await db.exec(`create table fiscal_private.events(company_id text,emission_id text,sequence int,from_state text,to_state text,event_type text,actor_id text,public_payload jsonb,occurred_at timestamptz);
+    update fiscal_private.emissions set state='prepared' where id='new-draft';`);
+  const edit={companyId:'company',emissionId:'new-draft',expectedVersion:2,operationKey:'edit-prepared-without-number',sourceStatusCode:'000',draft:snapshot,correctionDigest:'b'.repeat(64),preparationPayload:{source:'saved_pending_revision'},actorId:'actor',createdAt:'2026-11-17T12:05:00Z'};
+  const before=(await db.query('select * from fiscal_private.number_sequences order by series,company_id')).rows;
+  const beforeReservations=(await db.query('select * from fiscal_private.number_reservations order by id')).rows;
+  const reset=await corrections.save(edit);
+  assert.equal(reset.state,'draft');
+  assert.equal(reset.version,3);
+  const audit=(await db.query('select from_state,to_state,event_type from fiscal_private.events')).rows;
+  assert.deepEqual(audit,[{from_state:'prepared',to_state:'draft',event_type:'emission.unreserved_preparation_revised'}]);
+  assert.deepEqual((await db.query('select * from fiscal_private.number_sequences order by series,company_id')).rows,before);
+  assert.deepEqual((await db.query('select * from fiscal_private.number_reservations order by id')).rows,beforeReservations);
+  await assert.rejects(corrections.save({...edit,operationKey:'stale-prepared-edit'}),{code:'AV-NFE-CORRECTION-CONFLICT'});
+
  }finally{await db.close();}
 });

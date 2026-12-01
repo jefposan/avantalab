@@ -9,7 +9,7 @@ function fixture(environment){
  const draft={id,companyId,operationId:id,originType:'avulsa',documentType:'nfe',status:'pronto',issuerSnapshot:{establishmentId:companyId,document:'10573521000191',state:'SP'},customerSnapshot:{displayName:'Cliente',document:'11144477735',address:{state:'RJ'}},itemsSnapshot:[{sku:'A',name:'Produto',quantity:1,unitPrice:10,unitDiscount:0,fiscal:{ncm:'33059000',cfop:'5102'}}],totalsSnapshot:{total:10},paymentSnapshot:{method:'Dinheiro',amount:10}};
  const data={draft,baseIssuerDocument:'10573521000191',emission:{id,companyId,establishmentId:companyId,draftId:id,originId:id,state:'draft',documentType:'nfe',model:'55',environment,version:1,series:'',number:0,reservationId:''},reservation:null};
  const saves=[];
- const repository={load:async()=>structuredClone(data),findByOperation:async()=>null,save:async args=>{saves.push(args);return {version:2,revision:1};}};
+ const repository={load:async()=>structuredClone(data),findByOperation:async()=>null,save:async args=>{saves.push(args);return {version:2,revision:1,state:'draft'};}};
  const service=createCommercialNfeRejectionCorrectionService({repository,environment,emissionLifecycle:{transition:()=>{throw Error('Não pode reservar ou transmitir.');}},fiscalRuleResolver:()=>{throw Error('Conferência completa ocorre no checkout, após gravar revisão.');}});
  const note={customerName:'Cliente',customerDocument:'11144477735',paymentMethod:'Dinheiro',items:[{sku:'A',quantity:1,unitPrice:10,unitDiscount:0,ncm:'33059000',cfop:'6102'}],freight:0,insurance:0,otherExpenses:0,generalDiscount:0,operationNature:'Venda interestadual',fiscalForm:newFiscalNoteFields()};
  return {service,data,saves,note,run:saveOnly=>service.prepare({context,emissionId:id,expectedVersion:1,idempotencyKey:'edit-initial-draft-test',rejectedStatusCode:'000',confirmation:NFE_REJECTION_CORRECTION_CONFIRMATION,changes:{note},saveOnly})};
@@ -22,6 +22,32 @@ for(const environment of ['homologacao','producao'])test(`rascunho ${environment
   const parsed=parseFiscalCorrectionResponse({type:FISCAL_CORRECTION_RESPONSE_TYPE,requestId:'edit-initial-draft-response',ok:true,emission:result.result});assert.equal(parsed.ok,true);assert.equal(parsed.emission.state,'draft');
  }
 });
+test('preparada sem reserva é revisada como rascunho no mesmo vínculo', async () => {
+ for (const saveOnly of [true, false]) {
+  const f = fixture('producao');
+  f.data.emission.state = 'prepared';
+  f.note.fiscalForm = { ...f.note.fiscalForm, series: '2', number: '1' };
+  const result = await f.run(saveOnly);
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.equal(result.result.emissionId, id);
+  assert.equal(result.result.state, 'draft');
+  assert.equal(result.result.number, 0);
+  assert.equal(result.result.reservationId, '');
+  assert.equal(result.result.sameNumberPreserved, false);
+  assert.equal(f.saves[0].preparationPayload.source, 'saved_pending_revision');
+  assert.equal(parseFiscalCorrectionResponse({type:FISCAL_CORRECTION_RESPONSE_TYPE,requestId:'prepared-draft-response',ok:true,emission:result.result})?.ok,true);
+ }
+});
+
+test('preparada com evidência fiscal incompleta nunca é reaberta como livre', async () => {
+ for (const evidence of [{number: 1, series:'2'}, {reservationId: 'missing'}, {accessKey:'1'.repeat(44)}, {signedChecksum:'a'.repeat(64)}]) {
+  const f = fixture('producao');
+  Object.assign(f.data.emission,{state:'prepared',...evidence});
+  assert.equal((await f.run(false)).ok,false);
+  assert.equal(f.saves.length,0);
+ }
+});
+
 test('rascunho com sinais de transmissão, reserva ou ambiente divergente não ganha liberação de edição',async()=>{
  for(const change of [{submittedAt:'2026-11-17T12:00:00Z'},{signedChecksum:'a'.repeat(64)},{number:1,reservationId:'reservation'},{environment:'homologacao'}]){
   const f=fixture('producao');Object.assign(f.data.emission,change);const result=await f.run(false);assert.equal(result.ok,false);assert.equal(f.saves.length,0);

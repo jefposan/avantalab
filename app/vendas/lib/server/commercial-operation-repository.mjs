@@ -43,7 +43,7 @@ function mapOperation(row, items = []) {
     priceTableId: row.tabela_preco_id || '', priceTableSnapshot: row.tabela_preco_retrato || {},
     sellerId: row.vendedor_id || '', sellerName: row.vendedor_nome || '', status: row.situacao,
     validityDate: row.validade_em ? text(row.validade_em).slice(0, 10) : '',
-    convertedFromId: row.convertido_de_id || '', subtotalGross: Number(row.subtotal_bruto),
+    convertedFromId: row.convertido_de_id || '', confirmedOrderId: row.pedido_confirmado_id || '', subtotalGross: Number(row.subtotal_bruto),
     itemDiscount: Number(row.desconto_itens), generalDiscount: Number(row.desconto_geral),
     freight: Number(row.frete), insurance: Number(row.seguro), otherExpenses: Number(row.outras_despesas),
     total: Number(row.total), currency: row.moeda, paymentSnapshot: row.pagamento_retrato || {},
@@ -104,7 +104,18 @@ function operationError(code, message) {
 }
 
 async function loadOperation(client, companyId, operationId) {
-  const operation = await client.query('select * from public.vendas_operacoes where empresa_id=$1 and id=$2', [companyId, operationId]);
+  const operation = await client.query(`select source.*,
+    case when source.tipo='orcamento' then (
+      select pedido.id from public.vendas_operacoes pedido
+      where pedido.empresa_id=source.empresa_id and pedido.convertido_de_id=source.id and pedido.tipo='pedido'
+        and (pedido.confirmado_em is not null or exists (
+          select 1 from public.vendas_eventos evento
+          where evento.empresa_id=pedido.empresa_id and evento.recurso_tipo='operacao'
+            and evento.recurso_id=pedido.id and evento.evento='pedido_confirmado'
+        ))
+      limit 1
+    ) end as pedido_confirmado_id
+    from public.vendas_operacoes source where source.empresa_id=$1 and source.id=$2`, [companyId, operationId]);
   if (!operation.rows?.[0]) return null;
   const items = await client.query('select * from public.vendas_operacao_itens where empresa_id=$1 and operacao_id=$2 order by posicao,id', [companyId, operationId]);
   const mapped = mapOperation(operation.rows[0], (items.rows || []).map(mapItem));
@@ -186,7 +197,22 @@ export function createPostgresCommercialOperationRepository({ pool } = {}) {
           return { operation: await loadOperation(client, operation.companyId, existing.rows[0].id), reused: true };
         }
         if (existingOnly) return null;
-        const operationId = await insertOperation(client, operation);
+        const sourceId = operation.convertedFromId || null;
+        if (sourceId) {
+          const source = (await client.query(
+            'select tipo,situacao from public.vendas_operacoes where empresa_id=$1 and id=$2 for update',
+            [operation.companyId, sourceId],
+          )).rows[0];
+          if (source?.tipo !== 'orcamento' || !['salvo','enviado','em_negociacao','aprovado'].includes(source.situacao)) {
+            throw operationError('AV-COMMERCIAL-OPERATION-NOT-EDITABLE', 'Orçamento indisponível para conversão.');
+          }
+          const existingOrder = await client.query(
+            "select id from public.vendas_operacoes where empresa_id=$1 and convertido_de_id=$2 and tipo='pedido'",
+            [operation.companyId, sourceId],
+          );
+          if (existingOrder.rows[0]) throw operationError('AV-COMMERCIAL-OPERATION-ALREADY-CONVERTED', 'Já existe um pedido para este orçamento.');
+        }
+        const operationId = await insertOperation(client, operation, sourceId);
         const created = await loadOperation(client, operation.companyId, operationId);
         await appendEvent(client, {
           companyId: operation.companyId, operationId, event: `${operation.type}_criado`,
@@ -251,7 +277,7 @@ export function createPostgresCommercialOperationRepository({ pool } = {}) {
         if (!quote) throw operationError('AV-COMMERCIAL-OPERATION-NOT-FOUND', 'Orçamento não localizado.');
         if (Number(quote.versao) !== expectedVersion) throw operationError('AV-COMMERCIAL-OPERATION-CONFLICT', 'Versão desatualizada.');
         if (quote.tipo !== 'orcamento' || quote.canal !== 'vendas' || !['salvo', 'enviado', 'em_negociacao', 'aprovado'].includes(quote.situacao)) throw operationError('AV-COMMERCIAL-OPERATION-NOT-EDITABLE', 'O orçamento não pode ser convertido.');
-        const previousConversion = await client.query('select id from public.vendas_operacoes where empresa_id=$1 and convertido_de_id=$2', [companyId, quoteId]);
+        const previousConversion = await client.query("select id from public.vendas_operacoes where empresa_id=$1 and convertido_de_id=$2 and tipo='pedido'", [companyId, quoteId]);
         if (previousConversion.rows?.[0]) throw operationError('AV-COMMERCIAL-OPERATION-ALREADY-CONVERTED', 'Orçamento já convertido.');
         const targetHash = createHash('sha256').update(`${quote.conteudo_hash}:pedido:${idempotencyKey}`).digest('hex');
         const target = await client.query(`

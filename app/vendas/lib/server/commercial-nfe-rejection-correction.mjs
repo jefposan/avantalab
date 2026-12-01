@@ -109,6 +109,13 @@ function normalizedCorrection(data, input, statusCode) {
   return { draft, correctionDigest };
 }
 
+function awaitingFirstReservation(emission, reservation) {
+  return ['draft', 'prepared'].includes(emission.state)
+    && ![reservation, emission.reservationId, emission.number, emission.series, emission.accessKey,
+      emission.signedChecksum, emission.batchId, emission.submittedAt, emission.receiptNumber,
+      emission.protocolNumber, emission.authorizedAt, emission.statusCode].some(Boolean);
+}
+
 function validateSource(data, expectedVersion, statusCode, environment) {
   if (!data?.draft || !data?.emission) return issue('AV-NFE-CORRECTION-NOT-FOUND', 'emission', 'A NF-e rejeitada não foi localizada nesta empresa.');
   const { draft, emission, reservation } = data;
@@ -118,7 +125,7 @@ function validateSource(data, expectedVersion, statusCode, environment) {
   if ((emission.state === 'rejected' ? emission.statusCode : '000') !== statusCode) return issue('AV-NFE-CORRECTION-STATUS', 'statusCode', 'A rejeição informada não corresponde ao último retorno registrado.');
   if (draft.documentType !== 'nfe' || draft.status !== 'pronto' || !fiscalDraftOriginReady(draft, { requireFiscalStatus: false })) return issue('AV-NFE-CORRECTION-ORIGIN', 'draft', 'A origem não mantém um rascunho fiscal apto para revisão.');
   if (emission.id !== draft.id || emission.draftId !== draft.id || emission.originId !== draft.operationId || emission.companyId !== draft.companyId || emission.establishmentId !== draft.issuerSnapshot?.establishmentId) return issue('AV-NFE-CORRECTION-LINK', 'draft', 'O vínculo entre pedido, rascunho, emissor e emissão não pôde ser confirmado.');
-  if(emission.state==='draft'&&!emission.reservationId&&!emission.number&&!emission.series&&!reservation)return null;
+  if (awaitingFirstReservation(emission, reservation)) return null;
   if (!reservation) return issue('AV-NFE-CORRECTION-NUMBER','numbering','A reserva fiscal da nota não foi localizada.');
   if (reservation.id !== emission.reservationId || reservation.emissionId !== emission.id || reservation.companyId !== emission.companyId || reservation.establishmentId !== emission.establishmentId || reservation.documentType !== 'nfe' || reservation.status !== 'reserved' || reservation.series !== emission.series || reservation.number !== emission.number) return issue('AV-NFE-CORRECTION-NUMBER', 'numbering', 'A reserva original não corresponde à série e ao número rejeitados.');
   return null;
@@ -138,7 +145,7 @@ function publicResult(emission, correction, reused = false) {
     reservationId: emission.reservationId,
     correctionRevision: Number(correction.revision),
     correctionPrepared: true,
-    sameNumberPreserved: true,
+    sameNumberPreserved: Boolean(emission.reservationId && emission.number),
     previousAttemptPreserved: true,
     requiresNewSignature: !signed,
     automaticTransmission: false,
@@ -241,17 +248,32 @@ export function createPostgresCommercialNfeRejectionCorrectionRepository({ pool 
             await client.query('commit');
             return { id: row.id, revision: Number(row.revision), correctionDigest: row.correction_digest, preparationPayload: row.preparation_payload || {}, reused: true };
           }
-          const locked = await client.query('select state,version,status_code,reservation_id,number,series,signed_checksum,submitted_at,receipt_number,protocol_number,authorized_at from fiscal_private.emissions where company_id=$1 and id=$2 for update', [companyId, emissionId]);
+          const locked = await client.query('select state,version,status_code,reservation_id,number,series,access_key,signed_checksum,batch_id,submitted_at,receipt_number,protocol_number,authorized_at from fiscal_private.emissions where company_id=$1 and id=$2 for update', [companyId, emissionId]);
           const emission = locked.rows?.[0];
           if (!emission || !['draft','rejected','prepared','number_reserved'].includes(emission.state) || Number(emission.version) !== expectedVersion || (emission.state==='rejected'?emission.status_code:'000') !== sourceStatusCode) throw Object.assign(new Error('A emissão rejeitada mudou durante a correção.'), { code: 'AV-NFE-CORRECTION-CONFLICT' });
           if(emission.state==='draft'&&[emission.reservation_id,emission.number,emission.series,emission.signed_checksum,emission.submitted_at,emission.receipt_number,emission.protocol_number,emission.authorized_at].some(Boolean))throw Object.assign(new Error('A tentativa fiscal foi alterada.'),{code:'AV-NFE-CORRECTION-CONFLICT'});
+          const resetPreparation = emission.state === 'prepared' && preparationPayload.source === 'saved_pending_revision' && !emission.reservation_id;
+          if (resetPreparation) {
+            const hasReservation = await client.query('select 1 from fiscal_private.number_reservations where company_id=$1 and emission_id=$2 limit 1', [companyId, emissionId]);
+            if (hasReservation.rows.length || !awaitingFirstReservation({
+              ...emission, reservationId: emission.reservation_id, accessKey: emission.access_key,
+              signedChecksum: emission.signed_checksum, batchId: emission.batch_id, submittedAt: emission.submitted_at,
+              receiptNumber: emission.receipt_number, protocolNumber: emission.protocol_number,
+              authorizedAt: emission.authorized_at, statusCode: emission.status_code,
+            })) throw Object.assign(new Error('O vínculo fiscal mudou durante a revisão.'), { code: 'AV-NFE-CORRECTION-CONFLICT' });
+          }
           const next = await client.query('select coalesce(max(revision),0)::int + 1 as revision from fiscal_private.emission_corrections where company_id=$1 and emission_id=$2', [companyId, emissionId]);
           const revision = Number(next.rows?.[0]?.revision || 1);
           const inserted = await client.query(`insert into fiscal_private.emission_corrections(company_id,emission_id,revision,operation_key,source_status_code,issuer_snapshot,recipient_snapshot,items_snapshot,totals_snapshot,payment_snapshot,correction_digest,preparation_payload,created_by,created_at) values ($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8::jsonb,$9::jsonb,$10::jsonb,$11,$12::jsonb,$13,$14) returning id`, [companyId, emissionId, revision, operationKey, sourceStatusCode, JSON.stringify(draft.issuerSnapshot), JSON.stringify(draft.customerSnapshot), JSON.stringify(draft.itemsSnapshot), JSON.stringify(draft.totalsSnapshot), JSON.stringify(draft.paymentSnapshot), correctionDigest, JSON.stringify(preparationPayload), actorId, createdAt]);
           // 000 identifica revisão interna anterior ao envio, nunca um retorno da SEFAZ.
-          await client.query('update fiscal_private.emissions set version=version+1,updated_at=$3 where company_id=$1 and id=$2', [companyId,emissionId,createdAt]);
+          const state = resetPreparation ? 'draft' : emission.state;
+          await client.query('update fiscal_private.emissions set state=$4,version=version+1,updated_at=$3 where company_id=$1 and id=$2', [companyId, emissionId, createdAt, state]);
+          if (resetPreparation) await client.query(`
+            insert into fiscal_private.events(company_id,emission_id,sequence,from_state,to_state,event_type,actor_id,public_payload,occurred_at)
+            values ($1,$2,$3,'prepared','draft','emission.unreserved_preparation_revised',$4,$5::jsonb,$6)
+          `, [companyId, emissionId, expectedVersion + 1, actorId, JSON.stringify({ correctionRevision: revision }), createdAt]);
           await client.query('commit');
-          return { id: inserted.rows?.[0]?.id, revision, correctionDigest, preparationPayload, reused: false, version:expectedVersion+1 };
+          return { id: inserted.rows?.[0]?.id, revision, correctionDigest, preparationPayload, reused: false, version:expectedVersion+1, state };
         } catch (error) {
           await client.query('rollback');
           throw error;
@@ -287,6 +309,7 @@ export function createCommercialNfeRejectionCorrectionService({ repository, emis
         const prior = await repository.findByOperation({ companyId: context.companyId, operationKey: normalizedKey });
         if (prior && (prior.emissionId !== normalizedEmissionId || prior.correctionDigest !== normalized.correctionDigest)) return { ok: false, errors: [issue('AV-NFE-CORRECTION-IDEMPOTENCY', 'idempotencyKey', 'Esta solicitação já foi utilizada em outra correção fiscal.')] };
         if(prior&&saveOnly===true)return {ok:true,result:{...publicResult({id:prior.emissionId,draftId:prior.draftId,originId:prior.orderId,state:prior.state,version:prior.version,series:prior.series,number:prior.number,reservationId:prior.reservationId},prior,true),savedOnly:true,correctionPrepared:false},errors:[]};
+        if (prior?.state === 'draft') return { ok: true, result: { ...publicResult(data.emission, prior, true), savedOnly: true, correctionPrepared: false }, errors: [] };
         if (prior && !['rejected', 'prepared'].includes(prior.state)) return { ok: true, result: publicResult({ id: prior.emissionId, draftId: prior.draftId, originId: prior.orderId, state: prior.state, version: prior.version, series: prior.series, number: prior.number, reservationId: prior.reservationId }, prior, true), errors: [] };
         if(!prior && data.emission?.state==='signed' && data.emission.statusCode==='217' && statusCode==='000') {
           const reopened=await emissionLifecycle.reopenUnreceivedForCorrection?.({companyId:context.companyId,emissionId:normalizedEmissionId,expectedVersion,operationKey:`${normalizedKey}:reopen`,actorId:context.actorId});
@@ -295,9 +318,9 @@ export function createCommercialNfeRejectionCorrectionService({ repository, emis
         }
         const invalid = validateSource(data, expectedVersion, statusCode, environment);
         if (invalid && !prior) return { ok: false, errors: [invalid] };
-        if(saveOnly===true||data.emission.state==='draft'){
+        if (saveOnly === true || awaitingFirstReservation(data.emission, data.reservation)) {
           const correction=prior||await repository.save({companyId:context.companyId,emissionId:normalizedEmissionId,expectedVersion,operationKey:normalizedKey,sourceStatusCode:statusCode,draft:normalized.draft,correctionDigest:normalized.correctionDigest,preparationPayload:{source:'saved_pending_revision',schemaValid:false,signatureAttempted:false,transmissionAttempted:false},actorId:context.actorId,createdAt:clock()});
-          return {ok:true,result:{...publicResult({...data.emission,version:correction.version||data.emission.version},correction,Boolean(prior)),savedOnly:true,correctionPrepared:false},errors:[]};
+          return {ok:true,result:{...publicResult({...data.emission,state:correction.state||data.emission.state,version:correction.version||data.emission.version},correction,Boolean(prior)),savedOnly:true,correctionPrepared:false},errors:[]};
         }
         const rules = await fiscalRuleResolver({ companyId: context.companyId, actorId: context.actorId, documentType: 'nfe', issuer: structuredClone(normalized.draft.issuerSnapshot), customer: structuredClone(normalized.draft.customerSnapshot), items: structuredClone(normalized.draft.itemsSnapshot),operationNature:normalized.draft.totalsSnapshot?.fiscalForm?normalized.draft.totalsSnapshot.operationNature:undefined,fiscalForm:normalized.draft.totalsSnapshot?.fiscalForm });
         if (!rules?.valid) return { ok: false, errors: Array.isArray(rules?.errors) && rules.errors.length ? rules.errors : [issue('AV-NFE-CORRECTION-RULES', 'fiscal', 'Conclua a revisão tributária antes de preparar novamente a NF-e.')] };
@@ -322,6 +345,7 @@ export function createCommercialNfeRejectionCorrectionService({ repository, emis
         }
         return { ok: true, result: publicResult(emission, correction, reused), errors: [] };
       } catch (error) {
+        if (error?.code === 'AV-NFE-CORRECTION-CONFLICT') return { ok: false, errors: [issue(error.code, 'expectedVersion', 'A nota foi alterada. Atualize a Central Fiscal antes de continuar.')] };
         const code = error?.code === 'AV-NFE-CORRECTION-IDEMPOTENCY' ? error.code : 'AV-NFE-CORRECTION-STORAGE';
         return { ok: false, errors: [issue(code, code.endsWith('IDEMPOTENCY') ? 'idempotencyKey' : 'storage', code.endsWith('IDEMPOTENCY') ? 'Esta solicitação já foi utilizada em outra correção fiscal.' : 'Não foi possível preparar a correção da NF-e. Tente novamente.')] };
       }

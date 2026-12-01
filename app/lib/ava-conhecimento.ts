@@ -3299,3 +3299,5 @@ GUIAS['gestao-web'] += ' Em Anunciados, use o filtro Revisar e expanda o produto
 for (const ambiente of ['gestao-web', 'gestao-mobile'] as const) {
   GUIAS[ambiente] += ' No AvantaPreços, em Criar post → Online · Link de compra, edite De para ajustar apenas a referência da arte e da legenda. Por é o preço conferido no anúncio escolhido.';
 }
+
+GUIAS['gestao-web'] += '\nNF-e sem reserva consulta a numeração ativa ao reabrir. Para nota já numerada, conserve a reserva vinculada e consulte o resultado fiscal antes de repetir envio incerto.';

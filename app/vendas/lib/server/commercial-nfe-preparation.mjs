@@ -387,7 +387,10 @@ export function createCommercialNfePreparationService({
           };
         }
         const issuedAt = clock();
-        const preparation = await preparationBuilder({ ...buildCommercialNfePreparationInput(data, rules, normalizedKey, issuedAt), environment });
+        const input = buildCommercialNfePreparationInput(data, rules, normalizedKey, issuedAt);
+        // O número exibido ao abrir o rascunho é apenas uma prévia. A reserva escolhe o número sob bloqueio.
+        if (input.draft.fiscalForm) input.draft.fiscalForm.number = '';
+        const preparation = await preparationBuilder({ ...input, environment });
         if (!preparation?.valid || !preparation?.schemaValid) {
           return {
             ok: false,
@@ -404,6 +407,7 @@ export function createCommercialNfePreparationService({
           documentGeneratorReference: NFE_SP_XML_REFERENCE,
           issuancePreparationReference: NFE_ISSUANCE_PREPARATION_REFERENCE,
           schemaValid: true,
+          draftContentDigest: data.draft.contentDigest,
           candidateSeries: preparation.series,
           candidateNumber: preparation.candidateNumber,
           issuedAt,

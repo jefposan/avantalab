@@ -20,9 +20,9 @@ export function monthPeriod(year: number, month: number): SalePeriod {
 
 export function SalesPeriodFilter({ period, onPeriodChange, dark, brand, statusFilter, showAll = true, contexto = 'vendas' }: {
   period: SalePeriod; onPeriodChange: (period: SalePeriod) => void;
-  dark: boolean; brand: string; statusFilter?: ReactNode; showAll?: boolean; contexto?: 'vendas'|'servicos'|'notas';
+  dark: boolean; brand: string; statusFilter?: ReactNode; showAll?: boolean; contexto?: 'vendas'|'servicos'|'notas'|'orcamentos';
 }) {
-  const textos={vendas:{label:'Período das vendas',title:'Período de vendas',description:'Selecione a data inicial e final da venda. Os dois dias serão incluídos.',noun:'Vendas'},servicos:{label:'Período dos serviços',title:'Período dos serviços',description:'Selecione a data inicial e final do agendamento. Os dois dias serão incluídos.',noun:'Serviços'},notas:{label:'Período das notas',title:'Período das notas fiscais',description:'Selecione a data inicial e final das notas. Os dois dias serão incluídos.',noun:'Notas'}}[contexto];
+  const textos={orcamentos:{label:'Período dos orçamentos',title:'Período dos orçamentos',description:'Selecione as datas de criação. Os dois dias serão incluídos.',noun:'Orçamentos'},vendas:{label:'Período das vendas',title:'Período de vendas',description:'Selecione a data inicial e final da venda. Os dois dias serão incluídos.',noun:'Vendas'},servicos:{label:'Período dos serviços',title:'Período dos serviços',description:'Selecione a data inicial e final do agendamento. Os dois dias serão incluídos.',noun:'Serviços'},notas:{label:'Período das notas',title:'Período das notas fiscais',description:'Selecione a data inicial e final das notas. Os dois dias serão incluídos.',noun:'Notas'}}[contexto];
   const [reference, setReference] = useState(() => ({ ano: new Date().getFullYear(), mes: new Date().getMonth() }));
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(period);
