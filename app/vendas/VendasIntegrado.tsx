@@ -20,7 +20,7 @@ import { CODIGOS_PERMISSOES_VENDAS } from '@/app/modules/vendas/permissions';
 import { RECEIVABLE_MOVE_REQUEST_TYPE, RECEIVABLE_MOVE_RESPONSE_TYPE, RECEIVABLE_READY_TYPE, RECEIVABLE_SNAPSHOT_TYPE, parseReceivableSnapshot } from '@/app/vendas/lib/commercial-receivable-bridge.mjs';
 import { STOCK_MOVE_REQUEST_TYPE, STOCK_MOVE_RESPONSE_TYPE, STOCK_READY_TYPE, STOCK_SNAPSHOT_TYPE } from '@/app/vendas/lib/commercial-stock-bridge.mjs';
 import { COMMERCIAL_SERVICE_WORKFLOW_REQUEST_TYPE, COMMERCIAL_SERVICE_WORKFLOW_RESPONSE_TYPE } from '@/app/vendas/lib/commercial-service-workflow-bridge.mjs';
-import { COMMERCIAL_ORDER_WORKFLOW_REQUEST_TYPE, COMMERCIAL_ORDER_WORKFLOW_RESPONSE_TYPE, createCommercialOrderWorkflowRequest } from '@/app/vendas/lib/commercial-order-bridge.mjs';
+import { COMMERCIAL_ORDER_WORKFLOW_REQUEST_TYPE, COMMERCIAL_ORDER_WORKFLOW_RESPONSE_TYPE, createCommercialOrderWorkflowRequest, isCommercialOrderVersionConflict } from '@/app/vendas/lib/commercial-order-bridge.mjs';
 import { SERVICE_ATTACHMENT_OPEN_REQUEST_TYPE, SERVICE_ATTACHMENT_OPEN_RESPONSE_TYPE, SERVICE_ATTACHMENT_UPLOAD_REQUEST_TYPE, SERVICE_ATTACHMENT_UPLOAD_RESPONSE_TYPE } from '@/app/vendas/lib/commercial-service-attachment-bridge.mjs';
 import { CUSTOMER_RETRY_TYPE, CUSTOMER_SAVE_REQUEST_TYPE, CUSTOMER_SAVE_RESPONSE_TYPE, CUSTOMER_SNAPSHOT_TYPE, OPERATION_READY_TYPE, OPERATION_SAVE_REQUEST_TYPE, OPERATION_SAVE_RESPONSE_TYPE, OPERATION_SNAPSHOT_TYPE, SUPPLIER_READY_TYPE, SUPPLIER_SAVE_REQUEST_TYPE, SUPPLIER_SAVE_RESPONSE_TYPE, SUPPLIER_SNAPSHOT_TYPE } from '@/app/vendas/lib/commercial-party-bridge.mjs';
 import { FISCAL_PROFILE_READY_TYPE, FISCAL_PROFILE_SAVE_REQUEST_TYPE, FISCAL_PROFILE_SAVE_RESPONSE_TYPE, FISCAL_PROFILE_SNAPSHOT_TYPE } from '@/app/vendas/lib/fiscal-profile-bridge.mjs';
@@ -776,7 +776,11 @@ export default function VendasIntegrado({ initialContext, initialCompanyId }: { 
             const params = new URLSearchParams({ companyId: empresaId });
             const response = await fetch(`/api/modulos/vendas/commercial/operations?${params}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: event.data.action, operationId: event.data.operationId, expectedVersion: event.data.expectedVersion, operation: event.data.operation, serviceOrder: event.data.serviceOrder, serviceOrderKey: event.data.serviceOrderKey }), cache: 'no-store' });
             const payload = await response.json().catch(() => ({}));
-            if (!response.ok || payload.ok !== true) { respond(false, payload.message || 'Não foi possível salvar o documento comercial.'); return; }
+            if (!response.ok || payload.ok !== true) {
+              respond(false, payload.message || 'Não foi possível salvar o documento comercial.', { code: payload.code, field: payload.errors?.[0]?.field });
+              if (isCommercialOrderVersionConflict(payload.code)) void carregarOperacoes(empresaId);
+              return;
+            }
             respond(true, payload.order ? 'Ordem de serviço agendada e vinculada ao perfil empresarial.' : event.data.action === 'update' ? 'Rascunho atualizado no perfil empresarial.' : payload.reused ? 'Documento já confirmado no perfil empresarial.' : 'Documento salvo no perfil empresarial.', { operation: payload.operation || payload.quote, order: payload.order || null });
             await carregarOperacoes(empresaId);
           } catch { respond(false, 'A conexão comercial foi interrompida. Tente novamente.'); }
@@ -1072,7 +1076,11 @@ export default function VendasIntegrado({ initialContext, initialCompanyId }: { 
               cache: 'no-store',
             });
             const payload = await response.json().catch(() => ({}));
-            if (!response.ok || payload.ok !== true) { fail(payload.message || 'Não foi possível persistir o pedido.',payload); return; }
+            if (!response.ok || payload.ok !== true) {
+              fail(payload.message || 'Não foi possível persistir o pedido.',payload);
+              if (isCommercialOrderVersionConflict(payload.code)) void carregarOperacoes(empresaId);
+              return;
+            }
             if (activeCompanyRef.current !== empresaId || destination !== iframeRef.current?.contentWindow) return;
             destination.postMessage({type:responseType,requestId,ok:true,indicatorsOnly:true,customerId:payload.customerId,order:payload.order},origemPrototipo);
             // O servidor já confirmou a transação. Entregar as parcelas antes do sucesso

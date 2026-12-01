@@ -6,6 +6,12 @@ const KEY = /^[A-Za-z0-9:_-]{8,120}$/;
 const TARGETS = new Set(['salvo', 'confirmado', 'em_separacao', 'faturado', 'cancelado', 'devolvido', 'estoque', 'restaurar', 'estornar_faturamento', 'estornar_estoque']);
 const clean = (value) => String(value ?? '').trim();
 
+export function isCommercialOrderVersionConflict(code) {
+  return code === 'AV-COMMERCIAL-WORKFLOW-CONFLICT'
+    || code === 'AV-COMMERCIAL-OPERATION-CONFLICT'
+    || code === 'AV-SALES-ORDER-CONFLICT';
+}
+
 export function createCommercialOrderWorkflowRequest(input = {}) {
   const requestId = clean(input.requestId);
   const persistenceKey = clean(input.persistenceKey);

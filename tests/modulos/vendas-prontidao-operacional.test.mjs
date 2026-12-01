@@ -270,7 +270,7 @@ test('ações integradas aguardam confirmação e não mantêm registro comercia
   assert.match(source, /pendingStockRef\.current\.set\(requestId,\{timer,resolve\}\)/);
   assert.match(source, /if \(!managementCatalogBridge\) writeCompanyStorage\(STORAGE_KEY/);
   assert.match(source, /O registro só permanecerá após a Gestão confirmar o vínculo com o perfil ativo/);
-  assert.match(source, /pending\.previous \? current\.map\(\(record\) => record\.id === pending\.recordId \? pending\.previous! : record\) : current\.filter\(\(record\) => record\.id !== pending\.recordId \|\| Boolean\(record\.persistence\)\)/);
+  assert.match(source, /pending\.previous \? current\.map\(\(record\) => record\.id === pending\.recordId && record\.type === pending\.previous!\.type\s+&& record\.persistence\?\.operationId === pending\.previous!\.persistence\?\.operationId\s+&& \(record\.persistence\?\.version \|\| 0\) <= \(pending\.previous!\.persistence\?\.version \|\| 0\) \? pending\.previous! : record\) : current\.filter\(\(record\) => record\.id !== pending\.recordId \|\| Boolean\(record\.persistence\)\)/);
   assert.match(source, /saving \? 'Confirmando…'/);
 });
 

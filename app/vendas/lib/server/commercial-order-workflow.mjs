@@ -53,11 +53,15 @@ export function createCommercialOrderWorkflow({ customerRepository, customerServ
         const loaded = await operationService.get({ context, operationId: clean(operationId, 36), channel: 'vendas' });
         if (!loaded?.ok || !loaded.operation) return { ok: false, errors: [firstError(loaded, issue('AV-COMMERCIAL-WORKFLOW-NOT-FOUND', 'order', 'Pedido persistido não localizado.'))] };
         current = loaded.operation;
+        const openedVersion = order?.expectedVersion;
+        if (normalizedTarget === 'confirmado' && (!Number.isSafeInteger(openedVersion) || openedVersion < 1 || openedVersion !== current.version)) {
+          return { ok: false, errors: [issue('AV-COMMERCIAL-WORKFLOW-CONFLICT', 'version', 'O pedido foi atualizado. Confira a versão salva antes de confirmar.')] };
+        }
         if (current.status === 'salvo' && normalizedTarget === 'confirmado' && order && typeof order === 'object' && Array.isArray(order.items)) {
           const updated = await operationService.update({
             context,
             operationId: current.id,
-            expectedVersion: current.version,
+            expectedVersion: openedVersion,
             input: {
               ...order,
               type: 'pedido',

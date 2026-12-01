@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
-import { COMMERCIAL_ORDER_WORKFLOW_REQUEST_TYPE, COMMERCIAL_ORDER_WORKFLOW_RESPONSE_TYPE, createCommercialOrderWorkflowRequest, parseCommercialOrderWorkflowResponse } from '../../app/vendas/lib/commercial-order-bridge.mjs';
+import { COMMERCIAL_ORDER_WORKFLOW_REQUEST_TYPE, COMMERCIAL_ORDER_WORKFLOW_RESPONSE_TYPE, createCommercialOrderWorkflowRequest, isCommercialOrderVersionConflict, parseCommercialOrderWorkflowResponse } from '../../app/vendas/lib/commercial-order-bridge.mjs';
 import { handleCommercialOrderWorkflowRequest } from '../../app/vendas/lib/server/commercial-order-workflow-http.mjs';
 import { createCommercialOrderWorkflow } from '../../app/vendas/lib/server/commercial-order-workflow.mjs';
 
@@ -40,7 +40,7 @@ async function runBridge({ target = 'salvo', authenticated = true, denied = fals
   let response;
   let requests = 0;
   const runtime = { configured: true, accessResolver: { resolve: async () => ({ authenticated, boundary: { companyId, userId: customerId, moduleId: 'vendas', userActive: true, membershipActive: true, companyActive: true, moduleActive: true }, effectivePermissions: { 'sales.edit': !denied } }) }, orderWorkflow: workflow };
-  const sandbox = { event: { data: { type: COMMERCIAL_ORDER_WORKFLOW_REQUEST_TYPE, requestId, target, persistenceKey: 'persistencia:editar:1', operationId } }, requestId, empresaId: companyId, token: 'sessao-teste', origemPrototipo: 'https://app.example', responseType: COMMERCIAL_ORDER_WORKFLOW_RESPONSE_TYPE, COMMERCIAL_ORDER_WORKFLOW_REQUEST_TYPE, createCommercialOrderWorkflowRequest, URLSearchParams, JSON,
+  const sandbox = { event: { data: { type: COMMERCIAL_ORDER_WORKFLOW_REQUEST_TYPE, requestId, target, persistenceKey: 'persistencia:editar:1', operationId } }, requestId, empresaId: companyId, token: 'sessao-teste', origemPrototipo: 'https://app.example', responseType: COMMERCIAL_ORDER_WORKFLOW_RESPONSE_TYPE, COMMERCIAL_ORDER_WORKFLOW_REQUEST_TYPE, createCommercialOrderWorkflowRequest, isCommercialOrderVersionConflict, URLSearchParams, JSON,
     fail: message => { response = { type: COMMERCIAL_ORDER_WORKFLOW_RESPONSE_TYPE, requestId, ok: false, message }; },
     destination: { postMessage: payload => { response = payload; } },
     fetch: async (url, options) => {

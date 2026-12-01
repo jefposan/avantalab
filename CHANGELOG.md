@@ -1,3 +1,7 @@
+## 3.3.0.39 — Vendas e Serviços: proteger a confirmação contra edição simultânea
+
+- A confirmação de um pedido existente exige a versão que o usuário abriu. Se outra sessão editou o pedido, o formulário mantém os dados digitados e permite consultar a versão salva.
+
 ## 3.3.0.38 — Vendas e Serviços: alinhar e agilizar a lista de orçamentos
 
 - Alinha Situação, Total e Ações ao cabeçalho e organiza a leitura das colunas no celular.

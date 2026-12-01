@@ -1,4 +1,6 @@
-<!-- ava-version: 3.3.0.38 -->
+<!-- ava-version: 3.3.0.39 -->
+
+> Revisão 3.3.0.39: Em Vendas e Serviços, um pedido alterado em outra sessão exige revisão antes da confirmação. O formulário mantém as alterações digitadas e permite conferir a versão salva.
 
 > Revisão 3.3.0.38: Em Vendas e Serviços, Orçamentos mostra o andamento da consulta. Se uma das origens falhar, as linhas já carregadas ficam disponíveis.
 

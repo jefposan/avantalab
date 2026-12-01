@@ -1,4 +1,6 @@
-<!-- ava-version: 3.3.0.38 -->
+<!-- ava-version: 3.3.0.39 -->
+
+> Revisão 3.3.0.39: Se o pedido tiver sido alterado em outra sessão, a confirmação fica bloqueada. Use Conferir versão salva para comparar. Os dados digitados continuam no formulário aberto.
 
 > Revisão 3.3.0.38: Em Orçamentos, aguarde a busca das origens Vendas e Serviços. Se houver erro, use Tentar novamente. A lista mantém os orçamentos que já foram carregados.
 

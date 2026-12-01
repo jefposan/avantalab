@@ -139,7 +139,7 @@ import { configureFiscalSequence, createFiscalNumberingLedger, normalizeFiscalNu
 import { isAllowedLocalManagementOrigin, MANAGEMENT_CATALOG_READY_TYPE, parseManagementCatalogMessage, type ManagementCatalogBridge } from '../lib/management-catalog-bridge.mjs';
 import { createFiscalCancellationRequest, createFiscalCertificateActivateRequest, createFiscalCertificateInstallRequest, createFiscalCertificateStatusRequest, createFiscalCorrectionRequest, createFiscalDownloadRequest, createFiscalIssueRequest, createFiscalNumberRequest, createFiscalPrepareRequest, createFiscalStatusRequest, createFiscalValidateRequest, fiscalStatusPresentation, parseFiscalCancellationResponse, parseFiscalCertificateActivateResponse, parseFiscalCertificateInstallResponse, parseFiscalCertificateStatusResponse, parseFiscalCorrectionResponse, parseFiscalDownloadResponse, parseFiscalIssueResponse, parseFiscalNumberResponse, parseFiscalPrepareResponse, parseFiscalStatusResponse, parseFiscalValidateResponse, type FiscalArtifactType, type FiscalCertificateStatus, type FiscalEmissionStatus, type FiscalExecutionReadiness, type FiscalPreparedEmission } from '../lib/fiscal-status-bridge.mjs';
 import { parseFiscalDocumentsMessage, STANDALONE_FISCAL_SAVE_REQUEST_TYPE, STANDALONE_FISCAL_SAVE_RESPONSE_TYPE, type PersistedFiscalDocument } from '../lib/fiscal-documents-bridge.mjs';
-import { createCommercialOrderWorkflowRequest, parseCommercialOrderWorkflowResponse } from '../lib/commercial-order-bridge.mjs';
+import { createCommercialOrderWorkflowRequest, isCommercialOrderVersionConflict, parseCommercialOrderWorkflowResponse } from '../lib/commercial-order-bridge.mjs';
 import { createCommercialServiceWorkflowRequest, parseCommercialServiceWorkflowResponse } from '../lib/commercial-service-workflow-bridge.mjs';
 import { createServiceAttachmentOpenRequest, createServiceAttachmentUploadRequest, parseServiceAttachmentResponse } from '../lib/commercial-service-attachment-bridge.mjs';
 import { RECEIVABLE_READY_TYPE, createReceivableMoveRequest, createReceivableTermsRequest, parseReceivableMoveResponse, parseReceivableSnapshot } from '../lib/commercial-receivable-bridge.mjs';
@@ -1334,7 +1334,7 @@ function InstallmentOptions({ selected }: { selected: number }) {
   </>;
 }
 
-function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEditor, commercialPricing, companyFiscalDefaults, stockControlEnabled = true, correction, onSaveClient, clientPriceTables, clientRecords, customerOptionsState, catalogRecords, settings, issuerRegistry, connected, initialClient = '', initialSku = '', initialRecord = null, fiscalOnly = false, onFiscalCreated, onFiscalCorrection, onCancel, onCreated }: { navigationRef?: { current: EditorNavigation | null }; onBusyChange?: (busy:boolean)=>void; companyId?: string; fiscalEditor?: FiscalNoteEditorOptions; commercialPricing?:Pick<FiscalNoteEditorOptions,'priceTables'|'clientPriceTables'|'defaultPriceTableId'|'primaryColor'|'dark'>; companyFiscalDefaults?: Pick<FiscalNoteEditorOptions, 'companyCfops' | 'companyTaxes'>; stockControlEnabled?:boolean; correction?: NoteCorrection; onSaveClient?: (client: ClientRecord) => Promise<ConfirmedSave>; clientPriceTables?: FiscalNoteEditorOptions['priceTables']; clientRecords: ClientRecord[]; customerOptionsState?: EstadoOpcoesPesquisaveis; catalogRecords: CatalogItem[]; settings: ModuleSettings; issuerRegistry: FiscalIssuerRegistry; connected: boolean; initialClient?: string; initialSku?: string; initialRecord?: CreatedRecord | null; fiscalOnly?: boolean; onFiscalCreated?: (record: CreatedRecord, issue?: boolean, keepOpen?: boolean) => Promise<ConfirmedSave>; onFiscalCorrection?: (result: ConfirmedSave) => void; onCancel: () => void; onCreated: CreatedRecordHandler }) {
+function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEditor, commercialPricing, companyFiscalDefaults, stockControlEnabled = true, correction, onSaveClient, clientPriceTables, clientRecords, customerOptionsState, catalogRecords, settings, issuerRegistry, connected, initialClient = '', initialSku = '', initialRecord = null, fiscalOnly = false, onFiscalCreated, onFiscalCorrection, findSavedOrder, onCancel, onCreated }: { navigationRef?: { current: EditorNavigation | null }; onBusyChange?: (busy:boolean)=>void; companyId?: string; fiscalEditor?: FiscalNoteEditorOptions; commercialPricing?:Pick<FiscalNoteEditorOptions,'priceTables'|'clientPriceTables'|'defaultPriceTableId'|'primaryColor'|'dark'>; companyFiscalDefaults?: Pick<FiscalNoteEditorOptions, 'companyCfops' | 'companyTaxes'>; stockControlEnabled?:boolean; correction?: NoteCorrection; onSaveClient?: (client: ClientRecord) => Promise<ConfirmedSave>; clientPriceTables?: FiscalNoteEditorOptions['priceTables']; clientRecords: ClientRecord[]; customerOptionsState?: EstadoOpcoesPesquisaveis; catalogRecords: CatalogItem[]; settings: ModuleSettings; issuerRegistry: FiscalIssuerRegistry; connected: boolean; initialClient?: string; initialSku?: string; initialRecord?: CreatedRecord | null; fiscalOnly?: boolean; onFiscalCreated?: (record: CreatedRecord, issue?: boolean, keepOpen?: boolean) => Promise<ConfirmedSave>; onFiscalCorrection?: (result: ConfirmedSave) => void; findSavedOrder?: (operationId: string) => CreatedRecord | undefined; onCancel: () => void; onCreated: CreatedRecordHandler }) {
   const pricing=fiscalEditor||commercialPricing;
   const [draftIdentity,setDraftIdentity]=useState(()=>({id:initialRecord?.id||`PED-${Date.now().toString().slice(-6)}`,persistenceKey:initialRecord?.persistenceKey||crypto.randomUUID()}));
   const savedRecordRef=useRef<CreatedRecord|null>(initialRecord);
@@ -1428,6 +1428,9 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
   const formRef=useRef<HTMLDivElement>(null);
   const [validationFocus,setValidationFocus]=useState<{message:string;field?:string;code?:string;attempt:number}|null>(null);
   const [fiscalSaveError, setFiscalSaveError] = useState('');
+  const [orderConflict, setOrderConflict] = useState<{operationId: string; openedVersion: number} | null>(null);
+  const [orderConflictPreview, setOrderConflictPreview] = useState<CreatedRecord | null>(null);
+  const savedOrderInConflict = orderConflict ? findSavedOrder?.(orderConflict.operationId) : undefined;
   const [fiscalSaveTitle, setFiscalSaveTitle] = useState('Não foi possível concluir');
   const [fiscalSaveIssue, setFiscalSaveIssue] = useState<ConfirmedSave | null>(null);
   const fiscalSaveCorrection = fiscalCheckoutCorrection(fiscalSaveIssue || {});
@@ -1547,7 +1550,7 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
     if(target)return focarCampoComErro(target,{message:validationFocus.message,id:'note-field-validation-error',messageElement:root.querySelector<HTMLElement>('#note-save-validation-message')});
     // Aviso geral já está renderizado: apenas direciona o foco, sem inserir outra mensagem.
     const summary=root.querySelector<HTMLElement>('[data-validation-summary]');
-    const action=root.querySelector<HTMLElement>('[data-fiscal-correction-action] button:not([disabled])');
+    const action=root.querySelector<HTMLElement>('[data-fiscal-correction-action] button:not([disabled]), [data-order-conflict-action] button:not([disabled])');
     const destination=action||summary;
     destination?.focus({preventScroll:true});
     destination?.scrollIntoView({block:'center',inline:'nearest',behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
@@ -1622,7 +1625,17 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
     setSavingFiscal(true);setFiscalSaveError('');setFiscalSaveIssue(null);
     try {
       const result=await onCreated(record, {keepOpen});
-      if(result&&!result.ok)showIssue(result);
+      if (result && !result.ok) {
+        if (record.persistence && isCommercialOrderVersionConflict(result.code)) {
+          setOrderConflict({operationId: record.persistence.operationId, openedVersion: record.persistence.version});
+          setFiscalSaveTitle('Pedido atualizado em outra sessão');
+          showIssue({...result, message:'Suas alterações continuam neste formulário. Confira a versão salva antes de continuar.'});
+        } else {
+          setOrderConflict(null);
+          showIssue(result);
+        }
+      }
+      if (result?.ok) setOrderConflict(null);
       if(result?.ok&&result.savedRecord){savedRecordRef.current=result.savedRecord;setDraftIdentity(current=>({...current,id:result.savedRecord!.id}));}
       return result ? result.ok : !connected;
     } catch {
@@ -1643,6 +1656,7 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
   useEffect(() => () => { onBusyChange?.(false); }, [onBusyChange]);
 
   return <>
+    {orderConflictPreview && <OrderDetailsDialog record={orderConflictPreview} onClose={() => setOrderConflictPreview(null)}/>}
     <ModalConfirmacao
       aberto={pendingTable!==null}
       titulo="Aplicar a nova tabela aos itens?"
@@ -1785,7 +1799,9 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
         {submitted&&!fiscalSaveError&&previewIssues.length>0&&<section role="alert" className="order-validation">{previewIssues.map(issue=><p className="error" key={issue}>{issue}</p>)}</section>}
         {((submitted&&!fiscalSaveError) || validation.warnings.length > 0) && <section className="order-validation" aria-live="polite"><h3>Validação</h3>{submitted && !fiscalSaveError && [...validation.errors, ...(issuerError ? [issuerError] : [])].map((message) => <p className="error" key={message}><Icon name="warning" size={15}/>{message}</p>)}{validation.warnings.map((message) => <p className="warning" key={message}><Icon name="warning" size={15}/>{message}</p>)}</section>}
 
-        <div className={`order-actions${fiscalOnly ? ' fiscal-checkout-actions' : ''}`}>{fiscalSaveError && <AvisoFormulario data-validation-summary titulo={fiscalSaveTitle} mensagem={fiscalSaveError} idMensagem="note-save-validation-message">{fiscalSaveCorrection&&fiscalSaveIssue&&onFiscalCorrection&&<span data-fiscal-correction-action><BotaoAcaoCompacto disabled={!can(fiscalCorrectionAction(fiscalSaveCorrection).permission)} onClick={()=>onFiscalCorrection(fiscalSaveIssue)}>{fiscalCorrectionAction(fiscalSaveCorrection).label}</BotaoAcaoCompacto></span>}</AvisoFormulario>}{fiscalOnly ? <><BotaoAcaoCompacto variante="secundario" disabled={savingFiscal||fiscalAttemptLocked||!can('fiscal.prepare')||!connected} onClick={()=>void finish('Confirmado',false)}>{savingFiscal?'Salvando…':'Salvar'}</BotaoAcaoCompacto><BotaoAcaoCompacto variante="primario" disabled={savingFiscal||!can('fiscal.prepare')||!can('fiscal.issue')||!connected} onClick={()=>void finish('Confirmado',true)}>{savingFiscal?'Aguarde…':'Salvar e emitir'}</BotaoAcaoCompacto><BotaoAcaoCompacto variante="secundario" disabled={savingFiscal} onClick={onCancel}>Cancelar</BotaoAcaoCompacto></> : <><button type="button" className="button secondary" onClick={onCancel}>Cancelar</button><button type="button" className="button secondary" onClick={()=>void finish('Rascunho')}>{editing?'Salvar alterações':'Salvar rascunho'}</button><button type="button" className="button primary" disabled={!can('sales.edit')||(stockControlEnabled&&!can('stock.exit'))} onClick={()=>void finish('Confirmado')}><Icon name="check" size={17}/>Confirmar pedido</button></>}</div>
+        <div className={`order-actions${fiscalOnly ? ' fiscal-checkout-actions' : ''}`}>{fiscalSaveError && <AvisoFormulario data-validation-summary titulo={fiscalSaveTitle} mensagem={fiscalSaveError} idMensagem="note-save-validation-message">{fiscalSaveCorrection&&fiscalSaveIssue&&onFiscalCorrection&&<span data-fiscal-correction-action><BotaoAcaoCompacto disabled={!can(fiscalCorrectionAction(fiscalSaveCorrection).permission)} onClick={()=>onFiscalCorrection(fiscalSaveIssue)}>{fiscalCorrectionAction(fiscalSaveCorrection).label}</BotaoAcaoCompacto></span>}{orderConflict && savedOrderInConflict?.persistence
+          && savedOrderInConflict.persistence.version > orderConflict.openedVersion
+          && <span data-order-conflict-action><BotaoAcaoCompacto onClick={() => setOrderConflictPreview(savedOrderInConflict)}>Conferir versão salva</BotaoAcaoCompacto></span>}</AvisoFormulario>}{fiscalOnly ? <><BotaoAcaoCompacto variante="secundario" disabled={savingFiscal||fiscalAttemptLocked||!can('fiscal.prepare')||!connected} onClick={()=>void finish('Confirmado',false)}>{savingFiscal?'Salvando…':'Salvar'}</BotaoAcaoCompacto><BotaoAcaoCompacto variante="primario" disabled={savingFiscal||!can('fiscal.prepare')||!can('fiscal.issue')||!connected} onClick={()=>void finish('Confirmado',true)}>{savingFiscal?'Aguarde…':'Salvar e emitir'}</BotaoAcaoCompacto><BotaoAcaoCompacto variante="secundario" disabled={savingFiscal} onClick={onCancel}>Cancelar</BotaoAcaoCompacto></> : <><button type="button" className="button secondary" onClick={onCancel}>Cancelar</button><button type="button" className="button secondary" onClick={()=>void finish('Rascunho')}>{editing?'Salvar alterações':'Salvar rascunho'}</button><button type="button" className="button primary" disabled={!can('sales.edit')||(stockControlEnabled&&!can('stock.exit'))} onClick={()=>void finish('Confirmado')}><Icon name="check" size={17}/>Confirmar pedido</button></>}</div>
       </aside>
     </div>
   </>;
@@ -6735,7 +6751,9 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
         window.clearTimeout(pending.timer);
         pendingOrderWorkflowRef.current.delete(commercial.requestId);
         if (!commercial.ok) {
-          if (pending.target === 'confirmado') setCreated((current) => pending.previous ? current.map((record) => record.id === pending.recordId ? pending.previous! : record) : current.filter((record) => record.id !== pending.recordId || Boolean(record.persistence)));
+          if (pending.target === 'confirmado') setCreated((current) => pending.previous ? current.map((record) => record.id === pending.recordId && record.type === pending.previous!.type
+            && record.persistence?.operationId === pending.previous!.persistence?.operationId
+            && (record.persistence?.version || 0) <= (pending.previous!.persistence?.version || 0) ? pending.previous! : record) : current.filter((record) => record.id !== pending.recordId || Boolean(record.persistence)));
           if(!pending.resolve)showOrderError(commercial.message);
           pending.resolve?.({ok:false,message:commercial.message,code:commercial.code,field:commercial.field});
           return;
@@ -6889,9 +6907,11 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
         if (!pending) return;
         window.clearTimeout(pending.timer); pendingOperationSaveRef.current.delete(event.data.requestId);
         if (event.data.ok !== true) {
-          setCreated((current) => pending.previous ? current.map((record) => record.id === pending.recordId ? pending.previous! : record) : current.filter((record) => record.id !== pending.recordId || Boolean(record.persistence)));
+          setCreated((current) => pending.previous ? current.map((record) => record.id === pending.recordId && record.type === pending.previous!.type
+            && record.persistence?.operationId === pending.previous!.persistence?.operationId
+            && (record.persistence?.version || 0) <= (pending.previous!.persistence?.version || 0) ? pending.previous! : record) : current.filter((record) => record.id !== pending.recordId || Boolean(record.persistence)));
           setToast(String(event.data.message || 'Não foi possível persistir o documento comercial.'));
-          pending.resolve?.({ok:false,message:String(event.data.message || 'Não foi possível salvar o rascunho. Os dados foram mantidos.')});
+          pending.resolve?.({ok:false,message:String(event.data.message || 'Não foi possível salvar o rascunho. Os dados foram mantidos.'),code:String(event.data.code||''),field:String(event.data.field||'')});
           return;
         }
         const persisted = event.data.order || event.data.operation;
@@ -8992,7 +9012,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
           onRestoreOrder={restoreCanceledOrder}
         />}
         {view==='novo_pedido'&&standaloneFiscal&&!realFiscalEditor&&<section role="alert"><p>{editorError||'Carregando dados do perfil para a emissão…'}</p><BotaoAcaoCompacto onClick={()=>void loadRealFiscalEditor()}>Tentar novamente</BotaoAcaoCompacto></section>}
-        {view === 'novo_pedido' && (!standaloneFiscal||realFiscalEditor) && <NewOrderView navigationRef={editorNavigationRef} onBusyChange={setEditorSaving} onSaveClient={saveClient} clientPriceTables={realFiscalEditor?.priceTables} companyFiscalDefaults={realFiscalEditor} stockControlEnabled={stockControls.enabled} commercialPricing={realFiscalEditor} fiscalEditor={standaloneFiscal?realFiscalEditor:undefined} companyId={managementCatalogBridge?.companyId || ''} key={standaloneFiscal ? 'nova-nota-avulsa' : editingOrder?.persistence?.operationId || editingOrder?.id || 'novo-pedido'} clientRecords={clientRecords} customerOptionsState={customerOptionsState} catalogRecords={standaloneFiscal ? catalogRecords.filter((item) => item.category !== 'Serviço') : catalogRecords} settings={moduleSettings} issuerRegistry={fiscalIssuerRegistry} connected={Boolean(managementCatalogBridge)} initialClient={commercialClient} initialSku={commercialSku} initialRecord={editingOrder} fiscalOnly={standaloneFiscal} onFiscalCreated={saveStandaloneFiscal} onFiscalCorrection={result=>{const key=fiscalCheckoutCorrection(result);if(!key||!authorize(fiscalCorrectionAction(key).permission,'corrigir a configuração fiscal'))return;if(key==='numbering'){fiscalNumberingTargetRef.current=result.draftId;setFiscalNumberingOpen(true);}else if(key==='certificado')setCertificateOpen(true);else if(key==='submission-status'&&result.draftId){setFiscalResultRequest({draftId:result.draftId,requestId:crypto.randomUUID()});setStandaloneFiscal(false);setView('fiscal');}}} onCancel={() => { setStandaloneFiscal(false); setEditingOrder(null); navigate(commercialReturnView); }} onCreated={createRecord}/>}
+        {view === 'novo_pedido' && (!standaloneFiscal||realFiscalEditor) && <NewOrderView findSavedOrder={operationId => created.find(record => record.type === 'pedido' && record.persistence?.operationId === operationId)} navigationRef={editorNavigationRef} onBusyChange={setEditorSaving} onSaveClient={saveClient} clientPriceTables={realFiscalEditor?.priceTables} companyFiscalDefaults={realFiscalEditor} stockControlEnabled={stockControls.enabled} commercialPricing={realFiscalEditor} fiscalEditor={standaloneFiscal?realFiscalEditor:undefined} companyId={managementCatalogBridge?.companyId || ''} key={standaloneFiscal ? 'nova-nota-avulsa' : editingOrder?.persistence?.operationId || editingOrder?.id || 'novo-pedido'} clientRecords={clientRecords} customerOptionsState={customerOptionsState} catalogRecords={standaloneFiscal ? catalogRecords.filter((item) => item.category !== 'Serviço') : catalogRecords} settings={moduleSettings} issuerRegistry={fiscalIssuerRegistry} connected={Boolean(managementCatalogBridge)} initialClient={commercialClient} initialSku={commercialSku} initialRecord={editingOrder} fiscalOnly={standaloneFiscal} onFiscalCreated={saveStandaloneFiscal} onFiscalCorrection={result=>{const key=fiscalCheckoutCorrection(result);if(!key||!authorize(fiscalCorrectionAction(key).permission,'corrigir a configuração fiscal'))return;if(key==='numbering'){fiscalNumberingTargetRef.current=result.draftId;setFiscalNumberingOpen(true);}else if(key==='certificado')setCertificateOpen(true);else if(key==='submission-status'&&result.draftId){setFiscalResultRequest({draftId:result.draftId,requestId:crypto.randomUUID()});setStandaloneFiscal(false);setView('fiscal');}}} onCancel={() => { setStandaloneFiscal(false); setEditingOrder(null); navigate(commercialReturnView); }} onCreated={createRecord}/>}
         {view === 'novo_orcamento' && <QuoteView source={quoteSource} clientRecords={clientRecords} catalogRecords={catalogRecords} settings={moduleSettings} connected={Boolean(managementCatalogBridge)} initialClient={commercialClient} initialSku={commercialSku} onCancel={() => navigate(commercialReturnView)} onCreated={createRecord}/>}
         {view === 'nova_ordem_servico' && <NewServiceOrderView clientRecords={clientRecords} catalogRecords={catalogRecords} settings={moduleSettings} issuerRegistry={fiscalIssuerRegistry} connected={Boolean(managementCatalogBridge)} initialClient={serviceClient} initialSku={serviceSku} onCancel={() => navigate(serviceReturnView)} onCreated={createRecord}/>}
         {view === 'servicos' && <ServicesView brand={profileColor} created={created} connected={Boolean(managementCatalogBridge)} clients={clientRecords} catalogRecords={catalogRecords} fiscalDrafts={fiscalDraftRecords} company={moduleSettings.company} onNew={openNew} onQuote={() => openQuote('servicos')} onNavigate={navigate} onFiscalStart={startFiscal} onReceivables={openReceivables} onStock={openStockMovements} onLifecycle={updateServiceLifecycle} onExecutionSave={saveServiceExecution} onOpenAttachment={openServiceAttachment} onNotify={setToast}/>}

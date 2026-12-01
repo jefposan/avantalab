@@ -140,7 +140,7 @@ test('confirmar rascunho editado atualiza o conteúdo antes de avançar a situa�
   });
   const result = await workflow.advance({
     context: {}, target: 'confirmado', operationId, persistenceKey: 'pedido:retomada:1',
-    order: { customerId, items: [{ catalogItemId: companyId, quantity: 2 }], payment: { method: 'pix', firstDueDate: '2026-11-05' } },
+    order: { expectedVersion: 1, customerId, items: [{ catalogItemId: companyId, quantity: 2 }], payment: { method: 'pix', firstDueDate: '2026-11-05' } },
   });
   assert.equal(result.ok, true);
   assert.deepEqual(sequence, ['update:1:2', 'confirm:2']);

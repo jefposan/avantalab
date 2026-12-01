@@ -3305,3 +3305,5 @@ GUIAS['gestao-web'] += '\nA NF-e recebe número somente em Emitir. Em retorno in
 GUIAS['gestao-web'] += '\nEm Notas Fiscais, Excluir rascunho remove da lista o rascunho elegível e conserva o histórico fiscal. Notas autorizadas usam o fluxo de cancelamento fiscal.';
 
 GUIAS['gestao-web'] += ' Em Vendas e Serviços, abra Orçamentos para ver propostas de Vendas e Serviços. A lista mostra o andamento da consulta. Se aparecer uma falha, Tentar novamente atualiza as origens e mantém as linhas já carregadas.';
+
+GUIAS['gestao-web'] += ' Em Vendas e Serviços, uma edição simultânea impede a confirmação do pedido desatualizado. Mantenha o formulário aberto para preservar os dados digitados e use Conferir versão salva para comparar.';

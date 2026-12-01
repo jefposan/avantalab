@@ -31,6 +31,6 @@ test('falha ao salvar rascunho mantém edição; não executa confirmação de e
  assert.equal((await pending).ok,false);assert.deepEqual(f.views,[]);
 });
 test('formulário reaproveita identidade e apresenta erro sem descartar itens; cabeçalho reutiliza nota fiscal',()=>{
- assert.match(file,/const \[draftIdentity,setDraftIdentity\]=useState\(/);assert.match(file,/id: draftIdentity\.id/);assert.match(file,/persistenceKey: draftIdentity\.persistenceKey/);assert.match(file,/const result=await onCreated\(record, \{keepOpen\}\)/);assert.match(file,/if\(result&&!result\.ok\)showIssue\(result\)/);
+ assert.match(file,/const \[draftIdentity,setDraftIdentity\]=useState\(/);assert.match(file,/id: draftIdentity\.id/);assert.match(file,/persistenceKey: draftIdentity\.persistenceKey/);assert.match(file,/const result=await onCreated\(record, \{keepOpen\}\)/);assert.match(file,/if \(result && !result\.ok\) \{[\s\S]*?showIssue\(result\)/);
  assert.match(file,/className="order-page-heading note-page-heading"/);
 });
