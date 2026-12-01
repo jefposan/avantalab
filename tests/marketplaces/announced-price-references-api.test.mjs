@@ -8,6 +8,7 @@ const root=resolve(import.meta.dirname,'../..'),company='11111111-1111-4111-8111
 const hooks=registerHooks({resolve(s,c,next){
  if(s==='server-only')return {url:'data:text/javascript,export {}',shortCircuit:true};
  if(s==='next/server')return {url:'data:text/javascript,export const NextResponse={json:(v,o)=>Response.json(v,o)}',shortCircuit:true};
+ if(s.endsWith('/publication-review'))return {url:'data:text/javascript,export const readPublicationReviews=async()=>new Map()',shortCircuit:true};
  if(s.endsWith('/management-access'))return {url:'data:text/javascript,'+encodeURIComponent(`export class MarketplaceError extends Error{constructor(status,code,message){super(message);this.status=status;this.code=code}};export async function authorizeMarketplace(req,id){if(id!=='${company}'||req.headers.get('authorization')!=='Bearer viewer')throw new MarketplaceError(403,'forbidden','Negado');return {db:globalThis.priceGroupsDb,empresaId:id}};export function managementFailure(e){return Response.json({message:e.message},{status:e.status||503})}`),shortCircuit:true};
  const file=s.startsWith('@/')?resolve(root,s.slice(2)):s.startsWith('.')&&c.parentURL?.startsWith('file:')?resolve(dirname(new URL(c.parentURL).pathname),s):null;if(file&&existsSync(file+'.ts'))return next(pathToFileURL(file+'.ts').href,c);return next(s,c);
 }});

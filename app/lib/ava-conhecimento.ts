@@ -3293,3 +3293,5 @@ GUIAS['gestao-web'] += '\nNo Excel do CRM, Região segue a capitalização de No
 GUIAS['gestao-web'] += '\nNo CRM, as fases do Kanban são chamadas de etapas. Use Adicionar Etapa para criar uma fase. O Excel exporta o cabeçalho Etapa, e a importação aceita também os cabeçalhos antigos. Etapa do lote é o destino padrão dos clientes sem etapa válida no arquivo.\n';
 
 GUIAS['gestao-web'] += "No AvantaPreços, Criar post destaca a foto, a marca e o preço. A descrição, voltagem, condição e detalhes ficam na legenda. Online · Link de compra mantém o link do anúncio escolhido e inclui a arte nos dispositivos que compartilham imagem e texto. A oferta individual do Saldão Aline usa o mesmo visual na prévia do link.";
+
+GUIAS['gestao-web'] += ' Em Anunciados, use o filtro Revisar e expanda o produto para conferir o resultado por conta. Abra a revisão da conta afetada para ver o motivo do Mercado Livre e ir ao cadastro apropriado. Revalidar conta consulta apenas essa conta. Confira o resultado incerto antes de reenviar.';

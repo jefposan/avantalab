@@ -121,6 +121,10 @@ export async function mlRequest(db: SupabaseClient, connection: SellerConnection
         if (isWarningOnlyPrevalidation(problem, response.status, path, method)) return { validatedWithWarnings: true, details: diagnostic.details, warningCodes: (objectValue(problem).cause as Array<Record<string, unknown>>).map(cause => cause.code) };
         throw new MarketplaceError(400, 'invalid_fields', diagnostic.message, diagnostic.fields, diagnostic.details);
       }
+      if (response.status === 403 && method === 'POST' && (path === '/items' || path === '/items/validate')) {
+        const diagnostic = mercadoLivreValidationError(await response.json().catch(()=>null), response.status, body);
+        throw new MarketplaceError(403,'provider_403',diagnostic.message,diagnostic.fields,diagnostic.details);
+      }
       throw new MarketplaceError([403, 429].includes(response.status) ? response.status : 409, `provider_${response.status}`,
         response.status === 403 ? 'O Mercado Livre negou este recurso. A conexão segue ativa; confira as permissões funcionais do aplicativo e da conta.' : response.status === 429 ? 'Limite de consultas do Mercado Livre. Aguarde antes de tentar novamente.' : 'O Mercado Livre recusou a operação. Atualize os dados e confira o anúncio na plataforma.');
     }

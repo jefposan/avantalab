@@ -42,6 +42,8 @@ import type { ListingOperation } from '@/app/modules/marketplaces/listing-operat
 import type {MagaluCatalogCheck} from './magalu-catalog-state';
 import type { MarketplaceAccountsResult } from './account-reader';
 import { marketplaceListingEmptyMessage, marketplaceListingEmptyOutcome } from './catalog-feedback';
+import PublicationReviewPanel,{publicationReviewLabels} from './PublicationReviewPanel';
+import type {PublicationReview} from '@/app/modules/marketplaces/publication-review';
 import ListingGroupHeader from './ListingGroupHeader';
 import {unlinkedListingGroups,type ListingGroup} from '@/app/modules/marketplaces/listing-groups';
 
@@ -80,13 +82,14 @@ export async function marketplaceClientRequest(path: string, body?: unknown, sig
   return payload;
 }
 
-export default function Anunciados({ noticeTarget, companyId, percentages=null, marketplace = 'mercado_livre', accountNames, readAccounts, dark, brand, onAccountsLoaded, onAccountSelectionLockedChange, onPublishInAnotherAccount, onViewProductInStock, refreshKey = 0, reorderHandle, panelExpanded:controlledExpanded,onPanelExpandedChange }: PanelExpansionProps & { noticeTarget?:NoticeTarget; companyId: string;percentages?:PricePercentages|null; marketplace?: MarketplaceId; accountNames?: MarketplaceAccount[]; readAccounts?: () => Promise<MarketplaceAccountsResult>; magaluCatalogCheck?: MagaluCatalogCheck; dark: boolean; brand: string; onAccountsLoaded: (accounts: MarketplaceAccount[], canDisconnect: boolean, labelsAvailable?: boolean) => void; onAccountSelectionLockedChange: (locked: boolean) => void; onPublishInAnotherAccount: (sourceConnectionId: string, listingId: string, targetConnectionId: string) => void; onViewProductInStock?:(productId:string)=>void; refreshKey?: number; reorderHandle?: ReactNode }) {
+export default function Anunciados({ noticeTarget, companyId, percentages=null, marketplace = 'mercado_livre', accountNames, readAccounts, dark, brand, onAccountsLoaded, onAccountSelectionLockedChange, onPublishInAnotherAccount, onViewProductInStock, onReviewAccount, onPrepareReview, refreshKey = 0, reorderHandle, panelExpanded:controlledExpanded,onPanelExpandedChange }: PanelExpansionProps & { noticeTarget?:NoticeTarget; companyId: string;percentages?:PricePercentages|null; marketplace?: MarketplaceId; accountNames?: MarketplaceAccount[]; readAccounts?: () => Promise<MarketplaceAccountsResult>; magaluCatalogCheck?: MagaluCatalogCheck; dark: boolean; brand: string; onAccountsLoaded: (accounts: MarketplaceAccount[], canDisconnect: boolean, labelsAvailable?: boolean) => void; onAccountSelectionLockedChange: (locked: boolean) => void; onPublishInAnotherAccount: (sourceConnectionId: string, listingId: string, targetConnectionId: string) => void; onViewProductInStock?:(productId:string)=>void; onReviewAccount?:(connectionId:string)=>void; onPrepareReview?:(productId:string,connectionId:string,field?:string|null)=>void; refreshKey?: number; reorderHandle?: ReactNode }) {
   const [accountSelection, setAccountId] = useState('');
   const [accounts, setAccounts] = useState<MarketplaceAccount[]>([]);
   const scopedAccounts = accountsForMarketplace(accounts.map(account => preserveNewerAccountLabel(accountNames?.find(known => known.id === account.id), account)), marketplace);
   const accountId = scopedAccounts.some(account => account.id === accountSelection && salesAccountAvailable(account)) ? accountSelection : '';
   const [canManage, setCanManage] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
+  const [publicationReview,setPublicationReview]=useState<{companyId:string;productId:string;review:PublicationReview}>();
   const [groupReview,setGroupReview]=useState<ReviewSource|null>(null);
   const [listingGroups,setListingGroups]=useState<ListingGroup[]>([]),[openGroup,setOpenGroup]=useState(''),[listingTotal,setListingTotal]=useState<number|null>(null);
   const listingConfirmations=useRef(createListingConfirmationTracker());
@@ -269,7 +272,8 @@ export default function Anunciados({ noticeTarget, companyId, percentages=null, 
     window.addEventListener(PRODUCT_LISTINGS_REMOVED,changed);
     window.addEventListener(MARKETPLACE_ACCOUNT_SYNCED,changed);
     window.addEventListener(CATALOG_CONTENT_CHANGED,changed);
-    return()=>{window.removeEventListener(PRODUCT_LISTINGS_REMOVED,changed);window.removeEventListener(MARKETPLACE_ACCOUNT_SYNCED,changed);window.removeEventListener(CATALOG_CONTENT_CHANGED,changed);};
+    window.addEventListener('avanta:publication-review-changed',changed);
+    return()=>{window.removeEventListener(PRODUCT_LISTINGS_REMOVED,changed);window.removeEventListener(MARKETPLACE_ACCOUNT_SYNCED,changed);window.removeEventListener(CATALOG_CONTENT_CHANGED,changed);window.removeEventListener('avanta:publication-review-changed',changed);};
   },[companyId]);
   useEffect(()=>{
     if(appliedRemovalVersion.current===listingRemovalVersion||expanded||acting||copyingListing||syncing)return;
@@ -406,7 +410,7 @@ export default function Anunciados({ noticeTarget, companyId, percentages=null, 
     <div id="announced-content" hidden={!panelExpanded} aria-busy={loading}>
     <div className={`${styles.listingFilters} ${marketplace==='mercado_livre'?styles.listingFiltersWithQuality:''}`}>
       <label>Pesquisar<CampoBusca disabled={acting} aria-label="Pesquisar por nome, código, EAN ou SKU" value={query} onChange={(value) => { setNoticeListing(undefined);setExpanded(''); setCopyingListing(null); setCopyTargetId(''); setQuery(value); setPage(1); }} placeholder="Nome, código, EAN ou SKU" /></label>
-      <MarketplaceSelect label="Situação" value={status} options={[{ value: '', label: 'Todas' }, ...['active', 'paused', 'closed', 'under_review', 'inactive', 'deleted'].map((value) => ({ value, label: value === 'active' ? 'Ativos / em andamento' : statusNames[value] }))]} placeholder="Todas" disabled={acting} onChange={(value) => { setNoticeListing(undefined);setStatus(value); setPage(1); }} />
+      <MarketplaceSelect label="Situação" value={status} options={[{ value: '', label: 'Todas' }, ...(marketplace==='mercado_livre'?[{value:'review_publication',label:'Revisar'}]:[]), ...['active', 'paused', 'closed', 'under_review', 'inactive', 'deleted'].map((value) => ({ value, label: value === 'active' ? 'Ativos / em andamento' : statusNames[value] }))]} placeholder="Todas" disabled={acting} onChange={(value) => { setNoticeListing(undefined);setStatus(value); setPage(1); }} />
       {marketplace==='mercado_livre'&&<MarketplaceSelect label="Qualidade" placeholder="Todas as avaliações" value={qualityFilter} options={[{value:'',label:'Todas as avaliações'},{value:'lowest',label:'Menor qualidade primeiro'},{value:'low',label:'Abaixo de 70'},{value:'unknown',label:'Sem avaliação'}]} disabled={acting} onChange={value=>{setNoticeListing(undefined);setQualityFilter(value);setPage(1);}}/>}
     </div>
     {error && <p role="alert" className={styles.connectionMessage}>{error}</p>}
@@ -426,7 +430,15 @@ export default function Anunciados({ noticeTarget, companyId, percentages=null, 
             <div className={styles.tableScroll} role="region" tabIndex={0} aria-label={`Anúncios de ${group.title}, role horizontalmente para ver todas as colunas`}>
               <table className={styles.listingTable}><caption className={styles.srOnly}>Contas e anúncios de {group.title}</caption><colgroup><col style={{width:'23%'}}/><col style={{width:'15%'}}/><col style={{width:'17%'}}/><col style={{width:'25%'}}/><col style={{ width: 180 }}/></colgroup>
               <thead><tr>{['Conta','Situação','Preço','Anúncio','Ações'].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
-              <tbody>{group.listings.map(renderListing)}</tbody></table>
+              <tbody>{group.listings.map(renderListing)}
+                {group.publicationReviews?.filter(review=>!group.listings.some(row=>row.connectionId===review.connectionId&&review.status==='published')).map(review=><tr key={`publication-review:${review.connectionId}`} className={styles.publicationReviewRow}>
+                  <th scope="row">{accountDisplayName(accounts.find(account=>account.id===review.connectionId))}</th>
+                  <td><strong>{publicationReviewLabels[review.status]}</strong></td>
+                  <td>—</td>
+                  <td>{review.listingId && <strong>{review.listingId} · </strong>}{review.message || 'A publicação ainda não foi iniciada.'}</td>
+                  <td>{group.productId&&<BotaoAcaoCompacto disabled={acting} onClick={()=>setPublicationReview({companyId,productId:group.productId!,review})}>{review.destination==='account'?'Conferir conta':review.destination==='product'?(review.status==='ready'?'Preparar nesta conta':'Corrigir cadastro'):review.listingId?'Conferir anúncio':'Verificar resultado'}</BotaoAcaoCompacto>}</td>
+                </tr>)}
+              </tbody></table>
             </div>
           </div>}
         </section>;
@@ -436,6 +448,28 @@ export default function Anunciados({ noticeTarget, companyId, percentages=null, 
     <nav className={styles.pagination} aria-label="Páginas dos anúncios"><button type="button" disabled={page <= 1 || loading || acting} onClick={() => changeListingPage(page - 1)}>Anterior</button><span>Página {page} de {Math.max(1, Math.ceil(displayedTotal / 25))}</span><button type="button" disabled={page * 25 >= displayedTotal || loading || acting} onClick={() => changeListingPage(page + 1)}>Próxima</button></nav>
     <div className={`${styles.panelHeadingActions} ${styles.panelFooterActions}`}><BotaoExpandirCard variante="painel" somenteIcone modo="lista" contexto="Anunciados" controlsId="announced-content" expandido={panelExpanded} onClick={() => collapseMarketplacePanel('announced-content', () => setPanelExpanded(false))} corPrimaria={brand} darkMode={dark} /></div>
     </div>
+    {publicationReview?.companyId===companyId&&marketplace==='mercado_livre'&&<PublicationReviewPanel
+      key={`${publicationReview.productId}:${publicationReview.review.connectionId}`}
+      companyId={companyId} productId={publicationReview.productId} review={publicationReview.review}
+      accountName={accountDisplayName(accounts.find(account=>account.id===publicationReview.review.connectionId))}
+      dark={dark} canManage={canManage} request={marketplaceClientRequest}
+      onClose={()=>setPublicationReview(undefined)}
+      onChange={review=>{
+        setPublicationReview(current=>current?{...current,review}:current);
+        void loadListRef.current(true,true);
+      }}
+      onOpenAccount={onReviewAccount?()=>{setPublicationReview(undefined);onReviewAccount(publicationReview.review.connectionId);}:undefined}
+      onOpenProduct={canManage&&onPrepareReview?()=>{
+        setPublicationReview(undefined);
+        if(publicationReview.review.field==='ean'&&onViewProductInStock)onViewProductInStock(publicationReview.productId);
+        else onPrepareReview(publicationReview.productId,publicationReview.review.connectionId,publicationReview.review.field);
+      }:undefined}
+      onPrepare={canManage&&onPrepareReview?()=>{setPublicationReview(undefined);onPrepareReview(publicationReview.productId,publicationReview.review.connectionId);}:undefined}
+      onOpenListing={publicationReview.review.listingId&&rows.some(row=>row.connectionId===publicationReview.review.connectionId&&row.snapshot.id===publicationReview.review.listingId)?()=>{
+        setExpandedState({accountId:publicationReview.review.connectionId,id:listingRowKey(marketplace,publicationReview.review.connectionId,publicationReview.review.listingId!)});
+        setPublicationReview(undefined);
+      }:undefined}
+    />}
     {groupReview&&groupReview.companyId===companyId&&marketplace==='mercado_livre'&&<ProductListingReview allListings source={groupReview} accounts={scopedAccounts} request={marketplaceClientRequest} dark={dark} brand={brand} onBusy={setActing} onSaved={()=>{notifyProductStockChanged(companyId);void loadListRef.current(true,true);}} onClose={()=>{setGroupReview(null);void loadListRef.current(true,true);}}/>}
     <ModalConfirmacao aberto={!!confirmation} titulo={confirmation ? `${actionNames[confirmation.action]}?` : ''} mensagem={confirmation ? `${confirmation.name}. ${confirmation.action === 'close' ? 'Esta ação encerra definitivamente o anúncio e não permite reativação.' : confirmation.action === 'delete' ? 'O anúncio será marcado como excluído no Mercado Livre. O histórico local é preservado.' : confirmation.action === 'pause' ? 'O anúncio deixará de vender até ser reativado.' : 'O anúncio voltará a vender se o Mercado Livre permitir.'}` : ''} textoConfirmar={confirmation ? actionNames[confirmation.action] : 'Confirmar'} carregando={acting} darkMode={dark} corPrimaria={brand} variante={confirmation?.action === 'resume' ? 'primaria' : 'destrutiva'} aoCancelar={() => { if (!acting) setConfirmation(null); }} aoConfirmar={executeAction} />
   </section>;

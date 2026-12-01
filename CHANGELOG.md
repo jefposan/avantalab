@@ -1,3 +1,8 @@
+## 3.3.0.32 — Marketplaces: revisar publicação por conta
+
+- Anunciados identifica publicações que precisam de revisão, exibe o resultado por conta e direciona a correção pelo motivo retornado pelo Mercado Livre.
+- Revalida a conta afetada e protege contra reenvio quando o resultado é incerto.
+
 ## 3.3.0.31 — AvantaPreços e Ofertas: ampliar a foto na arte de compartilhamento
 
 - Arte em formato 4:5 com foto ampliada, marca em faixa compacta e preço em destaque. Descrição, voltagem e condição na legenda.

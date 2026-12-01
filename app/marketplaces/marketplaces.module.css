@@ -1244,3 +1244,15 @@
 @media (max-width: 600px) {
   .marketplaceFinancialSettings { grid-template-columns: minmax(0, 1fr); }
 }
+
+.productPublicationRibbon[data-publication="review-needed"] { background:#875900; }
+.publicationReviewRow { background:color-mix(in srgb,#e89b3e 12%,transparent); }
+.publicationReviewPanel { background:inherit; color:inherit; }
+.publicationReviewPanel header { background:var(--marketplace-brand,#c90000);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:12px 16px; }
+.publicationReviewPanel header h2 { font-size:16px;margin:0; }
+.publicationReviewPanel header button { min-width:44px;min-height:44px;font-size:24px; }
+.publicationReviewPanel section { display:grid;gap:12px;overflow:auto;max-height:calc(100dvh - 190px);padding:16px; }
+.publicationReviewPanel section :is(p,h3) { margin:0; }
+.publicationReviewReason { border:1px solid #ce925a;border-radius:10px;padding:10px;background:color-mix(in srgb,#e89b3e 14%,transparent); }
+.publicationReviewReason p { margin-top:5px !important; }
+.publicationReviewPanel a { text-decoration:underline; }

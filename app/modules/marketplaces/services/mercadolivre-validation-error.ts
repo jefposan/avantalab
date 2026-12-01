@@ -83,6 +83,7 @@ function clearReason(code: string, reason: string, targets: string[]) {
     if (token && /^\d+(?:\.\d{1,2})?$/.test(token) && Number.isFinite(Number(token))) return `O preço está abaixo do mínimo permitido para esta categoria: ${Number(token).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}. Ajuste o preço de venda.`;
     return 'O preço informado não foi aceito para esta categoria. Confira os limites de preço e ajuste o valor.';
   }
+  if (code === 'moderations.seller.not_authorized') return 'A conta precisa validar a marca para anunciar nesta categoria no Mercado Livre.';
   if (code === 'item.category_id.invalid') return 'A categoria não foi aceita para esta publicação. Escolha uma categoria disponível e valide novamente.';
   if (code === 'item.listing_type_id.requiresPictures') return 'Este tipo de anúncio exige foto. Adicione uma imagem do produto.';
   if (code === 'item.pictures.max') return 'O anúncio tem mais fotos do que esta categoria permite. Reduza a quantidade de imagens.';

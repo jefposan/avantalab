@@ -12,7 +12,7 @@ test('consulta agrupa antes de paginar, respeita empresa/filtros e preserva o sa
  const db=new PGlite();try{
  await db.exec(`create role anon;create role authenticated;create role service_role;
  create table marketplace_listing_operations(empresa_id uuid,connection_id uuid,provider_listing_id text,search_text text,status text,snapshot jsonb,operational_status text,operations jsonb);
- create table marketplace_products(id uuid,empresa_id uuid,name text,ean text,pictures jsonb,stock_quantity int,listing_stock_review_at timestamptz,archived_at timestamptz);
+ create table marketplace_products(id uuid primary key,empresa_id uuid,name text,ean text,pictures jsonb,stock_quantity int,listing_stock_review_at timestamptz,archived_at timestamptz);
  create table marketplace_product_links(empresa_id uuid,connection_id uuid,provider_listing_id text,product_id uuid);`);
  await db.exec(readFileSync('supabase/historico-sem-registro/20261023060000_marketplace_grouped_listings.sql','utf8'));
  const company=crypto.randomUUID(),otherCompany=crypto.randomUUID(),a=crypto.randomUUID(),b=crypto.randomUUID(),product=crypto.randomUUID();
@@ -39,5 +39,21 @@ test('consulta agrupa antes de paginar, respeita empresa/filtros e preserva o sa
  const low=await quality('low');assert.equal(low.total,1);assert.equal(low.groups[0].listings.length,2);assert.equal(low.listingTotal,2);
  assert.equal((await quality('unknown')).total,26);assert.equal((await quality('lowest')).groups[0].productId,product);assert.equal((await quality('lowest',2)).groups.length,2);
  assert.equal((await db.query("select has_function_privilege('authenticated','marketplace_quality_grouped_listings(uuid,uuid[],text,text,text,integer,boolean,text,text)','execute')r")).rows[0].r,false);
+ // O quarto destino pode estar recusado sem sequer ter um MLB.
+ const c=crypto.randomUUID(),d=crypto.randomUUID();
+ await insert(company,c,'ad-c',product);
+ await db.exec('create table empresas(id uuid primary key);create table marketplace_connections(id uuid primary key);');
+ await db.query('insert into empresas values($1),($2)',[company,otherCompany]);
+ await db.query('insert into marketplace_connections values($1),($2),($3),($4)',[a,b,c,d]);
+ await db.exec(readFileSync('supabase/migrations/20261201150000_marketplace_publication_review.sql','utf8'));
+ await db.query("insert into marketplace_publication_reviews(empresa_id,product_id,connection_id,batch_key,form,status,message) values($1,$2,$3,$4,'{}','rejected','Marca não validada')",[company,product,d,crypto.randomUUID()]);
+ const reviewing=await read([a,b,c,d],'','review_publication');
+ assert.equal(reviewing.total,1);
+ assert.equal(reviewing.groups[0].listings.length,3);
+ assert.equal(reviewing.groups[0].productId,product);
+ assert.equal((await read([a,b,c,d],'','review_publication',1,true)).total,1);
+ assert.equal((await db.query("select marketplace_quality_grouped_listings($1,$2,'','review_publication','desc',1,false,'','low') r",[company,[a,b,c,d]])).rows[0].r.total,1);
+ await db.query("update marketplace_publication_reviews set status='published' where empresa_id=$1",[company]);
+ assert.equal((await read([a,b,c,d],'','review_publication')).total,0);
  }finally{await db.close();}
 });

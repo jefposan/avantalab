@@ -732,9 +732,9 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
     </main>;
   }
 
-  const prepareLocalProduct = (localProductId: string, targetConnectionId: string) => {
+  const prepareLocalProduct = (localProductId: string, targetConnectionId: string, reviewField?: string|null) => {
     if (publicationBusy || accountSelectionLocked || !marketplaceAccounts.some(account => account.id === targetConnectionId && publicationAccountAvailable(account))) return;
-    setSelectedAccount(targetConnectionId); setCopyRequest({ id: crypto.randomUUID(), localProductId, targetConnectionId });
+    setSelectedAccount(targetConnectionId); setCopyRequest({ id: crypto.randomUUID(), localProductId, targetConnectionId, publicationReview: reviewField !== undefined, reviewField });
   };
   const completePublication = () => {
     setCopyRequest(null); setPublicationBusy(false); setRefreshKey(value => value + 1);
@@ -827,7 +827,7 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
             return <Fragment key={account.id}>
             {account.status === 'disconnected' && (index === 0 || displayedAccounts[index - 1].status !== 'disconnected') &&
               <h4 id="disconnected-accounts-title" className={styles.disconnectedAccountsTitle} tabIndex={-1}>Contas desconectadas ({disconnectedAccounts.length})</h4>}
-            <article data-provider={account.provider ?? 'mercado_livre'} className={`${styles.connectedAccount} ${account.id === selectedAccount ? styles.connectedAccountSelected : ''}`}>
+            <article id={`marketplace-account-${account.id}`} tabIndex={-1} data-provider={account.provider ?? 'mercado_livre'} className={`${styles.connectedAccount} ${account.id === selectedAccount ? styles.connectedAccountSelected : ''}`}>
             <button type="button" className={styles.connectedAccountSelect} onClick={() => setSelectedAccount(account.id)} disabled={accountSelectionLocked || publicationBusy || account.status === 'disconnected'} aria-pressed={account.id === publicationAccountId}>
               <span className={styles.accountMarketplaceBrand}>{accountProvider ? <Image src={`/images/marketplaces/${accountProvider.logo}`} alt={accountProvider.name} width={accountProvider.width} height={accountProvider.height} unoptimized /> : 'Marketplace'}</span>
               <strong className={styles.accountName}>{accountDisplayName(account)}{pendingSales[account.id] ? <em className={styles.accountSalesBadge} title="Vendas nos filtros selecionados">{pendingSales[account.id]}</em> : null}</strong>
@@ -875,7 +875,12 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
         setSalesAccount(current => !current || !next.length || next.includes(current.startsWith('warehouse:')?current as SalesMarketplace:salesAccounts.find(account => account.id === current)?.provider === 'magalu' ? 'magalu' : 'mercado_livre') ? current : '');
       }} sales={visibleSales} canManage={canManage} loading={salesLoading} error={salesError} warnings={salesWarnings} awaitingUpdates={awaitingUpdates} onRefresh={() => setSalesRefresh((value) => value + 1)} onSaleUpdated={updateSale} expanded={salesExpanded} onExpandedChange={setSalesExpanded} saleToOpen={saleToOpen} key={`${saleToOpen}:${visibleSales.some(sale => sale.id === saleToOpen)}`} dark={effectiveDark} brand={empresa.corPrimaria} reorderHandle={handle} /> },
       { id: 'products', title: 'Produtos cadastrados', render: (handle) => <ProductsStock {...productContext} panelExpanded={activePanel==='products'} onPanelExpandedChange={expanded=>changePanel('products',expanded)} searchRef={productSearchRef} key={companyId} companyId={companyId} canManage={canManage} canCleanup={canManageConnections} dark={effectiveDark} brand={empresa.corPrimaria} refreshKey={refreshKey} reorderHandle={handle} /> },
-      { id: 'announced', title: 'Anunciados', render: (handle) => <Anunciados companyId={companyId} marketplace={marketplace} percentages={priceSettings.settings?.percentages??null} panelExpanded={activePanel==='announced'} onPanelExpandedChange={expanded=>changePanel('announced',expanded)} onViewProductInStock={viewProductInStock} noticeTarget={noticeTarget?.panel==='listing'?noticeTarget:undefined} accountNames={accounts} readAccounts={readAccounts} magaluCatalogCheck={publicationAccountId ? magaluCatalogChecks[publicationAccountId] || 'checking' : undefined} dark={effectiveDark} brand={empresa.corPrimaria} onAccountsLoaded={loadAccounts} onAccountSelectionLockedChange={setAccountSelectionLocked} onPublishInAnotherAccount={(sourceConnectionId, listingId, targetConnectionId) => {
+      { id: 'announced', title: 'Anunciados', render: (handle) => <Anunciados companyId={companyId} marketplace={marketplace} percentages={priceSettings.settings?.percentages??null} panelExpanded={activePanel==='announced'} onPanelExpandedChange={expanded=>changePanel('announced',expanded)} onViewProductInStock={viewProductInStock}
+        onPrepareReview={(product,account,field)=>prepareLocalProduct(product,account,field??null)}
+        onReviewAccount={id=>{
+          setConnectedAccountsExpanded(true);
+          requestAnimationFrame(()=>{const account=document.getElementById(`marketplace-account-${id}`);account?.scrollIntoView({block:'center'});account?.focus({preventScroll:true});});
+        }} noticeTarget={noticeTarget?.panel==='listing'?noticeTarget:undefined} accountNames={accounts} readAccounts={readAccounts} magaluCatalogCheck={publicationAccountId ? magaluCatalogChecks[publicationAccountId] || 'checking' : undefined} dark={effectiveDark} brand={empresa.corPrimaria} onAccountsLoaded={loadAccounts} onAccountSelectionLockedChange={setAccountSelectionLocked} onPublishInAnotherAccount={(sourceConnectionId, listingId, targetConnectionId) => {
       if (publicationBusy) { setConnectionNotice('Conclua ou limpe a preparação em Novo anúncio antes de abrir outra.'); return; }
       setSelectedAccount(targetConnectionId);
       setCopyRequest({ id: crypto.randomUUID(), sourceConnectionId, listingId, targetConnectionId });

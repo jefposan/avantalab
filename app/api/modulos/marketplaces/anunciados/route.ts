@@ -1,3 +1,4 @@
+import {readPublicationReviews} from '@/app/modules/marketplaces/services/publication-review';
 import { NextResponse } from 'next/server';
 import { normalizarTexto } from '@/app/lib/formatters';
 import { authorizeMarketplace, managementFailure, MarketplaceError } from '@/app/modules/marketplaces/services/management-access';
@@ -28,10 +29,12 @@ export async function GET(request: Request) {
       const search=normalizarTexto((params.get('q')||'').slice(0,120)).replace(/[%_\\]/g,'');
       const quality=['low','unknown','lowest'].includes(params.get('quality')||'')?params.get('quality'):null;
       const result=await db.rpc(quality?'marketplace_quality_grouped_listings':'marketplace_grouped_listings',{p_empresa:empresaId,p_connections:allAccounts?ids:[connectionId!],p_search:search,
-        p_status:['active','paused','closed','under_review','inactive','deleted'].includes(status)?status:'',p_order:dateOrder(params.get('order')),p_page:page,p_count_only:countOnly,p_listing:(params.get('listingId')||'').slice(0,200),...(quality?{p_quality:quality}:{})}).abortSignal(request.signal);
+        p_status:(provider==='mercado_livre'&&status==='review_publication')||['active','paused','closed','under_review','inactive','deleted'].includes(status)?status:'',p_order:dateOrder(params.get('order')),p_page:page,p_count_only:countOnly,p_listing:(params.get('listingId')||'').slice(0,200),...(quality?{p_quality:quality}:{})}).abortSignal(request.signal);
       if(result.error)throw new MarketplaceError(503,'grouped_listings_unavailable','Não foi possível carregar os anúncios agrupados. Os dados existentes foram preservados; tente novamente.');
       const payload=result.data as {groups:ListingGroup[];total:number;listingTotal:number;page:number};
-      const groups=await withListingPriceReferences(db,empresaId,payload.groups,request.signal);
+      const referenced=await withListingPriceReferences(db,empresaId,payload.groups,request.signal);
+      const reviews=await readPublicationReviews(db,empresaId,provider==='mercado_livre'?referenced.flatMap(group=>group.productId?[group.productId]:[]):[],request.signal);
+      const groups=referenced.map(group=>({...group,publicationReviews:group.productId?reviews.get(group.productId):undefined}));
       return NextResponse.json({...payload,groups,listings:groups.flatMap(group=>group.listings)},{headers:{'Cache-Control':'no-store'}});
     }
     let query = db.from('marketplace_listing_operations').select(countOnly?'provider_listing_id':'snapshot,status,operations,operationalStatus:operational_status,connectionId:connection_id', countOnly ? {count:'exact',head:true} : skipCount ? {} : { count: 'exact' }).eq('empresa_id', empresaId);

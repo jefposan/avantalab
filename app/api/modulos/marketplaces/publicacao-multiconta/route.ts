@@ -1,6 +1,7 @@
+import {beginPublicationReview,submitReviewedPublication,revalidatePublicationReview} from '@/app/modules/marketplaces/services/publication-review';
 import {NextResponse} from 'next/server';
 import {authorizeMarketplace,managementFailure,MarketplaceError} from '@/app/modules/marketplaces/services/management-access';
-import {multiPublicationContext,reviewMultiDestination,publishMultiDestination,updateExistingDestination} from '@/app/modules/marketplaces/services/multi-publication';
+import {multiPublicationContext,reviewMultiDestination,updateExistingDestination} from '@/app/modules/marketplaces/services/multi-publication';
 export const runtime='nodejs';
 export const maxDuration=60;
 export async function POST(request:Request){
@@ -20,7 +21,9 @@ export async function POST(request:Request){
    const {magaluMultiPublication}=await import('@/app/modules/marketplaces/services/magalu-multi-publication');
    return NextResponse.json(await magaluMultiPublication(db,empresaId,usuario.id,body),{headers:{'Cache-Control':'no-store'}});
   }
-  const result=body.action==='context'?await multiPublicationContext(db,empresaId,body.productId):body.action==='review'?await reviewMultiDestination(db,empresaId,body.connectionId,body.form):body.action==='publish'?await publishMultiDestination(db,empresaId,usuario.id,body):body.action==='update'?await updateExistingDestination(db,empresaId,usuario.id,body):null;
+  const result=body.action==='begin_review'?await beginPublicationReview(db,empresaId,body)
+   :body.action==='revalidate_review'?await revalidatePublicationReview(db,empresaId,body)
+   :body.action==='context'?await multiPublicationContext(db,empresaId,body.productId):body.action==='review'?await reviewMultiDestination(db,empresaId,body.connectionId,body.form):body.action==='publish'?await submitReviewedPublication(db,empresaId,usuario.id,body):body.action==='update'?await updateExistingDestination(db,empresaId,usuario.id,body):null;
   if(!result)throw new MarketplaceError(400,'invalid_action','Ação de publicação inválida.');
   return NextResponse.json(result,{headers:{'Cache-Control':'no-store'}});
  }catch(error){return managementFailure(error);}

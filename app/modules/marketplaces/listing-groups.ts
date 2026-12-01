@@ -1,6 +1,7 @@
+import type {PublicationReview} from './publication-review';
 import type {ListingSnapshot} from './services/listing-model';
 export type GroupedListingRow={snapshot:ListingSnapshot;status:string;operationalStatus?:string;connectionId:string;operations?:{count:number;labels:string[]}};
-export type ListingGroup={key:string;productId:string|null;title:string;ean:string|null;pictures:string[];stockQuantity:number|null;stockPending:boolean;referencePriceCents?:number|null;listings:GroupedListingRow[]};
+export type ListingGroup={key:string;productId:string|null;title:string;ean:string|null;pictures:string[];stockQuantity:number|null;stockPending:boolean;referencePriceCents?:number|null;listings:GroupedListingRow[];publicationReviews?:PublicationReview[]};
 export function listingGroupSummary(group:ListingGroup){
  const accounts=new Set(group.listings.map(row=>row.connectionId)).size;
  const statuses=new Map<string,number>();

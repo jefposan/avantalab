@@ -501,8 +501,7 @@ export async function quoteMercadoLivrePublicationShipping(db: SupabaseClient, c
   return estimatePublicationShipping(db, connection, form, prepared, body);
 }
 
-export async function publishMercadoLivreCatalog(db: SupabaseClient, connection: SellerConnection, actor: string, requestKey: unknown, raw: unknown) {
-  if (!uuidIsValid(requestKey)) throw new MarketplaceError(400, 'invalid_request', 'Tentativa de publicação inválida. Recarregue o formulário.');
+export async function validateMercadoLivrePublication(db: SupabaseClient, connection: SellerConnection, raw: unknown) {
   const form = parsePublicationForm(raw);
   const prepared = await prepareMercadoLivrePublication(db, connection, form);
   if (prepared.status !== 'found' || !prepared.product || !prepared.categoryId) throw new MarketplaceError(409, 'catalog_changed', 'O produto ou a categoria não estão mais disponíveis. Consulte o EAN novamente.');
@@ -515,6 +514,12 @@ export async function publishMercadoLivreCatalog(db: SupabaseClient, connection:
   // A validação do provedor é sem publicação e identifica requisitos condicionais da categoria.
   const validation = objectValue(await mlRequest(db, connection, '/items/validate', 'POST', body));
   if (!form.freeShipping && Array.isArray(validation.warningCodes) && validation.warningCodes.some(code => String(code).includes('mandatory_free_shipping'))) throw new MarketplaceError(400, 'shipping_changed', 'O Mercado Livre passou a exigir frete grátis. Atualize a estimativa antes de publicar.', { freeShipping: 'Atualize o frete para conferir o custo obrigatório.' });
+  return {form,prepared:{...prepared,product:prepared.product},body};
+}
+
+export async function publishMercadoLivreCatalog(db: SupabaseClient, connection: SellerConnection, actor: string, requestKey: unknown, raw: unknown) {
+  if (!uuidIsValid(requestKey)) throw new MarketplaceError(400, 'invalid_request', 'Tentativa de publicação inválida. Recarregue o formulário.');
+  const {form,prepared,body} = await validateMercadoLivrePublication(db,connection,raw);
   reviewPublicationShipping(connection, form, prepared);
   let localProductId = form.localProductId;
   if (!localProductId && form.copySource) localProductId = (await importLocalListing(db, connection.empresa_id, actor, form.copySource.connectionId, form.copySource.listingId)).product_id;
@@ -539,8 +544,8 @@ export async function publishMercadoLivreCatalog(db: SupabaseClient, connection:
     const created = objectValue(await mlRequest(db, connection, '/items', 'POST', body));
     if (!listingIdIsValid(created.id) || String(created.seller_id) !== connection.seller_reference) throw new MarketplaceError(409, 'publication_uncertain', 'O Mercado Livre não confirmou a identificação do novo anúncio. Confira a conta antes de tentar novamente.');
     itemId = created.id;
-    await productCommand(db, connection.empresa_id, actor, 'link', { product_id: localProductId, connection_id: connection.id, provider: 'mercado_livre', provider_listing_id: itemId, title: prepared.product.name, reported_stock: form.stock, status: safeText(created.status, 40), source_snapshot: productFromPreparation(form, prepared.product).publication_form }, crypto.randomUUID());
     await db.from('marketplace_publications').update({ provider_listing_id: itemId }).eq('id', draft.id).eq('empresa_id', connection.empresa_id);
+    await productCommand(db, connection.empresa_id, actor, 'link', { product_id: localProductId, connection_id: connection.id, provider: 'mercado_livre', provider_listing_id: itemId, title: prepared.product.name, reported_stock: form.stock, status: safeText(created.status, 40), source_snapshot: productFromPreparation(form, prepared.product).publication_form }, crypto.randomUUID());
     // O conteúdo de catálogo é definido pelo ML; tentar regravá-lo após criar
     // o item pode recusar a descrição e transformar sucesso em conclusão parcial.
     if (body.catalog_listing !== true && form.description?.trim()) await mlRequest(db, connection, `/items/${itemId}/description`, 'POST', { plain_text: form.description.trim() });

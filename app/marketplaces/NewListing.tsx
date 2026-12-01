@@ -25,7 +25,7 @@ import styles from './marketplaces.module.css';
 import { accountDisplayName, accountReferenceDetail } from './account-identification';
 import CatalogCandidateChooser from './CatalogCandidateChooser';
 
-export type ListingCopyRequest = { id: string; targetConnectionId: string } & ({ sourceConnectionId: string; listingId: string; localProductId?: never } | { localProductId: string; sourceConnectionId?: never; listingId?: never });
+export type ListingCopyRequest = { id: string; targetConnectionId: string; publicationReview?:boolean; reviewField?:string|null } & ({ sourceConnectionId: string; listingId: string; localProductId?: never } | { localProductId: string; sourceConnectionId?: never; listingId?: never });
 type Props = { multiAccountEnabled?: boolean; companyId: string; brand?: string; dark?: boolean; marketplaceName?: string; marketplaceAvailable?: boolean; accountId: string; accounts: MarketplaceAccount[]; accountSelectionLocked: boolean; onSelectAccount: (id: string) => void; onBusyChange: (busy: boolean) => void; onPriceReferenceChange?: (reference: number | null | undefined) => void; canManage: boolean; onPublished: () => void; copyRequest: ListingCopyRequest | null; onCopyHandled: () => void; simulation?: { request: typeof marketplaceClientRequest } };
 const initial = (): PublicationForm => ({ ean: '', productId: '', categoryId: '', price: 0, stock: -1, listingType: '', shippingMode: '', condition: '', warrantyType: '', description: '', attributes: {} });
 const routineLocalNotices = new Set([
@@ -37,6 +37,7 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
   // O adaptador de teste substitui TODAS as operações, inclusive a cotação de frete.
   const request = simulation ? simulation.request : marketplaceClientRequest;
   const accountId=selectedAccountId||accounts.find(account=>account.status==='connected')?.id||'';
+  const [reviewDestination,setReviewDestination]=useState<{productId:string;accountId:string}>();
   const multiRef=useRef<MultiAccountPublicationHandle>(null);
   const activeRef = useRef(true);
   const eanInputRef = useRef<HTMLInputElement>(null);
@@ -134,6 +135,11 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
         if (!activeRef.current) return;
         applyPreparation(response.result, response.form);
         setCategoryDraft(response.form.categoryId);
+        setReviewDestination(currentCopy.publicationReview&&currentCopy.localProductId?
+          {productId:currentCopy.localProductId,accountId:currentCopy.targetConnectionId}:undefined);
+        if(currentCopy.reviewField)requestAnimationFrame(()=>{
+          document.getElementById(`new-${currentCopy.reviewField}`)?.focus();
+        });
       } catch (failure) {
         if (activeRef.current) setMessage(failure instanceof Error ? failure.message : 'Não foi possível preparar a cópia do anúncio.');
       } finally {
@@ -399,7 +405,7 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
       <div className={styles.catalogMatchArea} data-invalid={!!errors.match || undefined}><label className={styles.catalogMatch}><input id="catalog-match" type="checkbox" checked={matched} aria-invalid={!!errors.match} aria-describedby={errors.match ? 'catalog-match-error' : undefined} onChange={(event) => { setMatched(event.target.checked); setErrors((current) => ({ ...current, match: '' })); }} />{form.localProductId ? 'Confirmo o produto e os dados desta publicação.' : 'Confirmo o produto e a quantidade física informada. Este será o estoque inicial do cadastro local.'}</label>{errors.match && <p id="catalog-match-error" className={styles.catalogMatchError} role="alert">{errors.match}</p>}</div>
       <p className={styles.help}>Somente o estoque Online alimenta os anúncios. Publicar em outra conta não acrescenta unidades ao estoque.</p>
       {!publishedId && <p className={styles.help} id="new-publication-readiness" role="status">{publicationGuidance}</p>}
-      {multiAccount&&<MultiAccountPublication ref={multiRef} companyId={companyId} form={form} productRevision={prepared.localProductRevision} accounts={accounts} confirmed={matched} disabled={preparing} onBusyChange={setPublishing} onCompleted={summary=>{clearPreparation();setPublicationSummary(summary);setPublicationSucceeded(true);onPublished();}} sourceConnectionId={form.copySource?.connectionId} sourceListingId={form.copySource?.listingId} request={request}/>}
+      {multiAccount&&<MultiAccountPublication key={reviewDestination?.accountId ?? 'multiconta'} ref={multiRef} onlyConnectionId={reviewDestination?.productId===form.localProductId?reviewDestination?.accountId:undefined} companyId={companyId} form={form} productRevision={prepared.localProductRevision} accounts={accounts} confirmed={matched} disabled={preparing} onBusyChange={setPublishing} onCompleted={summary=>{clearPreparation();setPublicationSummary(summary);setPublicationSucceeded(true);onPublished();}} sourceConnectionId={form.copySource?.connectionId} sourceListingId={form.copySource?.listingId} request={request}/>}
       <div className={styles.preparationActions} role="group" aria-label="Ações do anúncio">
       <BotaoAcaoCompacto className={styles.preparationCancel} disabled={!hasCancellableDraft || publishing || preparing} onClick={clearPreparation}>Cancelar anúncio</BotaoAcaoCompacto>
       <BotaoAcaoCompacto id="new-preparation" className={styles.preparationReview} disabled={!canManage || !selectedAccount || preparing || publishing || !!publishedId} onClick={() => void prepare(form.ean, product.id, form.categoryId)}>Revalidar dados</BotaoAcaoCompacto>

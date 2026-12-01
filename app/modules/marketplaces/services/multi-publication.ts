@@ -72,7 +72,7 @@ export async function publishMultiDestination(db:SupabaseClient,company:string,a
  catch(error){
   // Apenas recusa explícita, sem item criado, libera uma nova tentativa.
   const rejected=await previousAttempt(db,company,connection.id,key);
-  if(rejected?.status==='failed'&&!rejected.provider_listing_id&&['provider_400','provider_403'].includes(String(objectValue(rejected.response_summary).error_code)))await db.from('marketplace_multi_publication_targets').update({request_key:crypto.randomUUID()}).eq('empresa_id',company).eq('product_id',context.product.id).eq('connection_id',connection.id).eq('request_key',key);
+  if(rejected?.status==='failed'&&!rejected.provider_listing_id&&['provider_400','provider_403','invalid_fields'].includes(String(objectValue(rejected.response_summary).error_code)))await db.from('marketplace_multi_publication_targets').update({request_key:crypto.randomUUID()}).eq('empresa_id',company).eq('product_id',context.product.id).eq('connection_id',connection.id).eq('request_key',key);
   throw error;
  }
 }
@@ -111,7 +111,7 @@ export async function updateExistingDestination(db:SupabaseClient,company:string
   const availabilityChanged = item.status === 'active' && listing?.status !== undefined && listing.status !== 'active';
   return{status:'updated',listing,...(availabilityChanged ? {availabilityChanged} : {})};
  }catch(error){
-  const rejected=error instanceof MarketplaceError&&['provider_400','provider_403'].includes(error.code);
+  const rejected=error instanceof MarketplaceError&&['provider_400','provider_403','invalid_fields'].includes(error.code);
   await db.from('marketplace_listing_actions').update({status:sent&&!rejected?'uncertain':'failed',error_code:rejected?(error as MarketplaceError).code:'multi_update_pending'}).eq('empresa_id',company).eq('id',inserted.data.id);
   if(rejected)throw error;
   throw new MarketplaceError(409,'edit_uncertain','A atualização não foi confirmada integralmente. Confira este anúncio antes de repetir; os demais não foram revertidos.');
