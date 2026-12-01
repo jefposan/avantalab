@@ -434,6 +434,7 @@ export async function createFiscalStatusRuntimeFromEnvironment(environment = pro
         emissionLifecycle: fiscalLifecycle,
       }),
       fiscalDraftRepository: commercialDraftRepository,
+      fiscalLifecycle,
       fiscalNumberingConfiguration: createFiscalNumberingConfigurationService({ pool, issuerResolver, draftRepository: commercialDraftRepository, environment: fiscalEnvironment }),
       fiscalProfileService: createCommercialFiscalProfileService({ repository: fiscalProfileRepository }),
       fiscalRulesQueryService: createCommercialFiscalRulesQueryService({ repository: fiscalRulesRepository }),

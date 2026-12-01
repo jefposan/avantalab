@@ -4803,6 +4803,14 @@ function FiscalNumberingDialog({ open, ledger, documentScope, actor, readOnly, o
         {!remote.exists&&<p>Cadastre a série e informe o próximo número livre. Nada será emitido ao salvar este ajuste.</p>}
         <div className="form-grid fiscal-numbering-fields"><label className="field"><span>Série *</span><input aria-label="Série da NF-e" inputMode="numeric" pattern="[0-9]*" maxLength={3} value={remoteSeries} onChange={event=>{setRemoteSeries(event.target.value.replace(/\D/g,''));setRemoteNext('');}} disabled={readOnly||remoteSaving}/></label><label className="field"><span>Próximo número *</span><input aria-label="Próximo número da NF-e" inputMode="numeric" pattern="[0-9]*" maxLength={9} value={remoteNext} placeholder="Informe o próximo número livre" onChange={event=>setRemoteNext(event.target.value.replace(/\D/g,''))} disabled={readOnly||remoteSaving}/></label></div>
         {remote.lastReservedNumber>0&&<p>Último número protegido nesta série: {remote.lastReservedNumber.toLocaleString('pt-BR')}.</p>}
+        {!!remote.gaps?.length && <section aria-label="Números não utilizados">
+          <h3>Números não utilizados</h3>
+          <ul>{remote.gaps.map(gap => <li key={`${gap.series}/${gap.number}`}>
+            Série {gap.series}, nº {gap.number} · {gap.status === 'confirmed' ? `Inutilização confirmada · Protocolo ${gap.protocol}`
+              : gap.status === 'exempt' ? 'Inutilização dispensada'
+                : `Solicitar inutilização à SEFAZ até ${gap.dueDate?.split('-').reverse().join('/')}`}
+          </li>)}</ul>
+        </section>}
       </>}
       {error&&<p className="form-error" role="alert">{error}</p>}
     </div><footer className="dialog-footer"><BotaoAcaoCompacto variante="secundario" onClick={onClose} disabled={remoteSaving}>Cancelar</BotaoAcaoCompacto><BotaoAcaoCompacto variante="primario" onClick={()=>void saveRemote()} disabled={readOnly||remoteLoading||remoteSaving||!remote}>{remoteSaving?'Salvando…':'Salvar numeração'}</BotaoAcaoCompacto></footer>

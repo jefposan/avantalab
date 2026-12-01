@@ -17,7 +17,7 @@ test('configuração recebida após abrir preenche série/número sem sobrescrev
  assert.deepEqual(syncFiscalNoteNumbering(blank,{series:'',number:''}),blank);
 });
 
-test('editor consulta sequência do perfil/estabelecimento/ambiente sem escrever ou reservar',async()=>{
+test('editor carrega só a série do perfil e ambiente, com número vazio',async()=>{
  const db=new PGlite();const company='10000000-0000-4000-8000-000000000001',other='20000000-0000-4000-8000-000000000001';
  try{
  await db.exec(`create schema fiscal_private;
@@ -30,10 +30,10 @@ test('editor consulta sequência do perfil/estabelecimento/ambiente sem escrever
  const statements=[];
  const pool={query:(sql,args)=>{statements.push(sql);return sql.includes('from fiscal_private.number_sequences')?db.query(sql,args):Promise.resolve({rows:[]});}};
  const repo=createFiscalEditorSettingsRepository({pool,issuerResolver:async()=>({establishmentId:company}),environment:'producao'});
- const result=await repo.load(company);assert.equal(result.series,'1');assert.equal(result.number,'21');
+ const result=await repo.load(company);assert.equal(result.series,'1');assert.equal(result.number,'');
  assert.equal(statements.some(s=>/\b(insert|update|delete)\s/i.test(s)),false);
  assert.equal((await db.query('select count(*)::int n from fiscal_private.number_reservations')).rows[0].n,2);
- const demo=await createFiscalEditorSettingsRepository({pool,issuerResolver:async()=>({establishmentId:company})}).load(company);assert.equal(demo.series,'2');assert.equal(demo.number,'900');
+ const demo=await createFiscalEditorSettingsRepository({pool,issuerResolver:async()=>({establishmentId:company})}).load(company);assert.equal(demo.series,'2');assert.equal(demo.number,'');
  }finally{await db.close();}
 });
 
@@ -49,7 +49,7 @@ test('campos reais conservam série editável e número somente leitura, sem aut
  assert.equal(number.props.value,'45');assert.equal(number.props.readOnly,true);assert.equal(number.props.onChange,undefined);
 });
 
-test('retomada sem reserva mostra série 1 e próximo número 2; reserva real mantém o número atribuído',async()=>{
+test('retomada sem reserva mantém o número vazio; reserva real mantém o número atribuído',async()=>{
  const {newFiscalNoteFields,updateFiscalNoteFields}=await import('../../app/vendas/lib/fiscal-note-editor.mjs');
  const source=readFileSync('app/vendas/sistema/VendasServicosPrototype.tsx','utf8'),ast=ts.createSourceFile('view.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
  const fn=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='NewOrderView');
@@ -57,10 +57,10 @@ test('retomada sem reserva mostra série 1 e próximo número 2; reserva real ma
  const reserved=fn.body.statements.find(n=>ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.getText(ast)==='noteNumberReserved'));
  const state=fn.body.statements.find(n=>ts.isVariableStatement(n)&&n.getText(ast).includes('[noteFields,setNoteFields]'));
  const effect=fn.body.statements.find(n=>ts.isExpressionStatement(n)&&n.getText(ast).startsWith('useEffect(')&&n.getText(ast).includes('syncFiscalNoteNumbering'));
- for(const [number,series,expected]of [[0,'','2'],[8,'1','8']]){
-  let value,update;const scope={exports:{},Number,Boolean,String,newFiscalNoteFields,updateFiscalNoteFields,syncFiscalNoteNumbering,correction:{status:{series,number}},fiscalEditor:{series:'1',number:'2',clientPriceTables:{}},commercialPricing:undefined,clientRecords:[],initialClient:'',initialRecord:{order:{fiscalForm:{series:'7',number:'1'}}},seriesEditedRef:{current:false},useState:fn=>{value=fn();return[value,next=>{value=next(value);}];},useEffect:fn=>update=fn};
+ for(const [number,series,expected]of [[0,'',''],[8,'1','8']]){
+  let value,update;const scope={exports:{},Number,Boolean,String,newFiscalNoteFields,updateFiscalNoteFields,syncFiscalNoteNumbering,correction:{status:{series,number}},fiscalEditor:{series:'1',number:'',clientPriceTables:{}},commercialPricing:undefined,clientRecords:[],initialClient:'',initialRecord:{order:{fiscalForm:{series:'7',number:'1'}}},seriesEditedRef:{current:false},useState:fn=>{value=fn();return[value,next=>{value=next(value);}];},useEffect:fn=>update=fn};
   vm.runInNewContext(ts.transpileModule(pricing.getText(ast)+'\n'+reserved.getText(ast)+'\n'+state.getText(ast)+'\n'+effect.getText(ast),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,scope);
   assert.equal(value.series,'1');assert.equal(value.number,expected);
-  scope.fiscalEditor.number='9';update();assert.equal(value.number,number?'8':'9');
+  update();assert.equal(value.number,number?'8':'');
  }
 });

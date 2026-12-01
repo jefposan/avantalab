@@ -1,3 +1,4 @@
+import { releasedTailNumberSql } from './fiscal-number-availability.mjs';
 export const FISCAL_POSTGRES_REPOSITORY_REFERENCE = '2026-09-04';
 
 const JOB_TYPES = Object.freeze(['authorization_status', 'receipt_status', 'processed_artifact', 'danfe_generation']);
@@ -225,7 +226,7 @@ function createTransaction(client, schema) {
     async reserveNextFiscalNumber({ companyId, establishmentId, emissionId, documentType, idempotencyKey, at, environment = 'homologacao' }) {
       const existingResult = await client.query(`
         select * from ${numberReservations}
-        where company_id=$1 and environment=$4 and (emission_id=$2 or idempotency_key=$3)
+        where company_id=$1 and environment=$4 and ((emission_id=$2 and status<>'released') or idempotency_key=$3)
         order by (emission_id=$2) desc for update
       `, [companyId, emissionId, idempotencyKey, environment]);
       const existingRows = existingResult.rows || [];
@@ -234,7 +235,7 @@ function createTransaction(client, schema) {
         if (existingRows.length !== 1 || !existing) {
           throw Object.assign(new Error('A chave ou a emissão já possui outra reserva fiscal.'), { code: 'AV-FISCAL-NUMBER-IDEMPOTENCY' });
         }
-        if(existing.status==='released')throw Object.assign(new Error('A reserva pertence a um rascunho excluído.'),{code:'AV-FISCAL-DRAFT-DELETED'});
+        if(existing.status==='released')throw Object.assign(new Error('Esta tentativa de reserva já foi encerrada.'),{code:'AV-FISCAL-DRAFT-DELETED'});
         return { reused: true, reservation: mapNumberReservation(existing) };
       }
       const sequenceResult = await client.query(`
@@ -244,8 +245,13 @@ function createTransaction(client, schema) {
       `, [companyId, establishmentId, documentType, environment]);
       const sequence = sequenceResult.rows?.[0];
       if (!sequence) throw Object.assign(new Error('A série fiscal ativa não foi configurada.'), { code: 'AV-FISCAL-NUMBER-SEQUENCE' });
-      const free=(await client.query(`select min(r.number)::int as number from ${numberReservations} r where r.company_id=$1 and r.establishment_id=$2 and r.document_type=$3 and r.environment=$5 and r.series=$4 and r.status='released' and not exists(select 1 from ${numberReservations} occupied where occupied.company_id=r.company_id and occupied.establishment_id=r.establishment_id and occupied.document_type=r.document_type and occupied.environment=r.environment and occupied.series=r.series and occupied.number=r.number and occupied.status<>'released') and not exists(select 1 from ${numberVoids} v where v.company_id=r.company_id and v.establishment_id=r.establishment_id and v.document_type=r.document_type and v.environment=r.environment and v.series=r.series and v.status<>'rejected' and r.number between v.start_number and v.end_number)`,[companyId,establishmentId,documentType,sequence.series,environment])).rows[0];
-      let candidate = Number(free?.number) || Math.max(Number(sequence.next_number), Number(sequence.last_reserved_number) + 1);
+      // Leitura separada depois de obter a trava para observar reservas de transações anteriores.
+      const availability = await client.query(`
+        select coalesce(${releasedTailNumberSql(numberReservations, numberVoids)},
+                        greatest(s.next_number,s.last_reserved_number+1)) as candidate
+        from ${numberSequences} s where s.id=$1
+      `, [sequence.id]);
+      let candidate = Number(availability.rows[0]?.candidate);
       let available = false;
       for (let attempt = 0; attempt < 1000; attempt += 1) {
         if (!Number.isInteger(candidate) || candidate < 1 || candidate >= 999999999) {
@@ -284,6 +290,24 @@ function createTransaction(client, schema) {
         where id=$1
       `, [sequence.id, candidate + 1, candidate, at]);
       return { reused: false, reservation: mapNumberReservation(inserted.rows?.[0]) };
+    },
+    async releaseUnsentNumber(emission, at) {
+      // A emissão já está travada pelo ciclo fiscal. Use a mesma ordem de travas da reserva e da exclusão.
+      await client.query(`
+        select id from ${numberSequences}
+        where company_id=$1 and establishment_id=$2 and document_type=$3 and environment=$4 and series=$5
+        for update
+      `, [emission.companyId, emission.establishmentId, emission.documentType, emission.environment, emission.series]);
+      const released = await client.query(`
+        update ${numberReservations} r set status='released',updated_at=$4
+        where r.company_id=$1 and r.emission_id=$2 and r.id=$3 and r.status='reserved'
+          and (r.establishment_id,r.document_type,r.environment,r.series,r.number)=($5,$6,$7,$8,$9)
+          and not exists (select 1 from ${transmissionAttempts} t where t.company_id=$1 and t.emission_id=$2)
+          and not exists (select 1 from ${artifacts} a where a.company_id=$1 and a.emission_id=$2 and a.artifact_type<>'signed_xml')
+        returning r.id
+      `, [emission.companyId, emission.id, emission.reservationId, at, emission.establishmentId,
+        emission.documentType, emission.environment, emission.series, emission.number]);
+      return released.rows.length === 1;
     },
     async findArtifact(companyId, emissionId, artifactType) {
       const result = await client.query(`select * from ${artifacts} where company_id=$1 and emission_id=$2 and artifact_type=$3 order by revision desc limit 1`, [companyId, emissionId, artifactType]);

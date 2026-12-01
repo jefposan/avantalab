@@ -58,16 +58,35 @@ export async function runFiscalCheckout({ runtime, context, input }) {
       if (!prepared?.ok) return errorOf(prepared);
       draft = await load(); emission = draft?.emission;
     }
+    if (!runtime.nfeAutomaticIssuanceService?.continue) return fail('AV-FISCAL-CHECKOUT-SERVICE','O serviço de emissão não está disponível. Consulte Ver serviço.');
     if (emission?.state === 'prepared') {
-      const numbered = await runtime.nfeNumberReservationService.reserve({ context, emissionId: emission.id, expectedVersion: Number(emission.version), idempotencyKey: stageKey('checkout-number',input.idempotencyKey,draftId) });
+      const numbered = await runtime.nfeNumberReservationService.reserve({ context, emissionId: emission.id, expectedVersion: Number(emission.version), idempotencyKey: stageKey('checkout-number',input.idempotencyKey,`${draftId}:${emission.version}`) });
       if (!numbered?.ok) return { ...errorOf(numbered), draftId };
       draft = await load(); emission = draft?.emission;
     }
     if (!['number_reserved','signed'].includes(emission?.state)) return fail('AV-FISCAL-CHECKOUT-STATE','A nota não chegou à etapa de envio. Abra novamente esta mesma nota para continuar.');
-    const sent = await runtime.nfeAutomaticIssuanceService.continue({ context, emissionId: emission.id, expectedVersion: Number(emission.version), idempotencyKey: stageKey('checkout-issue',input.idempotencyKey,emission.statusCode === '217' ? `${draftId}:${emission.version}` : draftId) });
+    const attempt = `${draftId}:${emission.reservationId || emission.number}:${emission.statusCode === '217' ? emission.version : ''}`;
+    let sent;
+    try {
+      sent = await runtime.nfeAutomaticIssuanceService.continue({ context, emissionId: emission.id,
+        expectedVersion: Number(emission.version), idempotencyKey: stageKey('checkout-issue',input.idempotencyKey,attempt) });
+    } catch {
+      // A etapa pode ter falhado depois do envio. Somente o estado registrado decide se a reserva pode ser liberada.
+      sent = { ok:false, errors:[fail('AV-FISCAL-CHECKOUT-UNAVAILABLE','Não foi possível confirmar a emissão. Consulte a situação da mesma nota.')] };
+    }
     if (!sent?.ok) {
       const current = (await load())?.emission;
-      if (!/^AV-NFE-(?:SUBMISSION-DUPLICATE-(?:204|539)$|AUTH-RESPONSE-)/.test(sent.errors?.[0]?.code||'') && sent.pendingRecovery === true && current?.state === 'signed' && current.statusCode === '217') return {...fail('AV-NFE-NOT-RECEIVED','A SEFAZ não recebeu esta nota. O mesmo número foi preservado. Tente novamente nesta mesma nota.'),draftId,emission:publicEmission(current)};
+      if (current?.reservationId && current.reservationId === emission.reservationId
+        && !sent?.pendingRecovery && !sent?.errors?.some(item => /CONFLICT|VERSION|IDEMPOTENCY/.test(item.code || ''))
+        && runtime.fiscalLifecycle?.releaseUnsentNumber) {
+        const released = await runtime.fiscalLifecycle.releaseUnsentNumber({ companyId: context.companyId,
+          emissionId: current.id, expectedVersion: Number(current.version), actorId: context.actorId });
+        if (released) {
+          const updated = (await load())?.emission;
+          return { ...errorOf(sent), draftId, ...(updated ? {emission:publicEmission(updated)} : {}) };
+        }
+      }
+      if (!/^AV-NFE-(?:SUBMISSION-DUPLICATE-(?:204|539)$|AUTH-RESPONSE-)/.test(sent?.errors?.[0]?.code||'') && sent?.pendingRecovery === true && current?.state === 'signed' && current.statusCode === '217') return {...fail('AV-NFE-NOT-RECEIVED','A SEFAZ não recebeu esta nota. O mesmo número foi preservado. Tente novamente nesta mesma nota.'),draftId,emission:publicEmission(current)};
       if (['authorized','artifacts_stored','danfe_ready'].includes(current?.state)) return { ok: true, draftId, emission: publicEmission(current), message: authorizationMessage };
       if (current?.state === 'rejected') return {...fail('AV-FISCAL-CHECKOUT-REJECTED',current.statusReason || 'A SEFAZ rejeitou a nota. Revise o retorno fiscal.'),draftId,emission:publicEmission(current)};
       return { ...errorOf(sent), draftId, ...(current ? {emission: publicEmission(current)} : {}) };

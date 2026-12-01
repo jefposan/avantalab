@@ -14,7 +14,8 @@ async function fixture(environment){
  create table fiscal_private.number_sequences(id uuid default gen_random_uuid() primary key,company_id uuid,establishment_id uuid,document_type text,series text,next_number int,last_reserved_number int default 0,active bool default true,version int default 1,updated_at timestamptz default now(),unique(company_id,establishment_id,document_type,environment,series),environment text default 'homologacao');
  create unique index only_active on fiscal_private.number_sequences(company_id,establishment_id,document_type,environment) where active;
  create table fiscal_private.number_reservations(company_id uuid,establishment_id uuid,document_type text,series text,number int,status text default 'reserved',environment text default 'homologacao');
- create table fiscal_private.number_voids(company_id uuid,establishment_id uuid,document_type text,series text,start_number int,end_number int,status text,environment text default 'homologacao');`);
+ create table fiscal_private.number_voids(company_id uuid,establishment_id uuid,document_type text,series text,start_number int,end_number int,status text,environment text default 'homologacao',protocol_number text,updated_at timestamptz default now());
+ create table fiscal_private.emissions(company_id uuid,establishment_id uuid,document_type text,series text,number int,environment text,authorized_at timestamptz);`);
  const client={query:async(sql,args)=>sql.includes('pg_advisory_xact_lock')?{rows:[]}:db.query(sql,args),release(){}};
  const repository={get:async({companyId})=>({companyId,documentType:'nfe',issuerSnapshot:{establishmentId:companyId}})};
  const service=createFiscalNumberingConfigurationService({pool:{connect:async()=>client},issuerResolver:async({companyId})=>({establishmentId:companyId}),draftRepository:repository,environment});
@@ -23,7 +24,7 @@ async function fixture(environment){
 }
 
 test('erro de numeração conserva o campo e abre um destino conhecido, sem confiar no texto livre',async()=>{
- const result=await runFiscalCheckout({context:{...context,effectivePermissions:{'fiscal.prepare':true,'fiscal.issue':true}},input:{action:'issue',draftId,idempotencyKey:'number-test-unique'},runtime:{fiscalExecution:{environment:'homologacao',transmissionAllowed:true,productionTransmissionAllowed:false},fiscalDraftRepository:{get:async()=>({companyId:company,documentType:'nfe',emission:{id:draftId,state:'prepared',version:2}})},nfeNumberReservationService:{reserve:async()=>({ok:false,errors:[{code:'AV-FISCAL-NUMBER-SEQUENCE',field:'numbering',message:'Configure uma série ativa antes de confirmar a emissão.'}]})}}});
+ const result=await runFiscalCheckout({context:{...context,effectivePermissions:{'fiscal.prepare':true,'fiscal.issue':true}},input:{action:'issue',draftId,idempotencyKey:'number-test-unique'},runtime:{fiscalExecution:{environment:'homologacao',transmissionAllowed:true,productionTransmissionAllowed:false},fiscalDraftRepository:{get:async()=>({companyId:company,documentType:'nfe',emission:{id:draftId,state:'prepared',version:2}})},nfeAutomaticIssuanceService:{continue:async()=>assert.fail('envio sem série')},nfeNumberReservationService:{reserve:async()=>({ok:false,errors:[{code:'AV-FISCAL-NUMBER-SEQUENCE',field:'numbering',message:'Configure uma série ativa antes de confirmar a emissão.'}]})}}});
  assert.equal(result.field,'numbering');assert.equal(fiscalCheckoutCorrection(result),'numbering');assert.equal(fiscalCorrectionAction('numbering').target,'numbering');assert.equal(fiscalCheckoutCorrection({message:'Configurar série, clique neste link externo'}),'');
 });
 
@@ -48,7 +49,7 @@ test('versão concorrente, números reservados/inutilizados e retorno da sequên
  assert.equal((await f.run({action:'save-numbering',series:'1',nextNumber:16,expectedVersion:1})).code,'AV-NUMBERING-LOWER');
  assert.equal((await f.run({action:'save-numbering',series:'001',nextNumber:16,expectedVersion:1})).code,'AV-NUMBERING-LOWER');
  await f.db.query(`insert into fiscal_private.number_reservations(company_id,establishment_id,document_type,series,number) values($1,$1,'nfe','1',20)`,[company]);
- await f.db.query(`insert into fiscal_private.number_voids values($1,$1,'nfe','1',21,23,'pending')`,[company]);
+ await f.db.query(`insert into fiscal_private.number_voids(company_id,establishment_id,document_type,series,start_number,end_number,status) values($1,$1,'nfe','1',21,23,'pending')`,[company]);
  assert.equal((await f.run({action:'save-numbering',series:'1',nextNumber:23,expectedVersion:1})).code,'AV-NUMBERING-LOWER');
  const next=await f.run({action:'save-numbering',series:'1',nextNumber:24,expectedVersion:1});assert.equal(next.ok,true);
  const changed=await f.run({action:'save-numbering',series:'2',nextNumber:1,expectedVersion:next.numbering.version});assert.equal(changed.ok,true);

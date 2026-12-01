@@ -577,6 +577,28 @@ export function createFiscalEmissionLifecycleService({ repository = createDisabl
         patch: () => ({ cancellationProtocol, cancellationStatusCode, canceledAt }),
       });
     },
+    async releaseUnsentNumber({companyId, emissionId, expectedVersion, actorId} = {}) {
+      if (repository?.configured !== true || !companyId || !emissionId || !positiveInteger(expectedVersion)) return false;
+      return repository.runInTransaction(async (tx) => {
+        if (!tx.releaseUnsentNumber) return false;
+        const current = await tx.getEmission(emissionId, { forUpdate: true });
+        if (!current || current.companyId !== companyId || current.version !== expectedVersion
+          || !['number_reserved','signed'].includes(current.state) || !current.reservationId || !current.number || !current.series
+          || current.submittedAt || current.receiptNumber || current.batchId
+          || current.authorizedAt || current.protocolNumber) return false;
+        const at = clock();
+        if (!await tx.releaseUnsentNumber(current, at)) return false;
+        const next = { ...current, state: 'draft', series: '', number: null, reservationId: '',
+          accessKey: '', signedChecksum: '', statusCode: '', statusReason: '', version: current.version + 1, updatedAt: at };
+        if (!await tx.updateEmission(next, { expectedVersion })) {
+          throw Object.assign(new Error('A emissão mudou durante a liberação da reserva.'), { code: '40001' });
+        }
+        await tx.appendEvent({ emissionId, companyId, sequence: next.version, fromState: current.state,
+          toState: next.state, eventType: 'emission.unsent_number_released', actorId,
+          publicPayload: { series: current.series, number: current.number }, occurredAt: at });
+        return true;
+      });
+    },
     async reserveNumber(input = {}) {
       const companyId = text(input.companyId);
       const emissionId = text(input.emissionId);

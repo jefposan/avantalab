@@ -1,11 +1,11 @@
 {
-  "baseDeploymentId": "dpl_38fYJ3M2xY7CLsjj1EzFPKhZUj3A",
-  "version": "3.3.0.36",
-  "scope": "Vendas e Serviços: corrigir a trava de exclusão de rascunho fiscal",
+  "baseDeploymentId": "dpl_69xiU7nuikdhJ8CPbQqQv3Bf6RAU",
+  "version": "3.3.0.37",
+  "scope": "Vendas e Serviços: reservar a NF-e somente ao emitir",
   "migrations": [
     {
-      "path": "supabase/migrations/20261201163000_vendas_trava_exclusao_rascunho.sql",
-      "sha256": "ad1a007e73a1b8498cb63c78557aa51a5444fe013aae92de402b70cc9f7571dd"
+      "path": "supabase/migrations/20261201174500_vendas_nf_e_reserva_ao_emitir.sql",
+      "sha256": "b6ac0ec767e7d3aac29dcd798a150f973fae1a5abf4fb9c76586101f503bb998"
     }
   ]
 }

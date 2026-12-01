@@ -15,7 +15,6 @@ const draftId = '10000000-0000-4000-8000-000000000001';
 for (const [type, next, endpoint, handler, service, method] of [
   ['FISCAL_PREPARE_REQUEST_TYPE', 'FISCAL_VALIDATE_REQUEST_TYPE', 'prepare', handleCommercialFiscalEmissionPrepareRequest, 'emissionBridge', 'createNfeDraft'],
   ['FISCAL_VALIDATE_REQUEST_TYPE', 'FISCAL_NUMBER_REQUEST_TYPE', 'validate', handleCommercialNfePreparationRequest, 'nfePreparationService', 'prepare'],
-  ['FISCAL_NUMBER_REQUEST_TYPE', 'FISCAL_DELETE_REQUEST_TYPE', 'number', handleCommercialNfeNumberReservationRequest, 'nfeNumberReservationService', 'reserve'],
   ['FISCAL_CANCELLATION_REQUEST_TYPE', 'FISCAL_ISSUE_REQUEST_TYPE', 'cancel', handleCommercialNfeCancellationRequest, 'nfeCancellationService', 'cancel'],
   ['FISCAL_ISSUE_REQUEST_TYPE', null, 'continue', handleCommercialNfeAutomaticIssuanceRequest, 'nfeAutomaticIssuanceService', 'continue'],
 ]) {
@@ -48,6 +47,20 @@ for (const [type, next, endpoint, handler, service, method] of [
     if (endpoint === "continue") assert.equal(messages[0].emission.environment, "producao");
   });
 }
+
+test('rota histórica de numeração orienta emitir e não cria reserva isolada', async () => {
+  const runtime = {
+    configured: true,
+    accessResolver: { resolve: async () => ({ authenticated: true, boundary: { companyId },
+      effectivePermissions: { 'fiscal.issue': true } }) },
+    nfeNumberReservationService: { reserve: () => assert.fail('reserva fora do comando Emitir') },
+  };
+  const request = new Request('https://local.invalid/number', { method: 'POST',
+    body: JSON.stringify({ expectedVersion: 2, idempotencyKey: 'preview-number' }) });
+  const response = await handleCommercialNfeNumberReservationRequest({ request, runtime, companyId, emissionId: draftId });
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).code, 'AV-NFE-NUMBER-ISSUE-ONLY');
+});
 
 test('respostas fiscais preservam produção e homologação e recusam ambientes desconhecidos', async () => {
   const bridge = await import('../../app/vendas/lib/fiscal-status-bridge.mjs');

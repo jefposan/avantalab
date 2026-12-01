@@ -1,3 +1,8 @@
+## 3.3.0.37 — Vendas e Serviços: reservar a NF-e somente ao emitir
+
+- Rascunhos permanecem sem numeração. A reserva transacional ocorre na emissão e só o último número liberado pode ser reaproveitado. Retornos incertos, rejeições e cancelamentos preservam o vínculo fiscal.
+- Os números abandonados abaixo de uma autorização aparecem nos ajustes de numeração. A UF do emitente determina a dispensa ou o prazo de inutilização.
+
 ## 3.3.0.36 — Vendas e Serviços: corrigir a trava de exclusão de rascunho fiscal
 
 - A exclusão usa uma função privada apenas para obter a trava de linha. A credencial do servidor continua sem permissão de alterar o rascunho imutável. Reservas são verificadas no ambiente da emissão.

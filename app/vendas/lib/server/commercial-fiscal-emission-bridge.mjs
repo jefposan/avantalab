@@ -63,6 +63,7 @@ function mapDraft(row) {
       statusReason: row.emissao_status_motivo || '',
       series: row.emissao_serie || '',
       number: Number(row.emissao_numero || 0),
+      reservationId: row.emissao_reserva_id || '',
       version: Number(row.emissao_versao || 1),
     } : null,
   };
@@ -147,7 +148,7 @@ export function createPostgresCommercialFiscalDraftRepository({ pool } = {}) {
           e.draft_id as emissao_rascunho_id,e.origin_id as emissao_origem_id,
           e.document_type as emissao_documento_tipo,e.model as emissao_modelo,
           e.environment as emissao_ambiente,e.state as emissao_situacao,e.version as emissao_versao,
-          e.series as emissao_serie,e.number as emissao_numero,
+          e.series as emissao_serie,e.number as emissao_numero,e.reservation_id as emissao_reserva_id,
           e.status_code as emissao_status_codigo,e.status_reason as emissao_status_motivo
         from public.vendas_fiscal_rascunhos r
         left join public.vendas_operacoes o

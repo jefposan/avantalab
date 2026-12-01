@@ -4,18 +4,6 @@ const headers = Object.freeze({ 'Cache-Control': 'no-store, max-age=0', Pragma: 
 const text = (value) => String(value ?? '').trim();
 const reply = (status, body) => Response.json(body, { status, headers });
 
-function publicError(result) {
-  const error = Array.isArray(result?.errors) ? result.errors[0] : null;
-  const code = text(error?.code) || 'AV-NFE-NUMBER';
-  const message = text(error?.message) || 'Não foi possível confirmar a numeração da NF-e.';
-  const status = code.includes('PERMISSION') ? 403
-    : code.includes('NOT-FOUND') ? 404
-      : code.includes('STORAGE') || code.includes('LIFECYCLE') ? 503
-        : code.includes('STATE') || code.includes('VERSION') || code.includes('IDEMPOTENCY') ? 409
-          : 400;
-  return { status, code, message };
-}
-
 export async function handleCommercialNfeNumberReservationRequest({ request, runtime, companyId, emissionId } = {}) {
   const safeCompanyId = text(companyId);
   const safeEmissionId = text(emissionId);
@@ -30,7 +18,7 @@ export async function handleCommercialNfeNumberReservationRequest({ request, run
   if (!KEY_PATTERN.test(idempotencyKey) || !Number.isSafeInteger(expectedVersion) || expectedVersion < 1) {
     return reply(400, { ok: false, code: 'AV-NFE-NUMBER-INPUT', message: 'Atualize a situação fiscal e tente novamente.' });
   }
-  if (runtime?.configured !== true || !runtime.accessResolver || !runtime.nfeNumberReservationService?.reserve) {
+  if (runtime?.configured !== true || !runtime.accessResolver) {
     return reply(503, { ok: false, code: 'AV-NFE-NUMBER-PENDING', message: 'A confirmação da NF-e ainda não está disponível.' });
   }
   let access;
@@ -38,20 +26,8 @@ export async function handleCommercialNfeNumberReservationRequest({ request, run
   catch { return reply(503, { ok: false, code: 'AV-NFE-NUMBER-ACCESS', message: 'Não foi possível confirmar o acesso neste momento.' }); }
   if (!access?.authenticated) return reply(401, { ok: false, code: 'AV-NFE-NUMBER-SESSION', message: 'Sua sessão precisa ser confirmada novamente.' });
   const boundary = access.boundary || {};
-  const context = {
-    companyId: boundary.companyId,
-    actorId: boundary.userId,
-    moduleId: boundary.moduleId,
-    active: boundary.userActive === true && boundary.membershipActive === true && boundary.companyActive === true,
-    moduleActive: boundary.moduleActive === true,
-    effectivePermissions: access.effectivePermissions || {},
-  };
-  let result;
-  try { result = await runtime.nfeNumberReservationService.reserve({ context, emissionId: safeEmissionId, expectedVersion, idempotencyKey }); }
-  catch { return reply(503, { ok: false, code: 'AV-NFE-NUMBER-UNAVAILABLE', message: 'Não foi possível confirmar a NF-e neste momento.' }); }
-  if (!result?.ok) {
-    const error = publicError(result);
-    return reply(error.status, { ok: false, code: error.code, message: error.message });
+  if (boundary.companyId !== safeCompanyId || access.effectivePermissions?.['fiscal.issue'] !== true) {
+    return reply(403, { ok: false, code: 'AV-NFE-NUMBER-PERMISSION', message: 'Seu acesso não permite emitir nesta empresa.' });
   }
-  return reply(200, { ok: true, emission: result.result });
+  return reply(409, { ok: false, code: 'AV-NFE-NUMBER-ISSUE-ONLY', message: 'Use Emitir NF-e para atribuir a numeração.' });
 }

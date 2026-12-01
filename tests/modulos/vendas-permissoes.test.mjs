@@ -276,7 +276,7 @@ test('ponte de permissões mantém token na Gestão e escrita remota desligada p
   assert.doesNotMatch(clienteLab, /postMessage\(\{[^}]*token/s);
 });
 
-test('confirmação da NF-e reserva número pela ponte protegida e idempotente', async () => {
+test('ponte legada recusa reserva avulsa de número da NF-e', async () => {
   const [clienteLab, route, handler] = await Promise.all([
     readFile('app/vendas/VendasIntegrado.tsx', 'utf8'),
     readFile('app/api/modulos/vendas/fiscal/documents/[artifactId]/number/route.ts', 'utf8'),
@@ -286,7 +286,7 @@ test('confirmação da NF-e reserva número pela ponte protegida e idempotente',
   assert.match(clienteLab, /expectedVersion/);
   assert.match(route, /handleCommercialNfeNumberReservationRequest/);
   assert.match(handler, /KEY_PATTERN\.test\(idempotencyKey\)/);
-  assert.match(handler, /expectedVersion/);
+  assert.match(handler, /AV-NFE-NUMBER-ISSUE-ONLY/);
   assert.doesNotMatch(clienteLab, /postMessage\(\{[^}]*\b(?:token|access_token|certificatePassword|privateKey)\b[^}]*\}/s);
 });
 

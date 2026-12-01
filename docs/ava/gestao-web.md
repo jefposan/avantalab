@@ -1,4 +1,6 @@
-<!-- ava-version: 3.3.0.36 -->
+<!-- ava-version: 3.3.0.37 -->
+
+> Revisão 3.3.0.37: Em Vendas e Serviços, a NF-e recebe número ao emitir. Confira saltos e prazos em Série e numeração da NF-e.
 
 > Revisão 3.3.0.36: A exclusão de rascunho fiscal sem envio confirmado mantém o histórico. Para documento autorizado ou com retorno incerto, consulte a situação fiscal.
 

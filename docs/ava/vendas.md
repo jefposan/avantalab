@@ -1,4 +1,6 @@
-<!-- ava-version: 3.3.0.36 -->
+<!-- ava-version: 3.3.0.37 -->
+
+> Revisão 3.3.0.37: A NF-e recebe número ao emitir. Se o retorno for incerto, consulte a mesma nota. Em Série e numeração da NF-e, confira saltos, dispensa ou prazo de inutilização pela UF do emitente.
 
 > Revisão 3.3.0.36: A exclusão de rascunho fiscal sem envio confirmado mantém o histórico. Para documento autorizado ou com retorno incerto, consulte a situação fiscal.
 

@@ -35,7 +35,7 @@ test('PostgreSQL: nota avulsa usa somente registro fiscal e chega à preparaçã
     await db.exec(readFileSync('supabase/migrations/20261105160000_vendas_fiscal_avulsa.sql', 'utf8'));
     await db.exec(readFileSync('supabase/migrations/20261117013000_vendas_preenchimento_fiscal.sql','utf8'));
     await db.exec(`create schema fiscal_private; create table fiscal_private.draft_deletions(company_id uuid,draft_id uuid);
-      create table fiscal_private.emissions(id uuid primary key,company_id uuid,establishment_id uuid,draft_id text,origin_id text,document_type text,model text,environment text,state text,version int,series text,number int,access_key text,updated_at timestamptz,status_code text,status_reason text);
+      create table fiscal_private.emissions(reservation_id uuid,id uuid primary key,company_id uuid,establishment_id uuid,draft_id text,origin_id text,document_type text,model text,environment text,state text,version int,series text,number int,access_key text,updated_at timestamptz,status_code text,status_reason text);
       create table fiscal_private.emission_corrections(company_id uuid,emission_id uuid,revision int,issuer_snapshot jsonb,recipient_snapshot jsonb,items_snapshot jsonb,totals_snapshot jsonb,payment_snapshot jsonb);
       create table vendas_fiscal_rascunho_cancelamentos(empresa_id uuid,rascunho_id uuid,criado_em timestamptz);`);
     await db.query('insert into empresas values($1)', [companyId]);
