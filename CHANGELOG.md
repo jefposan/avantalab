@@ -1,3 +1,8 @@
+## 3.3.0.31 — AvantaPreços e Ofertas: ampliar a foto na arte de compartilhamento
+
+- Arte em formato 4:5 com foto ampliada, marca em faixa compacta e preço em destaque. Descrição, voltagem e condição na legenda.
+- Link de compra compartilha a arte quando o dispositivo permite arquivos com texto. Ofertas individuais do Saldão Aline exibem arte equivalente na prévia do link público.
+
 # 3.3.0.30 — Operações de Campo: liberar Controle de Ponto no PWA do colaborador
 
 - Consolida a permissão de Controle de Ponto no cadastro de colaboradores, o acesso pelo mesmo CPF e a volta ao login de Operações de Campo.

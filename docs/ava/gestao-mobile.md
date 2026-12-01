@@ -1,4 +1,6 @@
-<!-- ava-version: 3.3.0.30 -->
+<!-- ava-version: 3.3.0.31 -->
+
+> Revisão 3.3.0.31. No AvantaPreços, Criar post destaca a foto, a marca e o preço. A descrição, voltagem, condição e detalhes ficam na legenda. Online · Link de compra mantém o link do anúncio escolhido e inclui a arte nos dispositivos que compartilham imagem e texto. A oferta individual do Saldão Aline usa o mesmo visual na prévia do link.
 
 > Revisão 3.3.0.30. O botão **Trocar sistema** no rodapé do Controle de ponto tem contorno mais claro e fino. Sem impacto operacional.
 

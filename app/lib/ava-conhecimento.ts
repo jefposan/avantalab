@@ -3291,3 +3291,5 @@ GUIAS['gestao-web'] += '\nO Excel do CRM traz listas de UF e, nas exportações 
 GUIAS['gestao-web'] += '\nNo Excel do CRM, Região segue a capitalização de Nome. Na exportação com clientes, os cabeçalhos Data de retorno e Coluna a ser adicionado substituem os rótulos anteriores, que continuam aceitos na importação.\n';
 
 GUIAS['gestao-web'] += '\nNo CRM, as fases do Kanban são chamadas de etapas. Use Adicionar Etapa para criar uma fase. O Excel exporta o cabeçalho Etapa, e a importação aceita também os cabeçalhos antigos. Etapa do lote é o destino padrão dos clientes sem etapa válida no arquivo.\n';
+
+GUIAS['gestao-web'] += "No AvantaPreços, Criar post destaca a foto, a marca e o preço. A descrição, voltagem, condição e detalhes ficam na legenda. Online · Link de compra mantém o link do anúncio escolhido e inclui a arte nos dispositivos que compartilham imagem e texto. A oferta individual do Saldão Aline usa o mesmo visual na prévia do link.";

@@ -1,11 +1,6 @@
 {
   "baseDeploymentId": "dpl_4PRmCCE5pCHhSVQ7CUMimsBhYzrU",
-  "version": "3.3.0.30",
-  "scope": "Operações de Campo: liberar Controle de Ponto no PWA do colaborador",
-  "migrations": [
-    {
-      "path": "supabase/migrations/20261130223000_operacoes_campo_controle_ponto.sql",
-      "sha256": "761f89666f75c7d61c51396b91999e59eee216f2680d8d32a5f1dd334c3f9319"
-    }
-  ]
+  "version": "3.3.0.31",
+  "scope": "AvantaPreços e Ofertas: ampliar a foto na arte de compartilhamento",
+  "migrations": []
 }

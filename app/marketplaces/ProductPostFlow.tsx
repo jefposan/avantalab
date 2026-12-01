@@ -4,15 +4,18 @@ import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import MarketplaceSelect from './MarketplaceSelect';
 import {DirectDialog} from './DirectSaleActions';
 import {productPostDestinations,productShoppingCaption,shoppingLinkPriceIssue,type ProductShoppingContext} from '@/app/modules/marketplaces/product-shopping-link';
-import {postPrimaryColor,postSummary,POST_CONDITIONS,productPostConditionIssue} from '@/app/modules/marketplaces/product-post';
+import {postPrimaryColor,postSummary,suggestedPostVoltage,POST_CONDITIONS,productPostConditionIssue} from '@/app/modules/marketplaces/product-post';
+import {renderProductPostArt} from './product-post-image';
+import {baixarImagem} from '@/app/lib/compartilhar-imagem';
 import type {ProductPostProps} from './ProductPost';
 import styles from './product-post.module.css';
 import marketplaceStyles from './marketplaces.module.css';
 const money=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
-export default function ProductPostFlow({product,storageScope,request,onClose,onBusyChange,dark,primaryColor,renderImage}:ProductPostProps&{renderImage:(back?:()=>void)=>ReactNode}){
+export default function ProductPostFlow({product,companyName,storageScope,request,onClose,onBusyChange,dark,primaryColor,renderImage}:ProductPostProps&{renderImage:(back?:()=>void)=>ReactNode}){
  const [context,setContext]=useState<ProductShoppingContext|null>(null),[mode,setMode]=useState<'choose'|'online'|'image'>('choose'),[loading,setLoading]=useState(true),[error,setError]=useState('');
  const [condition,setCondition]=useState('');
  const [selected,setSelected]=useState(''),[description,setDescription]=useState(()=>postSummary(product.name)),[details,setDetails]=useState(product.internalNotes||''),[caption,setCaption]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
+ const [art,setArt]=useState<File|null>(null);
  const alive=useRef(true),operation=useRef<AbortController|null>(null),locked=useRef(false);
  const destinations=context?productPostDestinations(context.stock):{online:false,image:false};
  const both=destinations.online&&destinations.image;
@@ -46,14 +49,27 @@ export default function ProductPostFlow({product,storageScope,request,onClose,on
    setContext(current);const chosen=current.links.find(l=>l.id===selected);
    if(!productPostDestinations(current.stock).online||!chosen)throw Error('Este anúncio não está disponível para compra. Atualize ou selecione outra conta.');
    const priceIssue=shoppingLinkPriceIssue(current.referencePriceCents,chosen);if(priceIssue)throw Error(priceIssue);
-   setCaption(productShoppingCaption({description,details,condition,priceCents:chosen.priceCents,referencePriceCents:current.referencePriceCents!,url:chosen.url}));
+   let image: File | null = null;
+   if (product.image) {
+    try {
+     const blob = await renderProductPostArt({image:product.image,company:companyName,primaryColor:postPrimaryColor(primaryColor),priceCents:chosen.priceCents,originalPriceCents:current.referencePriceCents!},controller.signal);
+     image = new File([blob],'oferta.png',{type:'image/png'});
+    } catch {
+     if (!controller.signal.aborted && alive.current) setNotice('A foto não pôde ser preparada. O link de compra está disponível.');
+    }
+   }
+   if (!alive.current || controller.signal.aborted) return;
+   setArt(image);
+   setCaption(productShoppingCaption({description,details,condition,voltage:suggestedPostVoltage(product.name,product.attributes),priceCents:chosen.priceCents,referencePriceCents:current.referencePriceCents!,url:chosen.url}));
   }catch(reason){if(alive.current&&!controller.signal.aborted)setError(reason instanceof Error?reason.message:'Não foi possível gerar o link.');}
   finally{locked.current=false;if(alive.current)setBusy(false);}
  }
  async function copy(){try{await navigator.clipboard.writeText(caption);setNotice('Link e descrição copiados.');}catch{setError('Não foi possível copiar. Selecione e copie o texto da prévia.');}}
  async function share(){
   if(locked.current||!caption)return;locked.current=true;setBusy(true);setError('');setNotice('');
-  try{if(navigator.share){await navigator.share({title:product.name,text:caption});if(alive.current)setNotice('Compartilhamento concluído.');}else await copy();}
+  try{if(navigator.share){const payload = {title:product.name,text:caption};
+    const withArt = art ? {...payload,files:[art]} : null;
+    await navigator.share(withArt && navigator.canShare?.(withArt) ? withArt : payload);if(alive.current)setNotice('Compartilhamento concluído.');}else await copy();}
   catch(reason){if(alive.current&&!(reason instanceof Error&&reason.name==='AbortError'))setError('Não foi possível compartilhar. Use Copiar link e descrição.');}
   finally{locked.current=false;if(alive.current)setBusy(false);}
  }
@@ -68,7 +84,7 @@ export default function ProductPostFlow({product,storageScope,request,onClose,on
     {both&&(Boolean(caption)||!context?.links.length)&&<BotaoAcaoCompacto disabled={busy} onClick={back}>Escolher outro estoque</BotaoAcaoCompacto>}
     {!context?.links.length?<p role="status">Não há anúncio ativo com link de compra disponível. Confira a publicação do produto no módulo Anúncios.</p>:caption?<>
      <label className={styles.form}>Link e descrição<textarea aria-label="Link e descrição" readOnly value={caption} rows={9}/></label>
-     <div className={styles.actions}><BotaoAcaoCompacto disabled={busy} onClick={()=>{setCaption('');setNotice('');}}>Alterar conta ou descrição</BotaoAcaoCompacto><BotaoAcaoCompacto disabled={busy} onClick={()=>void copy()}>Copiar link e descrição</BotaoAcaoCompacto><BotaoAcaoCompacto variante="primario" disabled={busy} onClick={()=>void share()}>Compartilhar link</BotaoAcaoCompacto></div>
+     <div className={styles.actions}><BotaoAcaoCompacto disabled={busy} onClick={()=>{setCaption('');setNotice('');}}>Alterar conta ou descrição</BotaoAcaoCompacto><BotaoAcaoCompacto disabled={busy} onClick={()=>void copy()}>Copiar link e descrição</BotaoAcaoCompacto>{art&&<BotaoAcaoCompacto disabled={busy} onClick={()=>baixarImagem(art)}>Baixar imagem</BotaoAcaoCompacto>}<BotaoAcaoCompacto variante="primario" disabled={busy} onClick={()=>void share()}>Compartilhar link</BotaoAcaoCompacto></div>
     </>:<div className={styles.form}>
      <MarketplaceSelect id="post-shopping-account" label="Conta e anúncio" value={selected} options={context.links.map(l=>({value:l.id,label:`${l.accountName} · ${l.marketplace}`,detail:`${l.listingId} · ${money.format(l.priceCents/100)}`}))} placeholder="Escolha a conta" disabled={busy} onChange={setSelected}/>
      <label>Descrição<textarea rows={2} value={description} maxLength={180} disabled={busy} onChange={e=>setDescription(e.target.value)}/></label>

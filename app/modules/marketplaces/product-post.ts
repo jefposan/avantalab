@@ -12,7 +12,7 @@ export type ProductPostDraft = {company:string;name:string;image:string;descript
 // Compatibilidade com rascunhos antigos; novos formulários usam Detalhes.
 export function productPostDetails(d:Pick<ProductPostDraft,'details'|'damage'>){return (d.details ?? d.damage ?? '').trim();}
 export function postPrimaryColor(value:unknown){return typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)?value:'#003E73';}
-// A voltagem escolhida aparece na pílula, sem contradizer o título do cadastro.
+// A voltagem escolhida fica separada da descrição na legenda.
 export function postProductName(name:string){return name.replace(/\b(?:110|127|220)\s*(?:v|volts?)\b|\bbivolt\b/gi,'').replace(/\s+/g,' ').trim();}
 export function postSummary(value:string,limit=180) {
  const clean=value.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
@@ -55,10 +55,11 @@ export function productPostCaption(d:ProductPostDraft,companyId?:string){
  const contacts=productPostOfferContacts(companyId);
  if(contacts.length)return [
   d.description.trim(),
+  `*Voltagem:* ${d.voltage}`,
   `De: ~${money.format(d.originalPriceCents/100)}~\n💰 *POR APENAS ${money.format(d.priceCents/100)}*`,
   [productPostConditionLabel(d.condition)?`*Condição:* ${productPostConditionLabel(d.condition)}`:'',details?`*Detalhe:* ${details}`:''].filter(Boolean).join('\n'),
   '👉 *Faça sua oferta pelo WhatsApp:*',
   ...contacts.map((contact,index)=>`${index===2?'🛍️ ':''}*${contact.label}:*\n${contact.url}`),
  ].filter(Boolean).join('\n\n');
- return [d.description.trim(),...(productPostConditionLabel(d.condition)?[`Condição: ${productPostConditionLabel(d.condition)}`]:[]),...(details?[`Detalhe: ${details}`]:[]),`De: ~${money.format(d.originalPriceCents/100)}~\nPor: *${money.format(d.priceCents/100)}*`,...contacts.map(contact=>`${contact.label}:\n${contact.url}`)].join('\n\n');
+ return [d.description.trim(),`Voltagem: ${d.voltage}`,...(productPostConditionLabel(d.condition)?[`Condição: ${productPostConditionLabel(d.condition)}`]:[]),...(details?[`Detalhe: ${details}`]:[]),`De: ~${money.format(d.originalPriceCents/100)}~\nPor: *${money.format(d.priceCents/100)}*`,...contacts.map(contact=>`${contact.label}:\n${contact.url}`)].join('\n\n');
 }

@@ -6,7 +6,7 @@ import CardExpandidoModal from '@/app/components/CardExpandidoModal';
 import InstalarPwa from '@/app/components/InstalarPwa';
 import useInstalacaoPwa from '@/app/hooks/useInstalacaoPwa';
 import {normalizarTexto} from '@/app/lib/formatters';
-import {OFFERS_CONTACTS,OFFERS_GROUP,offerMoney,offerPermalink,offerContactUrl,type Offer} from '@/app/modules/ofertas/catalog';
+import {OFFERS_CONTACTS,OFFERS_GROUP,offerMoney,offerPermalink,offerShareCaption,offerContactUrl,type Offer} from '@/app/modules/ofertas/catalog';
 import styles from './catalog.module.css';
 type Data={offers:Offer[];updatedAt:string};
 export default function Catalog(){
@@ -24,7 +24,7 @@ export default function Catalog(){
  const shown=useMemo(()=>{const q=normalizarTexto(query);const offers=(data?.offers||[]).filter(o=>(!focusId||o.id===focusId)&&(filter==='all'||filter==='online'&&o.online||filter==='clearance'&&o.clearance)&&normalizarTexto([o.name,o.description,o.condition,o.details,o.clearance?.priceCents?offerMoney(o.clearance.priceCents):'',...(o.online?.links.map(l=>offerMoney(l.priceCents))||[])].join(' ')).includes(q));return sort==='name'?offers:[...offers].sort((a,b)=>price(a)-price(b));},[data,query,filter,sort,focusId]);
  const current=selected?data?.offers.find(o=>o.id===selected.id):null;
  function price(o:Offer){return Math.min(...(filter!=='clearance'?o.online?.links.map(l=>l.priceCents)||[]:[]),...(filter!=='online'&&o.clearance?.priceCents?[o.clearance.priceCents]:[]),Infinity);}
- async function share(o:Offer){const url=offerPermalink(o.id);try{if(navigator.share){await navigator.share({title:o.name,text:o.name,url});return;}if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);setShareMessage('Link da oferta copiado. Envie para quem quiser.');}else setShareFallback(url);}catch(e){if(e instanceof Error&&e.name==='AbortError')return;setShareFallback(url);}}
+ async function share(o:Offer){const url=offerPermalink(o.id);try{if(navigator.share){await navigator.share({title:o.name,text:offerShareCaption(o),url});return;}if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);setShareMessage('Link da oferta copiado. Envie para quem quiser.');}else setShareFallback(url);}catch(e){if(e instanceof Error&&e.name==='AbortError')return;setShareFallback(url);}}
  async function copy(o:Offer){const url=offerPermalink(o.id);try{if(!navigator.clipboard?.writeText){setShareFallback(url);return;}await navigator.clipboard.writeText(url);setCopiedId(o.id);setShareMessage('Link da oferta copiado. Envie para quem quiser.');}catch{setShareFallback(url);}}
  function clearFocus(){setFocusId('');history.replaceState(null,'',location.pathname);}
  function goToTop(){document.getElementById('offers-title')?.focus({preventScroll:true});window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}

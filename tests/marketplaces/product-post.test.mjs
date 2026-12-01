@@ -1,3 +1,4 @@
+import {POST_ART,postArtBrand,SALDAO_ALINE_POST_COLOR} from '../../app/modules/marketplaces/post-art.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -47,10 +48,7 @@ test('post: botão divide a linha, usa a imagem salva e não cria venda, publica
  assert.match(client,/className=\{styles.productResultActions\}/);assert.match(client,/product=\{\{\.\.\.result.product,internalNotes:resultNotes\}\}/);
  assert.match(component,/Compartilhar post/);assert.match(component,/condition==='damaged'/);assert.match(component,/URL.revokeObjectURL/);assert.match(component,/generation.current\?\.abort/);
  assert.doesNotMatch(component,/fetch\(|method:.*POST|notifyDirectSalesChanged|localStorage/);
- assert.match(canvas,/canvas.width=1080;canvas.height=1350/);assert.match(canvas,/crossOrigin='anonymous'/);assert.match(canvas,/productPostDetails\(data\)/);
- assert.doesNotMatch(canvas,/Avaria:|if\(data.condition==='damaged'\)/);
- assert.match(canvas,/ctx.textAlign='right'/);assert.match(canvas,/ctx.fillText\(sale,998,1290\)/);
- assert.match(canvas,/600 44px/);assert.match(canvas,/700 36px/);assert.match(canvas,/400 38px/);
+ assert.match(canvas,/crossOrigin='anonymous'/);
  assert.match(component,/>Detalhes<textarea id="post-details"/);
 });
 test('post: De inicia pela média pesquisada, não pela sugestão de venda, e continua editável sem ser sobrescrito',()=>{
@@ -90,39 +88,37 @@ test('post: De inicia pela média pesquisada, não pela sugestão de venda, e co
  assert.match(readFileSync('app/marketplaces/consulta/MarketplaceMobileApp.tsx','utf8'),/referencePrice=\{result.prices\?\.market\}/);
 });
 
-test('imagem real: Detalhes em todas as condições, fonte ampliada e preço à direita sem invadir o conteúdo',async()=>{
- const texts=[],boxes=[];
+test('arte usa foto ampliada, marca em caixa mista e preços, com detalhes só na legenda',async()=>{
+ const texts=[],boxes=[],photos=[];
  const ctx={font:'',textAlign:'left',fillText(value,x,y){texts.push({value,x,y,font:this.font,align:this.textAlign});},measureText(value){return{width:value.length*Number(this.font.match(/(\d+)px/)?.[1]||20)*.52};},roundRect(x,y,w,h){boxes.push({x,y,w,h});},createLinearGradient(){return{addColorStop(){}};}};
  for(const method of ['beginPath','fill','fillRect','arc','stroke','save','restore','drawImage','moveTo','lineTo'])ctx[method]=()=>{};
+ ctx.drawImage=(_photo,x,y,w,h)=>photos.push({x,y,w,h});
  class Photo{naturalWidth=400;naturalHeight=400;set src(value){if(value)this.onload?.();}}
  const exported={};
  vm.runInNewContext(ts.transpileModule(readFileSync('app/marketplaces/product-post-image.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{
   exports:exported,Image:Photo,Intl,DOMException,Blob,setTimeout,clearTimeout,getComputedStyle:()=>({getPropertyValue:()=> 'Arial'}),document:{documentElement:{},createElement:()=>({getContext:()=>ctx,toBlob:callback=>callback(new Blob(['png'],{type:'image/png'}))})},
-  require(name){if(name.includes('/product-post'))return{POST_CONDITIONS,postProductName,postPrimaryColor,productPostDetails,validateProductPost};if(name.includes('cores-avanta'))return{corTextoSobreFundo:()=> '#fff'};return require(name);},
+  require(name){if(name.endsWith('/post-art'))return{POST_ART,postArtBrand,SALDAO_ALINE_POST_COLOR};if(name.includes('/product-post'))return{POST_CONDITIONS,postProductName,postPrimaryColor,productPostDetails,validateProductPost};if(name.includes('cores-avanta'))return{corTextoSobreFundo:()=> '#fff'};return require(name);},
  });
- for(const condition of ['new','used','refurbished','damaged','detailed']){
-  texts.length=boxes.length=0;
-  await exported.createProductPostImage({...valid,name:'Produto com descrição longa para testar o espaço do título e a organização da arte sem sobrepor os detalhes '.repeat(2),description:'Descrição completa do produto e dos acessórios. '.repeat(3),condition,details:'Sem caixa. Acompanha acessórios. '.repeat(4)},new AbortController().signal);
-  const details=texts.find(text=>text.value.startsWith('Detalhes:'));assert.ok(details,condition);assert.match(details.font,/400 38px/);
-  const sale=texts.find(text=>text.value.includes('325,50'));assert.equal(sale.align,'right');assert.equal(sale.x,998);
-  const original=texts.find(text=>text.value.includes('465,00'));assert.match(original.font,/44px/);
-  const pill=texts.find(text=>text.value==='127 V');assert.match(pill.font,/36px/);
-  const detailsBox=boxes.find(box=>box.x===64&&box.h===134);assert.ok(detailsBox);assert.ok(detailsBox.y+detailsBox.h<=1102);
-  const voltageBox=boxes.find(box=>box.x===80&&box.h===68);assert.equal(detailsBox.y-(voltageBox.y+voltageBox.h),36);
-  assert.ok(texts.filter(text=>text.y>=details.y&&text.y<1124).every(text=>text.y<=detailsBox.y+detailsBox.h));
-  assert.doesNotMatch(texts.map(text=>text.value).join(' '),/Avaria:/);
- }
+ await exported.createProductPostImage({...valid,company:'SALDÃO ALINE',condition:'damaged',details:'Caixa amassada'},new AbortController().signal);
+ assert.equal(texts.length,3);
+ assert.equal(texts[0].value,'Saldão Aline');
+ assert.match(texts[1].value,/465,00/);
+ assert.match(texts[2].value,/325,50/);
+ assert.equal(texts[2].align,'right');
+ assert.ok(photos[0].h>1000);
+ assert.ok(photos[0].y>=POST_ART.header);
+ assert.ok(photos[0].y+photos[0].h<=POST_ART.height-POST_ART.footer);
  assert.equal(productPostDetails({damage:'Observação anterior'}),'Observação anterior');
 });
 
 test('legenda usa descrição salva, De tachado e Por negrito com marcadores nativos do WhatsApp',()=>{
- assert.equal(productPostCaption(valid).replaceAll('\u00a0',' '),'Air fryer de 5 litros.\n\nCondição: Novo\n\nDe: ~R$ 465,00~\nPor: *R$ 325,50*');
+ assert.equal(productPostCaption(valid).replaceAll('\u00a0',' '),'Air fryer de 5 litros.\n\nVoltagem: 127 V\n\nCondição: Novo\n\nDe: ~R$ 465,00~\nPor: *R$ 325,50*');
  assert.doesNotMatch(productPostCaption(valid),/\*\*|~~/);
 });
 
 test('legenda básica traz nome, detalhe opcional e preços, sem rótulo vazio',()=>{
  const product={...valid,name:'Fogão Elétrico Mondial Fast Cook FE-04',description:'Fogão Elétrico Mondial Fast Cook FE-04',details:'Caixa danificada.'};
- assert.equal(productPostCaption(product).replaceAll('\u00a0',' '),'Fogão Elétrico Mondial Fast Cook FE-04\n\nCondição: Novo\n\nDetalhe: Caixa danificada.\n\nDe: ~R$ 465,00~\nPor: *R$ 325,50*');
+ assert.equal(productPostCaption(product).replaceAll('\u00a0',' '),'Fogão Elétrico Mondial Fast Cook FE-04\n\nVoltagem: 127 V\n\nCondição: Novo\n\nDetalhe: Caixa danificada.\n\nDe: ~R$ 465,00~\nPor: *R$ 325,50*');
  const simple=productPostCaption({...product,details:'  '});assert.doesNotMatch(simple,/Detalhe:/);assert.match(simple,/Condição: Novo\n\nDe:/);
  const component=readFileSync('app/marketplaces/ProductPost.tsx','utf8');assert.match(component,/useState\(\(\)=>postSummary\(product.name\)\)/);assert.doesNotMatch(component,/postSummary\(product.description/);
 });
@@ -142,6 +138,8 @@ test('Saldão Aline compartilha dois contatos e grupo após a legenda, sem alter
 test('legenda Saldão segue o texto aprovado com negrito e links curtos',()=>{
  const text=productPostCaption({...valid,description:'Fogão Elétrico Mondial Fast Cook',condition:'detailed',details:'Sem caixa',originalPriceCents:33030,priceCents:32900},'baa8c115-634a-41d3-9e2a-8666dce11454').replaceAll('\u00a0',' ');
  assert.equal(text,`Fogão Elétrico Mondial Fast Cook
+
+*Voltagem:* 127 V
 
 De: ~R$ 330,30~
 💰 *POR APENAS R$ 329,00*
