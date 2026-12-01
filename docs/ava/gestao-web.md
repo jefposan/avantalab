@@ -1,4 +1,6 @@
-<!-- ava-version: 3.3.0.32 -->
+<!-- ava-version: 3.3.0.33 -->
+
+> Revisão 3.3.0.33. No AvantaPreços, em Criar post → Online · Link de compra, edite De para ajustar a referência apenas na arte e na legenda do post. Por vem do anúncio escolhido e é conferido ao gerar o link.
 
 > Revisão 3.3.0.32. Em Marketplaces > Anunciados, filtre Revisar e expanda o produto. Confira a conta afetada e a resposta do Mercado Livre. Revalidar consulta apenas aquela conta. Um envio sem confirmação deve ser conferido antes de repetir.
 

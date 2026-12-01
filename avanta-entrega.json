@@ -1,11 +1,6 @@
 {
-  "baseDeploymentId": "dpl_GfJi6K4dvQoWq8mQMdnsD4tDfiiY",
-  "version": "3.3.0.32",
-  "scope": "Marketplaces: revisar publicação por conta; AvantaPreços e Ofertas: ampliar a foto na arte de compartilhamento",
-  "migrations": [
-    {
-      "path": "supabase/migrations/20261201150000_marketplace_publication_review.sql",
-      "sha256": "f6c7614cd2d567b69deeccd2ebd39edf987f8d9a0d0f03c32a036244a24d53a9"
-    }
-  ]
+  "baseDeploymentId": "dpl_ZAquvbFPEfxfcv11ZX9m9dtdWDGi",
+  "version": "3.3.0.33",
+  "scope": "AvantaPreços: editar a referência no post com link de compra",
+  "migrations": []
 }

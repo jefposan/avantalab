@@ -46,7 +46,15 @@
 
 /* Escopo exclusivo do link: mantém os demais modais e o post por imagem. */
 .shoppingDialog { max-height:calc(100dvh - 32px); }
-.shoppingPrices {display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;}
+.shoppingPrices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;align-items:start;}
+.form .shoppingPrices label,.shoppingSalePrice {gap:4px;}
+.shoppingReferenceHelp {grid-column:1/-1;}
+.shoppingReference {position:relative;display:block;}
+.shoppingReference > span {position:absolute;inset-inline-start:10px;top:50%;transform:translateY(-50%);pointer-events:none;}
+.shoppingReference input {padding-inline-start:34px;min-height:48px;}
+.shoppingSalePrice {display:grid;gap:4px;font-size:12px;min-width:0;}
+.shoppingSalePrice strong {display:flex;align-items:center;min-height:48px;padding-inline:10px;border-radius:12px;background:color-mix(in srgb,currentColor 6%,transparent);font-size:16px;overflow-wrap:anywhere;}
+@media(max-width:340px){.shoppingPrices {grid-template-columns:1fr;}}
 .shoppingActions {grid-template-columns:repeat(3,minmax(0,1fr));}
 .shoppingCondition [role="listbox"] {top:auto;bottom:calc(100% + 5px);max-height:none;gap:0;padding:0;}
 .shoppingCondition [role="option"] {min-height:44px;}

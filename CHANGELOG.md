@@ -1,3 +1,7 @@
+## 3.3.0.33 — AvantaPreços: editar a referência no post com link de compra
+
+- O campo De ajusta a referência da arte e da legenda. O preço Por continua vindo do anúncio selecionado e é conferido ao gerar o link.
+
 ## 3.3.0.32 — Marketplaces: revisar publicação por conta
 
 - Anunciados identifica publicações que precisam de revisão, exibe o resultado por conta e direciona a correção pelo motivo retornado pelo Mercado Livre.

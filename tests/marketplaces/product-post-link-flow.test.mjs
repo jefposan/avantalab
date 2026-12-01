@@ -1,10 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {createRequire} from 'node:module';import vm from 'node:vm';import ts from 'typescript';
+import {formatarMoedaDigitada} from '../../app/lib/formatters.ts';
 import * as model from '../../app/modules/marketplaces/product-shopping-link.ts';import {postSummary,postPrimaryColor,suggestedPostVoltage,POST_CONDITIONS,productPostConditionIssue} from '../../app/modules/marketplaces/product-post.ts';
 const require=createRequire(import.meta.url),code=readFileSync('app/marketplaces/ProductPostFlow.tsx','utf8'),names=[...code.matchAll(/\[(\w+),set\w+\]=useState/g)].map(x=>x[1]);
 const context=()=>({stock:{warehousesReady:true,warehouses:[{is_online:true,name:'Online',quantity:1},{is_online:false,name:'Saldão',quantity:1}]},referencePriceCents:33030,caption:{description:'Fogão do post salvo',details:'Sem caixa'},links:[{id:'a:MLB123456',accountId:'a',accountName:'ALINE',marketplace:'Mercado Livre',listingId:'MLB123456',url:'https://produto.mercadolivre.com.br/MLB-123456-fogao-_JM',priceCents:29727},{id:'b:MLB234567',accountId:'b',accountName:'CIDY',marketplace:'Mercado Livre',listingId:'MLB234567',url:'https://produto.mercadolivre.com.br/MLB-234567-fogao-_JM',priceCents:29727}]});
 function fixture(first=context(),next=first,withPhoto=false){
  const states=new Map(),refs=[],effects=[],requests=[],shares=[],busy=[],artCalls=[];let cursor=0,refCursor=0,tree;
- const exports={};vm.runInNewContext(ts.transpileModule(code.replace('onClick={()=>void generate()}','onClick={()=>generate()}').replace('onClick={()=>void share()}','onClick={()=>share()}'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText,{exports,AbortController,AbortSignal,URLSearchParams,Intl,Number,Error,Promise,File,navigator:{canShare:()=>true,share:async data=>shares.push(data),clipboard:{writeText:async()=>{}}},require(id){if(id==='react')return{useState:initial=>{const name=names[cursor++];if(!states.has(name))states.set(name,typeof initial==='function'?initial():initial);return[states.get(name),value=>states.set(name,typeof value==='function'?value(states.get(name)):value)];},useRef:initial=>refs[refCursor++]??(refs[refCursor-1]={current:initial}),useEffect:fn=>effects.push(fn)};if(id.includes('product-shopping-link'))return model;if(id==='./product-post-image')return{renderProductPostArt:async data=>{artCalls.push(data);return new Blob(['png'],{type:'image/png'});}};if(id.includes('compartilhar-imagem'))return{baixarImagem(){}};if(id.endsWith('.css'))return{default:{}};if(id.includes('/product-post'))return{postSummary,postPrimaryColor,suggestedPostVoltage,POST_CONDITIONS,productPostConditionIssue};if(id.includes('BotaoAcaoCompacto'))return{default:'button'};if(id.includes('MarketplaceSelect'))return{default:'select'};if(id.includes('DirectSaleActions'))return{DirectDialog:'dialog'};return require(id);}});
+ const exports={};vm.runInNewContext(ts.transpileModule(code.replace('onClick={()=>void generate()}','onClick={()=>generate()}').replace('onClick={()=>void share()}','onClick={()=>share()}'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText,{exports,AbortController,AbortSignal,URLSearchParams,Intl,Number,Error,Promise,File,navigator:{canShare:()=>true,share:async data=>shares.push(data),clipboard:{writeText:async()=>{}}},require(id){if(id==='react')return{useState:initial=>{const name=names[cursor++];if(!states.has(name))states.set(name,typeof initial==='function'?initial():initial);return[states.get(name),value=>states.set(name,typeof value==='function'?value(states.get(name)):value)];},useRef:initial=>refs[refCursor++]??(refs[refCursor-1]={current:initial}),useEffect:fn=>effects.push(fn)};if(id.includes('CampoMoeda'))return{default:'money'};if(id.includes('formatters'))return{formatarMoedaDigitada};if(id.includes('product-shopping-link'))return model;if(id==='./product-post-image')return{renderProductPostArt:async data=>{artCalls.push(data);return new Blob(['png'],{type:'image/png'});}};if(id.includes('compartilhar-imagem'))return{baixarImagem(){}};if(id.endsWith('.css'))return{default:{}};if(id.includes('/product-post'))return{postSummary,postPrimaryColor,suggestedPostVoltage,POST_CONDITIONS,productPostConditionIssue};if(id.includes('BotaoAcaoCompacto'))return{default:'button'};if(id.includes('MarketplaceSelect'))return{default:'select'};if(id.includes('DirectSaleActions'))return{DirectDialog:'dialog'};return require(id);}});
  const props={product:{id:'p',name:'Fogão',internalNotes:'',image:withPhoto?'/foto.png':null,attributes:[{id:'VOLTAGE',name:'Voltagem',value:'220 V'}]},companyName:'Perfil',storageScope:{companyId:'c',productId:'p'},request:async(path)=>{requests.push(path);return structuredClone(requests.length===1?first:next);},onClose(){},onBusyChange:value=>busy.push(value),renderImage:back=>({type:'image-flow',props:{back}})};
  const nodes=(n,out=[])=>{if(!n||typeof n!=='object')return out;if(Array.isArray(n)){n.forEach(x=>nodes(x,out));return out;}out.push(n);nodes(n.props?.children,out);return out;};
  const render=()=>{cursor=refCursor=0;effects.length=0;tree=exports.default(props);return nodes(tree);};render();const cleanups=effects.map(fn=>fn());
@@ -40,5 +41,26 @@ test('Online compartilha a arte e a legenda com o link e preço da conta escolhi
  assert.equal(f.shares[0].files[0].type,'image/png');
  assert.match(f.shares[0].text,/Voltagem: 220 V/);
  assert.match(f.shares[0].text,/MLB-234567/);
+ f.cleanup();
+});
+
+test('De editado é usado na arte e no texto, sem substituir o Por relido no anúncio',async()=>{
+ const first=context(),fresh=context();
+ first.referencePriceCents=17000;fresh.referencePriceCents=17600;
+ first.links[0].priceCents=16900;fresh.links[0].priceCents=16800;
+ const f=fixture(first,fresh,true);
+ await f.ready();await f.click('Online · Link de compra');
+ f.select('a:MLB123456');f.selectCondition('new');
+ const reference=()=>f.render().find(n=>n.props?.id==='post-shopping-reference').props;
+ assert.equal(reference().value,'170,00');
+ reference().onChange('');await f.click('Gerar link');
+ assert.match(f.states.get('error'),/campo De/);
+ assert.equal(f.requests.length,1);
+ reference().onChange('190,00');await f.click('Gerar link');
+ assert.match(f.states.get('caption'),/190,00/);
+ assert.match(f.states.get('caption'),/168,00/);
+ assert.doesNotMatch(f.states.get('caption'),/176,00|169,00/);
+ assert.equal(f.artCalls[0].originalPriceCents,19000);
+ assert.equal(f.artCalls[0].priceCents,16800);
  f.cleanup();
 });
