@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { autenticarPerfilCobranca } from '../../../../lib/cobranca-servidor';
+import { autorizarPontoFacial } from '../../_campo';
 import { compararComReferencia, guardarEvidenciaFacial, LIMIAR_PROVA_DE_VIDA, LIMIAR_SIMILARIDADE, obterResultadoProvaDeVida } from '../../../../lib/reconhecimento-facial-servidor';
 import { cobrancaFacialPermiteUso } from '../../../../lib/ponto-facial-cobranca';
 
@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   const empresaId = String(corpo.empresaId || '').trim();
   const sessaoId = String(corpo.sessaoId || '').trim();
   if (!idValido(sessaoId)) return erro('Sessão facial inválida.');
-  const acesso = await autenticarPerfilCobranca(request, empresaId);
+  const acesso = await autorizarPontoFacial(request, empresaId);
   if (!acesso) return erro('Acesso não autorizado.', 403);
 
   const { data: assinatura } = await acesso.db.from('ponto_facial_assinaturas')

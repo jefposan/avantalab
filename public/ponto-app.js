@@ -22,7 +22,12 @@
     return;
   }
 
-  var db = supabaseGlobal.createClient(config.supabaseUrl, config.supabaseAnonKey);
+  var origemCampo = window.location.pathname.replace(/\/$/, '') === root.getAttribute('data-campo-rota');
+  var retornoCampo = root.getAttribute('data-campo-retorno');
+  var chaveLoginCampo = root.getAttribute('data-campo-login');
+  var db = supabaseGlobal.createClient(config.supabaseUrl, config.supabaseAnonKey, origemCampo
+    ? { auth: { storageKey: root.getAttribute('data-campo-sessao'), detectSessionInUrl: false } }
+    : undefined);
   var VAPID_PUBLIC_KEY = 'BL_wlTejki6TPH1TJSHw8q6VeeSoaoH5Ciiirjs0nSg0M4riD5jl-RnkUVArlGMuI5h-eshP98kQKFPsjjM7f4c';
   var canalConfiguracaoPonto = null;
   var intervaloConfiguracaoPonto = null;
@@ -70,15 +75,53 @@
     facialDepois: null,
   };
 
+  function cabecalhosPonto(token) {
+    var headers = { Authorization: 'Bearer ' + token };
+    if (origemCampo) headers['X-Avanta-Ponto-Campo'] = '1';
+    return headers;
+  }
+
+  async function operarPontoCampo(acao, dados) {
+    var sessao = await comPrazo(db.auth.getSession(), 6000, 'confirmar a sessão');
+    var token = sessao.data.session && sessao.data.session.access_token;
+    if (!token) {
+      var erroSessao = new Error('Sua sessão expirou. Entre novamente em Operações de Campo.');
+      erroSessao.status = 401;
+      throw erroSessao;
+    }
+    var resposta = await buscarComPrazo('/api/ponto/campo', {
+      method: 'POST', cache: 'no-store',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, cabecalhosPonto(token)),
+      body: JSON.stringify(Object.assign({ acao: acao }, dados)),
+    }, 12000, 'acessar o ponto');
+    var resultado = await resposta.json();
+    if (!resposta.ok) {
+      var erro = new Error(resultado.mensagem || 'Não foi possível acessar o Controle de ponto.');
+      erro.status = resposta.status;
+      throw erro;
+    }
+    return resultado;
+  }
+
+  async function sairParaCampo() {
+    try { localStorage.setItem(chaveLoginCampo, '1'); } catch (e) {}
+    try { await comPrazo(db.auth.signOut({ scope: 'local' }), 4500, 'sair'); } catch (e) {}
+    window.location.replace(retornoCampo);
+  }
+
   async function iniciarFacial(tipo, depois) {
     var empresaId = (state.empresa && state.empresa.id) || (state.funcionario && state.funcionario.empresa_id);
     var sessao = await db.auth.getSession();
     var token = sessao && sessao.data && sessao.data.session && sessao.data.session.access_token;
     if (!empresaId || !token) { mostrarToast('Sessão não encontrada. Entre novamente.'); return; }
     state.facialDepois = depois || null;
-    window.dispatchEvent(new CustomEvent('avantalab:facial-iniciar', { detail: { empresaId: empresaId, token: token, tipo: tipo } }));
+    window.dispatchEvent(new CustomEvent('avantalab:facial-iniciar', { detail: { empresaId: empresaId, token: token, tipo: tipo, origemCampo: origemCampo } }));
   }
-  window.addEventListener('avantalab:facial-concluido', function () { var depois = state.facialDepois; state.facialDepois = null; if (depois) depois(); });
+  window.addEventListener('avantalab:facial-concluido', function (evento) {
+    var depois = state.facialDepois;
+    state.facialDepois = null;
+    if (depois) depois(evento.detail && evento.detail.sessaoId);
+  });
   window.addEventListener('avantalab:facial-erro', function (e) { state.facialDepois = null; mostrarToast((e.detail && e.detail.mensagem) || 'Não foi possível confirmar a identidade.'); });
   window.addEventListener('avantalab:facial-cancelado', function () { state.facialDepois = null; });
 
@@ -89,7 +132,7 @@
       var token = sessao && sessao.data && sessao.data.session && sessao.data.session.access_token;
       if (!token) return { ativo: false, podeCadastrar: false };
       var resposta = await buscarComPrazo('/api/ponto/reconhecimento-facial/status?empresaId=' + encodeURIComponent(empresaId), {
-        headers: { Authorization: 'Bearer ' + token },
+        headers: cabecalhosPonto(token),
       }, 8000, 'consultar a habilitação facial');
       if (!resposta.ok) return { ativo: false, podeCadastrar: false };
       var dados = await resposta.json();
@@ -104,12 +147,22 @@
     var empresaId = (state.funcionario && state.funcionario.empresa_id) || (state.empresa && state.empresa.id);
     if (!state.autenticado || !empresaId) return;
     try {
+      if (origemCampo) {
+        var contexto = await operarPontoCampo('contexto');
+        state.pontoConfig = contexto.configuracao;
+        state.pontoHoje = contexto.hoje || [];
+        state.facial = await carregarStatusFacial(empresaId);
+        if (!state.batendo && !state.confirmarTipo && !state.facialDepois && !state.carregandoReg) render();
+        return;
+      }
       var resposta = await db.from('ponto_config').select('latitude, longitude, raio_m, reconhecimento_facial_status, reconhecimento_facial_tipos').eq('empresa_id', empresaId).maybeSingle();
       if (!resposta.error && resposta.data) {
         state.pontoConfig = resposta.data;
         if (state.pronto && !state.entrando) render();
       }
-    } catch (e) {}
+    } catch (e) {
+      if (origemCampo && (e.status === 401 || e.status === 403)) await bloquearPonto(e.message);
+    }
   }
 
   function pararSincronizacaoConfiguracaoPonto() {
@@ -120,6 +173,10 @@
   function iniciarSincronizacaoConfiguracaoPonto(empresaId) {
     pararSincronizacaoConfiguracaoPonto();
     if (!empresaId) return;
+    if (origemCampo) {
+      intervaloConfiguracaoPonto = setInterval(atualizarConfiguracaoPontoSilenciosa, 15000);
+      return;
+    }
     // Realtime aplica mudanças assim que o gestor salva; a consulta periódica
     // cobre aparelhos/rede que ainda não tenham o canal realtime disponível.
     canalConfiguracaoPonto = db.channel('ponto-config-' + empresaId)
@@ -249,7 +306,7 @@
 
   async function registroServiceWorkerPonto() {
     if (!('serviceWorker' in navigator)) return null;
-    try { return await navigator.serviceWorker.register('/ponto-sw.js?v=10', { scope: '/ponto' }); }
+    try { return await navigator.serviceWorker.register('/ponto-sw.js?v=13', { scope: '/ponto' }); }
     catch (e) { return null; }
   }
 
@@ -401,6 +458,7 @@
 
   async function sair() {
     pararSincronizacaoConfiguracaoPonto();
+    if (origemCampo) return sairParaCampo();
     try { await db.auth.signOut(); } catch (e) {}
     state.autenticado = false; state.usuario = null; state.empresa = null; state.funcionario = null;
     state.pontoConfig = null; state.facial = { ativo: false, podeCadastrar: false }; state.pontoHoje = []; state.comprovante = null; state.view = 'bater';
@@ -433,8 +491,11 @@
   // Encerra a sessão e mostra a tela de login com a mensagem de bloqueio.
   async function bloquearPonto(msg) {
     pararSincronizacaoConfiguracaoPonto();
-    try { await db.auth.signOut(); } catch (e) {}
+    if (!origemCampo) {
+      try { await db.auth.signOut(); } catch (e) {}
+    }
     state.autenticado = false; state.usuario = null; state.empresa = null; state.funcionario = null;
+    state.facialDepois = null; state.ajustesAberto = false; state.ajudaAberta = false; state.confirmarTipo = null;
     state.pontoConfig = null; state.pontoHoje = []; state.comprovante = null; state.view = 'bater';
     state.cpf = ''; state.senha = ''; state.verSenha = false;
     state.entrando = false; state.etapaEntrada = ''; state.tentativaEntrada += 1; state.batendo = false; state.registros = []; state.periodo = 'dia';
@@ -501,13 +562,17 @@
 
   async function carregarHoje() {
     try {
+      if (origemCampo) {
+        state.pontoHoje = (await operarPontoCampo('contexto')).hoje || [];
+        return;
+      }
       var resp = await db.from('ponto_registros').select('id, tipo, registrado_em').eq('user_id', state.usuario.id).eq('dia', diaPontoHoje()).order('registrado_em', { ascending: true });
       if (!resp.error) state.pontoHoje = resp.data || [];
     } catch (e) {}
   }
 
   // ---------- bater ponto ----------
-  async function registrarComPos(tipo, pos) {
+  async function registrarComPos(tipo, pos, sessaoFacial) {
     var md = state.usuario.user_metadata || {};
     var empresaId = (state.empresa && state.empresa.id) || (state.funcionario && state.funcionario.empresa_id) || md.empresa_id;
     var cfg = state.pontoConfig;
@@ -545,7 +610,7 @@
       return;
     }
     // Revalida o módulo antes de registrar (caso tenha sido removido durante a sessão).
-    if (!(await pontoAcessoAtivo(empresaId))) {
+    if (!origemCampo && !(await pontoAcessoAtivo(empresaId))) {
       state.batendo = false;
       await bloquearPonto(state.pontoAcessoMotivo === 'assinatura'
         ? 'A assinatura da empresa precisa ser regularizada. Fale com o gestor.'
@@ -559,8 +624,19 @@
     };
     registro.distancia_m = distancia;
     var resp;
-    try { resp = await db.from('ponto_registros').insert(registro).select().single(); }
-    catch (e) { state.batendo = false; mostrarToast('Erro ao registrar: ' + ((e && e.message) ? e.message : 'tente novamente')); return; }
+    try {
+      if (origemCampo) {
+        var resposta = await operarPontoCampo('registrar', { tipo: tipo, latitude: latAtual, longitude: lngAtual, precisao_m: precisao, sessaoFacial: sessaoFacial });
+        resp = { data: resposta.registro };
+      } else {
+        resp = await db.from('ponto_registros').insert(registro).select().single();
+      }
+    } catch (e) {
+      state.batendo = false;
+      if (origemCampo && (e.status === 401 || e.status === 403)) await bloquearPonto(e.message);
+      else mostrarToast('Erro ao registrar: ' + ((e && e.message) ? e.message : 'tente novamente'));
+      return;
+    }
     state.batendo = false;
     if (resp.error) { mostrarToast('Nao registrou: ' + (resp.error.message || resp.error.code || 'erro')); return; }
     state.comprovante = { tipo: tipo, registrado_em: resp.data.registrado_em, codigo: resp.data.id, lat: latAtual, lng: lngAtual, distancia: distancia };
@@ -628,7 +704,7 @@
     });
   }
 
-  function bater(tipo) {
+  function bater(tipo, sessaoFacial) {
     if (state.batendo) return;
     state.confirmarTipo = null;
     var f = state.funcionario;
@@ -639,13 +715,13 @@
     state.batendo = true; render();
 
     if (localizacaoRecente()) {
-      registrarComPos(tipo, state.localizacaoAtual);
+      registrarComPos(tipo, state.localizacaoAtual, sessaoFacial);
       return;
     }
 
     solicitarLocalizacao(function (pos) {
       guardarLocalizacao(pos);
-      registrarComPos(tipo, pos);
+      registrarComPos(tipo, pos, sessaoFacial);
     }, function (msg) {
       state.batendo = false;
       mostrarToast(msg);
@@ -664,19 +740,26 @@
   async function carregarRegistros(periodo) {
     state.periodo = periodo; state.view = 'registros'; state.carregandoReg = true; render();
     try {
+      if (origemCampo) {
+        state.registros = (await operarPontoCampo('registros', { inicio: periodo === 'todo' ? null : inicioPeriodo(periodo) })).registros || [];
+        return;
+      }
       var consulta = db.from('ponto_registros').select('id, tipo, registrado_em, dia, distancia_m').eq('user_id', state.usuario.id);
       if (periodo !== 'todo') consulta = consulta.gte('dia', inicioPeriodo(periodo));
       var resp = await consulta.order('registrado_em', { ascending: true });
       state.registros = (!resp.error && resp.data) ? resp.data : [];
-    } catch (e) { state.registros = []; }
-    state.carregandoReg = false; render();
+    } catch (e) {
+      state.registros = [];
+      if (origemCampo && (e.status === 401 || e.status === 403)) await bloquearPonto(e.message);
+      else if (origemCampo) mostrarToast(e.message || 'Não foi possível carregar os registros.');
+    } finally { state.carregandoReg = false; render(); }
   }
   async function baixarComprovante(id) {
     try {
       var sessao = await db.auth.getSession();
       var token = sessao && sessao.data && sessao.data.session && sessao.data.session.access_token;
       if (!token || !id) throw new Error('Sessão não encontrada.');
-      var resposta = await fetch('/api/ponto/comprovante/' + encodeURIComponent(id), { headers: { Authorization: 'Bearer ' + token } });
+      var resposta = await fetch('/api/ponto/comprovante/' + encodeURIComponent(id), { headers: cabecalhosPonto(token), cache: 'no-store' });
       if (!resposta.ok) { var corpo = await resposta.json().catch(function () { return {}; }); throw new Error(corpo.mensagem || 'Não foi possível gerar o PDF.'); }
       var arquivo = await resposta.blob();
       var urlArquivo = URL.createObjectURL(arquivo);
@@ -986,7 +1069,11 @@
       (podeEncerrar && proxima !== 'saida' ? '<button id="ponto-encerrar" type="button" class="ponto-early-exit" ' + (state.batendo ? 'disabled' : '') + '>Encerrar expediente agora</button>' : '') +
       facialHtml +
       '<section class="ponto-links" aria-label="Consultas de ponto"><button id="ponto-meus-registros" type="button" class="ponto-link-row"><span class="ponto-link-icon">' + iconeRelogio + '</span><span><strong>Meus registros</strong><small>Confira seus horários registrados</small></span><svg class="ponto-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg></button><button id="ponto-historico-dia" type="button" class="ponto-link-row"><span class="ponto-link-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="M5 20V10m7 10V4m7 16v-7"/></svg></span><span><strong>Histórico do dia</strong><small>Acompanhe seu resumo diário</small></span><svg class="ponto-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg></button></section>' +
-      '<nav class="ponto-bottom-nav" aria-label="Ações do aplicativo"><button id="ponto-sair" type="button" class="ponto-nav-action is-logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M10 5H6a2 2 0 00-2 2v10a2 2 0 002 2h4m5-4 4-3-4-3m4 3H9"/></svg>Sair</button><button id="ponto-ajustes" type="button" class="ponto-nav-action is-primary"><span>' + iconeAjustes + '</span>Ajustes</button><button id="ponto-ajuda" type="button" class="ponto-nav-action"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M9.8 9a2.4 2.4 0 014.7.7c0 1.8-2.5 2-2.5 3.8m0 3h.01"/></svg>Ajuda</button></nav>' +
+      '<nav class="ponto-bottom-nav" aria-label="Ações do aplicativo"><button id="ponto-sair" type="button" class="ponto-nav-action is-logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M10 5H6a2 2 0 00-2 2v10a2 2 0 002 2h4m5-4 4-3-4-3m4 3H9"/></svg>Sair</button>'
+        + (origemCampo
+          ? '<button id="ponto-trocar-sistema" type="button" class="ponto-nav-action">Trocar sistema</button>'
+          : '<button id="ponto-ajustes" type="button" class="ponto-nav-action is-primary"><span>' + iconeAjustes + '</span>Ajustes</button>')
+        + '<button id="ponto-ajuda" type="button" class="ponto-nav-action"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M9.8 9a2.4 2.4 0 014.7.7c0 1.8-2.5 2-2.5 3.8m0 3h.01"/></svg>Ajuda</button></nav>' +
     '</div></div>';
   }
 
@@ -1077,6 +1164,17 @@
     );
   }
 
+  function telaAcessoCampo() {
+    return '<section class="avantalab-mobile-bg ponto-access-layout fixed inset-0 overflow-hidden" style="height:100dvh;">' +
+      marcaAcessoPonto() +
+      '<div class="ponto-access-card w-full max-w-xs rounded-3xl bg-white p-5 text-center text-slate-900 shadow-xl">' +
+      '<h1 class="text-xl font-bold">Controle de ponto</h1>' +
+      '<p class="mt-2 text-sm text-slate-700" role="alert">' + escapeHtml(state.erro) + '</p>' +
+      '<button id="ponto-campo-retorno" type="button" class="mt-3 min-h-11 w-full rounded-xl bg-[#003E73] px-3 text-sm font-semibold text-white">Voltar ao login de Operações de Campo</button>' +
+      '<button id="ponto-campo-tentar" type="button" class="min-h-11 w-full text-sm font-semibold text-[#003E73]">Tentar novamente</button>' +
+      '</div></section>';
+  }
+
   function toastHtml() {
     if (!state.toast) return '';
     return '<div class="no-print fixed inset-x-0 bottom-6 z-50 flex justify-center px-5"><div class="max-w-sm rounded-xl border border-cyan-200/50 bg-[#0b80bd] px-4 py-3 text-center text-sm font-bold text-white shadow-2xl">' + escapeHtml(state.toast) + '</div></div>';
@@ -1085,7 +1183,7 @@
   function render() {
     var tela;
     if (!state.pronto || (state.autenticado && state.entrando)) tela = telaCarregandoPonto();
-    else if (!state.autenticado) tela = telaLogin();
+    else if (!state.autenticado) tela = origemCampo ? telaAcessoCampo() : telaLogin();
     else tela = telaPontoPremium();
     root.innerHTML = tela + toastHtml() + instrucaoInstalarHtml() + confirmacaoPontoHtml() + ajustesPontoHtml() + ajudaPontoHtml();
     if (state.ajudaAberta) {
@@ -1124,11 +1222,14 @@
       if (!tipo) return;
       var tiposFacial = (state.pontoConfig && state.pontoConfig.reconhecimento_facial_tipos) || ['entrada'];
       var facialAtivo = state.facial && state.facial.ativo === true && tiposFacial.indexOf(tipo) !== -1;
-      if (facialAtivo) iniciarFacial('marcacao', function () { bater(tipo); }); else bater(tipo);
+      if (facialAtivo) iniciarFacial('marcacao', function (sessaoId) { bater(tipo, sessaoId); }); else bater(tipo);
     });
     bind('ponto-cadastrar-facial', function () { iniciarFacial('cadastro', function () { mostrarToast('Reconhecimento facial cadastrado com sucesso.'); }); });
     bind('ponto-atualizar-localizacao', atualizarLocalizacao);
     bind('ponto-ajustes', function () { state.ajustesAberto = true; render(); });
+    bind('ponto-trocar-sistema', sair);
+    bind('ponto-campo-retorno', sair);
+    bind('ponto-campo-tentar', entrarPeloCampo);
     bind('ponto-ajuda', function () { state.ajudaAberta = true; render(); var fechar = document.getElementById('ponto-ajuda-fechar'); if (fechar) fechar.focus(); });
     bind('ponto-ajuda-fechar', function () { state.ajudaAberta = false; render(); var ajuda = document.getElementById('ponto-ajuda'); if (ajuda) ajuda.focus(); });
     var ovAjuda = document.getElementById('ponto-ajuda-overlay');
@@ -1144,7 +1245,7 @@
       try {
         var sessao = await db.auth.getSession(); var token = sessao && sessao.data && sessao.data.session && sessao.data.session.access_token;
         if (!token || !state.comprovante || !state.comprovante.codigo) throw new Error('Sessão não encontrada.');
-        var resposta = await fetch('/api/ponto/comprovante/' + encodeURIComponent(state.comprovante.codigo), { headers: { Authorization: 'Bearer ' + token } });
+        var resposta = await fetch('/api/ponto/comprovante/' + encodeURIComponent(state.comprovante.codigo), { headers: cabecalhosPonto(token), cache: 'no-store' });
         if (!resposta.ok) { var corpo = await resposta.json().catch(function () { return {}; }); throw new Error(corpo.mensagem || 'Não foi possível gerar o PDF.'); }
         var arquivo = await resposta.blob(); var urlArquivo = URL.createObjectURL(arquivo); var link = document.createElement('a'); link.href = urlArquivo; link.download = 'comprovante-ponto-' + state.comprovante.codigo + '.pdf'; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(urlArquivo);
       } catch (erro) { mostrarToast((erro && erro.message) || 'Não foi possível gerar o PDF.'); }
@@ -1172,8 +1273,34 @@
     bind('ponto-sair', sair);
   }
 
+  async function entrarPeloCampo() {
+    state.pronto = false; state.etapaEntrada = 'Verificando seu acesso…'; render();
+    try {
+      if (localStorage.getItem(chaveLoginCampo) === '1') throw new Error('Entre novamente em Operações de Campo.');
+      var contexto = await operarPontoCampo('contexto');
+      state.usuario = { user_metadata: { empresa_id: contexto.empresa.id } };
+      state.funcionario = contexto.funcionario;
+      state.empresa = contexto.empresa;
+      state.pontoConfig = contexto.configuracao;
+      state.pontoHoje = contexto.hoje || [];
+      state.facial = await carregarStatusFacial(contexto.empresa.id);
+      state.autenticado = true;
+      state.pronto = true;
+      state.erro = '';
+      iniciarSincronizacaoConfiguracaoPonto(contexto.empresa.id);
+      render();
+    } catch (erro) {
+      await bloquearPonto(erro.status === 401 || erro.status === 403 ? erro.message : 'Não foi possível abrir o ponto. Confira sua conexão e tente novamente ou volte ao login de Operações de Campo.');
+    }
+  }
+
   // ---------- init ----------
   (async function init() {
+    if (origemCampo) {
+      window.addEventListener('pageshow', function (evento) { if (evento.persisted) window.location.reload(); });
+      await entrarPeloCampo();
+      return;
+    }
     try {
       await comPrazo(registroServiceWorkerPonto(), 5000, 'preparar o aplicativo').catch(function () { return null; });
       var sess = await comPrazo(db.auth.getSession(), 10000, 'restaurar a sessão');

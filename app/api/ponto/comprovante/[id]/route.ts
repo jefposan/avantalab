@@ -6,6 +6,7 @@ import signpdf from '@signpdf/signpdf';
 import { P12Signer } from '@signpdf/signer-p12';
 import { descriptografarSegredoRepP } from '@/app/lib/rep-p-cofre';
 import { desenharSeloAssinaturaRepP } from '@/app/lib/rep-p-pdf';
+import { autorizarPontoCampo, CABECALHO_PONTO_CAMPO } from '../../_campo';
 
 export const runtime = 'nodejs';
 
@@ -25,9 +26,12 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     if (!user) return erro('Sessão não encontrada.', 401);
     const db = createClient(url, service);
     const { data: ponto, error: erroPonto } = await db.from('ponto_registros').select('id, empresa_id, user_id, tipo, registrado_em, dia, latitude, longitude, precisao_m').eq('id', id).maybeSingle();
-    if (erroPonto || !ponto || ponto.user_id !== user.id) return erro('Comprovante não encontrado.', 404);
+    if (erroPonto || !ponto) return erro('Comprovante não encontrado.', 404);
+    const campo = request.headers.get(CABECALHO_PONTO_CAMPO) === '1';
+    const funcionarioId = campo ? (await autorizarPontoCampo(request, ponto.empresa_id))?.funcionarioId : user.id;
+    if (ponto.user_id !== funcionarioId) return erro('Comprovante não encontrado.', 404);
     const [{ data: funcionario }, { data: empresa }, { data: certificado }] = await Promise.all([
-      db.from('ponto_funcionarios').select('nome').eq('empresa_id', ponto.empresa_id).eq('user_id', user.id).maybeSingle(),
+      db.from('ponto_funcionarios').select('nome').eq('empresa_id', ponto.empresa_id).eq('user_id', funcionarioId).maybeSingle(),
       db.from('empresas').select('nome').eq('id', ponto.empresa_id).maybeSingle(),
       db.from('rep_p_certificados').select('modo, arquivo_criptografado, senha_criptografada, validade_fim').eq('ativo', true).maybeSingle(),
     ]);

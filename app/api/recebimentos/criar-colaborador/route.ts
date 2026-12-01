@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { localizarVinculoPonto } from '../../ponto/_campo';
 import {
   clientesServidor,
   cpfValido,
@@ -31,6 +32,7 @@ export async function POST(request: Request) {
     const podeRecebimentos = corpo.podeRecebimentos !== false;
     const podeServicos = corpo.podeServicos === true;
     const podeAgendamentos = corpo.podeAgendamentos === true;
+    const podePonto = corpo.podePonto === true;
     const podeComandoVoz = corpo.podeComandoVoz !== false;
     if (!empresaId) return respostaErro('Empresa não informada.');
     if (!validarNomeCompleto(nome)) return respostaErro('Informe o nome completo do colaborador, com nome e sobrenome.');
@@ -38,10 +40,12 @@ export async function POST(request: Request) {
     if (senha.length < 8) return respostaErro('A senha deve ter pelo menos 8 caracteres.');
     if (!celular) return respostaErro('Informe o celular do colaborador.');
     if (!/^\S+@\S+\.\S+$/.test(emailContato)) return respostaErro('Informe um e-mail de contato válido.');
-    if (!podeRecebimentos && !podeServicos && !podeAgendamentos) return respostaErro('Escolha ao menos um acesso: Recebimentos, Serviços ou Agendamento.');
+    if (!podeRecebimentos && !podeServicos && !podeAgendamentos && !podePonto) return respostaErro('Escolha ao menos um acesso ao aplicativo.');
 
     const validacao = await validarGestor(clientes.admin, user.id, empresaId);
     if (validacao !== 'ok') return erroValidacaoGestor(validacao);
+    const pontoId = podePonto ? await localizarVinculoPonto(clientes.admin, empresaId, cpf) : null;
+    if (podePonto && !pontoId) return respostaErro('Cadastre ou ative o funcionário no Controle de ponto desta empresa com o mesmo CPF.');
     const { data: empresa } = await clientes.admin
       .from('empresas')
       .select('nome')
@@ -89,6 +93,7 @@ export async function POST(request: Request) {
       pode_recebimentos: podeRecebimentos,
       pode_servicos: podeServicos,
       pode_agendamentos: podeAgendamentos,
+      ...(pontoId ? { ponto_funcionario_id: pontoId } : {}),
       pode_comando_voz: podeComandoVoz,
       ativo: true,
     });
@@ -101,7 +106,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       erro: false,
-      colaborador: { id: usuarioCriado.user.id, nome, cpf, celular, email: emailContato, podeRecebimentos, podeServicos, podeAgendamentos, podeComandoVoz, ativo: true },
+      colaborador: { id: usuarioCriado.user.id, nome, cpf, celular, email: emailContato, podeRecebimentos, podeServicos, podeAgendamentos, podePonto, podeComandoVoz, ativo: true },
     });
   } catch (error) {
     console.error('Erro inesperado ao criar colaborador de recebimentos:', error);

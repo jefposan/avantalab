@@ -6,9 +6,13 @@ import { FaceLivenessDetector } from '@aws-amplify/ui-react-liveness';
 import PontoFacialExperienceV2, { type EtapaFacialV2 } from './PontoFacialExperienceV2';
 import '@aws-amplify/ui-react/styles.css';
 
-type Inicio = { empresaId: string; token: string; tipo: 'cadastro' | 'marcacao' };
+type Inicio = { empresaId: string; token: string; tipo: 'cadastro' | 'marcacao'; origemCampo?: boolean };
 type Sessao = Inicio & { sessaoId: string; regiao: string };
-type Conclusao = { tipo: Inicio['tipo']; horario: string };
+type Conclusao = { tipo: Inicio['tipo']; horario: string; sessaoId: string };
+
+function cabecalhosFacial(inicio: Inicio): Record<string, string> {
+  return { Authorization: `Bearer ${inicio.token}`, ...(inicio.origemCampo ? { 'X-Avanta-Ponto-Campo': '1' } : {}) };
+}
 
 const textosPtBr = {
   photosensitivityWarningHeadingText: 'Aviso de fotossensibilidade',
@@ -74,7 +78,7 @@ export default function PontoFacialLiveness({ identityPoolId }: { identityPoolId
     setMensagem('Preparando uma conexão segura com a câmera…'); setProgresso(12);
     try {
       const resposta = await fetch('/api/ponto/reconhecimento-facial/sessao', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${inicio.token}` },
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...cabecalhosFacial(inicio) },
         body: JSON.stringify({ empresaId: inicio.empresaId, tipo: inicio.tipo }),
       });
       const dados = await resposta.json();
@@ -98,7 +102,7 @@ export default function PontoFacialLiveness({ identityPoolId }: { identityPoolId
       }
       if (inicio.tipo === 'marcacao') {
         try {
-          const habilitacao = await fetch(`/api/ponto/reconhecimento-facial/status?empresaId=${encodeURIComponent(inicio.empresaId)}`, { headers: { Authorization: `Bearer ${inicio.token}` } });
+          const habilitacao = await fetch(`/api/ponto/reconhecimento-facial/status?empresaId=${encodeURIComponent(inicio.empresaId)}`, { headers: cabecalhosFacial(inicio), cache: 'no-store' });
           const dadosHabilitacao = await habilitacao.json();
           if (habilitacao.ok && dadosHabilitacao?.ativo !== true) {
             limpar();
@@ -160,13 +164,13 @@ export default function PontoFacialLiveness({ identityPoolId }: { identityPoolId
     const proximaEtapa = window.setTimeout(() => { setMensagem('Conferindo sua identidade…'); setProgresso(92); }, 1000);
     try {
       const resposta = await fetch('/api/ponto/reconhecimento-facial/resultado', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessaoConcluida.token}` },
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...cabecalhosFacial(sessaoConcluida) },
         body: JSON.stringify({ empresaId: sessaoConcluida.empresaId, sessaoId: sessaoConcluida.sessaoId }),
       });
       const dados = await resposta.json();
       if (!resposta.ok || !dados.aprovado) throw new Error(dados.mensagem || 'Identidade não confirmada.');
       setSessao(null); setMensagem(''); setProgresso(100);
-      setConclusao({ tipo: sessaoConcluida.tipo, horario: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }) });
+      setConclusao({ tipo: sessaoConcluida.tipo, sessaoId: sessaoConcluida.sessaoId, horario: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }) });
       setEtapa('sucesso');
     } catch (erro) {
       setSessao(null); setMensagem(mensagemHumana(erro)); setEtapa('erro');
@@ -181,7 +185,7 @@ export default function PontoFacialLiveness({ identityPoolId }: { identityPoolId
     const tipo = conclusao?.tipo || inicioAtivo?.tipo;
     if (!tipo) return;
     limpar();
-    window.dispatchEvent(new CustomEvent('avantalab:facial-concluido', { detail: { tipo } }));
+    window.dispatchEvent(new CustomEvent('avantalab:facial-concluido', { detail: { tipo, sessaoId: conclusao?.sessaoId } }));
   };
 
   if (!etapa || !inicioAtivo) return null;

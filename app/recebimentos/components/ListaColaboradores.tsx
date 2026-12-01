@@ -55,6 +55,7 @@ export default function ListaColaboradores({ colaboradores, recebimentos, onAdic
   const [podeRecebimentos, setPodeRecebimentos] = useState(true);
   const [podeServicos, setPodeServicos] = useState(false);
   const [podeAgendamentos, setPodeAgendamentos] = useState(false);
+  const [podePonto, setPodePonto] = useState(false);
   const [podeComandoVoz, setPodeComandoVoz] = useState(true);
   const chaveRascunho = `avantalab:rascunho:v1:recebimentos:colaborador:${rascunhoEscopo}`;
 
@@ -78,6 +79,7 @@ export default function ListaColaboradores({ colaboradores, recebimentos, onAdic
         podeRecebimentos?: boolean;
         podeServicos?: boolean;
         podeAgendamentos?: boolean;
+        podePonto?: boolean;
         podeComandoVoz?: boolean;
       } | null;
       if (salvo && Number(salvo.expiraEm) > Date.now()) {
@@ -92,6 +94,7 @@ export default function ListaColaboradores({ colaboradores, recebimentos, onAdic
           setPodeRecebimentos(salvo.podeRecebimentos !== false);
           setPodeServicos(salvo.podeServicos === true);
           setPodeAgendamentos(salvo.podeAgendamentos === true);
+          setPodePonto(salvo.podePonto ?? colaboradores.find((item) => item.id === editandoRestaurado)?.podePonto ?? false);
           setPodeComandoVoz(salvo.podeComandoVoz !== false);
           setEditandoId(editandoRestaurado);
           setFormAberto(Boolean(salvo.aberto));
@@ -122,10 +125,11 @@ export default function ListaColaboradores({ colaboradores, recebimentos, onAdic
         podeRecebimentos,
         podeServicos,
         podeAgendamentos,
+        podePonto,
         podeComandoVoz,
       }));
     } catch { /* armazenamento indisponível */ }
-  }, [celular, chaveRascunho, cpf, editandoId, email, formAberto, nome, podeAgendamentos, podeComandoVoz, podeRecebimentos, podeServicos]);
+  }, [celular, chaveRascunho, cpf, editandoId, email, formAberto, nome, podeAgendamentos, podePonto, podeComandoVoz, podeRecebimentos, podeServicos]);
 
   const totais = useMemo(() => {
     const map: Record<string, { recebido: number; aguardando: number }> = {};
@@ -139,6 +143,7 @@ export default function ListaColaboradores({ colaboradores, recebimentos, onAdic
   }, [colaboradores, recebimentos]);
 
   function limparForm() {
+    setPodePonto(false);
     setNome(''); setCelular(''); setEmail(''); setCpf(''); setSenha(''); setConfirmarSenha(''); setPodeRecebimentos(true); setPodeServicos(false); setPodeAgendamentos(false); setPodeComandoVoz(true);
     setErro('');
     setConfirmandoExclusao(false);
@@ -148,6 +153,7 @@ export default function ListaColaboradores({ colaboradores, recebimentos, onAdic
   }
 
   function abrirNovo() {
+    setPodePonto(false);
     setNome(''); setCelular(''); setEmail(''); setCpf(''); setSenha(''); setConfirmarSenha(''); setPodeRecebimentos(true); setPodeServicos(false); setPodeAgendamentos(false); setPodeComandoVoz(true);
     setErro('');
     setConfirmandoExclusao(false);
@@ -156,6 +162,7 @@ export default function ListaColaboradores({ colaboradores, recebimentos, onAdic
   }
 
   function abrirEdicao(c: Colaborador) {
+    setPodePonto(c.podePonto === true);
     setNome(c.nome); setCelular(c.celular); setEmail(c.email); setCpf(formatarCpf(c.cpf));
     // Senhas não retornam do servidor. Mantemos estes campos vazios na edição
     // para que só uma troca explícita de senha acione a redefinição do acesso.
@@ -192,7 +199,7 @@ export default function ListaColaboradores({ colaboradores, recebimentos, onAdic
       return setErro('A senha e a confirmação não coincidem.');
     }
     if (senha && senha.length < 8) return setErro('A nova senha deve ter pelo menos 8 caracteres.');
-    if (!podeRecebimentos && !podeServicos && !podeAgendamentos) return setErro('Selecione ao menos um acesso: Recebimentos, Serviços ou Agendamento.');
+    if (!podeRecebimentos && !podeServicos && !podeAgendamentos && !podePonto) return setErro('Selecione ao menos um acesso ao aplicativo.');
     const dados: DadosColaborador = {
       nome: nome.trim(),
       celular: celular.trim(),
@@ -202,6 +209,7 @@ export default function ListaColaboradores({ colaboradores, recebimentos, onAdic
       podeRecebimentos,
       podeServicos,
       podeAgendamentos,
+      podePonto,
       podeComandoVoz,
     };
     setSalvando(true);
@@ -286,8 +294,10 @@ export default function ListaColaboradores({ colaboradores, recebimentos, onAdic
           <label><input type="checkbox" checked={podeRecebimentos} onChange={(event) => setPodeRecebimentos(event.target.checked)} /> Recebimentos</label>
           <label><input type="checkbox" checked={podeServicos} onChange={(event) => setPodeServicos(event.target.checked)} /> Serviços</label>
           <label><input type="checkbox" checked={podeAgendamentos} onChange={(event) => setPodeAgendamentos(event.target.checked)} /> Agendamento</label>
+          <label><input type="checkbox" checked={podePonto} onChange={(event) => setPodePonto(event.target.checked)} /> Controle de ponto</label>
           <label><input type="checkbox" checked={podeComandoVoz} onChange={(event) => setPodeComandoVoz(event.target.checked)} /> Comando por voz</label>
           <small>Recebimentos e Serviços definem a operação do PWA; Agendamento libera a criação de serviços Interna, Revisão e Extra. Comando por voz exibe o acionador no rodapé.</small>
+          {podePonto && <small>Use o mesmo CPF de um funcionário ativo no Controle de ponto desta empresa.</small>}
         </div>
         {erro && <div className={styles.aviso} style={{ marginTop: 8 }}>{erro}</div>}
       </div>
@@ -351,7 +361,7 @@ export default function ListaColaboradores({ colaboradores, recebimentos, onAdic
                   <div className={styles.subNome}>{c.nome}</div>
                   <div className={styles.subMeta}>{c.celular} · CPF {formatarCpf(c.cpf)}</div>
                   <div className={styles.subMeta}>Recebido: {formatarMoeda(t.recebido)} · Aguardando: {formatarMoeda(t.aguardando)}</div>
-                  <div className={styles.subMeta}>Acessos: {[c.podeRecebimentos && 'Recebimentos', c.podeServicos && 'Serviços', c.podeAgendamentos && 'Agendamento', c.podeComandoVoz && 'Comando por voz'].filter(Boolean).join(' · ') || 'Nenhum'}</div>
+                  <div className={styles.subMeta}>Acessos: {[c.podeRecebimentos && 'Recebimentos', c.podeServicos && 'Serviços', c.podeAgendamentos && 'Agendamento', c.podePonto && 'Controle de ponto', c.podeComandoVoz && 'Comando por voz'].filter(Boolean).join(' · ') || 'Nenhum'}</div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
                   <span className={`${styles.chip} ${c.ativo ? styles.chipOn : styles.chipOff}`}>{c.ativo ? 'Ativo' : 'Inativo'}</span>

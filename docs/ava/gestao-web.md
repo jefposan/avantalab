@@ -1,4 +1,8 @@
-<!-- ava-version: 3.3.0.25 -->
+<!-- ava-version: 3.3.0.30 -->
+
+> Revisão 3.3.0.30. Sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.26. Em **Operações de Campo > Colaboradores**, marque **Controle de ponto** nas permissões do aplicativo. Cadastre ou ative antes o funcionário no Controle de Ponto do mesmo perfil, usando o mesmo CPF. Não é necessário redefinir senha ao conceder o acesso. Desmarcar a permissão ou inativar o colaborador revoga a passagem pelo PWA.
 
 > Revisão 3.3.0.25: No CRM, as fases do Kanban são chamadas de etapas. Use Adicionar Etapa para criar uma fase. O Excel exporta o cabeçalho Etapa, e a importação aceita também os cabeçalhos antigos. Etapa do lote é o destino padrão dos clientes sem etapa válida no arquivo.
 

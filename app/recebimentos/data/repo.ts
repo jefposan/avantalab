@@ -137,6 +137,7 @@ function mapColaborador(row: Linha): Colaborador {
     podeRecebimentos: row.pode_recebimentos !== false,
     podeServicos: row.pode_servicos === true,
     podeAgendamentos: row.pode_agendamentos === true,
+    podePonto: Boolean(row.ponto_funcionario_id),
     podeComandoVoz: row.pode_comando_voz !== false,
     ativo: row.ativo !== false,
   };
@@ -233,7 +234,7 @@ async function registrarViaApi(
   if (!resposta.ok || json.erro) throw new Error(String(json.mensagem ?? 'Não foi possível registrar o recebimento.'));
 }
 
-export function criarRepoSupabase(empresaId: string, cliente: SupabaseClient = supabasePrincipal): RecebimentosRepo {
+export function criarRepoSupabase(empresaId: string, cliente: SupabaseClient = supabasePrincipal, colaboradorId?: string): RecebimentosRepo {
   async function exigir<T>(promessa: PromiseLike<{ data: T; error: unknown }>, mensagem: string): Promise<T> {
     const { data, error } = await promessa;
     if (error) throw new Error(erroMensagem(error, mensagem));
@@ -278,6 +279,14 @@ export function criarRepoSupabase(empresaId: string, cliente: SupabaseClient = s
 
   return {
     async carregar() {
+      let proprio: Linha[] | null = null;
+      if (colaboradorId) {
+        proprio = (await exigir(cliente.from('recebimentos_colaboradores').select('*').eq('empresa_id', empresaId).eq('user_id', colaboradorId), 'Erro ao carregar colaborador.')) ?? [];
+        const colaborador = proprio[0] && mapColaborador(proprio[0]);
+        if (!colaborador?.ativo || !(colaborador.podeRecebimentos || colaborador.podeServicos || colaborador.podeAgendamentos)) {
+          return { empresas: [], subempresas: [], colaboradores: colaborador ? [colaborador] : [], recebimentos: [], servicos: [] };
+        }
+      }
       // A migration de recorrência pode ainda não ter sido aplicada em um
       // ambiente já publicado. Nesse intervalo, o módulo continua legível;
       // assim que a rotina existir, a sincronização volta a ser automática.
@@ -295,7 +304,7 @@ export function criarRepoSupabase(empresaId: string, cliente: SupabaseClient = s
       const [empresas, subempresas, colaboradores, comprovantes, [recebimentos, servicos]] = await Promise.all([
         exigir(cliente.from('recebimentos_empresas').select('*').eq('empresa_id', empresaId).order('nome'), 'Erro ao carregar empresas.'),
         exigir(cliente.from('recebimentos_subempresas').select('*').eq('empresa_id', empresaId).order('nome'), 'Erro ao carregar subempresas.'),
-        exigir(cliente.from('recebimentos_colaboradores').select('*').eq('empresa_id', empresaId).order('nome'), 'Erro ao carregar colaboradores.'),
+        proprio ?? exigir(cliente.from('recebimentos_colaboradores').select('*').eq('empresa_id', empresaId).order('nome'), 'Erro ao carregar colaboradores.'),
         cliente.from('recebimentos_comprovantes').select('lancamento_id').eq('empresa_id', empresaId),
         carregarLancamentosSincronizados(),
       ]);

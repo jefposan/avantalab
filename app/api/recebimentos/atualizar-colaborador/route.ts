@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { localizarVinculoPonto } from '../../ponto/_campo';
 import {
   clientesServidor,
   cpfValido,
@@ -27,7 +28,6 @@ export async function POST(request: Request) {
     const cpf = soDigitos(corpo.cpf);
     const celular = String(corpo.celular ?? '').trim();
     const emailContato = String(corpo.email ?? '').trim().toLowerCase();
-    const ativo = corpo.ativo !== false;
     const podeRecebimentos = corpo.podeRecebimentos !== false;
     const podeServicos = corpo.podeServicos === true;
     const podeAgendamentos = corpo.podeAgendamentos === true;
@@ -37,7 +37,6 @@ export async function POST(request: Request) {
     if (!cpfValido(cpf)) return respostaErro('Informe um CPF válido.');
     if (!celular) return respostaErro('Informe o celular do colaborador.');
     if (!/^\S+@\S+\.\S+$/.test(emailContato)) return respostaErro('Informe um e-mail de contato válido.');
-    if (!podeRecebimentos && !podeServicos && !podeAgendamentos) return respostaErro('Escolha ao menos um acesso: Recebimentos, Serviços ou Agendamento.');
 
     const validacao = await validarGestor(clientes.admin, user.id, empresaId);
     if (validacao !== 'ok') return erroValidacaoGestor(validacao);
@@ -49,7 +48,7 @@ export async function POST(request: Request) {
     const empresaNome = String(empresa?.nome ?? '').trim();
     const { data: atual, error: erroAtual } = await clientes.admin
       .from('recebimentos_colaboradores')
-      .select('id, cpf, email')
+      .select('*')
       .eq('empresa_id', empresaId)
       .eq('user_id', colaboradorUserId)
       .maybeSingle();
@@ -57,6 +56,12 @@ export async function POST(request: Request) {
     if (!atual) return respostaErro('Colaborador não encontrado nesta empresa.', 404);
 
     const cpfMudou = atual.cpf !== cpf;
+    const ativo = typeof corpo.ativo === 'boolean' ? corpo.ativo : atual.ativo;
+    const podePonto = typeof corpo.podePonto === 'boolean' ? corpo.podePonto : Boolean(atual.ponto_funcionario_id) && !cpfMudou;
+    if (!podeRecebimentos && !podeServicos && !podeAgendamentos && !podePonto) return respostaErro('Escolha ao menos um acesso ao aplicativo.');
+    const validarPonto = podePonto && (cpfMudou || !atual.ponto_funcionario_id || (ativo && !atual.ativo));
+    const pontoId = validarPonto ? await localizarVinculoPonto(clientes.admin, empresaId, cpf) : podePonto ? atual.ponto_funcionario_id : null;
+    if (validarPonto && !pontoId) return respostaErro('Cadastre ou ative o funcionário no Controle de ponto desta empresa com o mesmo CPF.');
     const emailInterno = cpfMudou ? emailInternoColaborador(cpf) : String(atual.email);
     if (cpfMudou) {
       const { data: duplicado } = await clientes.admin
@@ -79,7 +84,7 @@ export async function POST(request: Request) {
 
     const { error: erroAtualizacao } = await clientes.admin
       .from('recebimentos_colaboradores')
-      .update({ nome, cpf, celular, email: emailInterno, email_contato: emailContato, pode_recebimentos: podeRecebimentos, pode_servicos: podeServicos, pode_agendamentos: podeAgendamentos, pode_comando_voz: podeComandoVoz, ativo, atualizado_em: new Date().toISOString() })
+      .update({ nome, cpf, celular, email: emailInterno, email_contato: emailContato, pode_recebimentos: podeRecebimentos, pode_servicos: podeServicos, pode_agendamentos: podeAgendamentos, pode_comando_voz: podeComandoVoz, ...(pontoId || atual.ponto_funcionario_id ? { ponto_funcionario_id: pontoId } : {}), ativo, atualizado_em: new Date().toISOString() })
       .eq('empresa_id', empresaId)
       .eq('user_id', colaboradorUserId);
     if (erroAtualizacao) {

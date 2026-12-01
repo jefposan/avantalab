@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { autenticarPerfilCobranca } from '../../../../lib/cobranca-servidor';
+import { autorizarPontoFacial } from '../../_campo';
 import { criarSessaoProvaDeVida, infraestruturaFacialDisponivel } from '../../../../lib/reconhecimento-facial-servidor';
 import { cobrancaFacialPermiteUso } from '../../../../lib/ponto-facial-cobranca';
 
@@ -9,7 +9,7 @@ export async function POST(request: Request) {
   const corpo = await request.json().catch(() => ({}));
   const empresaId = String(corpo.empresaId || '').trim();
   const tipo = corpo.tipo === 'cadastro' ? 'cadastro' : 'marcacao';
-  const acesso = await autenticarPerfilCobranca(request, empresaId);
+  const acesso = await autorizarPontoFacial(request, empresaId);
   if (!acesso) return erro('Acesso não autorizado.', 403);
   if (!infraestruturaFacialDisponivel()) return erro('Reconhecimento facial ainda não está disponível.', 503);
 

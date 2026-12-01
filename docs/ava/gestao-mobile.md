@@ -1,4 +1,8 @@
-<!-- ava-version: 3.3.0.25 -->
+<!-- ava-version: 3.3.0.30 -->
+
+> Revisão 3.3.0.30. O botão **Trocar sistema** no rodapé do Controle de ponto tem contorno mais claro e fino. Sem impacto operacional.
+
+> Revisão 3.3.0.26. No PWA **Operações de Campo**, entre com o CPF e a senha desse PWA e escolha **Controle de ponto** se liberado pelo gestor. Use o ponto com internet. **Sair** ou **Trocar sistema** volta ao login de Operações de Campo. As marcações entram no histórico original do funcionário. Lembretes podem ser configurados pelo acesso direto ao Ponto.
 
 > Revisão 3.3.0.25: Sem impacto operacional neste ambiente.
 

@@ -1,6 +1,6 @@
 // Service worker do PWA "Recebimentos Presenciais".
 // Escopo restrito a /recebimentos/colaborador — não interfere no restante do app.
-const RECEB_CACHE = 'avantalab-recebimentos-v14-marca-20261110';
+const RECEB_CACHE = 'avantalab-recebimentos-v15-ponto';
 const RECEB_SHELL = [
   '/recebimentos/colaborador',
   '/recebimentos-manifest.json',
@@ -37,13 +37,22 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req).then(async (response) => {
-        const cache = await caches.open(RECEB_CACHE);
-        await cache.put('/recebimentos/colaborador', response.clone());
+        if (response.ok && url.pathname === '/recebimentos/colaborador') {
+          const cache = await caches.open(RECEB_CACHE);
+          await cache.put('/recebimentos/colaborador', response.clone());
+        }
         return response;
-      }).catch(() => caches.match('/recebimentos/colaborador')),
+      }).catch(async () => {
+        if (url.pathname !== '/recebimentos/colaborador') {
+          return Response.redirect(new URL('/recebimentos/colaborador', url), 302);
+        }
+        return (await caches.match('/recebimentos/colaborador')) ?? Response.error();
+      }),
     );
     return;
   }

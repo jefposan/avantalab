@@ -41,6 +41,7 @@ export async function GET(request: Request) {
         .eq('empresa_id', empresaId)
         .eq('user_id', user.id)
         .eq('ativo', true)
+        .eq('pode_recebimentos', true)
         .maybeSingle();
       autorizado = Boolean(colaborador);
     }

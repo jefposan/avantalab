@@ -1,3 +1,27 @@
+# 3.3.0.30 — Operações de Campo: liberar Controle de Ponto no PWA do colaborador
+
+- Consolida a permissão de Controle de Ponto no cadastro de colaboradores, o acesso pelo mesmo CPF e a volta ao login de Operações de Campo.
+- Clareia o contorno do botão Trocar sistema no Controle de ponto e reduz sua espessura para 1 px.
+
+# 3.3.0.29 — Operações de Campo: clarear o contorno do botão Trocar sistema
+
+- Clareia o contorno azul do botão Trocar sistema no rodapé do Controle de ponto.
+
+# 3.3.0.28 — Operações de Campo: reforçar o contorno do botão Trocar sistema
+
+- Aplica fundo branco e contorno azul no botão Trocar sistema, no rodapé do Controle de ponto.
+
+# 3.3.0.27 — Operações de Campo: dar formato de pílula ao botão Trocar sistema
+
+- Destaca o botão Trocar sistema no rodapé do Controle de ponto com borda arredondada e fundo suave.
+
+# 3.3.0.26 — Operações de Campo: liberar Controle de ponto no PWA do colaborador
+
+- Adiciona a permissão Controle de ponto e valida o funcionário ativo pelo mesmo CPF e empresa.
+- Abre o Ponto com a sessão de Operações de Campo, preserva a identidade original das marcações e volta ao login do colaborador ao sair ou trocar de sistema.
+- Inicia os scripts do Ponto depois da preparação da página para evitar que a tela fique presa em Preparando acesso.
+- A migração inicia o vínculo desmarcado em todos os cadastros. Para suspender a integração, desmarque a permissão ou reverta a aplicação mantendo a coluna aditiva e os registros já emitidos.
+
 # 3.3.0.25 — CRM de Vendas: Excel, etapas, observações e retornos
 
 - Consolida os ajustes locais do Excel, do Kanban, das observações e dos avisos de retorno.

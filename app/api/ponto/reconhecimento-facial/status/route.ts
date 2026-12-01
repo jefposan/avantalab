@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { autenticarPerfilCobranca } from '../../../../lib/cobranca-servidor';
+import { autorizarPontoFacial } from '../../_campo';
 import { cobrancaFacialPermiteUso } from '../../../../lib/ponto-facial-cobranca';
 
 function erro(mensagem: string, status = 400) {
@@ -8,7 +8,7 @@ function erro(mensagem: string, status = 400) {
 
 export async function GET(request: Request) {
   const empresaId = new URL(request.url).searchParams.get('empresaId')?.trim() || '';
-  const acesso = await autenticarPerfilCobranca(request, empresaId);
+  const acesso = await autorizarPontoFacial(request, empresaId);
   if (!acesso) return erro('Acesso não autorizado.', 403);
 
   const [{ data: configuracao, error: erroConfiguracao }, { data: funcionario, error: erroFuncionario }, { data: assinatura }] = await Promise.all([

@@ -2614,7 +2614,12 @@
 .seletorOperacaoAjuda { margin: -4px 0 2px; color: #64748b; font-size: 13px; line-height: 1.45; }
 .seletorOperacaoAcoes { display: grid; gap: 10px; }
 .seletorOperacaoAcoes button { display: grid; gap: 4px; width: 100%; min-height: 78px; padding: 14px; border: 1px solid color-mix(in srgb, var(--cp, #003e73) 22%, #cbd5e1); border-radius: 14px; color: var(--cp, #003e73); background: color-mix(in srgb, var(--cp, #003e73) 5%, #fff); text-align: left; cursor: pointer; font-family: inherit; transition: border-color .16s ease, background .16s ease, transform .16s ease; }
-.seletorOperacaoAcoes button:hover { border-color: var(--cp, #003e73); background: color-mix(in srgb, var(--cp, #003e73) 10%, #fff); transform: translateY(-1px); }
+.seletorOperacaoAcoes button:not(:disabled):hover { border-color: var(--cp, #003e73); background: color-mix(in srgb, var(--cp, #003e73) 10%, #fff); transform: translateY(-1px); }
+.seletorOperacaoAcoes button:disabled { cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) {
+  .seletorOperacaoAcoes button { transition: none; }
+  .seletorOperacaoAcoes button:not(:disabled):hover { transform: none; }
+}
 .seletorOperacaoAcoes button:focus-visible, .seletorSair:focus-visible { outline: 3px solid color-mix(in srgb, var(--cp, #003e73) 38%, transparent); outline-offset: 3px; }
 .seletorOperacaoAcoes button b { font-size: 16px; }.seletorOperacaoAcoes button small { color: #475569; font-size: 12px; }.seletorSair { justify-self: center; min-height: 38px; padding: 8px 18px; border: 1px solid color-mix(in srgb, var(--cp, #003e73) 34%, #cbd5e1); border-radius: 999px; color: var(--cp, #003e73); background: #fff; text-align: center; cursor: pointer; font: inherit; font-size: 13px; font-weight: 750; }
 @media (max-width: 1380px) and (min-width: 761px) { .tabs { flex-wrap: wrap; justify-content: center; overflow: visible; } }

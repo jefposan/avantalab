@@ -15,6 +15,12 @@ import CampoSenha from './components/CampoSenha';
 import { criarRepoSupabase, type RecebimentosRepo } from './data/repo';
 import { aplicarOperacoesPendentes, concluirOperacaoOffline, enfileirarOperacao, erroDeConexao, limparContextoOffline, listarOperacoesOffline, registrarTentativaOffline, restaurarContextoOffline, salvarContextoOffline, type ContextoOffline, type OperacaoOffline } from './data/offline';
 import type { PreparacaoRegistroServicoVoz } from './voice/types';
+import { LOGIN_APOS_PONTO, ROTA_PONTO_CAMPO, SESSAO_COLABORADOR } from './acesso-colaborador';
+
+function exigeLoginAposPonto() {
+  try { return window.localStorage.getItem(LOGIN_APOS_PONTO) === '1'; }
+  catch { return false; }
+}
 
 type Estado = 'carregando' | 'login' | 'app' | 'bloqueado';
 
@@ -35,7 +41,7 @@ function criarClienteColaborador() {
   if (!url || !anonKey) return null;
   return createClient(url, anonKey, {
     auth: {
-      storageKey: 'avantalab-recebimentos-colaborador-auth',
+      storageKey: SESSAO_COLABORADOR,
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: false,
@@ -104,7 +110,7 @@ export default function ColaboradorApp() {
 
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
-    navigator.serviceWorker.register('/recebimentos-sw.js?v=14', { scope: '/recebimentos/colaborador' }).catch(() => undefined);
+    navigator.serviceWorker.register('/recebimentos-sw.js?v=15', { scope: '/recebimentos/colaborador' }).catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -245,14 +251,14 @@ export default function ColaboradorApp() {
       ].map((nome) => String(nome ?? '').trim()).find(Boolean) ?? '';
     }
     setEmpresaNome(nomePerfilDaSessao);
-    const repoAtivo = criarRepoSupabase(empresa, cliente);
+    const repoAtivo = criarRepoSupabase(empresa, cliente, sessao.user.id);
     const dados = await carregarDados(repoAtivo);
     const colaborador = dados.colaboradores.find((item) => item.id === sessao.user.id);
     if (!colaborador) throw new Error('Seu cadastro de colaborador não foi encontrado.');
     const vozAutorizada = acesso.podeComandoVoz === true && colaborador.podeComandoVoz === true;
     const podeAbrirServicos = colaborador.podeServicos || colaborador.podeAgendamentos;
-    if (!colaborador.podeRecebimentos && !podeAbrirServicos) throw new Error('Seu cadastro não possui acesso ativo a Recebimentos, Serviços ou Agendamento.');
-    setOperacao(colaborador.podeRecebimentos && podeAbrirServicos ? 'seletor' : podeAbrirServicos ? 'servicos' : 'recebimentos');
+    if (!colaborador.podeRecebimentos && !podeAbrirServicos && !colaborador.podePonto) throw new Error('Seu cadastro não possui acesso ativo ao aplicativo.');
+    setOperacao(colaborador.podePonto || (colaborador.podeRecebimentos && podeAbrirServicos) ? 'seletor' : podeAbrirServicos ? 'servicos' : 'recebimentos');
     setColaboradorId(sessao.user.id);
     setComandoVozPermitido(vozAutorizada);
     setEmpresaId(empresa);
@@ -269,10 +275,12 @@ export default function ColaboradorApp() {
       setPendenciasOffline(0);
       setOperacoesPendentes([]);
     }
+    try { window.localStorage.removeItem(LOGIN_APOS_PONTO); } catch { /* armazenamento indisponível */ }
     setEstado('app');
   }, [atualizarPendenciasOffline, cliente, carregarDados]);
 
   const restaurarAcessoOffline = useCallback(async () => {
+    if (exigeLoginAposPonto()) return false;
     const salvo = await restaurarContextoOffline();
     if (!salvo) return false;
     const pendencias = await listarOperacoesOffline(salvo.contexto);
@@ -286,7 +294,7 @@ export default function ColaboradorApp() {
     setEmpresaId(salvo.contexto.empresaId); setEmpresaNome(salvo.contexto.empresaNome);
     setColaboradorId(colaborador.id); setComandoVozPermitido(false);
     setOperacao(colaborador.podeRecebimentos && podeAbrirServicos ? 'seletor' : podeAbrirServicos ? 'servicos' : 'recebimentos');
-    if (cliente) setRepo(criarRepoSupabase(salvo.contexto.empresaId, cliente));
+    if (cliente) setRepo(criarRepoSupabase(salvo.contexto.empresaId, cliente, colaborador.id));
     setContextoOffline(salvo.contexto); setPendenciasOffline(pendencias.length); setOperacoesPendentes(pendencias); setEstado('app');
     return true;
   }, [cliente]);
@@ -294,6 +302,7 @@ export default function ColaboradorApp() {
   useEffect(() => {
     let ativo = true;
     if (!cliente) { setErro('Configuração do aplicativo indisponível.'); setEstado('login'); return; }
+    if (exigeLoginAposPonto()) { setEstado('login'); return; }
     cliente.auth.getSession().then(async ({ data }) => {
       if (!ativo) return;
       if (!data.session) {
@@ -333,7 +342,7 @@ export default function ColaboradorApp() {
       }
       setComandoVozPermitido(acesso.podeComandoVoz === true);
       setColaboradores((atuais) => atuais.map((item) => item.id === colaboradorId
-        ? { ...item, podeComandoVoz: acesso.podeComandoVoz === true }
+        ? { ...item, podeRecebimentos: acesso.podeRecebimentos === true, podeServicos: acesso.podeServicos === true, podeAgendamentos: acesso.podeAgendamentos === true, podePonto: acesso.podePonto === true, podeComandoVoz: acesso.podeComandoVoz === true }
         : item));
     } catch {
       // Em falha transitória, preserva o estado confirmado mais recente.
@@ -387,8 +396,8 @@ export default function ColaboradorApp() {
       const renovada = await cliente.auth.refreshSession();
       sessaoAtual = renovada.data;
     }
-    if (!sessaoAtual.session) return;
-    const repoAtivo = criarRepoSupabase(contextoOffline.empresaId, cliente);
+    if (sessaoAtual.session?.user.id !== contextoOffline.usuarioId) return;
+    const repoAtivo = criarRepoSupabase(contextoOffline.empresaId, cliente, contextoOffline.colaboradorId);
     const pendencias = await listarOperacoesOffline(contextoOffline);
     for (const pendencia of pendencias) {
       try {
@@ -634,20 +643,21 @@ export default function ColaboradorApp() {
   const colaborador = colaboradores.find((item) => item.id === colaboradorId);
   if (!colaborador || !repo || !empresaId || !cliente) return null;
   const podeAbrirServicos = colaborador.podeServicos || colaborador.podeAgendamentos;
-  const podeTrocarOperacao = colaborador.podeRecebimentos && podeAbrirServicos;
+  const podeTrocarOperacao = Boolean(colaborador.podePonto) || (colaborador.podeRecebimentos && podeAbrirServicos);
   const nomeDoPerfil = empresaNome || 'Perfil da empresa';
   const descricaoDaOperacao = operacao === 'servicos' ? 'Registro de serviços' : 'Registro de recebimentos';
-  if (operacao === 'seletor') return (
+  if (operacao === 'seletor' || (operacao === 'recebimentos' ? !colaborador.podeRecebimentos : !podeAbrirServicos)) return (
     <main className={`${styles.loginWrap} ${styles.seletorOperacaoPwa}`}>
       <img className={styles.brandLogo} src="/images/avantalab-positivo-com-slogan-20261110.webp" alt="AvantaLab — Do zero ao operacional" />
       <section className={styles.loginContent} aria-labelledby="operacao-titulo">
         <div className={`${styles.loginCard} ${styles.seletorOperacaoCard}`}>
           <header className={styles.seletorOperacaoCabecalho}><p className={styles.seletorOperacaoEmpresa}>{nomeDoPerfil}</p></header>
           <h1 id="operacao-titulo" className={styles.loginTitulo}>Escolha a operação</h1>
-          <p className={styles.seletorOperacaoAjuda}>Você possui acesso aos dois sistemas.</p>
+          {!colaborador.podeRecebimentos && !podeAbrirServicos && !colaborador.podePonto && <p className={styles.seletorOperacaoAjuda} role="status">Nenhuma operação disponível. Fale com o gestor.</p>}
           <div className={styles.seletorOperacaoAcoes}>
-            <button type="button" onClick={() => setOperacao('recebimentos')}><b>Recebimentos</b><small>Registrar cobranças em campo</small></button>
-            <button type="button" onClick={() => setOperacao('servicos')}><b>Serviços</b><small>{colaborador.podeServicos ? 'Registrar atendimento e avaliação' : 'Agendar atendimentos'}</small></button>
+            {colaborador.podeRecebimentos && <button type="button" onClick={() => setOperacao('recebimentos')}><b>Recebimentos</b><small>Registrar cobranças em campo</small></button>}
+            {podeAbrirServicos && <button type="button" onClick={() => setOperacao('servicos')}><b>Serviços</b><small>{colaborador.podeServicos ? 'Registrar atendimento e avaliação' : 'Agendar atendimentos'}</small></button>}
+            {colaborador.podePonto && <button type="button" disabled={semRede} onClick={() => window.location.replace(ROTA_PONTO_CAMPO)}><b>Controle de ponto</b><small>{semRede ? 'Conecte-se para abrir o ponto' : 'Registrar entrada, pausas e saída'}</small></button>}
           </div>
           <button type="button" className={styles.seletorSair} onClick={() => void sair()}>Sair</button>
         </div>

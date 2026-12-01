@@ -1,7 +1,7 @@
-const PONTO_CACHE = 'avantalab-ponto-v19';
+const PONTO_CACHE = 'avantalab-ponto-v22';
 const PONTO_SHELL = [
   '/ponto',
-  '/ponto-app.js?v=32',
+  '/ponto-app.js?v=35',
   '/mobile-supabase.js',
   '/ponto-manifest.json',
   '/images/avanta-ponto-icon-180.png',
