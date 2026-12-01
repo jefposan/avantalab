@@ -1,3 +1,8 @@
+## 3.3.0.40 — Vendas e Serviços: selecionar lista de preços no orçamento
+
+- Novo orçamento exibe Responsável, Validade da proposta e Lista de preços na mesma linha em telas largas, com a data centralizada.
+- Seleciona a lista do cliente ou do perfil e oferece atualizar os preços dos itens lançados ou aplicar a lista só aos novos. A lista escolhida é salva com o orçamento e acompanha a conversão em pedido.
+
 ## 3.3.0.39 — Vendas e Serviços: proteger a confirmação contra edição simultânea
 
 - A confirmação de um pedido existente exige a versão que o usuário abriu. Se outra sessão editou o pedido, o formulário mantém os dados digitados e permite consultar a versão salva.

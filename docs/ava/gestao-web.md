@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.40 -->
+
+> Revisão 3.3.0.40: Em Vendas e Serviços, a lista de preços escolhida em Novo orçamento fica salva na proposta e acompanha o pedido na conversão.
+
 <!-- ava-version: 3.3.0.39 -->
 
 > Revisão 3.3.0.39: Em Vendas e Serviços, um pedido alterado em outra sessão exige revisão antes da confirmação. O formulário mantém as alterações digitadas e permite conferir a versão salva.

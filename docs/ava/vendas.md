@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.40 -->
+
+> Revisão 3.3.0.40: Em Novo orçamento, a lista de preços parte do cadastro do cliente ou do padrão do perfil. Ao trocar, escolha se a nova lista atualiza os itens lançados ou vale só para os novos. A lista segue com o orçamento ao abrir o pedido.
+
 <!-- ava-version: 3.3.0.39 -->
 
 > Revisão 3.3.0.39: Se o pedido tiver sido alterado em outra sessão, a confirmação fica bloqueada. Use Conferir versão salva para comparar. Os dados digitados continuam no formulário aberto.

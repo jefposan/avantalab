@@ -40,6 +40,7 @@ import { usaFiscalEmpresa } from '../../lib/fiscal-produto.mjs';
 import ModalConfirmacao from '@/app/components/ModalConfirmacao';
 import type { ProdutoCustos } from '../../custos/types';
 import CampoMoeda from '@/app/components/CampoMoeda';
+import CampoData from '@/app/components/CampoData';
 import CampoBusca from '@/app/components/CampoBusca';
 import AvisoFormulario from '@/app/components/AvisoFormulario';
 import CampoSelecaoPesquisavel, { type EstadoOpcoesPesquisaveis } from '@/app/components/CampoSelecaoPesquisavel';
@@ -237,7 +238,7 @@ type CreatedRecord = {
   status?: 'Rascunho' | 'Confirmado' | 'Em separação' | 'Faturado' | 'Cancelado' | 'Devolvido' | 'Salvo' | 'Agendado' | 'Em execução' | 'Concluído';
   persistenceKey?: string;
   persistence?: { operationId: string; customerId: string; version: number; status: string; fiscalDraftId?: string };
-  quote?: QuotePdfInput & { source: 'vendas' | 'servicos' };
+  quote?: QuotePdfInput & { source: 'vendas' | 'servicos'; seller?: string };
   fiscalOriginId?: string;
   order?: {
     lines: Array<{ catalogItemId?: string; sku: string; name: string; kind: 'produto' | 'servico'; unit: string; quantity: number; unitPrice: number; unitDiscount: number; cost: number; cfop?: string; noteItem?:NoteItemOverrides }>;
@@ -2629,23 +2630,50 @@ function CatalogRecordActions({ stockControlEnabled = true, item, onNavigate, on
   return <RecordActionsDialog title={`Ações de ${item.sku}`} description={`${item.name}. O catálogo comercial preserva a origem em Custos e separa estoque e fiscal.`} actions={stockControlEnabled?actions:actions.filter(action=>action.permission!=='stock.view')} triggerLabel={`Ações de ${item.name}`}/>;
 }
 
-function QuoteView({ source, clientRecords, catalogRecords, settings, connected, initialClient = '', initialSku = '', onCancel, onCreated }: { source: 'vendas' | 'servicos'; clientRecords: ClientRecord[]; catalogRecords: CatalogItem[]; settings: ModuleSettings; connected: boolean; initialClient?: string; initialSku?: string; onCancel: () => void; onCreated: (record: CreatedRecord) => void }) {
+function QuoteView({ source, clientRecords, catalogRecords, settings, connected, pricing, initialClient = '', initialSku = '', onCancel, onCreated }: { source: 'vendas' | 'servicos'; clientRecords: ClientRecord[]; catalogRecords: CatalogItem[]; settings: ModuleSettings; connected: boolean; pricing?: FiscalNoteEditorOptions; initialClient?: string; initialSku?: string; onCancel: () => void; onCreated: (record: CreatedRecord) => void }) {
   const clientRef = useRef<HTMLSelectElement>(null);
-  const [clientName, setClientName] = useState(initialClient);
+  const [clientId, setClientId] = useState(() => clienteDoRegistro(clientRecords, {client: initialClient})?.id || '');
+  const selectedClient = clientRecords.find(client => client.id === clientId);
+  const clientName = selectedClient?.legalName || selectedClient?.name || '';
+  const defaultTable = (client?: ClientRecord) => pricing?.clientPriceTables[client?.id || ''] || client?.priceTableId || pricing?.defaultPriceTableId || 'standard';
+  const [priceTableId, setPriceTableId] = useState(() => defaultTable(selectedClient));
+  const [pendingTable, setPendingTable] = useState<string | null>(null);
+  const selectedTable = pricing?.priceTables.find(table => table.id === priceTableId);
+  const pricingUnavailable = Boolean(pricing && !selectedTable);
+  const pricedCatalog = pricingUnavailable ? [] : catalogRecords.map(item => ({...item, price: priceFromTable(item, selectedTable)}));
   const [seller, setSeller] = useState(settings.commercial.defaultSeller);
   const [validUntil, setValidUntil] = useState(() => isoAfterDays(settings.commercial.quoteValidityDays));
   const [lines, setLines] = useState<OrderLine[]>(() => {
     const initialItem = catalogRecords.find((item) => item.sku === initialSku);
-    return initialItem ? [orderLineFromCatalog(initialItem)] : [];
+    return initialItem && !pricingUnavailable ? [orderLineFromCatalog({...initialItem, price: priceFromTable(initialItem, selectedTable)})] : [];
   });
   const [discount, setDiscount] = useState('0');
   const [freight, setFreight] = useState('0');
   const [notes, setNotes] = useState('Valores e disponibilidade sujeitos à confirmação durante a validade desta proposta.');
   const [submitted, setSubmitted] = useState(false);
-  const selectedClient = clientRecords.find((client) => client.name === clientName);
   const totals = calculateOrder(lines.map((line) => ({ quantity: line.quantity, unitPrice: Math.max(0, line.unitPrice - line.unitDiscount) })), commercialNumber(discount), commercialNumber(freight));
 
-  useEffect(() => setClientName(initialClient), [initialClient]);
+  const requestPriceTable = (id: string) => {
+    if (id === priceTableId) return;
+    const table = pricing?.priceTables.find(candidate => candidate.id === id);
+    if (table && repriceNoteLines(lines, catalogRecords, table).some((line, index) => line !== lines[index])) {
+      setPendingTable(id);
+      return;
+    }
+    setPriceTableId(id);
+  };
+  const applyPriceTable = (reprice: boolean) => {
+    if (!pendingTable) return;
+    const table = pricing?.priceTables.find(candidate => candidate.id === pendingTable);
+    if (reprice && table) setLines(current => repriceNoteLines(current, catalogRecords, table));
+    setPriceTableId(pendingTable);
+    setPendingTable(null);
+  };
+  const selectClient = (id: string) => {
+    setClientId(id);
+    setSubmitted(false);
+    requestPriceTable(defaultTable(clientRecords.find(client => client.id === id)));
+  };
 
   const addItem = (item: CatalogItem) => {
     setLines((current) => {
@@ -2657,13 +2685,14 @@ function QuoteView({ source, clientRecords, catalogRecords, settings, connected,
   };
   const updateLine = (id: string, patch: Partial<OrderLine>) => setLines((current) => current.map((line) => line.id === id ? { ...line, ...patch } : line));
   const save = () => {
+    if (pricingUnavailable || pendingTable) return;
     if (!clientName || lines.length === 0) {
       setSubmitted(true);
       window.setTimeout(() => (!clientName ? clientRef.current : document.getElementById('quote-catalog-search'))?.focus(), 0);
       return;
     }
     const id = `ORC-${Date.now().toString().slice(-6)}`;
-    const quote: QuotePdfInput & { source: 'vendas' | 'servicos' } = {
+    const quote: NonNullable<CreatedRecord['quote']> = {
       number: id,
       validUntil: validUntil.split('-').reverse().join('/'),
       company: settings.company,
@@ -2677,23 +2706,44 @@ function QuoteView({ source, clientRecords, catalogRecords, settings, connected,
       total: totals.total,
       notes,
       source,
+      seller,
     };
-    onCreated({ id, type: 'orcamento', client: clientName, total: totals.total, createdAt: new Date().toISOString(), status: 'Salvo', quote });
+    onCreated({ id, type: 'orcamento', client: clientName, customerId: clientId, priceTableId, total: totals.total, createdAt: new Date().toISOString(), status: 'Salvo', quote });
   };
 
   return <>
+    <ModalConfirmacao
+      aberto={pendingTable !== null}
+      titulo="Aplicar a nova tabela aos itens?"
+      variante="alerta"
+      corPrimaria={pricing?.primaryColor}
+      darkMode={pricing?.dark}
+      mensagem="A nova tabela muda o preço de itens deste orçamento. Deseja atualizar os itens já lançados?"
+      textoCancelar="Manter preços atuais"
+      textoConfirmar="Aplicar a todos os itens"
+      aoCancelar={() => applyPriceTable(false)}
+      aoConfirmar={() => applyPriceTable(true)}
+    />
     <div className="order-page-heading"><div><span>{source === 'servicos' ? 'Proposta de serviço' : 'Proposta comercial'}</span><h1>Novo orçamento</h1></div><Badge tone="info">{connected ? 'Perfil empresarial' : 'Proposta local'}</Badge></div>
     <div className="order-safety"><Icon name="document" size={18}/><p><strong>Orçamento sem efeitos operacionais.</strong> Salvar não reserva estoque, não cria cobrança e não emite nota fiscal.</p></div>
     <div className="order-layout">
       <div className="order-main">
         <section className="order-card" aria-labelledby="quote-identification-title"><header><div><h2 id="quote-identification-title">Identificação</h2><p>Destinatário, responsável comercial e validade.</p></div><Badge>Orçamento novo</Badge></header><div className="order-card-body"><div className="order-form-grid">
-          <label className="field field-wide"><span>Cliente *</span><select ref={clientRef} value={clientName} onChange={(event) => { setClientName(event.target.value); setSubmitted(false); }} aria-invalid={submitted && !clientName}><option value="">Selecione um cliente</option>{clientRecords.map((client) => <option key={client.id} value={client.name}>{client.name} · {client.document}</option>)}</select>{submitted && !clientName && <small className="field-message error">Selecione o cliente para salvar o orçamento.</small>}</label>
+          <label className="field field-wide"><span>Cliente *</span><select ref={clientRef} value={clientId} onChange={event => selectClient(event.target.value)} aria-invalid={submitted && !clientName}><option value="">Selecione um cliente</option>{clientRecords.map((client) => <option key={client.id} value={client.id}>{client.name} · {client.document}</option>)}</select>{submitted && !clientName && <small className="field-message error">Selecione o cliente para salvar o orçamento.</small>}</label>
           {selectedClient && <div className="client-snapshot field-wide"><div><span>Documento</span><strong>{selectedClient.document}</strong></div><div><span>Município</span><strong>{selectedClient.city}</strong></div><div><span>Perfil fiscal</span><strong>{selectedClient.fiscal}</strong></div><Badge tone="success">Cadastro localizado</Badge></div>}
-          <label className="field"><span>Responsável</span><select value={seller} onChange={(event) => setSeller(event.target.value)}>{settings.commercial.sellers.map((name) => <option key={name}>{name}</option>)}</select></label>
-          <label className="field"><span>Validade da proposta</span><input type="date" value={validUntil} onChange={(event) => setValidUntil(event.target.value)}/></label>
+          <div className="quote-identification field-wide">
+            <div className="quote-identification-fields">
+              <label className="field"><span>Responsável</span><select value={seller} onChange={event => setSeller(event.target.value)}>{settings.commercial.sellers.map(name => <option key={name}>{name}</option>)}</select></label>
+              <label className="field"><span>Validade da proposta</span><CampoData value={validUntil} onChange={setValidUntil}/></label>
+              <label className="field"><span>Lista de preços</span><select value={priceTableId} onChange={event => requestPriceTable(event.target.value)}>
+                {pricingUnavailable && <option value={priceTableId} disabled>Lista indisponível — selecione outra</option>}
+                {pricing ? pricing.priceTables.map(table => <option key={table.id} value={table.id}>{table.name}</option>) : <option value="standard">Preço do cadastro</option>}
+              </select></label>
+            </div>
+          </div>
         </div></div></section>
         <section className="order-card" aria-labelledby="quote-items-title"><header><div><h2 id="quote-items-title">Itens do orçamento</h2><p>{source === 'servicos' ? 'A busca está limitada aos serviços publicados no catálogo.' : 'Pesquise ou abra a lista completa do catálogo comercial.'}</p></div><Badge tone="info">{lines.length} {lines.length === 1 ? 'item' : 'itens'}</Badge></header><div className="order-card-body">
-          <CatalogSearch id="quote-catalog-search" items={catalogRecords} kind={source === 'servicos' ? 'servico' : 'todos'} onAdd={addItem}/>
+          <CatalogSearch id="quote-catalog-search" items={pricedCatalog} kind={source === 'servicos' ? 'servico' : 'todos'} onAdd={addItem}/>
           {submitted && lines.length === 0 && <p className="form-error" role="alert">Adicione ao menos um item para salvar o orçamento.</p>}
           {lines.length === 0 ? <EmptyState title="Nenhum item adicionado" description={source === 'servicos' ? 'Selecione um serviço cadastrado para começar a proposta.' : 'Selecione um produto ou serviço para começar a proposta.'}/> : <div className="order-items">{lines.map((line) => {
             const lineTotal = line.quantity * Math.max(0, line.unitPrice - line.unitDiscount);
@@ -2711,7 +2761,7 @@ function QuoteView({ source, clientRecords, catalogRecords, settings, connected,
         </div></section>
         <section className="order-card" aria-labelledby="quote-conditions-title"><header><div><h2 id="quote-conditions-title">Condições da proposta</h2><p>Ajustes que também aparecem no PDF enviado ao cliente.</p></div></header><div className="order-card-body order-form-grid"><label className="field"><span>Desconto geral</span><MoneyInput value={discount} onChange={setDiscount} ariaLabel="Desconto geral do orçamento"/></label><label className="field"><span>Frete ou deslocamento</span><MoneyInput value={freight} onChange={setFreight} ariaLabel="Frete ou deslocamento"/></label><label className="field field-wide"><span>Observações ao cliente</span><textarea rows={4} value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={100} /></label></div></section>
       </div>
-      <aside className="order-summary" aria-label="Resumo do orçamento"><section><header><span>Resumo do orçamento</span><Badge tone={clientName && lines.length ? 'success' : 'warning'}>{clientName && lines.length ? 'Pronto para salvar' : 'Preencha a proposta'}</Badge></header><dl><div><dt>Itens</dt><dd>{money(totals.subtotal)}</dd></div><div><dt>Desconto</dt><dd>− {money(totals.discount)}</dd></div><div><dt>Frete</dt><dd>{money(totals.freight)}</dd></div><div className="order-total"><dt>Total</dt><dd>{money(totals.total)}</dd></div></dl><div className="order-effects"><div><Icon name="calendar" size={16}/><span><strong>Válido até {validUntil.split('-').reverse().join('/')}</strong><small>Prazo informado no PDF</small></span></div><div><Icon name="document" size={16}/><span><strong>PDF pronto após salvar</strong><small>Compartilhar ou baixar</small></span></div></div></section><div className="order-actions"><button type="button" className="button secondary" onClick={onCancel}>Cancelar</button><button type="button" className="button primary" onClick={save}><Icon name="check" size={17}/> Salvar orçamento</button></div></aside>
+      <aside className="order-summary" aria-label="Resumo do orçamento"><section><header><span>Resumo do orçamento</span><Badge tone={clientName && lines.length ? 'success' : 'warning'}>{clientName && lines.length ? 'Pronto para salvar' : 'Preencha a proposta'}</Badge></header><dl><div><dt>Itens</dt><dd>{money(totals.subtotal)}</dd></div><div><dt>Desconto</dt><dd>− {money(totals.discount)}</dd></div><div><dt>Frete</dt><dd>{money(totals.freight)}</dd></div><div className="order-total"><dt>Total</dt><dd>{money(totals.total)}</dd></div></dl><div className="order-effects"><div><Icon name="calendar" size={16}/><span><strong>Válido até {validUntil.split('-').reverse().join('/')}</strong><small>Prazo informado no PDF</small></span></div><div><Icon name="document" size={16}/><span><strong>PDF pronto após salvar</strong><small>Compartilhar ou baixar</small></span></div></div></section><div className="order-actions"><button type="button" className="button secondary" onClick={onCancel}>Cancelar</button><button type="button" className="button primary" onClick={save} disabled={pricingUnavailable || pendingTable !== null}><Icon name="check" size={17}/> Salvar orçamento</button></div></aside>
     </div>
   </>;
 }
@@ -6373,6 +6423,23 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
   const [financialState,setFinancialState]=useState<'loading'|'ready'|'error'>(integratedManagementRuntime?'loading':'ready');
   const [moduleSettings, setModuleSettings] = useState<ModuleSettings>(defaultModuleSettings);
   const [realFiscalEditor,setRealFiscalEditor]=useState<FiscalNoteEditorOptions>();
+  const [quotePricingSnapshot, setQuotePricingSnapshot] = useState<{companyId: string; pricing?: FiscalNoteEditorOptions; error?: string}>();
+  const [quotePricingRetry, setQuotePricingRetry] = useState(0);
+  const quotePricingCompanyId = managementCatalogBridge?.companyId;
+  const currentQuotePricing = quotePricingSnapshot?.companyId === quotePricingCompanyId ? quotePricingSnapshot : undefined;
+  const quotePricing = realFiscalEditor || currentQuotePricing?.pricing;
+  useEffect(() => {
+    if (view !== 'novo_orcamento' || !quotePricingCompanyId || !managementBridgeOrigin || quotePricing) return;
+    let active = true;
+    void requestFiscalEditor({companyId: quotePricingCompanyId, origin: managementBridgeOrigin, action: 'load-pricing'})
+      .then(response => {
+        if (active) setQuotePricingSnapshot({companyId: quotePricingCompanyId, pricing: response.pricing});
+      })
+      .catch(error => {
+        if (active) setQuotePricingSnapshot({companyId: quotePricingCompanyId, error: error instanceof Error ? error.message : 'Não foi possível consultar as listas de preços.'});
+      });
+    return () => { active = false; };
+  }, [view, quotePricingCompanyId, managementBridgeOrigin, quotePricing, quotePricingRetry]);
   const [editorError,setEditorError]=useState('');
   const editorGenerationRef=useRef(0);
   const loadRealFiscalEditor=useCallback(async(refreshNumbering=false)=>{const generation=++editorGenerationRef.current;const companyId=managementCatalogBridge?.companyId;if(!companyId||!managementBridgeOrigin)return;if(refreshNumbering)setRealFiscalEditor(current=>current?{...current,number:''}:current);setEditorError('');try{const response=await requestFiscalEditor({companyId,origin:managementBridgeOrigin});if(generation!==editorGenerationRef.current)return;const config=response.editor as FiscalNoteEditorOptions;setRealFiscalEditor({...config,primaryColor:managementCatalogBridge.primaryColor,canManageMessages:response.canManage===true,onCreateMessage:async(message)=>{const result=await requestFiscalEditor({companyId,origin:managementBridgeOrigin,action:'create-message',message});if(generation!==editorGenerationRef.current)throw Error('O perfil foi alterado. Abra novamente as mensagens.');setRealFiscalEditor(current=>current?{...current,messages:[...(current.messages||[]).filter(item=>item.id!==result.message.id),result.message]}:current);return result.message;}});}catch(error){if(generation===editorGenerationRef.current)setEditorError(error instanceof Error?error.message:'Não foi possível carregar as opções da emissão.');}},[managementCatalogBridge?.companyId,managementBridgeOrigin,managementCatalogBridge?.primaryColor]);
@@ -7984,7 +8051,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
         return { catalogItemId: product?.catalogItemId, sku: item.sku || '', name: item.name, kind: product?.category === 'Serviço' ? 'servico' as const : 'produto' as const, unit: product?.unit || 'UN', quantity: item.quantity, unitPrice: item.unitPrice, unitDiscount: 0, cost: 0 };
       }),
       commercialTotals: { products: quote.subtotal, lineDiscount: 0, orderDiscount: quote.discount, discount: quote.discount, freight: quote.freight, insurance: 0, other: 0, invoice: quote.total },
-      reserveStock: false, stockState: 'Sem movimentação' as const, seller: '', fiscalDocument: 'nenhum' as const, paymentMethod: '', installments: 1, firstDueDate: '', notes: quote.notes,
+      reserveStock: false, stockState: 'Sem movimentação' as const, seller: quote.seller || '', fiscalDocument: 'nenhum' as const, paymentMethod: '', installments: 1, firstDueDate: '', notes: quote.notes,
     };
     setStandaloneFiscal(false);
     setNewType(null);
@@ -8512,7 +8579,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     const operation = {
       convertedFromId: record.convertedFromId || undefined,
       type: record.type === 'pedido' ? 'pedido' : 'orcamento', channel: record.type === 'ordem_servico' || record.quote?.source === 'servicos' ? 'servicos' : 'vendas',
-      customerId: client.id, priceTableId: record.priceTableId==='standard'?'':record.priceTableId || managementCatalogBridge.priceTable?.id || '', sellerName: record.order?.seller || record.serviceOrder?.technician || '',
+      customerId: client.id, priceTableId: record.priceTableId==='standard'?'':record.priceTableId || managementCatalogBridge.priceTable?.id || '', sellerName: record.order?.seller || record.serviceOrder?.technician || record.quote?.seller || '',
       idempotencyKey: persistenceKey, validityDate: isoValidity || firstDueDate,
       generalDiscount: record.quote?.discount || record.order?.commercialTotals.orderDiscount || 0, freight: record.quote?.freight || record.order?.commercialTotals.freight || 0, insurance: record.order?.commercialTotals.insurance || 0, otherExpenses: record.order?.commercialTotals.other || 0,
       fiscalDocument: record.order?.fiscalDocument || record.serviceOrder?.fiscalDocument || 'nenhum', payment: { method: record.order?.paymentMethod || record.serviceOrder?.paymentMethod || 'a_definir', installments: record.order?.installments || record.serviceOrder?.installments || 1, firstDueDate }, delivery: record.order ? { orderDate: record.order.orderDate || record.createdAt.slice(0,10), mode: record.order.fulfillment || '', expectedDate: record.order.deliveryDate || '', notes: record.order.channel || '' } : {},
@@ -8539,7 +8606,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
         : incomingRecord;
     const record = connectedOrder;
     const previous = created.find((item) => item.type === record.type && item.id === record.id && (!record.persistence || item.persistence?.operationId === record.persistence.operationId));
-    const required = newPermission[record.type];
+    const required = record.quote?.source === 'servicos' ? 'services.create' : newPermission[record.type];
     if (required && !authorize(required, `criar ${documentLabel(record.type).toLocaleLowerCase('pt-BR')}`)) return {ok:false,message:'Seu acesso não permite criar este documento.'};
     if (record.type === 'pedido' && record.status === 'Confirmado' && (!authorize('sales.edit', 'confirmar pedidos') || !authorize('stock.exit', 'confirmar o efeito de estoque do pedido'))) return {ok:false,message:'Seu acesso não permite confirmar este pedido.'};
     if (record.type === 'pedido' && record.status === 'Confirmado' && record.order?.reserveStock && !managementCatalogBridge && !applyOrderStockEffect(record, 'reservar')) return {ok:false,message:'Não foi possível registrar a reserva. Confira os itens e a política de estoque.'};
@@ -9012,8 +9079,17 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
           onRestoreOrder={restoreCanceledOrder}
         />}
         {view==='novo_pedido'&&standaloneFiscal&&!realFiscalEditor&&<section role="alert"><p>{editorError||'Carregando dados do perfil para a emissão…'}</p><BotaoAcaoCompacto onClick={()=>void loadRealFiscalEditor()}>Tentar novamente</BotaoAcaoCompacto></section>}
-        {view === 'novo_pedido' && (!standaloneFiscal||realFiscalEditor) && <NewOrderView findSavedOrder={operationId => created.find(record => record.type === 'pedido' && record.persistence?.operationId === operationId)} navigationRef={editorNavigationRef} onBusyChange={setEditorSaving} onSaveClient={saveClient} clientPriceTables={realFiscalEditor?.priceTables} companyFiscalDefaults={realFiscalEditor} stockControlEnabled={stockControls.enabled} commercialPricing={realFiscalEditor} fiscalEditor={standaloneFiscal?realFiscalEditor:undefined} companyId={managementCatalogBridge?.companyId || ''} key={standaloneFiscal ? 'nova-nota-avulsa' : editingOrder?.persistence?.operationId || editingOrder?.id || 'novo-pedido'} clientRecords={clientRecords} customerOptionsState={customerOptionsState} catalogRecords={standaloneFiscal ? catalogRecords.filter((item) => item.category !== 'Serviço') : catalogRecords} settings={moduleSettings} issuerRegistry={fiscalIssuerRegistry} connected={Boolean(managementCatalogBridge)} initialClient={commercialClient} initialSku={commercialSku} initialRecord={editingOrder} fiscalOnly={standaloneFiscal} onFiscalCreated={saveStandaloneFiscal} onFiscalCorrection={result=>{const key=fiscalCheckoutCorrection(result);if(!key||!authorize(fiscalCorrectionAction(key).permission,'corrigir a configuração fiscal'))return;if(key==='numbering'){fiscalNumberingTargetRef.current=result.draftId;setFiscalNumberingOpen(true);}else if(key==='certificado')setCertificateOpen(true);else if(key==='submission-status'&&result.draftId){setFiscalResultRequest({draftId:result.draftId,requestId:crypto.randomUUID()});setStandaloneFiscal(false);setView('fiscal');}}} onCancel={() => { setStandaloneFiscal(false); setEditingOrder(null); navigate(commercialReturnView); }} onCreated={createRecord}/>}
-        {view === 'novo_orcamento' && <QuoteView source={quoteSource} clientRecords={clientRecords} catalogRecords={catalogRecords} settings={moduleSettings} connected={Boolean(managementCatalogBridge)} initialClient={commercialClient} initialSku={commercialSku} onCancel={() => navigate(commercialReturnView)} onCreated={createRecord}/>}
+        {view === 'novo_pedido' && (!standaloneFiscal||realFiscalEditor) && <NewOrderView findSavedOrder={operationId => created.find(record => record.type === 'pedido' && record.persistence?.operationId === operationId)} navigationRef={editorNavigationRef} onBusyChange={setEditorSaving} onSaveClient={saveClient} clientPriceTables={realFiscalEditor?.priceTables} companyFiscalDefaults={realFiscalEditor} stockControlEnabled={stockControls.enabled} commercialPricing={quotePricing} fiscalEditor={standaloneFiscal?realFiscalEditor:undefined} companyId={managementCatalogBridge?.companyId || ''} key={standaloneFiscal ? 'nova-nota-avulsa' : editingOrder?.persistence?.operationId || editingOrder?.id || 'novo-pedido'} clientRecords={clientRecords} customerOptionsState={customerOptionsState} catalogRecords={standaloneFiscal ? catalogRecords.filter((item) => item.category !== 'Serviço') : catalogRecords} settings={moduleSettings} issuerRegistry={fiscalIssuerRegistry} connected={Boolean(managementCatalogBridge)} initialClient={commercialClient} initialSku={commercialSku} initialRecord={editingOrder} fiscalOnly={standaloneFiscal} onFiscalCreated={saveStandaloneFiscal} onFiscalCorrection={result=>{const key=fiscalCheckoutCorrection(result);if(!key||!authorize(fiscalCorrectionAction(key).permission,'corrigir a configuração fiscal'))return;if(key==='numbering'){fiscalNumberingTargetRef.current=result.draftId;setFiscalNumberingOpen(true);}else if(key==='certificado')setCertificateOpen(true);else if(key==='submission-status'&&result.draftId){setFiscalResultRequest({draftId:result.draftId,requestId:crypto.randomUUID()});setStandaloneFiscal(false);setView('fiscal');}}} onCancel={() => { setStandaloneFiscal(false); setEditingOrder(null); navigate(commercialReturnView); }} onCreated={createRecord}/>}
+        {view === 'novo_orcamento' && (managementCatalogBridge && !quotePricing
+          ? <>
+            {currentQuotePricing?.error
+              ? <AvisoFormulario titulo="Listas de preços indisponíveis" mensagem={currentQuotePricing.error} idMensagem="quote-pricing-error">
+                <button className="button secondary" type="button" onClick={() => { setQuotePricingSnapshot(undefined); setQuotePricingRetry(count => count + 1); }}>Tentar novamente</button>
+              </AvisoFormulario>
+              : <CarregamentoDadosModulo ativo variante="local" titulo="Carregando listas de preços" mensagem="Consultando as listas de preços do perfil…"/>}
+            <button className="button secondary" type="button" onClick={() => navigate(commercialReturnView)}>Cancelar</button>
+          </>
+          : <QuoteView source={quoteSource} clientRecords={clientRecords} catalogRecords={catalogRecords} settings={moduleSettings} connected={Boolean(managementCatalogBridge)} pricing={quotePricing} initialClient={commercialClient} initialSku={commercialSku} onCancel={() => navigate(commercialReturnView)} onCreated={createRecord}/>)}
         {view === 'nova_ordem_servico' && <NewServiceOrderView clientRecords={clientRecords} catalogRecords={catalogRecords} settings={moduleSettings} issuerRegistry={fiscalIssuerRegistry} connected={Boolean(managementCatalogBridge)} initialClient={serviceClient} initialSku={serviceSku} onCancel={() => navigate(serviceReturnView)} onCreated={createRecord}/>}
         {view === 'servicos' && <ServicesView brand={profileColor} created={created} connected={Boolean(managementCatalogBridge)} clients={clientRecords} catalogRecords={catalogRecords} fiscalDrafts={fiscalDraftRecords} company={moduleSettings.company} onNew={openNew} onQuote={() => openQuote('servicos')} onNavigate={navigate} onFiscalStart={startFiscal} onReceivables={openReceivables} onStock={openStockMovements} onLifecycle={updateServiceLifecycle} onExecutionSave={saveServiceExecution} onOpenAttachment={openServiceAttachment} onNotify={setToast}/>}
         {view === 'clientes' && <ClientsView companyId={managementCatalogBridge?.companyId||''} importOrigin={managementBridgeOrigin||''} brand={profileColor} priceTables={realFiscalEditor?.priceTables} clientRecords={clientRecords} createdRecords={created} receivableRecords={receivableRecords} settings={moduleSettings} connected={Boolean(managementCatalogBridge)} onSave={saveClient} onNewOrder={openClientOrder} onNewService={openClientService} onNewQuote={openClientQuote} onNotify={setToast}/>}
