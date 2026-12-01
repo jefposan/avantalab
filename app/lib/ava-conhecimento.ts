@@ -3301,3 +3301,5 @@ for (const ambiente of ['gestao-web', 'gestao-mobile'] as const) {
 }
 
 GUIAS['gestao-web'] += '\nNF-e sem reserva consulta a numeração ativa ao reabrir. Para nota já numerada, conserve a reserva vinculada e consulte o resultado fiscal antes de repetir envio incerto.';
+
+GUIAS['gestao-web'] += '\nEm Notas Fiscais, Excluir rascunho remove da lista o rascunho elegível e conserva o histórico fiscal. Notas autorizadas usam o fluxo de cancelamento fiscal.';

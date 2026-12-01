@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.36 -->
+
+> Revisão 3.3.0.36: A exclusão de rascunho fiscal sem envio confirmado mantém o histórico. Para documento autorizado ou com retorno incerto, consulte a situação fiscal.
+
 <!-- ava-version: 3.3.0.35 -->
 
 > Revisão 3.3.0.35: sem impacto operacional.

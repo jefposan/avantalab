@@ -1,3 +1,7 @@
+## 3.3.0.36 — Vendas e Serviços: corrigir a trava de exclusão de rascunho fiscal
+
+- A exclusão usa uma função privada apenas para obter a trava de linha. A credencial do servidor continua sem permissão de alterar o rascunho imutável. Reservas são verificadas no ambiente da emissão.
+
 ## 3.3.0.35 — Vendas e Serviços: padronizar o topo de Orçamentos
 
 - Remove o rótulo Operação comercial e mantém os controles do topo alinhados à direita, com o tamanho padrão dos botões de Vendas.

@@ -1,11 +1,11 @@
 {
-  "baseDeploymentId": "dpl_4FRVbhxbTRAnbmtGgHeyCvXdKGwn",
-  "version": "3.3.0.35",
-  "scope": "Vendas e Serviços: organizar Orçamentos e corrigir a retomada da NF-e sem reserva",
+  "baseDeploymentId": "dpl_38fYJ3M2xY7CLsjj1EzFPKhZUj3A",
+  "version": "3.3.0.36",
+  "scope": "Vendas e Serviços: corrigir a trava de exclusão de rascunho fiscal",
   "migrations": [
     {
-      "path": "supabase/migrations/20261201120000_vendas_orcamento_conversao_por_tipo.sql",
-      "sha256": "f1a148e0e865a9bbcf90062bcac77657a92b3944e474d885f4499a0b202e297d"
+      "path": "supabase/migrations/20261201163000_vendas_trava_exclusao_rascunho.sql",
+      "sha256": "ad1a007e73a1b8498cb63c78557aa51a5444fe013aae92de402b70cc9f7571dd"
     }
   ]
 }

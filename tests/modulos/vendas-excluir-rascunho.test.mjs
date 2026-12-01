@@ -19,6 +19,10 @@ async function fixture({legacySequence=false}={}){
  await db.exec(readFileSync('supabase/migrations/20261110180100_vendas_numeracao_remover_chave_legada.sql','utf8'));
  await db.exec(readFileSync('supabase/migrations/20261110180200_vendas_emissao_ambiente.sql','utf8'));
 
+ await db.exec(`create function public.vendas_runtime_empresa_liberada(uuid) returns boolean language sql as $$select $1='ec9604fd-38f2-429b-9c00-c4bc6c642b0e'::uuid$$;`);
+ await db.exec(readFileSync('supabase/migrations/20261106203000_vendas_trava_rascunho.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20261201163000_vendas_trava_exclusao_rascunho.sql','utf8'));
+
  const pool={query:(...args)=>db.query(...args)};return {db,pool,service:createFiscalDraftDeleteService({pool})};
 }
 test('rascunho sem emissão sai da operação sem consumir número; confirmação e acesso são obrigatórios',async()=>{
@@ -82,4 +86,26 @@ test('série 2 tem reservas independentes em produção e homologação', async 
   } finally {
     await db.close();
   }
+});
+
+test('runtime consegue excluir NF-e preparada sem UPDATE no rascunho, com a trava usada pelo gatilho',async()=>{
+ const {db,service}=await fixture();
+ try {
+  await db.query("insert into fiscal_private.emissions(id,company_id,establishment_id,draft_id,document_type,model,environment,state,version) values($1::uuid,$2::uuid,$2::uuid,$1::text,'nfe','55','producao','prepared',2)",[draftId,companyId]);
+  await db.exec(`grant usage on schema fiscal_private to avanta_vendas_runtime;
+    grant select on public.vendas_fiscal_rascunhos to avanta_vendas_runtime;
+    grant select,update on fiscal_private.emissions,fiscal_private.recovery_jobs to avanta_vendas_runtime;
+    create policy test_emission on fiscal_private.emissions for all to avanta_vendas_runtime using(true) with check(true);
+    create policy test_recovery on fiscal_private.recovery_jobs for all to avanta_vendas_runtime using(true) with check(true);
+    set role avanta_vendas_runtime;`);
+  await assert.rejects(db.query('select id from public.vendas_fiscal_rascunhos for update'),{code:'42501'});
+  const result=await service.remove({context,draftId,expectedVersion:2,confirmation:'EXCLUIR_RASCUNHO_NFE'});
+  assert.equal(result.ok,true,JSON.stringify(result));
+  assert.equal(result.numberReleased,false);
+  await db.exec('reset role');
+  assert.equal((await db.query('select state,failure_code from fiscal_private.emissions where id=$1',[draftId])).rows[0].failure_code,'AV-DRAFT-DELETED');
+  assert.equal((await db.query("select count(*)::int n from fiscal_private.number_reservations")).rows[0].n,0);
+  assert.equal((await db.query("select count(*)::int n from public.vendas_fiscal_rascunhos where id=$1",[draftId])).rows[0].n,1);
+  await assert.rejects(db.query("insert into fiscal_private.emissions(id,company_id,establishment_id,draft_id,document_type,model,environment,state) values($1::uuid,$2::uuid,$2::uuid,$3,'nfe','55','producao','draft')",[otherId,companyId,draftId]),{code:'23514'});
+ }finally{await db.close();}
 });

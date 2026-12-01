@@ -58,6 +58,9 @@ test('nota do pedido confirmado fica vinculada sem faturar, repor ou baixar esto
   await db.exec(readFileSync('supabase/migrations/20260905153000_vendas_fiscal_privado.sql','utf8'));
   await db.exec(readFileSync('supabase/migrations/20260905154000_vendas_fiscal_recuperacao.sql','utf8'));
   await db.exec(readFileSync('supabase/migrations/20261106031000_vendas_exclusao_rascunho.sql','utf8'));
+  await db.exec('create function public.vendas_runtime_empresa_liberada(uuid) returns boolean language sql as $$select true$$');
+  await db.exec(readFileSync('supabase/migrations/20261201163000_vendas_trava_exclusao_rascunho.sql','utf8'));
+
   const beforeDelete=await load();
   const deleted=await createFiscalDraftDeleteService({pool}).remove({context:{...context,effectivePermissions:{...context.effectivePermissions,'fiscal.cancel':true}},draftId:saved.document.draftId,expectedVersion:0,confirmation:'EXCLUIR_RASCUNHO_NFE'});assert.equal(deleted.ok,true);
   const restarted=await service.create({context,input:{originOrderId:orderId,expectedVersion:Number(beforeDelete.versao)}});assert.equal(restarted.ok,true,JSON.stringify(restarted.errors));assert.notEqual(restarted.document.draftId,saved.document.draftId);assert.equal((await service.create({context,input:{originOrderId:orderId,expectedVersion:Number(beforeDelete.versao)}})).document.draftId,restarted.document.draftId);assert.deepEqual(await load(),beforeDelete);

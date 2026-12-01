@@ -10,8 +10,8 @@ export function createFiscalDraftDeleteService({pool}={}) {
   try {
    await c.query('begin');
    // Mesmo lock do ciclo fiscal: assinatura/envio não pode correr junto com a exclusão.
-   const d=(await c.query(`select id from public.vendas_fiscal_rascunhos where empresa_id=$1 and id=$2 and documento_tipo='nfe' for update`,[context.companyId,draftId])).rows[0];
-   if(!d){await c.query('rollback');return failure('AV-DRAFT-DELETE-NOT-FOUND','Rascunho não localizado neste perfil.');}
+   const lock = await c.query('select fiscal_private.lock_nfe_draft_for_delete($1,$2) as locked',[context.companyId,draftId]);
+   if(lock.rows[0]?.locked !== true){await c.query('rollback');return failure('AV-DRAFT-DELETE-NOT-FOUND','Rascunho não localizado neste perfil.');}
    const prior=(await c.query('select draft_id from fiscal_private.draft_deletions where company_id=$1 and draft_id=$2',[context.companyId,draftId])).rows[0];
    if(prior){await c.query('commit');return {ok:true,deleted:true};}
    const e=(await c.query('select * from fiscal_private.emissions where company_id=$1 and draft_id=$2 for update',[context.companyId,draftId])).rows[0];
@@ -22,9 +22,9 @@ export function createFiscalDraftDeleteService({pool}={}) {
     const jobs=(await c.query("select id,state from fiscal_private.recovery_jobs where company_id=$1 and emission_id=$2 and state in ('pending','leased') for update",[context.companyId,e.id])).rows;
     if(jobs.some(job=>job.state==='leased')){await c.query('rollback');return failure('AV-DRAFT-DELETE-BUSY','Há uma operação fiscal em andamento. Aguarde a conclusão.');}
     if(e.reservation_id){
-     await c.query("select id from fiscal_private.number_sequences where company_id=$1 and establishment_id=$2 and document_type='nfe' and environment='homologacao' and series=$3 for update",[context.companyId,e.establishment_id,e.series]);
+     await c.query("select id from fiscal_private.number_sequences where company_id=$1 and establishment_id=$2 and document_type='nfe' and environment=$3 and series=$4 for update",[context.companyId,e.establishment_id,e.environment,e.series]);
      const r=(await c.query("select * from fiscal_private.number_reservations where company_id=$1 and id=$2 and emission_id=$3 for update",[context.companyId,e.reservation_id,e.id])).rows[0];
-     if(!r || r.status!=='reserved'){await c.query('rollback');return failure('AV-DRAFT-DELETE-NUMBER','A reserva não está livre para exclusão.');}
+     if(!r || r.status!=='reserved' || r.environment!==e.environment || r.establishment_id!==e.establishment_id || r.document_type!=='nfe' || r.series!==e.series || Number(r.number)!==Number(e.number)){await c.query('rollback');return failure('AV-DRAFT-DELETE-NUMBER','A reserva não está livre para exclusão.');}
      await c.query("update fiscal_private.number_reservations set status='released',updated_at=now() where company_id=$1 and id=$2",[context.companyId,r.id]);
     }
     await c.query("update fiscal_private.recovery_jobs set state='dead_letter',last_error_code='AV-DRAFT-DELETED',last_error_reason='Rascunho excluído pelo responsável.',updated_at=now() where company_id=$1 and emission_id=$2 and state='pending'",[context.companyId,e.id]);
