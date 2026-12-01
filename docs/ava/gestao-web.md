@@ -1,4 +1,6 @@
-<!-- ava-version: 3.3.0.37 -->
+<!-- ava-version: 3.3.0.38 -->
+
+> Revisão 3.3.0.38: Em Vendas e Serviços, Orçamentos mostra o andamento da consulta. Se uma das origens falhar, as linhas já carregadas ficam disponíveis.
 
 > Revisão 3.3.0.37: Em Vendas e Serviços, a NF-e recebe número ao emitir. Confira saltos e prazos em Série e numeração da NF-e.
 

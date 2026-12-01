@@ -1,7 +1,7 @@
 {
   "baseDeploymentId": "dpl_69xiU7nuikdhJ8CPbQqQv3Bf6RAU",
-  "version": "3.3.0.37",
-  "scope": "Vendas e Serviços: reservar a NF-e somente ao emitir",
+  "version": "3.3.0.38",
+  "scope": "Vendas e Serviços: reservar a NF-e somente ao emitir e agilizar Orçamentos",
   "migrations": [
     {
       "path": "supabase/migrations/20261201174500_vendas_nf_e_reserva_ao_emitir.sql",

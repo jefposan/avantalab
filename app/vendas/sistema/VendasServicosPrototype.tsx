@@ -2811,11 +2811,13 @@ function CommercialRecordIndicators({ record, onFiscal, onStock, onBilling, stoc
   })}</span>;
 }
 
-function QuotesView({ brand, created, canView, onNew, onConvert, onNotify }: {
+function QuotesView({ brand, created, state, canView, onNew, onRetry, onConvert, onNotify }: {
   brand: string;
   created: CreatedRecord[];
+  state: 'loading' | 'ready' | 'error';
   canView: (permission: string) => boolean;
   onNew: () => void;
+  onRetry: () => void;
   onConvert: (record: CreatedRecord) => void;
   onNotify: (message: string) => void;
 }) {
@@ -2838,11 +2840,16 @@ function QuotesView({ brand, created, canView, onNew, onConvert, onNotify }: {
       <label className="field"><span>Buscar</span><CampoBusca value={query} onChange={setQuery} placeholder="Número ou cliente"/></label>
       <label className="field"><span>Origem</span><select value={source} onChange={event => setSource(event.target.value)}><option value="">Todas</option><option value="vendas">Vendas</option><option value="servicos">Serviços</option></select></label>
     </div>
-    {rows.length === 0 ? <p>Nenhum orçamento encontrado.</p> : <Table headers={['Número', 'Data', 'Cliente', 'Origem', 'Situação', 'Total', 'Ações']} minWidth={0} className="commercial-operations-table">
+    {state === 'loading' && (rows.length
+      ? <p role="status">Carregando orçamentos…</p>
+      : <CarregamentoDadosModulo ativo variante="local" titulo="Orçamentos" mensagem="Carregando orçamentos…" corPrimaria={brand}/>)}
+    {state === 'error' && <div><p role="status">Não foi possível carregar todos os orçamentos.</p><BotaoAcaoCompacto onClick={onRetry}>Tentar novamente</BotaoAcaoCompacto></div>}
+    {state === 'ready' && rows.length === 0 && <p role="status">Nenhum orçamento encontrado.</p>}
+    {rows.length > 0 && <Table headers={['Número', 'Data', 'Cliente', 'Origem', 'Situação', 'Total', 'Ações']} minWidth={0} className="commercial-operations-table commercial-quotes-table">
       {rows.map(record => <tr key={record.persistence?.operationId || record.id}>
         <td data-label="Número">{record.id}</td><td data-label="Data">{new Date(record.createdAt).toLocaleDateString('pt-BR')}</td><td data-label="Cliente"><strong>{record.client}</strong></td>
-        <td data-label="Origem">{record.quote?.source === 'servicos' ? 'Serviços' : 'Vendas'}</td><td data-label="Situação"><Badge tone="neutral">{record.status || 'Salvo'}</Badge></td><td data-label="Total">{money(record.total)}</td>
-        <td data-label="Ações" className="commercial-actions-cell"><RecordActionsDialog triggerLabel="Ações do orçamento" title={`Orçamento ${record.id}`} description={record.client} actions={[
+        <td data-label="Origem">{record.quote?.source === 'servicos' ? 'Serviços' : 'Vendas'}</td><td data-label="Situação"><Badge tone="neutral">{record.status || 'Salvo'}</Badge></td><td data-label="Total" className="numeric">{money(record.total)}</td>
+        <td data-label="Ações" className="quote-actions-cell"><RecordActionsDialog triggerLabel="Ações do orçamento" title={`Orçamento ${record.id}`} description={record.client} actions={[
           ...(record.status !== 'Cancelado' ? [{ label: 'Transformar em pedido', description: 'Abre o pedido para revisão e confirmação.', icon: 'sale' as const, permission: 'sales.create', onSelect: () => onConvert(record) }] : []),
           { label: 'Baixar PDF', description: 'Salva uma cópia do orçamento.', icon: 'document', onSelect: () => downloadQuote(record) },
           { label: 'Compartilhar', description: 'Compartilha o orçamento em PDF.', icon: 'document', onSelect: () => void shareQuote(record, onNotify) },
@@ -6294,6 +6301,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
   const [fiscalResumeId, setFiscalResumeId] = useState('');
   const [fiscalResultRequest, setFiscalResultRequest] = useState<{draftId:string;requestId:string}>();
   const [created, setCreated] = useState<CreatedRecord[]>([]);
+  const [operationsState, setOperationsState] = useState<'loading'|'ready'|'error'>(integratedManagementRuntime ? 'loading' : 'ready');
   const [clientRecords, setClientRecords] = useState<ClientRecord[]>(integratedManagementRuntime ? [] : clients);
   const [supplierRecords, setSupplierRecords] = useState<SupplierRecord[]>([]);
   const [catalogRecords, setCatalogRecords] = useState<CatalogItem[]>(() => integratedManagementRuntime ? [] : inventory.map((item) => normalizeCatalogTaxProfile(item) as CatalogItem));
@@ -6607,6 +6615,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     if (!isAllowedLocalManagementOrigin(parentOrigin, window.location.origin)) return;
     setManagementBridgeOrigin(parentOrigin);
     setCreated([]);
+    setOperationsState('loading');
     setClientRecords([]);
     setCustomerOptionsStatus('loading');
     setSupplierRecords([]);
@@ -6890,11 +6899,13 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
         if (persisted?.id) setCreated((current) => current.map((record) => record.id === pending.recordId ? { ...record, id: `${persisted.year}/${persisted.number}`, persistence: { operationId: persisted.id, customerId: persisted.customerId || record.persistence?.customerId || '', version: Number(persisted.version) || 1, status: String(persisted.status || '') } } : record));
         return;
       }
-      if (event.data?.type === OPERATION_SNAPSHOT_TYPE && typeof event.data.ok === 'boolean') {
-        if (!event.data.ok || !Array.isArray(event.data.operations)) { setCreated([]); setToast(String(event.data.message || 'Não foi possível carregar os documentos comerciais.')); return; }
+      if (event.data?.type === OPERATION_SNAPSHOT_TYPE) {
+        const {state, channel, operations} = event.data;
+        if (state === 'loading' || state === 'ready' || state === 'error') setOperationsState(state);
+        if (!Array.isArray(operations) || !['vendas', 'servicos'].includes(channel) || event.data.ok !== true) return;
         const statusLabel = (value: string): CreatedRecord['status'] => ({ rascunho: 'Rascunho', salvo: 'Salvo', confirmado: 'Confirmado', em_separacao: 'Em separação', faturado: 'Faturado', cancelado: 'Cancelado', devolvido: 'Devolvido', agendado: 'Agendado', em_execucao: 'Em execução', concluido: 'Concluído' } as Record<string, CreatedRecord['status']>)[value] || 'Salvo';
-        const records: CreatedRecord[] = event.data.operations.flatMap((operation: any) => {
-          if (!operation?.id || !['orcamento', 'pedido', 'ordem_servico'].includes(operation.type)) return [];
+        const records = operations.flatMap<CreatedRecord>((operation: any) => {
+          if (operation?.channel !== channel || !operation?.id || !['orcamento', 'pedido', 'ordem_servico'].includes(operation.type)) return [];
           const items = Array.isArray(operation.items) ? operation.items : [];
           const base = { convertedFromId: String(operation.convertedFromId || ''), confirmedOrderId: String(operation.confirmedOrderId || ''), id: `${operation.year}/${operation.number}`, type: operation.type as DocumentType, priceTableId:String(operation.priceTableId||''), client: String(operation.customerSnapshot?.legalName || '').trim() || String(operation.customerSnapshot?.displayName || '').trim() || 'Cliente', total: Number(operation.total) || 0, createdAt: String(operation.createdAt || new Date().toISOString()), invoicedAt: String(operation.invoicedAt||''), status: statusLabel(String(operation.status || 'salvo')), persistence: { operationId: operation.id, customerId: operation.customerId || '', version: Number(operation.version) || 1, status: String(operation.status || '') } };
           if (operation.type === 'orcamento') return [{ ...base, quoteOrder: {
@@ -6916,7 +6927,10 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
           const scheduled = String(service.scheduledAt || '');
           return [{ ...base, serviceOrder: { lines: items.filter((line: any) => line.itemType === 'servico').map((line: any) => ({ sku: line.sku, name: line.name, kind: 'servico', unit: line.unit, quantity: Number(line.quantity), unitPrice: Number(line.unitPrice), cost: Number(line.costUnitSnapshot || 0), municipalServiceCode: String(line.fiscalSnapshot?.municipalServiceCode || ''), fiscalStatus: line.fiscalReady ? 'Completo' : 'Revisar' })), scheduledDate: scheduled.slice(0, 10), scheduledTime: scheduled.slice(11, 16), durationMinutes: Number(service.expectedDurationMinutes || 60), technician: String(service.technicianName || ''), location: String(service.executionLocation || ''), contactName: String(service.onSiteContact || ''), paymentMethod: String(operation.paymentSnapshot?.method || ''), installments: Number(operation.paymentSnapshot?.installments ?? 1), firstDueDate: String(operation.paymentSnapshot?.firstDueDate || ''), fiscalDocument: operation.fiscalDocument === 'nfse' ? 'nfse' : 'nenhum', internalNotes: String(operation.internalNotes || ''), customerNotes: String(operation.customerNotes || ''), completionNotes: String(service.completionNotes || ''), startedAt: String(service.startedAt || ''), completedAt: String(service.completedAt || ''), actualDurationMinutes: Number(service.actualDurationMinutes || 0), materials: (Array.isArray(service.materials) ? service.materials : []).map((material: any) => ({ id: String(material.id), catalogItemId: String(material.productId || ''), sku: String(material.sku || ''), name: String(material.name || ''), quantity: Number(material.usedQuantity || material.plannedQuantity || 0), unit: String(material.unit || 'un'), source: material.origin === 'catalogo' ? 'Catálogo' : material.origin === 'cliente' ? 'Cliente' : 'Externo', cost: Number(material.costUnitSnapshot || 0) })), checklist: (Array.isArray(service.checklist) ? service.checklist : []).map((item: any) => ({ id: String(item.id), label: String(item.description || ''), complete: item.completed === true })), attachments: (Array.isArray(service.attachments) ? service.attachments : []).map((item: any) => ({ id: String(item.id), name: String(item.name || ''), type: String(item.type || 'application/octet-stream'), size: Number(item.size || 0), checksum: String(item.checksum || ''), addedAt: String(item.addedAt || '') })), acceptance: { status: service.acceptanceStatus === 'aceito' ? 'Aceito' : service.acceptanceStatus === 'recusado' ? 'Recusado' : 'Pendente', acceptedBy: String(service.acceptedBy || ''), acceptedAt: String(service.acceptedAt || ''), notes: String(service.acceptanceNotes || '') }, materialStockState: operation.stockStatus === 'baixado' ? 'Baixado' : operation.stockStatus === 'devolvido' ? 'Estornado' : operation.stockStatus === 'reservado' ? 'Pendente' : 'Não aplicável', laborCostTotal: Number(service.laborCost || 0), materialCostTotal: Number(service.materialCost || 0), actualCostTotal: Number(service.actualCost || 0) } }];
         });
-        setCreated(current=>reconcileConfirmedOperationSnapshot(current,records,[...confirmedPaymentsRef.current.values()]));
+        setCreated(current => [
+          ...current.filter(record => (record.quote?.source || (record.type === 'ordem_servico' ? 'servicos' : 'vendas')) !== channel),
+          ...reconcileConfirmedOperationSnapshot(current, records, [...confirmedPaymentsRef.current.values()]),
+        ]);
         return;
       }
       const prepared = parseFiscalPrepareResponse(event.data);
@@ -8942,7 +8956,9 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
         {managementContextReady && activeUser?.active && catalogSectionLoading && <CarregamentoDadosModulo ativo variante="local" esqueletos titulo="Catálogo" mensagem="Carregando produtos e serviços…" corPrimaria={profileColor} />}
         {managementContextReady && activeUser?.active && !catalogSectionLoading && <>
         {view === 'painel' && <Dashboard catalogAvailable={managementCatalogBridge?.catalogAvailable !== false} summary={overviewSummary} summaryError={overviewError} onSummaryPeriod={requestOverview} stockControlEnabled={stockControls.enabled} brand={profileColor} onNew={openNew} onNavigate={navigate} connected={Boolean(managementCatalogBridge)} created={created} receivableRecords={receivableRecords} catalogRecords={catalogRecords}/>}
-        {view === 'orcamentos' && <QuotesView brand={profileColor} created={created} canView={can} onNew={() => openQuote('vendas')} onConvert={openQuoteAsOrder} onNotify={setToast}/>}
+        {view === 'orcamentos' && <QuotesView brand={profileColor} created={created} state={operationsState} canView={can}
+          onNew={() => openQuote('vendas')} onRetry={() => window.parent.postMessage({type: OPERATION_READY_TYPE}, managementBridgeOrigin)}
+          onConvert={openQuoteAsOrder} onNotify={setToast}/>}
         {view === 'vendas' && <SalesView payments={moduleSettings.payments} receivables={receivableRecords} financialState={financialState} stockControlEnabled={stockControls.enabled} brand={profileColor}
           companyLogoUrl={companyLogoUrl}
           paperSize={moduleSettings.commercial.orderPrintPaper||'A4'}

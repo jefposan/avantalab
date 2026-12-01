@@ -1,3 +1,8 @@
+## 3.3.0.38 — Vendas e Serviços: alinhar e agilizar a lista de orçamentos
+
+- Alinha Situação, Total e Ações ao cabeçalho e organiza a leitura das colunas no celular.
+- Carrega operações e itens em lote e apresenta os canais assim que cada um termina. Orçamentos distingue carregamento, falha recuperável e lista vazia.
+
 ## 3.3.0.37 — Vendas e Serviços: reservar a NF-e somente ao emitir
 
 - Rascunhos permanecem sem numeração. A reserva transacional ocorre na emissão e só o último número liberado pode ser reaproveitado. Retornos incertos, rejeições e cancelamentos preservam o vínculo fiscal.

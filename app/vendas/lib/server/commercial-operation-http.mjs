@@ -29,11 +29,10 @@ export async function handleCommercialOperationRequest({ request, runtime, compa
     const url = new URL(request.url);
     const result = await runtime.operationService.list({ context: resolved.context, channel: url.searchParams.get('channel') || 'vendas', type: url.searchParams.get('type') || '', status: url.searchParams.get('status') || '', query: url.searchParams.get('query') || '', limit: Number(url.searchParams.get('limit') || 100), offset: Number(url.searchParams.get('offset') || 0) });
     if (!result?.ok) return failed(result, 'Não foi possível carregar as operações comerciais.');
-    const operations = await Promise.all(result.operations.map(async (summary) => {
-      const full = await runtime.operationService.get({ context: resolved.context, operationId: summary.id, channel: summary.channel });
-      if (summary.type !== 'ordem_servico' || !runtime.serviceOrderService) return full?.operation || summary;
-      const service = await runtime.serviceOrderService.get({ context: resolved.context, orderId: summary.id });
-      return { ...(full?.operation || summary), serviceOrder: service?.ok ? service.order : null };
+    const operations = await Promise.all(result.operations.map(async (operation) => {
+      if (operation.type !== 'ordem_servico' || !runtime.serviceOrderService) return operation;
+      const service = await runtime.serviceOrderService.get({ context: resolved.context, orderId: operation.id });
+      return { ...operation, serviceOrder: service?.ok ? service.order : null };
     }));
     return reply(200, { ok: true, operations });
   }

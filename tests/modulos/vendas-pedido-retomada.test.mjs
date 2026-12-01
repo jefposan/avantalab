@@ -43,15 +43,14 @@ test('menu real oferece edição e faturamento para confirmados e cancelamento t
 test('recarga do servidor trata pedido salvo como rascunho e preserva estados posteriores', async () => {
   const source = await readFile('app/vendas/sistema/VendasServicosPrototype.tsx', 'utf8');
   const start = source.indexOf('const statusLabel =', source.indexOf('if (event.data?.type === OPERATION_SNAPSHOT_TYPE'));
-  const setter='setCreated(current=>reconcileConfirmedOperationSnapshot(current,records,[...confirmedPaymentsRef.current.values()]));';
-  const end = source.indexOf(setter, start) + setter.length;
+  const end = source.indexOf('        return;\n      }', start);
   assert.ok(end>start);
   let records;
   vm.runInNewContext(ts.transpileModule(source.slice(start, end), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, {
-    event: { data: { operations: ['salvo', 'rascunho', 'confirmado', 'em_separacao', 'faturado', 'cancelado', 'devolvido'].map((status, index) => ({
-      id: `${operationId}-${index}`, type: 'pedido', status, stockStatus: ['sem_movimentacao', 'sem_movimentacao', 'reservado', 'em_separacao', 'baixado', 'liberado', 'devolvido'][index], year: 2026, number: index + 1, version: 4,
+    channel:'vendas', operations: ['salvo', 'rascunho', 'confirmado', 'em_separacao', 'faturado', 'cancelado', 'devolvido'].map((status, index) => ({
+      id: `${operationId}-${index}`, channel:'vendas', type: 'pedido', status, stockStatus: ['sem_movimentacao', 'sem_movimentacao', 'reservado', 'em_separacao', 'baixado', 'liberado', 'devolvido'][index], year: 2026, number: index + 1, version: 4,
       customerId, customerSnapshot: { displayName: 'Sandra' }, total: 99, items: [{ productId: companyId, sku: 'P01', name: 'Produto', quantity: 1, unitPrice: 99, discountUnit: 0 }],
-    })) } },
+    })),
     reconcileConfirmedOperationSnapshot,confirmedPaymentsRef:{current:new Map()},setCreated: value => { records = typeof value==='function'?value(records||[]):value; },
   });
   assert.deepEqual(Array.from(records, record => record.status), ['Rascunho', 'Rascunho', 'Confirmado', 'Em separação', 'Faturado', 'Cancelado', 'Devolvido']);
@@ -66,8 +65,7 @@ test('recarga do servidor trata pedido salvo como rascunho e preserva estados po
 test('recarga mostra razão social e não nome fantasia, inclusive em vendas canceladas, sem alterar o retrato salvo', async () => {
   const source = await readFile('app/vendas/sistema/VendasServicosPrototype.tsx', 'utf8');
   const start = source.indexOf('const statusLabel =', source.indexOf('if (event.data?.type === OPERATION_SNAPSHOT_TYPE'));
-  const setter='setCreated(current=>reconcileConfirmedOperationSnapshot(current,records,[...confirmedPaymentsRef.current.values()]));';
-  const end = source.indexOf(setter, start) + setter.length;
+  const end = source.indexOf('        return;\n      }', start);
   assert.ok(end>start);
   const snapshots = [
     {legalName:'  Sergio Ramos Roberto Figueiredo  ',displayName:'DRIMARY'},
@@ -76,10 +74,10 @@ test('recarga mostra razão social e não nome fantasia, inclusive em vendas can
     {legalName:'   ',displayName:'Legado com nome disponível'},
     {},
   ];
-  const operations = snapshots.map((customerSnapshot,index)=>({id:`${operationId}-${index}`,type:'pedido',status:index===0?'cancelado':'faturado',year:2026,number:index+1,total:1039.5,customerId,customerSnapshot,items:[]}));
+  const operations = snapshots.map((customerSnapshot,index)=>({id:`${operationId}-${index}`,channel:'vendas',type:'pedido',status:index===0?'cancelado':'faturado',year:2026,number:index+1,total:1039.5,customerId,customerSnapshot,items:[]}));
   const original = structuredClone(operations);let records;
   vm.runInNewContext(ts.transpileModule(source.slice(start,end),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,{
-    event:{data:{operations}},reconcileConfirmedOperationSnapshot,confirmedPaymentsRef:{current:new Map()},setCreated:value=>{records=typeof value==='function'?value(records||[]):value;},
+    channel:'vendas',operations,reconcileConfirmedOperationSnapshot,confirmedPaymentsRef:{current:new Map()},setCreated:value=>{records=typeof value==='function'?value(records||[]):value;},
   });
   assert.deepEqual(Array.from(records,r=>r.client),['Sergio Ramos Roberto Figueiredo','Nome civil do cliente','Legado sem razão social','Legado com nome disponível','Cliente']);
   assert.equal(records[0].status,'Cancelado');assert.equal(records[0].total,1039.5);

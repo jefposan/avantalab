@@ -103,9 +103,7 @@ function operationError(code, message) {
   return cause;
 }
 
-async function loadOperation(client, companyId, operationId) {
-  const operation = await client.query(`select source.*,
-    case when source.tipo='orcamento' then (
+const confirmedOrderId = `case when source.tipo='orcamento' then (
       select pedido.id from public.vendas_operacoes pedido
       where pedido.empresa_id=source.empresa_id and pedido.convertido_de_id=source.id and pedido.tipo='pedido'
         and (pedido.confirmado_em is not null or exists (
@@ -114,7 +112,10 @@ async function loadOperation(client, companyId, operationId) {
             and evento.recurso_id=pedido.id and evento.evento='pedido_confirmado'
         ))
       limit 1
-    ) end as pedido_confirmado_id
+    ) end as pedido_confirmado_id`;
+
+async function loadOperation(client, companyId, operationId) {
+  const operation = await client.query(`select source.*, ${confirmedOrderId}
     from public.vendas_operacoes source where source.empresa_id=$1 and source.id=$2`, [companyId, operationId]);
   if (!operation.rows?.[0]) return null;
   const items = await client.query('select * from public.vendas_operacao_itens where empresa_id=$1 and operacao_id=$2 order by posicao,id', [companyId, operationId]);
@@ -332,14 +333,29 @@ export function createPostgresCommercialOperationRepository({ pool } = {}) {
       return withClient(pool, async (client) => {
         const search = text(query);
         const result = await client.query(`
-          select * from public.vendas_operacoes
+          select source.*, ${confirmedOrderId} from public.vendas_operacoes source
           where empresa_id=$1 and ($2='' or canal=$2) and ($3='' or tipo=$3) and ($4='' or situacao=$4)
             and ($5='' or coalesce(cliente_retrato->>'displayName','') ilike '%' || $5 || '%'
               or ($6<>'' and coalesce(cliente_retrato->>'document','') like '%' || $6 || '%')
               or coalesce(numero::text,'')=$5)
           order by criado_em desc,id desc limit $7 offset $8
         `, [companyId, text(channel), text(type), text(status), search, digits(search), limit, offset]);
-        return Promise.all((result.rows || []).map((row) => loadOperation(client, companyId, row.id)));
+        const rows = result.rows || [];
+        if (!rows.length) return [];
+        const items = await client.query(`
+          select * from public.vendas_operacao_itens
+          where empresa_id=$1 and operacao_id=any($2::uuid[])
+          order by operacao_id,posicao,id
+        `, [companyId, rows.map(row => row.id)]);
+        const itemsByOperation = new Map();
+        for (const row of items.rows || []) {
+          const group = itemsByOperation.get(row.operacao_id) || [];
+          group.push(mapItem(row));
+          itemsByOperation.set(row.operacao_id, group);
+        }
+        return Promise.all(rows.map(row => row.tipo === 'ordem_servico'
+          ? loadOperation(client, companyId, row.id)
+          : mapOperation(row, itemsByOperation.get(row.id))));
       });
     },
   });

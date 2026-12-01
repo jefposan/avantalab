@@ -4,6 +4,9 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import React from 'react';
+import {PGlite} from '@electric-sql/pglite';
+import {createPostgresCommercialOperationRepository} from '../../app/vendas/lib/server/commercial-operation-repository.mjs';
+import {handleCommercialOperationRequest} from '../../app/vendas/lib/server/commercial-operation-http.mjs';
 import {normalizePaymentSettings,paymentFilterOptions,paymentMethodKey} from '../../app/vendas/lib/payment-methods.mjs';
 import {orderFinancialStatus} from '../../app/vendas/lib/order-financial-status.mjs';
 import {renderToStaticMarkup} from 'react-dom/server';
@@ -39,4 +42,97 @@ test('período personalizado inclui os dois limites e filtra a lista de vendas',
  assert.ok(html.indexOf('Período das vendas')<html.indexOf('Novo pedido'));
  assert.match(render(records),/ANTES/);
  assert.match(render(records),/DEPOIS/);
+});
+
+test('orçamentos distinguem espera de lista vazia e preservam resultados na falha parcial', () => {
+ const quotes = source.slice(source.indexOf('function QuotesView('), source.indexOf('\nfunction SalesView('));
+ const env = {exports:{},React,CampoBusca:()=>null,monthPeriod:()=>({}),useState:value=>[typeof value==='function'?value():value,()=>{}],
+  matchesCommercialListPeriod:()=>true,SalesPeriodFilter:()=>null,PageHeading:()=>null,Panel:({children})=>children,
+  CarregamentoDadosModulo:({mensagem})=>React.createElement('p',{role:'status'},mensagem),
+  BotaoAcaoCompacto:({children})=>React.createElement('button',null,children),Badge:({children})=>children,
+  Table:({className,headers,children})=>React.createElement('table',{className},React.createElement('thead',null,
+    React.createElement('tr',null,headers.map(h=>React.createElement('th',{key:h},h)))),React.createElement('tbody',null,children)),
+  RecordActionsDialog:()=>React.createElement('button',{className:'row-action'},'Ações'),Icon:()=>null,money:String};
+ vm.runInNewContext(ts.transpileModule(quotes+'\nexports.QuotesView=QuotesView;',{
+  compilerOptions:{jsx:ts.JsxEmit.React,target:ts.ScriptTarget.ES2022},fileName:'orcamentos.tsx',
+ }).outputText,env);
+ const view=(state,created=[])=>renderToStaticMarkup(React.createElement(env.exports.QuotesView,{created,state,canView:()=>true}));
+ assert.match(view('loading'),/Carregando orçamentos/);
+ assert.doesNotMatch(view('loading'),/Nenhum orçamento/);
+ assert.match(view('ready'),/Nenhum orçamento/);
+ assert.match(view('error',[quote]),/Tentar novamente/);
+ assert.match(view('error',[quote]),/ORC-1/);
+ const html=view('ready',[quote]);
+ assert.match(html,/commercial-quotes-table/);
+ assert.match(html,/<th>Situação<\/th><th>Total<\/th><th>Ações<\/th>/);
+ assert.match(html,/data-label="Total" class="numeric"/);
+ assert.match(html,/data-label="Ações" class="quote-actions-cell"/);
+});
+
+test('a lista de Vendas chega ao iframe mesmo quando a consulta de Serviços falha', async () => {
+ const parent=readFileSync('app/vendas/VendasIntegrado.tsx','utf8');
+ const start=parent.indexOf('  const carregarOperacoes = useCallback');
+ const end=parent.indexOf('  const carregarResumo',start);
+ const messages=[];
+ const destination={postMessage:payload=>messages.push(payload)};
+ let rejectServices;
+ const services=new Promise((_,reject)=>{rejectServices=reject;});
+ const env={exports:{},URLSearchParams,AbortSignal,useCallback:fn=>fn,iframeRef:{current:{contentWindow:destination}},
+  operacoesGenerationRef:{current:0},activeCompanyRef:{current:'perfil'},UUID_PATTERN:/^perfil$/,
+  OPERATION_SNAPSHOT_TYPE:'operacoes',origemPrototipo:'http://localhost:3000',
+  supabase:{auth:{getSession:async()=>({data:{session:{access_token:'sessao-sintetica'}}})}},
+  fetchCommercialPages:({url})=>url.includes('channel=servicos')?services:Promise.resolve([{id:'ORC-1',channel:'vendas'}]),
+ };
+ vm.runInNewContext(ts.transpileModule(parent.slice(start,end)+'\nexports.load=carregarOperacoes;',{
+  compilerOptions:{target:ts.ScriptTarget.ES2022},
+ }).outputText,env);
+ const loaded=env.exports.load('perfil');
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(messages[0].state,'loading');
+ assert.equal(messages[1].channel,'vendas');
+ assert.equal(messages[1].operations[0].id,'ORC-1');
+ rejectServices(new Error('Resposta sintética indisponível'));
+ assert.equal(await loaded,false);
+ assert.equal(messages.at(-1).state,'error');
+});
+
+
+test('página com 40 documentos carrega cada registro completo em duas consultas PostgreSQL', async () => {
+ const companyId='10000000-0000-4000-8000-000000000001';
+ const db=new PGlite();
+ try {
+  await db.exec(`
+   create table vendas_operacoes(id uuid primary key, empresa_id uuid, tipo text, canal text, ano int, numero int,
+     total numeric, criado_em timestamptz, confirmado_em timestamptz, convertido_de_id uuid, situacao text, cliente_retrato jsonb);
+   create table vendas_operacao_itens(id uuid primary key, empresa_id uuid, operacao_id uuid, posicao int, nome text);
+   create table vendas_eventos(empresa_id uuid, recurso_tipo text, recurso_id uuid, evento text);
+  `);
+  await db.query(`
+   insert into vendas_operacoes(id,empresa_id,tipo,canal,ano,numero,total,criado_em,situacao)
+   select gen_random_uuid(),$1,case when n=1 then 'orcamento' else 'pedido' end,'vendas',2026,n,100,
+     '2026-11-30'::timestamptz - n * interval '1 second','salvo' from generate_series(1,40) as n`,[companyId]);
+  await db.exec(`
+   update vendas_operacoes set confirmado_em=criado_em,
+     convertido_de_id=(select id from vendas_operacoes where numero=1) where numero=2;
+   insert into vendas_operacao_itens select gen_random_uuid(),empresa_id,id,1,'Produto sintético' from vendas_operacoes;
+  `);
+  const statements=[];
+  const pool={query:async(sql,params)=>{
+   statements.push(sql);
+   assert.equal(params[0],companyId);
+   return db.query(sql,params);
+  }};
+  const repository=createPostgresCommercialOperationRepository({pool});
+  const runtime={configured:true,accessResolver:{resolve:async()=>({authenticated:true,boundary:{companyId}})},
+   operationService:{list:async()=>({ok:true,operations:await repository.list({companyId,channel:'vendas',limit:100})}),
+    get:()=>assert.fail('A lista já contém os registros completos.')}};
+  const request=new Request(`http://localhost/operations?companyId=${companyId}&channel=vendas`);
+  const response=await handleCommercialOperationRequest({request,runtime,companyId});
+  assert.equal(response.status,200);
+  const {operations}=await response.json();
+  assert.equal(operations.length,40);
+  assert.equal(operations[0].confirmedOrderId,operations[1].id);
+  assert.equal(operations[0].items[0].name,'Produto sintético');
+  assert.equal(statements.length,2);
+ } finally {await db.close();}
 });

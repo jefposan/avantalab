@@ -1,4 +1,6 @@
-<!-- ava-version: 3.3.0.37 -->
+<!-- ava-version: 3.3.0.38 -->
+
+> Revisão 3.3.0.38: Em Orçamentos, aguarde a busca das origens Vendas e Serviços. Se houver erro, use Tentar novamente. A lista mantém os orçamentos que já foram carregados.
 
 > Revisão 3.3.0.37: A NF-e recebe número ao emitir. Se o retorno for incerto, consulte a mesma nota. Em Série e numeração da NF-e, confira saltos, dispensa ou prazo de inutilização pela UF do emitente.
 

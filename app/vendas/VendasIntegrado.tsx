@@ -230,6 +230,7 @@ export default function VendasIntegrado({ initialContext, initialCompanyId }: { 
   const catalogoGenerationRef = useRef(0);
   const complementaresEmpresaRef = useRef('');
   const resumoGenerationRef = useRef(0);
+  const operacoesGenerationRef = useRef(0);
   const [resumo, setResumo] = useState<{companyId:string;summary:CommercialOverview|null;message:string}|null>(null);
   const origemPrototipo = useMemo(() => typeof window === 'undefined' ? '' : window.location.origin, []);
 
@@ -439,13 +440,35 @@ export default function VendasIntegrado({ initialContext, initialCompanyId }: { 
   const carregarOperacoes = useCallback(async (perfilId: string) => {
     const destination = iframeRef.current?.contentWindow;
     if (!destination || !UUID_PATTERN.test(perfilId)) return false;
-    const send = (ok: boolean, operations: unknown[], message = '') => activeCompanyRef.current===perfilId && destination.postMessage({ type: OPERATION_SNAPSHOT_TYPE, ok, operations, message }, origemPrototipo);
+    const generation = ++operacoesGenerationRef.current;
+    const send = (payload: Record<string, unknown>) => {
+      if (activeCompanyRef.current !== perfilId || destination !== iframeRef.current?.contentWindow
+        || generation !== operacoesGenerationRef.current) return;
+      destination.postMessage({ type: OPERATION_SNAPSHOT_TYPE, ...payload }, origemPrototipo);
+    };
+    send({ state: 'loading' });
     try {
-      const { data } = await supabase.auth.getSession(); const token = data.session?.access_token;
-      if (!token) { send(false, [], 'Confirme novamente sua sessão na Gestão.'); return false; }
-      const [sales,services]=await Promise.all(['vendas','servicos'].map(channel=>fetchCommercialPages({url:`/api/modulos/vendas/commercial/operations?companyId=${perfilId}&channel=${channel}`,key:'operations',token})));
-      send(true,[...sales,...services]);return true;
-    } catch { send(false, [], 'A conexão com os documentos comerciais está indisponível.'); return false; }
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) throw new Error('Sessão indisponível');
+      const signal = AbortSignal.timeout(30_000);
+      const results = await Promise.allSettled(['vendas', 'servicos'].map(async channel => {
+        const params = new URLSearchParams({ companyId: perfilId, channel });
+        const operations = await fetchCommercialPages({
+          url: `/api/modulos/vendas/commercial/operations?${params}`, key: 'operations', token, signal,
+        }).catch(error => {
+          if (error?.status === 403) return [];
+          throw error;
+        });
+        send({ state: 'loading', ok: true, channel, operations });
+      }));
+      if (results.every(result => result.status === 'fulfilled')) {
+        send({ state: 'ready' });
+        return true;
+      }
+    } catch { /* A lista exibida permanece disponível para nova tentativa. */ }
+    send({ state: 'error' });
+    return false;
   }, [origemPrototipo]);
 
   const carregarResumo = useCallback(async (companyId:string, start?:string, end?:string) => {
@@ -1286,9 +1309,10 @@ export default function VendasIntegrado({ initialContext, initialCompanyId }: { 
       const { data } = await supabase.auth.getSession();
       if (!ativo || !data.session?.access_token || activeCompanyRef.current !== empresaId) return;
       complementaresEmpresaRef.current = empresaId;
+      const operacoes = carregarOperacoes(empresaId);
       await Promise.allSettled([
         carregarCatalogo(empresaId), carregarDocumentosFiscais(empresaId, data.session.access_token), carregarRegrasFiscais(empresaId), carregarPerfilFiscal(empresaId),
-        carregarEstoque(empresaId), carregarFornecedores(empresaId), carregarRecebimentos(empresaId), carregarOperacoes(empresaId),
+        carregarEstoque(empresaId), carregarFornecedores(empresaId), carregarRecebimentos(empresaId), operacoes,
       ]);
     })();
     return () => { ativo = false; };
