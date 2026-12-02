@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.42 -->
+
+> Revisão 3.3.0.42: Após faturar, o pedido consignado aparece em Recebimentos com saldo e sem vencimento ou atraso. Use Em aberto para ver lançamentos com saldo e Registrar recebimento para baixar parcial ou integralmente.
+
 <!-- ava-version: 3.3.0.41 -->
 
 > Revisão 3.3.0.41: Sem impacto operacional no AvantaVendas.

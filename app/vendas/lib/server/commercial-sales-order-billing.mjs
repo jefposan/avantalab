@@ -241,7 +241,7 @@ export function createPostgresCommercialSalesOrderBillingRepository({ pool } = {
         const payment = order.pagamento_retrato && typeof order.pagamento_retrato === 'object'
           ? order.pagamento_retrato : {};
         const consigned = clean(payment.method, 40).toLowerCase() === 'consignado';
-        const installmentCount = consigned ? 0 : Number.parseInt(payment.installments, 10);
+        const installmentCount = consigned ? 1 : Number.parseInt(payment.installments, 10);
         const firstDueDate = clean(payment.firstDueDate, 10);
         const totalCents = cents(order.total);
         if (!clean(payment.method, 40) || !Number.isInteger(installmentCount)
@@ -249,7 +249,7 @@ export function createPostgresCommercialSalesOrderBillingRepository({ pool } = {
           || !totalCents || totalCents < installmentCount) {
           throw coded('AV-SALES-BILLING-PAYMENT');
         }
-        const baseCents = consigned ? 0 : Math.floor(totalCents / installmentCount);
+        const baseCents = Math.floor(totalCents / installmentCount);
         const receivableIds = [];
         for (let index = 0; index < installmentCount; index += 1) {
           const amountCents = index === installmentCount - 1
@@ -261,7 +261,7 @@ export function createPostgresCommercialSalesOrderBillingRepository({ pool } = {
               valor_original,saldo_aberto,meio_pagamento,chave_idempotencia,criado_por,atualizado_por
             ) values ($1,$2,$3,$4,$5,$6,$7,$7,$8,$9,$10,$10) returning id
           `, [companyId, orderId, order.cliente_id, index + 1, installmentCount,
-            addMonths(firstDueDate, index), amount, clean(payment.method, 40),
+            consigned ? null : addMonths(firstDueDate, index), amount, consigned ? 'consignado' : clean(payment.method, 40),
             `${idempotencyKey}:parcela:${index + 1}`, actorId]);
           const receivableId = receivable.rows[0].id;
           receivableIds.push(receivableId);
@@ -271,7 +271,7 @@ export function createPostgresCommercialSalesOrderBillingRepository({ pool } = {
               chave_idempotencia,criado_por
             ) values ($1,$2,'geracao',$3,$4,$5,$6,$7)
           `, [companyId, receivableId, amount, clean(payment.method, 40),
-            `Parcela ${index + 1}/${installmentCount} gerada pelo faturamento do pedido.`,
+            consigned ? 'Conta a receber consignada gerada pelo faturamento.' : `Parcela ${index + 1}/${installmentCount} gerada pelo faturamento do pedido.`,
             `${idempotencyKey}:parcela:${index + 1}:evento`, actorId]);
         }
 
@@ -346,7 +346,7 @@ export function createPostgresCommercialSalesOrderBillingRepository({ pool } = {
           insert into public.vendas_eventos(
             empresa_id,recurso_tipo,recurso_id,evento,resumo,metadados,chave_idempotencia,criado_por
           ) values ($1,'operacao',$2,'pedido_faturado',$3,$4::jsonb,$5,$6)
-        `, [companyId, orderId, 'Pedido faturado; estoque e parcelas registrados.',
+        `, [companyId, orderId, 'Pedido faturado com recebimentos registrados.',
           JSON.stringify(metadata), idempotencyKey, actorId]);
         return { reused: false, event: 'pedido_faturado', ...metadata };
       });

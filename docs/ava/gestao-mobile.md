@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.42 -->
+
+> Revisão 3.3.0.42: Sem impacto operacional no aplicativo Gestão.
+
 <!-- ava-version: 3.3.0.41 -->
 
 > Revisão 3.3.0.41: No PWA de Operações de Campo, os campos em edição continuam visíveis quando o teclado virtual abre. Sem impacto operacional.

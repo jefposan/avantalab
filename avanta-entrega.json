@@ -1,6 +1,11 @@
 {
-  "baseDeploymentId": "dpl_2vyqeFNVCXVu4dDXBwJ28QVLj9Qz",
-  "version": "3.3.0.41",
-  "scope": "Operações de Campo: manter campos visíveis com o teclado aberto",
-  "migrations": []
+  "baseDeploymentId": "dpl_DU3Hy9oNdinuDzzobiTbA6d8XhwU",
+  "version": "3.3.0.42",
+  "scope": "Vendas e Serviços: incluir pedidos consignados em Recebimentos",
+  "migrations": [
+    {
+      "path": "supabase/migrations/20261202120000_vendas_receber_pedidos_consignados.sql",
+      "sha256": "352c738115f3c5c6d8f834b0b692775ad45161fc916eb4e7c88fd18aa82eca4e"
+    }
+  ]
 }

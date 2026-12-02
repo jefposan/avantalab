@@ -3310,3 +3310,5 @@ GUIAS['gestao-web'] += ' Em Vendas e Serviços, abra Orçamentos para ver propos
 GUIAS['gestao-web'] += ' Em Vendas e Serviços, uma edição simultânea impede a confirmação do pedido desatualizado. Mantenha o formulário aberto para preservar os dados digitados e use Conferir versão salva para comparar.';
 
 GUIAS['gestao-web'] += ' Em Novo orçamento, escolha a lista de preços ao lado da validade. O formulário sugere a lista do cliente ou a padrão do perfil. Ao trocar, mantenha os preços lançados ou aplique a nova lista aos itens existentes. A lista permanece na conversão em pedido.';
+
+GUIAS['gestao-web'] += ' Em Recebimentos, Em aberto mostra contas com saldo positivo após o faturamento. Pedidos consignados aparecem sem vencimento e permitem registrar recebimento parcial ou integral.';

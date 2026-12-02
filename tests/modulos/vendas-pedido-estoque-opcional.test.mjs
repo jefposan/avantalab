@@ -7,7 +7,8 @@ import { createPostgresCommercialOperationRepository } from '../../app/vendas/li
 import { createPostgresCommercialSalesOrderLifecycleRepository, createCommercialSalesOrderLifecycleService } from '../../app/vendas/lib/server/commercial-sales-order-lifecycle.mjs';
 import { createPostgresCommercialSalesOrderBillingRepository } from '../../app/vendas/lib/server/commercial-sales-order-billing.mjs';
 import { buildCommercialNfePreparationInput } from '../../app/vendas/lib/server/commercial-nfe-preparation.mjs';
-import { validateOrder, calculateCommercialReport } from '../../app/vendas/lib/domain.mjs';
+import { createPostgresCommercialReceivableRepository } from '../../app/vendas/lib/server/commercial-receivable-service.mjs';
+import { validateOrder, calculateCommercialReport, receivableStatus } from '../../app/vendas/lib/domain.mjs';
 
 const companyId = '11111111-1111-4111-8111-111111111111';
 const actorId = '22222222-2222-4222-8222-222222222222';
@@ -170,6 +171,70 @@ test('PostgreSQL: pedido sem controle confirma, separa e fatura com saldo zero, 
     const reportInput = { total: 198, order: { lines: [{ kind: 'produto', name: 'Escova', quantity: 2, unitPrice: 99, cost: 30 }] } };
     assert.equal(calculateCommercialReport({ operations: [{ ...reportInput, status: 'Faturado' }] }).revenue, 198);
     assert.equal(calculateCommercialReport({ operations: [{ ...reportInput, status: 'Cancelado' }] }).revenue, 0);
+
+    const createConsigned = async (idempotencyKey) => {
+      const result = await service.create({context, input: {
+        ...input, idempotencyKey, reserveStock: false, fiscalDocument: 'nenhum',
+        payment: {method: 'consignado', installments: 0, firstDueDate: ''},
+      }});
+      assert.equal(result.ok, true, JSON.stringify(result.errors));
+      return result.operation.id;
+    };
+    const historicalId = await createConsigned('historico:consignado:pedido');
+    await db.query("update vendas_operacoes set situacao='faturado',faturado_em=now() where id=$1", [historicalId]);
+    const consignedId = await createConsigned('novo:consignado:pedido');
+    const cancelledId = await createConsigned('cancelado:consignado:pedido');
+    await db.query("update vendas_operacoes set situacao='cancelado' where id=$1", [cancelledId]);
+    await db.exec(readFileSync('supabase/migrations/20261124190000_vendas_pedido_restauracao.sql', 'utf8'));
+    const migration = readFileSync('supabase/migrations/20261202120000_vendas_receber_pedidos_consignados.sql', 'utf8');
+    await db.exec(migration);
+    await db.exec(migration);
+    await db.exec('alter table vendas_contas_receber_eventos add column data_movimentacao date');
+    const receivables = createPostgresCommercialReceivableRepository({pool});
+    const listByOrder = async (id) => (await receivables.list({companyId})).filter(entry => entry.operationId === id);
+    const historical = await listByOrder(historicalId);
+    assert.equal(historical.length, 1);
+    assert.equal(historical[0].balance, 198);
+    assert.equal(historical[0].dueDate, '');
+    assert.equal(historical[0].events.length, 1);
+    assert.equal((await listByOrder(consignedId)).length, 0);
+    assert.equal((await listByOrder(cancelledId)).length, 0);
+    assert.equal((await listByOrder(orderId))[0].dueDate, '2026-11-05');
+    await assert.rejects(db.query('update vendas_contas_receber set vencimento=null where operacao_id=$1', [orderId]),
+      error => error.code === '23514');
+
+    const consignedCommand = async idempotencyKey => ({companyId, actorId, orderId: consignedId, localId: '',
+      expectedVersion: (await db.query('select versao from vendas_operacoes where id=$1', [consignedId])).rows[0].versao,
+      idempotencyKey});
+    await lifecycle.confirm(await consignedCommand('novo:consignado:confirmar'));
+    await lifecycle.startSeparation(await consignedCommand('novo:consignado:separar'));
+    const invoiceCommand = await consignedCommand('novo:consignado:faturar');
+    assert.equal((await billing.invoice(invoiceCommand)).receivableCount, 1);
+    assert.equal((await billing.invoice(invoiceCommand)).reused, true);
+    const [newReceivable] = await listByOrder(consignedId);
+    assert.equal(newReceivable.dueDate, '');
+    assert.equal(newReceivable.balance, 198);
+    assert.equal(receivableStatus({...newReceivable, value: newReceivable.original}, '2030-01-01'), 'Consignado');
+    assert.equal(newReceivable.events.filter(event => event.type === 'geracao').length, 1);
+
+    await lifecycle.reverseBilling(await consignedCommand('novo:consignado:estornar'));
+    assert.equal((await listByOrder(consignedId))[0].status, 'cancelado');
+    assert.equal((await billing.invoice(await consignedCommand('novo:consignado:refaturar'))).receivableCount, 1);
+    const refactored = await listByOrder(consignedId);
+    assert.equal(refactored.length, 2);
+    const reactivated = refactored.find(entry => entry.status === 'aberto');
+    assert.notEqual(reactivated.id, newReceivable.id);
+    assert.equal(refactored.find(entry => entry.id === newReceivable.id).status, 'cancelado');
+
+    const move = ({id, version}, idempotencyKey, amount) => receivables.move({
+      companyId, actorId, receivableId: id, expectedVersion: version, idempotencyKey,
+      type: 'recebimento', amount, date: '2026-12-02', method: 'pix',
+    });
+    const partial = (await move(reactivated, 'consignado:receber:parcial', 45)).receivable;
+    assert.equal(partial.balance, 153);
+    assert.equal((await listByOrder(consignedId)).find(entry => entry.id === partial.id).balance, 153);
+    assert.equal((await move(partial, 'consignado:receber:integral', 153)).receivable.balance, 0);
+    assert.equal((await listByOrder(consignedId)).find(entry => entry.id === partial.id).status, 'recebido');
   } finally { await db.close(); }
 });
 

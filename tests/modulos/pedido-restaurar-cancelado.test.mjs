@@ -16,7 +16,7 @@ const context={companyId,actorId,moduleId:'vendas',active:true,moduleActive:true
 async function fixture({consigned=false}={}){
  const db=new PGlite();
  await db.exec(`create schema auth;create role anon;create role authenticated;create role service_role;create table auth.users(id uuid primary key);create table empresas(id uuid primary key);create table custos_tabelas_preco(id uuid primary key,empresa_id uuid);create table vendas_mobile_catalogos(id uuid primary key,empresa_id uuid);create table vendas_mobile_catalogo_produtos(id uuid primary key,catalogo_id uuid);create schema fiscal_private;create table fiscal_private.draft_deletions(company_id uuid,draft_id uuid);create table fiscal_private.emissions(company_id uuid,draft_id text,origin_id text,state text);`);
- for(const path of ['20260905152000_vendas_comercial.sql','20261105150000_vendas_reserva_reabertura.sql','20261124190000_vendas_pedido_restauracao.sql'])await db.exec(readFileSync('supabase/migrations/'+path,'utf8'));
+ for(const path of ['20260905152000_vendas_comercial.sql','20261105150000_vendas_reserva_reabertura.sql','20261124190000_vendas_pedido_restauracao.sql','20261202120000_vendas_receber_pedidos_consignados.sql'])await db.exec(readFileSync('supabase/migrations/'+path,'utf8'));
  await db.exec('create table vendas_fiscal_rascunho_cancelamentos(empresa_id uuid,rascunho_id uuid,operacao_id uuid,motivo text,chave_idempotencia text,criado_por uuid,unique(empresa_id,rascunho_id));');
  await db.query('insert into empresas values($1)',[companyId]);await db.query('insert into auth.users values($1)',[actorId]);
  await db.query('insert into vendas_mobile_catalogos values($1,$2)',[catalogId,companyId]);await db.query('insert into vendas_mobile_catalogo_produtos values($1,$2)',[productId,catalogId]);
@@ -102,13 +102,17 @@ test('popup espera confirmação, impede clique duplicado e permanece aberto em 
 });
 
 
-test('pedido consignado salva sem vencimento, fatura sem parcelas e preserva estoque e cancelamento',async()=>{
+test('pedido consignado gera saldo sem vencimento e preserva estoque e cancelamento',async()=>{
  const f=await fixture({consigned:true});try{
   const before=await f.load();assert.equal(before.pagamento_retrato.method,'consignado');assert.equal(before.pagamento_retrato.installments,0);assert.equal(before.pagamento_retrato.firstDueDate,'');
   const billed=await f.advance('faturado');assert.equal(billed.ok,true,JSON.stringify(billed.errors));assert.equal((await f.load()).situacao,'faturado');
-  assert.equal((await f.db.query('select * from vendas_contas_receber')).rows.length,0);
+  const charges=(await f.db.query('select * from vendas_contas_receber')).rows;
+  assert.equal(charges.length,1);
+  assert.equal(charges[0].vencimento,null);
+  assert.equal(Number(charges[0].saldo_aberto),198);
   assert.equal(Number((await f.db.query('select saldo_fisico from vendas_estoque_saldos')).rows[0].saldo_fisico),8);
   assert.equal((await f.advance('cancelado')).ok,true);
+  assert.equal((await f.db.query('select situacao from vendas_contas_receber')).rows[0].situacao,'cancelado');
   assert.equal(Number((await f.db.query('select saldo_fisico from vendas_estoque_saldos')).rows[0].saldo_fisico),10);
  }finally{await f.db.close();}
 });

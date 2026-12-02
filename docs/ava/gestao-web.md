@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.42 -->
+
+> Revisão 3.3.0.42: Em Vendas e Serviços, pedidos faturados em consignado aparecem em Recebimentos com saldo e sem vencimento. O filtro Em aberto reúne lançamentos com saldo positivo.
+
 <!-- ava-version: 3.3.0.41 -->
 
 > Revisão 3.3.0.41: Sem impacto operacional na Gestão Web.

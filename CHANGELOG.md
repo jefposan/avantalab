@@ -1,3 +1,8 @@
+## 3.3.0.42 — Vendas e Serviços: incluir pedidos consignados em Recebimentos
+
+- Faturar um pedido consignado registra o saldo a receber, sem vencimento ou atraso.
+- Recupera pedidos consignados faturados sem nenhuma conta vinculada, preservando contas e pagamentos existentes.
+
 ## 3.3.0.41 — Operações de Campo: manter os campos visíveis com o teclado aberto
 
 - Ajusta a rolagem do PWA no login, na digitação de recebimentos e correções, no nome do assinante e na observação da avaliação de serviços.
