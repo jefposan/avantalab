@@ -3318,3 +3318,5 @@ GUIAS['gestao-web'] += ' Em Vendas e Serviços → Notas Fiscais → Backup de n
 GUIAS['gestao-web'] += ' Em Vendas e Serviços, fechar ou cancelar uma etapa aberta em Ações retorna ao card anterior. Salvar com sucesso fecha a sequência. Se houver erro, os campos ficam na etapa atual.';
 
 GUIAS['gestao-web'] += ' Em Recebimentos, a lista abre com 20 lançamentos por data do pedido, do mais recente ao mais antigo. Use Linhas por página para escolher 50 ou 100. No rodapé, use Anterior, Próximo ou o número da página. Os filtros consultam todos os lançamentos da lista.';
+
+GUIAS['gestao-web'] += ' Em Orçamentos, Baixar PDF e Compartilhar usam o cadastro e o logo da empresa ativa. Sem logo, o cabeçalho exibe só o nome fantasia. Gere o arquivo novamente para obter a versão corrigida de uma proposta já salva.';

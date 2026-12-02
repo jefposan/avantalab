@@ -1,3 +1,9 @@
+## 3.3.0.45 — Vendas e Serviços: corrigir a identificação no PDF de orçamentos
+
+- Baixar e compartilhar usam a identidade e o logo cadastrado da empresa ativa, inclusive para propostas salvas anteriormente.
+- Sem logo cadastrado, o cabeçalho exibe somente o nome fantasia, alinhado à esquerda.
+- Remove a identificação demonstrativa do rodapé e preserva os acentos no documento.
+
 ## 3.3.0.44 — Vendas e Serviços: paginar Recebimentos e voltar ao card anterior nas ações
 
 - Recebimentos abre com os 20 lançamentos mais recentes pela data do pedido, permite 50 ou 100 por página e oferece navegação numerada no rodapé. Os filtros abrangem toda a lista.

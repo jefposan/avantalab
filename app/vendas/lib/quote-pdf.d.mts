@@ -1,13 +1,11 @@
+import type { OrderCompany } from './order-tools';
+
+export type QuotePdfCompany = Omit<OrderCompany, 'logo'>;
+
 export type QuotePdfInput = {
   number: string;
   validUntil?: string;
-  company?: {
-    name: string;
-    legalName?: string;
-    document?: string;
-    city?: string;
-    logoInitials?: string;
-  };
+  company: QuotePdfCompany;
   client: string;
   clientDocument?: string;
   clientCity?: string;
@@ -20,4 +18,4 @@ export type QuotePdfInput = {
 };
 
 export function quotePdfFileName(number: string): string;
-export function buildQuotePdf(quote: QuotePdfInput): Uint8Array;
+export function buildQuotePdf(quote: QuotePdfInput, logo?: OrderCompany['logo']): Promise<Uint8Array>;

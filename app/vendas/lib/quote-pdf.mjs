@@ -8,7 +8,12 @@ function ascii(value) {
 }
 
 function pdfText(value) {
-  return ascii(value).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+  return String(value ?? '').normalize('NFC').replace(/\s+/g, ' ').trim()
+    .replace(/[\\()]|[^\x20-\x7E]/gu, (character) => {
+      if (character === '\\' || character === '(' || character === ')') return '\\' + character;
+      const code = character.codePointAt(0);
+      return code >= 160 && code <= 255 ? '\\' + code.toString(8) : '?';
+    });
 }
 
 function brl(value) {
@@ -19,30 +24,28 @@ export function quotePdfFileName(number) {
   return `${ascii(number || 'orcamento').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g, '-')}.pdf`;
 }
 
-export function buildQuotePdf(quote) {
+function buildQuotePdfPage(quote, withLogo) {
   const items = Array.isArray(quote.items) ? quote.items.slice(0, 12) : [];
   const company = quote.company || {};
-  const companyName = company.name || 'Empresa emitente';
-  const logoInitials = ascii(company.logoInitials || companyName.split(/\s+/).map((part) => part[0]).join('').slice(0, 2) || 'EM').toLocaleUpperCase('pt-BR');
+  const companyName = company.name?.trim() || company.legalName?.trim() || 'Empresa emitente';
+  const identityX = withLogo ? 198 : 48;
   const commands = [
     '0.00 0.24 0.45 rg',
-    '48 766 44 44 re f',
-    '1 1 1 rg',
-    `BT /F1 16 Tf 59 782 Td (${pdfText(logoInitials)}) Tj ET`,
-    '0.00 0.24 0.45 rg',
-    `BT /F1 17 Tf 106 793 Td (${pdfText(companyName.slice(0, 42))}) Tj ET`,
-    '0.36 0.43 0.50 rg',
-    `BT /F1 8 Tf 106 777 Td (${pdfText(company.legalName || '')}) Tj ET`,
-    `BT /F1 8 Tf 106 763 Td (${pdfText([company.document, company.city].filter(Boolean).join('  |  '))}) Tj ET`,
+    `BT /F1 17 Tf ${identityX} 793 Td (${pdfText(companyName.slice(0, 42))}) Tj ET`,
+    ...(withLogo ? [
+      '0.36 0.43 0.50 rg',
+      `BT /F1 8 Tf ${identityX} 777 Td (${pdfText(company.legalName || '')}) Tj ET`,
+      `BT /F1 8 Tf ${identityX} 763 Td (${pdfText([company.document, company.city].filter(Boolean).join('  |  '))}) Tj ET`,
+    ] : []),
     '0.10 0.16 0.22 rg',
-    `BT /F1 15 Tf 48 736 Td (${pdfText('ORCAMENTO COMERCIAL')}) Tj ET`,
+    `BT /F1 15 Tf 48 736 Td (${pdfText('ORÇAMENTO COMERCIAL')}) Tj ET`,
     '0.36 0.43 0.50 rg',
-    `BT /F1 9 Tf 48 717 Td (${pdfText(`Numero: ${quote.number}`)}) Tj ET`,
+    `BT /F1 9 Tf 48 717 Td (${pdfText(`Número: ${quote.number}`)}) Tj ET`,
     `BT /F1 9 Tf 300 717 Td (${pdfText(`Validade: ${quote.validUntil || '-'}`)}) Tj ET`,
     '0.85 0.89 0.92 RG 0.8 w 48 702 m 547 702 l S',
     '0.10 0.16 0.22 rg',
     `BT /F1 11 Tf 48 678 Td (${pdfText('CLIENTE')}) Tj ET`,
-    `BT /F1 10 Tf 48 659 Td (${pdfText(quote.client || 'Cliente nao definido')}) Tj ET`,
+    `BT /F1 10 Tf 48 659 Td (${pdfText(quote.client || 'Cliente não definido')}) Tj ET`,
     '0.36 0.43 0.50 rg',
     `BT /F1 8 Tf 48 643 Td (${pdfText(quote.clientDocument || '')}) Tj ET`,
     `BT /F1 8 Tf 300 643 Td (${pdfText(quote.clientCity || '')}) Tj ET`,
@@ -50,7 +53,7 @@ export function buildQuotePdf(quote) {
     '0.10 0.16 0.22 rg',
     `BT /F1 9 Tf 54 613 Td (${pdfText('ITEM')}) Tj ET`,
     `BT /F1 9 Tf 360 613 Td (${pdfText('QTD.')}) Tj ET`,
-    `BT /F1 9 Tf 418 613 Td (${pdfText('UNITARIO')}) Tj ET`,
+    `BT /F1 9 Tf 418 613 Td (${pdfText('UNITÁRIO')}) Tj ET`,
     `BT /F1 9 Tf 500 613 Td (${pdfText('TOTAL')}) Tj ET`,
   ];
   let y = 586;
@@ -63,7 +66,7 @@ export function buildQuotePdf(quote) {
     commands.push(`0.90 0.93 0.95 RG 0.5 w 48 ${y - 9} m 547 ${y - 9} l S`);
     y -= 28;
   });
-  if (!items.length) commands.push(`BT /F1 9 Tf 54 ${y} Td (${pdfText('Itens nao informados no registro local.')}) Tj ET`);
+  if (!items.length) commands.push(`BT /F1 9 Tf 54 ${y} Td (${pdfText('Itens não informados.')}) Tj ET`);
   const totalsY = Math.max(180, y - 24);
   commands.push('0.36 0.43 0.50 rg');
   commands.push(`BT /F1 9 Tf 356 ${totalsY} Td (${pdfText('Subtotal')}) Tj ET`);
@@ -77,17 +80,16 @@ export function buildQuotePdf(quote) {
   commands.push(`BT /F1 14 Tf 466 ${totalsY - 64} Td (${pdfText(brl(quote.total))}) Tj ET`);
   if (quote.notes) {
     commands.push('0.36 0.43 0.50 rg');
-    commands.push(`BT /F1 8 Tf 48 116 Td (${pdfText(`Observacoes: ${quote.notes}`.slice(0, 100))}) Tj ET`);
+    commands.push(`BT /F1 8 Tf 48 116 Td (${pdfText(`Observações: ${quote.notes}`.slice(0, 100))}) Tj ET`);
   }
   commands.push('0.36 0.43 0.50 rg');
-  commands.push(`BT /F1 8 Tf 48 78 Td (${pdfText('Proposta comercial demonstrativa. Valores e disponibilidade sujeitos a confirmacao.')}) Tj ET`);
   commands.push(`BT /F1 8 Tf 48 62 Td (${pdfText(`${companyName}${company.document ? ` - ${company.document}` : ''}`)}) Tj ET`);
   const stream = commands.join('\n');
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
     `<< /Length ${new TextEncoder().encode(stream).length} >>\nstream\n${stream}\nendstream`,
   ];
   const encoder = new TextEncoder();
@@ -102,4 +104,22 @@ export function buildQuotePdf(quote) {
   offsets.slice(1).forEach((offset) => { pdf += `${String(offset).padStart(10, '0')} 00000 n \n`; });
   pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
   return encoder.encode(pdf);
+}
+
+export async function buildQuotePdf(quote, logo) {
+  const bytes = buildQuotePdfPage(quote, Boolean(logo));
+  if (!logo) return bytes;
+  const { PDFDocument, rgb } = await import('pdf-lib');
+  const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
+  const image = logo.format === 'jpg' ? await pdf.embedJpg(logo.bytes) : await pdf.embedPng(logo.bytes);
+  const page = pdf.getPage(0);
+  const scale = Math.min(132 / image.width, 46 / image.height);
+  const { width, height } = image.scale(scale);
+  const x = 48;
+  const y = 787 - height / 2;
+  if (logo.darkBackground) {
+    page.drawRectangle({ x: x - 3, y: y - 3, width: width + 6, height: height + 6, color: rgb(0, .24, .45) });
+  }
+  page.drawImage(image, { x, y, width, height });
+  return pdf.save();
 }

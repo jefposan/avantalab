@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.45 -->
+
+> Revisão 3.3.0.45: Em Orçamentos, baixe ou compartilhe novamente o PDF para gerar o documento com o cadastro da empresa ativa, inclusive em propostas salvas antes da atualização. O logo cadastrado aparece no cabeçalho. Sem logo, o cabeçalho exibe apenas o nome fantasia.
+
 <!-- ava-version: 3.3.0.44 -->
 
 > Revisão 3.3.0.44: Em Ações, Fechar, Voltar ou Cancelar uma etapa retorna ao card anterior. Depois de salvar ou confirmar com sucesso, os cards da ação fecham. Se houver erro, revise na etapa atual. Em Recebimentos, use Linhas por página para escolher 20, 50 ou 100, e navegue por Anterior, Próximo ou pelos números no rodapé. A primeira página começa pelos pedidos mais recentes.

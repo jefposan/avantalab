@@ -1,11 +1,6 @@
 {
-  "baseDeploymentId": "dpl_DU3Hy9oNdinuDzzobiTbA6d8XhwU",
-  "version": "3.3.0.44",
-  "scope": "Vendas e Serviços: paginar Recebimentos, restaurar o card anterior nas ações, compactar backup e recuperar consignados",
-  "migrations": [
-    {
-      "path": "supabase/migrations/20261202120000_vendas_receber_pedidos_consignados.sql",
-      "sha256": "352c738115f3c5c6d8f834b0b692775ad45161fc916eb4e7c88fd18aa82eca4e"
-    }
-  ]
+  "baseDeploymentId": "dpl_3peKcdMz58Bz8xJcXCVQStbdvWhq",
+  "version": "3.3.0.45",
+  "scope": "Vendas e Serviços: corrigir a identificação e o logo no PDF de orçamentos",
+  "migrations": []
 }

@@ -125,7 +125,7 @@ import {
   evaluateAccessDecision,
   createCommercialUiAccessBoundary,
 } from '../lib/access-control.mjs';
-import { buildQuotePdf, quotePdfFileName, type QuotePdfInput } from '../lib/quote-pdf.mjs';
+import { buildQuotePdf, quotePdfFileName, type QuotePdfCompany, type QuotePdfInput } from '../lib/quote-pdf.mjs';
 import { buildServiceOrderPdf, serviceOrderPdfFileName, type ServiceOrderPdfInput } from '../lib/service-order-pdf.mjs';
 import { FISCAL_REFERENCE_DATE, buildFiscalWorkflow, getFiscalDocumentProfile } from '../lib/fiscal-flow.mjs';
 import { municipalityIsResolved, resolveMunicipalityCode } from '../lib/municipality.mjs';
@@ -239,7 +239,7 @@ type CreatedRecord = {
   status?: 'Rascunho' | 'Confirmado' | 'Em separação' | 'Faturado' | 'Cancelado' | 'Devolvido' | 'Salvo' | 'Agendado' | 'Em execução' | 'Concluído';
   persistenceKey?: string;
   persistence?: { operationId: string; customerId: string; version: number; status: string; fiscalDraftId?: string };
-  quote?: QuotePdfInput & { source: 'vendas' | 'servicos'; seller?: string };
+  quote?: Omit<QuotePdfInput, 'company'> & { source: 'vendas' | 'servicos'; seller?: string };
   fiscalOriginId?: string;
   order?: {
     lines: Array<{ catalogItemId?: string; sku: string; name: string; kind: 'produto' | 'servico'; unit: string; quantity: number; unitPrice: number; unitDiscount: number; cost: number; cfop?: string; noteItem?:NoteItemOverrides }>;
@@ -1837,44 +1837,54 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
   </>;
 }
 
-function quotePdfBlob(quote: QuotePdfInput) {
-  const bytes = buildQuotePdf({ ...quote, company: quote.company ?? activeCompany });
-  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-  return new Blob([buffer], { type: 'application/pdf' });
+async function quotePdfFile(record: CreatedRecord, company: QuotePdfCompany, companyLogoUrl: string, onNotify: (message: string) => void) {
+  if (!record.quote) return null;
+  try {
+    const logo = await prepareOrderLogo(companyLogoUrl);
+    const bytes = await buildQuotePdf({ ...record.quote, company }, logo);
+    return new File([new Uint8Array(bytes)], quotePdfFileName(record.quote.number), { type: 'application/pdf' });
+  } catch (error) {
+    onNotify(error instanceof Error ? error.message : 'Não foi possível gerar o PDF do orçamento.');
+    return null;
+  }
 }
 
-function downloadQuote(record: CreatedRecord) {
-  if (!record.quote) return;
-  const url = URL.createObjectURL(quotePdfBlob(record.quote));
+function saveQuoteFile(file: File) {
+  const url = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = url;
-  link.download = quotePdfFileName(record.quote.number);
+  link.download = file.name;
   document.body.appendChild(link);
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function shareQuote(record: CreatedRecord, onNotify: (message: string) => void) {
-  if (!record.quote) return;
-  const file = new File([quotePdfBlob(record.quote)], quotePdfFileName(record.quote.number), { type: 'application/pdf' });
+async function downloadQuote(record: CreatedRecord, company: QuotePdfCompany, companyLogoUrl: string, onNotify: (message: string) => void) {
+  const file = await quotePdfFile(record, company, companyLogoUrl, onNotify);
+  if (file) saveQuoteFile(file);
+}
+
+async function shareQuote(record: CreatedRecord, company: QuotePdfCompany, companyLogoUrl: string, onNotify: (message: string) => void) {
+  const file = await quotePdfFile(record, company, companyLogoUrl, onNotify);
+  if (!file) return;
   try {
     if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
       await navigator.share({ title: `Orçamento ${record.id}`, text: `Orçamento comercial para ${record.client}.`, files: [file] });
       return;
     }
-    downloadQuote(record);
+    saveQuoteFile(file);
     onNotify('O compartilhamento direto não está disponível neste navegador. O PDF foi salvo para você enviar.');
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') return;
-    downloadQuote(record);
+    saveQuoteFile(file);
     onNotify('Não foi possível abrir o compartilhamento. O PDF foi salvo para envio manual.');
   }
 }
 
-function QuoteActions({ record, onNotify }: { record: CreatedRecord; onNotify: (message: string) => void }) {
+function QuoteActions({ record, company, companyLogoUrl, onNotify }: { record: CreatedRecord; company: QuotePdfCompany; companyLogoUrl: string; onNotify: (message: string) => void }) {
   const [open, setOpen] = useState(false);
-  return <><button type="button" className="button secondary quote-options-button" onClick={() => setOpen(true)}><Icon name="document" size={16}/> Compartilhar ou salvar</button><Dialog open={open} title={`Enviar ${record.id}`} description="Escolha como deseja disponibilizar o orçamento em PDF." onClose={() => setOpen(false)}><div className="dialog-body quote-file-options"><button type="button" onClick={() => { setOpen(false); void shareQuote(record, onNotify); }}><Icon name="arrow" size={19}/><span><strong>Compartilhar orçamento</strong><small>Abre as opções disponíveis no dispositivo</small></span><Icon name="chevron" size={17}/></button><button type="button" onClick={() => { setOpen(false); downloadQuote(record); }}><Icon name="document" size={19}/><span><strong>Salvar arquivo PDF</strong><small>Baixa uma cópia pronta para envio</small></span><Icon name="chevron" size={17}/></button></div><footer className="dialog-footer"><BotaoAcaoCompacto type="button" variante="secundario" onClick={() => setOpen(false)}>Cancelar</BotaoAcaoCompacto></footer></Dialog></>;
+  return <><button type="button" className="button secondary quote-options-button" onClick={() => setOpen(true)}><Icon name="document" size={16}/> Compartilhar ou salvar</button><Dialog open={open} title={`Enviar ${record.id}`} description="Escolha como deseja disponibilizar o orçamento em PDF." onClose={() => setOpen(false)}><div className="dialog-body quote-file-options"><button type="button" onClick={() => { setOpen(false); void shareQuote(record, company, companyLogoUrl, onNotify); }}><Icon name="arrow" size={19}/><span><strong>Compartilhar orçamento</strong><small>Abre as opções disponíveis no dispositivo</small></span><Icon name="chevron" size={17}/></button><button type="button" onClick={() => { setOpen(false); void downloadQuote(record, company, companyLogoUrl, onNotify); }}><Icon name="document" size={19}/><span><strong>Salvar arquivo PDF</strong><small>Baixa uma cópia pronta para envio</small></span><Icon name="chevron" size={17}/></button></div><footer className="dialog-footer"><BotaoAcaoCompacto type="button" variante="secundario" onClick={() => setOpen(false)}>Cancelar</BotaoAcaoCompacto></footer></Dialog></>;
 }
 
 function servicePdfInput(record: CreatedRecord, client: ClientRecord | undefined, company: CompanyProfile): ServiceOrderPdfInput | null {
@@ -2741,7 +2751,6 @@ function QuoteView({ source, clientRecords, catalogRecords, settings, connected,
     const quote: NonNullable<CreatedRecord['quote']> = {
       number: id,
       validUntil: validUntil.split('-').reverse().join('/'),
-      company: settings.company,
       client: clientName,
       clientDocument: selectedClient?.document,
       clientCity: selectedClient?.city,
@@ -2923,8 +2932,10 @@ function CommercialRecordIndicators({ record, onFiscal, onStock, onBilling, stoc
   })}</span>;
 }
 
-function QuotesView({ brand, created, state, canView, onNew, onRetry, onConvert, onNotify }: {
+function QuotesView({ brand, company, companyLogoUrl, created, state, canView, onNew, onRetry, onConvert, onNotify }: {
   brand: string;
+  company: QuotePdfCompany;
+  companyLogoUrl: string;
   created: CreatedRecord[];
   state: 'loading' | 'ready' | 'error';
   canView: (permission: string) => boolean;
@@ -2963,8 +2974,8 @@ function QuotesView({ brand, created, state, canView, onNew, onRetry, onConvert,
         <td data-label="Origem">{record.quote?.source === 'servicos' ? 'Serviços' : 'Vendas'}</td><td data-label="Situação"><Badge tone="neutral">{record.status || 'Salvo'}</Badge></td><td data-label="Total" className="numeric">{money(record.total)}</td>
         <td data-label="Ações" className="quote-actions-cell"><RecordActionsDialog triggerLabel="Ações do orçamento" title={`Orçamento ${record.id}`} description={record.client} actions={[
           ...(record.status !== 'Cancelado' ? [{ label: 'Transformar em pedido', description: 'Abre o pedido para revisão e confirmação.', icon: 'sale' as const, permission: 'sales.create', keepsMenu: true, onSelect: () => onConvert(record) }] : []),
-          { label: 'Baixar PDF', description: 'Salva uma cópia do orçamento.', icon: 'document', onSelect: () => downloadQuote(record) },
-          { label: 'Compartilhar', description: 'Compartilha o orçamento em PDF.', icon: 'document', onSelect: () => void shareQuote(record, onNotify) },
+          { label: 'Baixar PDF', description: 'Salva uma cópia do orçamento.', icon: 'document', onSelect: () => void downloadQuote(record, company, companyLogoUrl, onNotify) },
+          { label: 'Compartilhar', description: 'Compartilha o orçamento em PDF.', icon: 'document', onSelect: () => void shareQuote(record, company, companyLogoUrl, onNotify) },
         ]}/></td>
       </tr>)}
     </Table>}</Panel>
@@ -3048,7 +3059,7 @@ function SalesView({ payments, receivables = [], financialState = 'ready', stock
       {records.length === 0 && <EmptyState title="Nenhuma operação encontrada" description="Ajuste a busca ou limpe os filtros para ver as vendas."/>}
     </Panel>
     {localQuotes.length > 0 && <Panel title="Orçamentos" subtitle="Propostas prontas para compartilhar ou salvar em PDF" action={<Badge tone="success">{localQuotes.length} {localQuotes.length === 1 ? 'orçamento' : 'orçamentos'}</Badge>}>
-      <Table headers={['Número', 'Criado em', 'Cliente', 'Origem', 'Situação', 'Total', 'Arquivo']} minWidth={840}><>{localQuotes.map((record) => <tr key={record.id}><td><strong>{record.id}</strong></td><td>{new Date(record.createdAt).toLocaleDateString('pt-BR')}</td><td><strong>{record.client}</strong></td><td>{record.quote?.source === 'servicos' ? 'Serviços' : 'Vendas'}</td><td><Badge tone="success">Salvo</Badge></td><td className="numeric"><strong>{money(record.total)}</strong></td><td><QuoteActions record={record} onNotify={onNotify}/></td></tr>)}</></Table>
+      <Table headers={['Número', 'Criado em', 'Cliente', 'Origem', 'Situação', 'Total', 'Arquivo']} minWidth={840}><>{localQuotes.map((record) => <tr key={record.id}><td><strong>{record.id}</strong></td><td>{new Date(record.createdAt).toLocaleDateString('pt-BR')}</td><td><strong>{record.client}</strong></td><td>{record.quote?.source === 'servicos' ? 'Serviços' : 'Vendas'}</td><td><Badge tone="success">Salvo</Badge></td><td className="numeric"><strong>{money(record.total)}</strong></td><td><QuoteActions record={record} company={company} companyLogoUrl={companyLogoUrl} onNotify={onNotify}/></td></tr>)}</></Table>
     </Panel>}
     <OrderDetailsDialog record={detailRecord} onClose={() => setDetailRecord(null)}/>
     <OrderStockDialog reverse record={stockReverseRequest} onClose={()=>setStockReverseRequest(null)} onConfirm={onStockReverse}/>
@@ -7150,7 +7161,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
             commercialTotals: { products: Number(operation.subtotalGross), lineDiscount: Number(operation.itemDiscount), orderDiscount: Number(operation.generalDiscount), discount: Number(operation.itemDiscount) + Number(operation.generalDiscount), freight: Number(operation.freight), insurance: Number(operation.insurance), other: Number(operation.otherExpenses), invoice: Number(operation.total) },
             reserveStock: false, stockState: 'Sem movimentação', seller: String(operation.sellerName || ''), fiscalDocument: 'nenhum',
             paymentMethod: operation.paymentSnapshot?.method === 'a_definir' ? '' : String(operation.paymentSnapshot?.method || ''), installments: Number(operation.paymentSnapshot?.installments || 1), firstDueDate: '', notes: String(operation.customerNotes || ''),
-          }, quote: { number: base.id, validUntil: operation.validityDate ? String(operation.validityDate).split('-').reverse().join('/') : '', company: moduleSettings.company, client: base.client, clientDocument: String(operation.customerSnapshot?.document || ''), clientCity: String(operation.customerSnapshot?.address?.city || ''), items: items.map((line: any) => ({ sku: line.sku, name: line.name, quantity: Number(line.quantity), unitPrice: Number(line.unitPrice) - Number(line.discountUnit || 0) })), subtotal: Number(operation.subtotalGross), discount: Number(operation.itemDiscount) + Number(operation.generalDiscount), freight: Number(operation.freight), total: Number(operation.total), notes: String(operation.customerNotes || ''), source: operation.channel === 'servicos' ? 'servicos' : 'vendas' } }];
+          }, quote: { number: base.id, validUntil: operation.validityDate ? String(operation.validityDate).split('-').reverse().join('/') : '', client: base.client, clientDocument: String(operation.customerSnapshot?.document || ''), clientCity: String(operation.customerSnapshot?.address?.city || ''), items: items.map((line: any) => ({ sku: line.sku, name: line.name, quantity: Number(line.quantity), unitPrice: Number(line.unitPrice) - Number(line.discountUnit || 0) })), subtotal: Number(operation.subtotalGross), discount: Number(operation.itemDiscount) + Number(operation.generalDiscount), freight: Number(operation.freight), total: Number(operation.total), notes: String(operation.customerNotes || ''), source: operation.channel === 'servicos' ? 'servicos' : 'vendas' } }];
           if (operation.type === 'pedido') return [{ ...base, status: operation.status === 'salvo' ? 'Rascunho' : base.status, order: {
             lines: items.map((line: any) => ({ catalogItemId: line.productId, sku: line.sku, name: line.name, kind: line.itemType === 'servico' ? 'servico' : 'produto', unit: line.unit, quantity: Number(line.quantity), unitPrice: Number(line.unitPrice), unitDiscount: Number(line.discountUnit), cost: Number(line.costUnitSnapshot || 0) })),
             commercialTotals: { products: Number(operation.subtotalGross), lineDiscount: Number(operation.itemDiscount), orderDiscount: Number(operation.generalDiscount), discount: Number(operation.itemDiscount) + Number(operation.generalDiscount), freight: Number(operation.freight), insurance: Number(operation.insurance), other: Number(operation.otherExpenses), invoice: Number(operation.total) },
@@ -9210,7 +9221,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
         {managementContextReady && activeUser?.active && catalogSectionLoading && <CarregamentoDadosModulo ativo variante="local" esqueletos titulo="Catálogo" mensagem="Carregando produtos e serviços…" corPrimaria={profileColor} />}
         {managementContextReady && activeUser?.active && !catalogSectionLoading && <>
         {view === 'painel' && <Dashboard catalogAvailable={managementCatalogBridge?.catalogAvailable !== false} summary={overviewSummary} summaryError={overviewError} onSummaryPeriod={requestOverview} stockControlEnabled={stockControls.enabled} brand={profileColor} onNew={openNew} onNavigate={navigate} connected={Boolean(managementCatalogBridge)} created={created} receivableRecords={receivableRecords} catalogRecords={catalogRecords}/>}
-        {view === 'orcamentos' && <QuotesView brand={profileColor} created={created} state={operationsState} canView={can}
+        {view === 'orcamentos' && <QuotesView brand={profileColor} company={moduleSettings.company} companyLogoUrl={companyLogoUrl} created={created} state={operationsState} canView={can}
           onNew={() => openQuote('vendas')} onRetry={() => window.parent.postMessage({type: OPERATION_READY_TYPE}, managementBridgeOrigin)}
           onConvert={openQuoteAsOrder} onNotify={setToast}/>}
         {view === 'vendas' && <SalesView payments={moduleSettings.payments} receivables={receivableRecords} financialState={financialState} stockControlEnabled={stockControls.enabled} brand={profileColor}
