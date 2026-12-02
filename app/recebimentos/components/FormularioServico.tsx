@@ -49,7 +49,7 @@ export default function FormularioServico({ empresas, subempresas, servicos, sel
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const dialogoAssinatura = useRef<HTMLElement | null>(null);
   const cancelarAssinaturaRef = useRef<HTMLButtonElement | null>(null);
-  const focoAntesAssinatura = useRef<HTMLElement | null>(null);
+  const avancarParaAssinaturaRef = useRef<HTMLButtonElement | null>(null);
   const campoPisoRef = useRef<HTMLDivElement | null>(null);
   const listaClientesRef = useRef<HTMLElement | null>(null);
   const listaServicosRef = useRef<HTMLElement | null>(null);
@@ -143,7 +143,9 @@ export default function FormularioServico({ empresas, subempresas, servicos, sel
     const respeitaMovimentoReduzido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const quadro = window.requestAnimationFrame(() => {
       alvo?.scrollIntoView({ behavior: respeitaMovimentoReduzido ? 'auto' : 'smooth', block: 'start' });
-      if (proximoCampoEmDestaque === 'assinador') alvo?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+      if (proximoCampoEmDestaque === 'assinador' && !window.matchMedia('(any-pointer: coarse)').matches) {
+        alvo?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+      }
       setProximoCampoEmDestaque(null);
     });
     return () => window.cancelAnimationFrame(quadro);
@@ -184,14 +186,18 @@ export default function FormularioServico({ empresas, subempresas, servicos, sel
     limparAssinatura();
     setErro('');
     setEtapa('destino');
-    requestAnimationFrame(() => focoAntesAssinatura.current?.focus());
+    requestAnimationFrame(() => avancarParaAssinaturaRef.current?.focus());
   }
   function avancarDestino() {
     if (!empresa) return setErro('Selecione a empresa.');
     if (precisaSubempresa && !subempresaId) return setErro('Selecione o cliente.');
     if (!servicoSelecionado) return setErro('Selecione o serviço que será executado.');
-    if (!clienteNome.trim()) return setErro('Informe o nome de quem recebeu o atendimento.');
-    focoAntesAssinatura.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const campoNome = campoAssinadorRef.current?.querySelector('input');
+    if (!clienteNome.trim()) {
+      campoNome?.focus();
+      return setErro('Informe o nome de quem recebeu o atendimento.');
+    }
+    campoNome?.blur();
     setErro(''); setEtapa('assinatura');
   }
   async function enviar(avaliacaoFinal: AvaliacaoServico, observacaoFinal = '') {
@@ -217,10 +223,17 @@ export default function FormularioServico({ empresas, subempresas, servicos, sel
       {empresaId && !precisaSubempresa && servicosDoDestino?.length === 0 && <div className={styles.aviso} role="status">Não há serviço pendente para este cliente hoje.</div>}
       {servicosDoDestino && servicosDoDestino.length > 0 && <section ref={listaServicosRef} className={styles.listaServicosPendentes} aria-labelledby="servicos-a-executar"><div className={styles.listaVisitasPisoTitulo}><h3 id="servicos-a-executar">Serviços a executar</h3><span>{servicosDoDestino.length}</span></div><p>Selecione uma execução. Cada serviço exige seu próprio registro e assinatura.</p><div className={styles.listaServicosPendentesItens} role="group" aria-label="Serviços disponíveis para execução">{servicosDoDestino.map((item) => <button key={item.id} type="button" className={styles.servicoPendenteItem} aria-pressed={servicoId === item.id} onClick={() => selecionarServico(item.id)}><span><strong>{item.tipoServico === 'rotina' ? 'Serviço padrão' : 'Serviço agendado'}</strong><small>{item.dataProgramada === hoje ? 'Programado para hoje' : `Programado para ${formatarData(item.dataProgramada)}`}</small></span>{item.tipoServico === 'rotina' ? <em>Rotina</em> : <em className={`${styles.tipoServicoBadge} ${styles[`tipoServico${item.tipoServico[0].toUpperCase()}${item.tipoServico.slice(1)}`]}`}>{rotuloTipoAgendado(item.tipoServico)}</em>}<b>{servicoId === item.id ? 'Selecionado' : 'Selecionar'}</b></button>)}</div></section>}
       {destinoDefinido && <div ref={campoAssinadorRef} className={styles.field}><label className={styles.label} htmlFor="servico-cliente-nome">Nome de quem recebeu o atendimento</label><input id="servico-cliente-nome" className={styles.input} value={clienteNome} onChange={(event) => setClienteNome(event.target.value)} maxLength={160} placeholder="Nome completo" autoComplete="name" /></div>}
-      <div className={styles.acoesServico}><button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={onCancelar}>Cancelar</button>{destinoDefinido && <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={avancarDestino}>Avançar para assinatura</button>}</div>
+      <div className={styles.acoesServico}><button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={onCancelar}>Cancelar</button>{destinoDefinido && <button ref={avancarParaAssinaturaRef} type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={avancarDestino}>Avançar para assinatura</button>}</div>
     </>}
     {etapa === 'avaliacao' && <section className={styles.avaliacaoServico}><h3>{clienteNome}, como foi o atendimento?</h3><p>Escolha uma das opções para finalizar:</p><div><button type="button" className={styles.avaliacaoBom} disabled={enviando} onClick={() => { setAvaliacao('bom'); void enviar('bom'); }}><span aria-hidden="true">✓</span><strong>Bom</strong><small>Bom atendimento</small></button><button type="button" className={styles.avaliacaoRegular} disabled={enviando} onClick={() => { setAvaliacao('regular'); setEtapa('regular'); }}><span aria-hidden="true">!</span><strong>Regular</strong><small>Atendimento regular</small></button></div></section>}
-    {etapa === 'regular' && <section className={styles.avaliacaoServico}><h3>Nos conte sobre sua experiência</h3><textarea className={styles.input} rows={4} value={observacao} onChange={(event) => setObservacao(event.target.value)} placeholder="Opcional" maxLength={2000} /><div className={styles.acoesServico}><button type="button" className={`${styles.btn} ${styles.btnGhost}`} disabled={enviando} onClick={() => void enviar('regular')}>Ignorar e enviar</button><button type="button" className={`${styles.btn} ${styles.btnPrimary}`} disabled={enviando} onClick={() => void enviar('regular', observacao)}>{enviando ? 'Enviando…' : 'Enviar avaliação'}</button></div></section>}
+    {etapa === 'regular' && <section className={styles.avaliacaoServico}>
+      <h3 id="servico-observacao-titulo">Nos conte sobre sua experiência</h3>
+      <textarea className={styles.input} aria-labelledby="servico-observacao-titulo" rows={4} value={observacao} onChange={(event) => setObservacao(event.target.value)} placeholder="Opcional" maxLength={2000} />
+      <div className={styles.acoesServico}>
+        <button type="button" className={`${styles.btn} ${styles.btnGhost}`} disabled={enviando} onClick={() => void enviar('regular')}>Ignorar e enviar</button>
+        <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} disabled={enviando} onClick={() => void enviar('regular', observacao)}>{enviando ? 'Enviando…' : 'Enviar avaliação'}</button>
+      </div>
+    </section>}
     {etapa !== 'assinatura' && erro && <div className={styles.aviso} role="alert">{erro}</div>}
   </div>
   {assinaturaEmTelaCheia}

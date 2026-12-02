@@ -1,11 +1,6 @@
 {
-  "baseDeploymentId": "dpl_69xiU7nuikdhJ8CPbQqQv3Bf6RAU",
-  "version": "3.3.0.40",
-  "scope": "Vendas e Serviços: listas de preços e carregamento de Orçamentos, proteção de pedidos e numeração da NF-e ao emitir",
-  "migrations": [
-    {
-      "path": "supabase/migrations/20261201174500_vendas_nf_e_reserva_ao_emitir.sql",
-      "sha256": "b6ac0ec767e7d3aac29dcd798a150f973fae1a5abf4fb9c76586101f503bb998"
-    }
-  ]
+  "baseDeploymentId": "dpl_2vyqeFNVCXVu4dDXBwJ28QVLj9Qz",
+  "version": "3.3.0.41",
+  "scope": "Operações de Campo: manter campos visíveis com o teclado aberto",
+  "migrations": []
 }

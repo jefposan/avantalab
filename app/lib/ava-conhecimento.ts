@@ -1,3 +1,4 @@
+// Revisão 3.3.0.41: campos de Operações de Campo acompanham o teclado virtual, sem impacto operacional.
 // Revisão 3.3.0.30: contorno mais claro e fino de Trocar sistema no Controle de ponto, sem impacto operacional.
 // Revisão 3.3.0.26: Controle de ponto usa a sessão de Operações de Campo e a identidade do funcionário vinculado.
 // Revisão 3.3.0.08: contorno único no foco dos campos do CRM Web; sem impacto operacional nos guias da Ava.

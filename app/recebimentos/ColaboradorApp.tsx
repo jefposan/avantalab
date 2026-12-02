@@ -12,6 +12,7 @@ import PainelColaborador from './components/PainelColaborador';
 import PainelServicosColaborador from './components/PainelServicosColaborador';
 import OperacoesCampoVoiceDock from './components/OperacoesCampoVoiceDock';
 import CampoSenha from './components/CampoSenha';
+import { acompanharCamposComTeclado } from './colaborador/teclado';
 import { criarRepoSupabase, type RecebimentosRepo } from './data/repo';
 import { aplicarOperacoesPendentes, concluirOperacaoOffline, enfileirarOperacao, erroDeConexao, limparContextoOffline, listarOperacoesOffline, registrarTentativaOffline, restaurarContextoOffline, salvarContextoOffline, type ContextoOffline, type OperacaoOffline } from './data/offline';
 import type { PreparacaoRegistroServicoVoz } from './voice/types';
@@ -106,6 +107,9 @@ export default function ColaboradorApp() {
   const promptInstalacao = useRef<EventoInstalacaoPwa | null>(null);
   const botaoFecharInstalacao = useRef<HTMLButtonElement | null>(null);
   const botaoEntendiSincronizacao = useRef<HTMLButtonElement | null>(null);
+  const acompanharTeclado = useCallback((raiz: HTMLDivElement | null) => {
+    if (raiz) return acompanharCamposComTeclado(raiz, `.${styles.topbarColaborador}`, `.${styles.voiceActionBar}`);
+  }, []);
   const avantaShell = criarAvantaShellPreset({ corPrimaria: COR_PRIMARIA, darkMode: false });
 
   useEffect(() => {
@@ -577,7 +581,7 @@ export default function ColaboradorApp() {
 
   if (estado === 'login') {
     return (
-      <div className={styles.loginWrap}>
+      <div ref={acompanharTeclado} className={`${styles.loginWrap} ${styles.camposPwa}`}>
         <img className={styles.brandLogo} src="/images/avantalab-positivo-com-slogan-20261110.webp" alt="AvantaLab — Do zero ao operacional" />
         <div className={styles.loginContent}>
           <form className={styles.loginCard} onSubmit={(event) => { event.preventDefault(); void entrar(); }}>
@@ -665,7 +669,7 @@ export default function ColaboradorApp() {
     </main>
   );
   return (
-    <div className={`${styles.page} ${comandoVozPermitido ? styles.pageComVoz : ''}`}>
+    <div ref={acompanharTeclado} className={`${styles.page} ${styles.camposPwa} ${comandoVozPermitido ? styles.pageComVoz : ''}`}>
       <ColaboradorTopbar nomeDoPerfil={nomeDoPerfil} descricaoDaOperacao={descricaoDaOperacao}>
         {semRede && <span className={styles.indicadorRedeOffline} role="status" aria-label="Sem conexão. Os lançamentos manuais serão enviados ao reconectar." title="Sem conexão: trabalhando offline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5a12 12 0 0 1 14.8-1.8M2.8 5.2 21.2 18.8M7.6 13.2a7 7 0 0 1 5.3-.5M12 19h.01" /></svg></span>}
         {pendenciasOffline > 0 && <button type="button" className={styles.botaoPendenciasOffline} onClick={() => void abrirFilaOffline()} aria-label={`${pendenciasOffline} atendimento${pendenciasOffline === 1 ? '' : 's'} aguardando sincronização`} title="Atendimentos aguardando sincronização"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M5 7h14M5 17h14M7 7v10m10-10v10M9 10h6M9 14h4" /></svg><b>{pendenciasOffline}</b></button>}

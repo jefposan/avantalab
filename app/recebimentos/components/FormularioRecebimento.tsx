@@ -348,8 +348,9 @@ export default function FormularioRecebimento({ empresas, subempresas, recebimen
 
       {precisaObs && (
         <div className={styles.field}>
-          <label className={styles.label}>Observação (obrigatória por haver diferença)</label>
+          <label className={styles.label} htmlFor="recebimentos-observacao-colaborador">Observação (obrigatória por haver diferença)</label>
           <textarea
+            id="recebimentos-observacao-colaborador"
             className={styles.input}
             rows={3}
             value={observacao}

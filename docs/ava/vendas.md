@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.41 -->
+
+> Revisão 3.3.0.41: Sem impacto operacional no AvantaVendas.
+
 <!-- ava-version: 3.3.0.40 -->
 
 > Revisão 3.3.0.40: Em Novo orçamento, a lista de preços parte do cadastro do cliente ou do padrão do perfil. Ao trocar, escolha se a nova lista atualiza os itens lançados ou vale só para os novos. A lista segue com o orçamento ao abrir o pedido.

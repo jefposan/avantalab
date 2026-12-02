@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.41 -->
+
+> Revisão 3.3.0.41: Sem impacto operacional na Gestão Web.
+
 <!-- ava-version: 3.3.0.40 -->
 
 > Revisão 3.3.0.40: Em Vendas e Serviços, a lista de preços escolhida em Novo orçamento fica salva na proposta e acompanha o pedido na conversão.

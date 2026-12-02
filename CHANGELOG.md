@@ -1,3 +1,8 @@
+## 3.3.0.41 — Operações de Campo: manter os campos visíveis com o teclado aberto
+
+- Ajusta a rolagem do PWA no login, na digitação de recebimentos e correções, no nome do assinante e na observação da avaliação de serviços.
+- Mantém o campo em foco na parte visível da tela e libera o espaço do rodapé enquanto o teclado está aberto.
+
 ## 3.3.0.40 — Vendas e Serviços: selecionar lista de preços no orçamento
 
 - Novo orçamento exibe Responsável, Validade da proposta e Lista de preços na mesma linha em telas largas, com a data centralizada.
