@@ -3312,3 +3312,5 @@ GUIAS['gestao-web'] += ' Em Vendas e Serviços, uma edição simultânea impede 
 GUIAS['gestao-web'] += ' Em Novo orçamento, escolha a lista de preços ao lado da validade. O formulário sugere a lista do cliente ou a padrão do perfil. Ao trocar, mantenha os preços lançados ou aplique a nova lista aos itens existentes. A lista permanece na conversão em pedido.';
 
 GUIAS['gestao-web'] += ' Em Recebimentos, Em aberto mostra contas com saldo positivo após o faturamento. Pedidos consignados aparecem sem vencimento e permitem registrar recebimento parcial ou integral.';
+
+GUIAS['gestao-web'] += ' Em Vendas e Serviços → Notas Fiscais → Backup de notas, selecione o cliente e o período de emissão no topo. Use Este mês ou Mês anterior para ajustar o intervalo.';

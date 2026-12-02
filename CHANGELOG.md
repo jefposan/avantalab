@@ -1,3 +1,8 @@
+## 3.3.0.43 — Vendas e Serviços: compactar a janela de backup fiscal
+
+- Reduz a largura do modal de Backup de notas e alinha Cliente, datas e atalhos mensais em uma linha no desktop.
+- Ajusta os campos de data, o resumo e o histórico para ocupar menos espaço.
+
 ## 3.3.0.42 — Vendas e Serviços: incluir pedidos consignados em Recebimentos
 
 - Faturar um pedido consignado registra o saldo a receber, sem vencimento ou atraso.

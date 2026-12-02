@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.43 -->
+
+> Revisão 3.3.0.43: Em Notas Fiscais, Backup de notas exibe Cliente, Data inicial, Data final, Este mês e Mês anterior na mesma linha em telas largas.
+
 <!-- ava-version: 3.3.0.42 -->
 
 > Revisão 3.3.0.42: Após faturar, o pedido consignado aparece em Recebimentos com saldo e sem vencimento ou atraso. Use Em aberto para ver lançamentos com saldo e Registrar recebimento para baixar parcial ou integralmente.

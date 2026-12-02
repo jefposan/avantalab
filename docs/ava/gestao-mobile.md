@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.43 -->
+
+> Revisão 3.3.0.43: Sem impacto operacional no aplicativo Gestão.
+
 <!-- ava-version: 3.3.0.42 -->
 
 > Revisão 3.3.0.42: Sem impacto operacional no aplicativo Gestão.

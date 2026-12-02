@@ -27,9 +27,33 @@ export default function FiscalBackupDialog({companyId,origin,onClose}:{companyId
  const generating=backups.find(row=>row.state==='generating');
  const changePeriod=(offset:number)=>{setPeriod(month(offset));setError('');setMessage('');operation.current='';};
  return <Dialog open title="Backup de notas" description="Gere arquivos XML e PDF e baixe novamente seus backups salvos." onClose={()=>{if(!busy)onClose();}}><div className={`dialog-body ${styles.body}`} aria-busy={loading||busy}>
- <section><h3>Gerar novo backup</h3><div className={styles.filters}><label className="field"><span>Cliente</span><CampoSelecaoPesquisavel label="Cliente do backup" value={client} options={[{value:'',label:'Todos os clientes'},...clients.map(c=>({value:c.value,label:`${c.label} · ${c.value}`}))]} onChange={value=>{setClient(value);operation.current='';setError('');}} disabled={busy||loading} placeholder="Todos os clientes"/></label><label className="field"><span>Data inicial</span><CampoData aria-label="Data inicial do backup" value={period.start} onChange={start=>{setPeriod(p=>({...p,start}));operation.current='';setError('');}} disabled={busy} max={period.end}/></label><label className="field"><span>Data final</span><CampoData aria-label="Data final do backup" value={period.end} onChange={end=>{setPeriod(p=>({...p,end}));operation.current='';setError('');}} disabled={busy} min={period.start}/></label></div>
- <div className={styles.quick}><button type="button" className="button secondary" disabled={busy} aria-pressed={period.start===month().start&&period.end===month().end} onClick={()=>changePeriod(0)}>Este mês</button><button type="button" className="button secondary" disabled={busy} aria-pressed={period.start===month(-1).start&&period.end===month(-1).end} onClick={()=>changePeriod(-1)}>Mês anterior</button><span>Período considerado: data de emissão</span></div>
- <div className={styles.summary}><div><strong>{preview?`${preview.count} ${preview.count===1?'nota encontrada':'notas encontradas'}`:'Consultando notas…'}</strong><small>Notas autorizadas e canceladas. Rascunhos e rejeições não entram no backup.</small></div><div><strong>{preview?.count?preview.filename:'XML e PDF'}</strong><small>Pastas internas: XML e PDF</small></div><button type="button" className="button primary" disabled={busy||loading||!preview?.count||preview.tooMany||!!generating} onClick={()=>void run()}>{busy?'Gerando backup…':'↓ Gerar backup ZIP'}</button></div>{preview?.tooMany&&<p role="status">O período contém mais de 500 notas. Selecione um período menor.</p>}
+ <section className={styles.generate}>
+  <div className={styles.filterHeading}>
+   <h3>Gerar novo backup</h3>
+   <p>Período pela data de emissão</p>
+  </div>
+  <div className={styles.filters}>
+   <label className={`field ${styles.client}`}>
+    <span>Cliente</span>
+    <CampoSelecaoPesquisavel label="Cliente do backup" value={client} options={[{value:'',label:'Todos os clientes'},...clients.map(c=>({value:c.value,label:`${c.label} · ${c.value}`}))]} onChange={value=>{setClient(value);operation.current='';setError('');}} disabled={busy||loading} placeholder="Todos os clientes"/>
+   </label>
+   <label className={`field ${styles.date}`}>
+    <span>Data inicial</span>
+    <CampoData aria-label="Data inicial do backup" value={period.start} onChange={start=>{setPeriod(p=>({...p,start}));operation.current='';setError('');}} disabled={busy} max={period.end}/>
+   </label>
+   <label className={`field ${styles.date}`}>
+    <span>Data final</span>
+    <CampoData aria-label="Data final do backup" value={period.end} onChange={end=>{setPeriod(p=>({...p,end}));operation.current='';setError('');}} disabled={busy} min={period.start}/>
+   </label>
+   <button type="button" className="button secondary" disabled={busy} aria-pressed={period.start===month().start&&period.end===month().end} onClick={()=>changePeriod(0)}>Este mês</button>
+   <button type="button" className="button secondary" disabled={busy} aria-pressed={period.start===month(-1).start&&period.end===month(-1).end} onClick={()=>changePeriod(-1)}>Mês anterior</button>
+  </div>
+  <div className={styles.summary}>
+   <div><strong>{preview?`${preview.count} ${preview.count===1?'nota encontrada':'notas encontradas'}`:'Consultando notas…'}</strong><small>Notas autorizadas e canceladas.</small></div>
+   <div><strong>{preview?.count?preview.filename:'XML e PDF'}</strong><small>Pastas XML e PDF</small></div>
+   <button type="button" className="button primary" disabled={busy||loading||!preview?.count||preview.tooMany||!!generating} onClick={()=>void run()}>{busy?'Gerando backup…':'↓ Gerar backup ZIP'}</button>
+  </div>
+  {preview?.tooMany&&<p role="status">O período contém mais de 500 notas. Selecione um período menor.</p>}
  {busy&&<div className={styles.progress} role="status"><span>Gerando backup: {generating?.completed||0} de {generating?.count||preview?.count||0} notas. Mantenha esta janela aberta.</span><progress max={generating?.count||preview?.count||1} value={generating?.completed||0}/></div>}
  </section>
  {error&&<AvisoFormulario titulo="Não foi possível concluir" mensagem={error} idMensagem={errorId}/>}{message&&<p role="status" className={styles.success}>{message}</p>}

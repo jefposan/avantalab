@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.43 -->
+
+> Revisão 3.3.0.43: Em Vendas e Serviços, os filtros do Backup de notas ficam juntos acima do resumo. O período usa a data de emissão das notas.
+
 <!-- ava-version: 3.3.0.42 -->
 
 > Revisão 3.3.0.42: Em Vendas e Serviços, pedidos faturados em consignado aparecem em Recebimentos com saldo e sem vencimento. O filtro Em aberto reúne lançamentos com saldo positivo.
