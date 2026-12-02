@@ -1,3 +1,9 @@
+## 3.3.0.44 — Vendas e Serviços: paginar Recebimentos e voltar ao card anterior nas ações
+
+- Recebimentos abre com os 20 lançamentos mais recentes pela data do pedido, permite 50 ou 100 por página e oferece navegação numerada no rodapé. Os filtros abrangem toda a lista.
+- Fechar ou cancelar uma etapa das ações volta ao card anterior. Gravações confirmadas fecham a sequência.
+- A janela ativa recebe o foco e trata a tecla Escape. Em falha de gravação, o formulário permanece aberto.
+
 ## 3.3.0.43 — Vendas e Serviços: compactar a janela de backup fiscal
 
 - Reduz a largura do modal de Backup de notas e alinha Cliente, datas e atalhos mensais em uma linha no desktop.

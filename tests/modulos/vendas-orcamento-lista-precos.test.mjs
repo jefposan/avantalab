@@ -56,6 +56,7 @@ function quoteForm({ initialClient = '', initialSku = '', sourceChannel = 'venda
       return [states[index], value => { states[index] = typeof value === 'function' ? value(states[index]) : value; }];
     },
     clienteDoRegistro: (_, record) => record.client === client.name ? client : undefined,
+    useActionCommit: (_, dismiss) => ({ saving:false, error:"", dismiss, commit: action=>action() }),
     isoAfterDays: () => '2026-12-11',
     orderLineFromCatalog: item => ({...item, id: item.sku, quantity: 1, unitPrice: item.price, unitDiscount: 0, kind: 'produto'}),
     priceFromTable, repriceNoteLines, commercialNumber: Number,

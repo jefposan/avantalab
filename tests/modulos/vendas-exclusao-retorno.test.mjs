@@ -43,7 +43,7 @@ test('retorno confirmado fecha a confirmação; recusa ou resposta alheia não f
  const ui=readFileSync('app/vendas/sistema/VendasServicosPrototype.tsx','utf8');
  const body=ui.match(/(if\(event.data\?\.type==='AVANTALAB_VENDAS_FISCAL_DELETE_RESPONSE_V1'\)\{[\s\S]*?)\n      const correctionResponse/)[1];
  for(const ok of [true,false]){const pending=new Map([['delete:1',{kind:'delete',timer:1,targetId:draftId}]]),closed=[],errors=[],states=[];
- const context={exports:{},pendingFiscalRequestsRef:{current:pending},window:{clearTimeout:()=>{}},setDeletingDraftId:id=>states.push(id),setCancelDraft:value=>closed.push(value),setIssueDraft:()=>{},setResultDraft:()=>{},setFiscalBridgeMessage:value=>errors.push(value)};
+ const context={exports:{},completeActions(){},pendingFiscalRequestsRef:{current:pending},window:{clearTimeout:()=>{}},setDeletingDraftId:id=>states.push(id),setCancelDraft:value=>closed.push(value),setIssueDraft:()=>{},setResultDraft:()=>{},setFiscalBridgeMessage:value=>errors.push(value)};
  vm.runInNewContext(ts.transpileModule(`exports.receive=(event)=>{${body}}`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,context);
  context.exports.receive({data:{type:constants.FISCAL_DELETE_RESPONSE_TYPE,requestId:'alheio',ok}});assert.equal(pending.size,1);assert.equal(closed.length,0);
  context.exports.receive({data:{type:constants.FISCAL_DELETE_RESPONSE_TYPE,requestId:'delete:1',ok,message:'Proteção fiscal'}});assert.equal(pending.size,0);assert.equal(states.at(-1),'');assert.equal(closed.length,ok?1:0);if(!ok)assert.equal(errors.at(-1),'Proteção fiscal');}

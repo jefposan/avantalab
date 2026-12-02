@@ -3314,3 +3314,7 @@ GUIAS['gestao-web'] += ' Em Novo orçamento, escolha a lista de preços ao lado 
 GUIAS['gestao-web'] += ' Em Recebimentos, Em aberto mostra contas com saldo positivo após o faturamento. Pedidos consignados aparecem sem vencimento e permitem registrar recebimento parcial ou integral.';
 
 GUIAS['gestao-web'] += ' Em Vendas e Serviços → Notas Fiscais → Backup de notas, selecione o cliente e o período de emissão no topo. Use Este mês ou Mês anterior para ajustar o intervalo.';
+
+GUIAS['gestao-web'] += ' Em Vendas e Serviços, fechar ou cancelar uma etapa aberta em Ações retorna ao card anterior. Salvar com sucesso fecha a sequência. Se houver erro, os campos ficam na etapa atual.';
+
+GUIAS['gestao-web'] += ' Em Recebimentos, a lista abre com 20 lançamentos por data do pedido, do mais recente ao mais antigo. Use Linhas por página para escolher 50 ou 100. No rodapé, use Anterior, Próximo ou o número da página. Os filtros consultam todos os lançamentos da lista.';

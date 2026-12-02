@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.44 -->
+
+> Revisão 3.3.0.44: Em Vendas e Serviços, fechar ou cancelar uma janela aberta em Ações retorna à janela anterior. Uma gravação confirmada fecha a sequência. Em Recebimentos, use Linhas por página para escolher 20, 50 ou 100, e navegue por Anterior, Próximo ou pelos números no rodapé. A primeira página começa pelos pedidos mais recentes.
+
 <!-- ava-version: 3.3.0.43 -->
 
 > Revisão 3.3.0.43: Em Vendas e Serviços, os filtros do Backup de notas ficam juntos acima do resumo. O período usa a data de emissão das notas.

@@ -1,7 +1,7 @@
 {
   "baseDeploymentId": "dpl_DU3Hy9oNdinuDzzobiTbA6d8XhwU",
-  "version": "3.3.0.43",
-  "scope": "Vendas e Serviços: compactar o Backup de notas e incluir consignados em Recebimentos",
+  "version": "3.3.0.44",
+  "scope": "Vendas e Serviços: paginar Recebimentos, restaurar o card anterior nas ações, compactar backup e recuperar consignados",
   "migrations": [
     {
       "path": "supabase/migrations/20261202120000_vendas_receber_pedidos_consignados.sql",

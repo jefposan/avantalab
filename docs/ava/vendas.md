@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.44 -->
+
+> Revisão 3.3.0.44: Em Ações, Fechar, Voltar ou Cancelar uma etapa retorna ao card anterior. Depois de salvar ou confirmar com sucesso, os cards da ação fecham. Se houver erro, revise na etapa atual. Em Recebimentos, use Linhas por página para escolher 20, 50 ou 100, e navegue por Anterior, Próximo ou pelos números no rodapé. A primeira página começa pelos pedidos mais recentes.
+
 <!-- ava-version: 3.3.0.43 -->
 
 > Revisão 3.3.0.43: Em Notas Fiscais, Backup de notas exibe Cliente, Data inicial, Data final, Este mês e Mês anterior na mesma linha em telas largas.

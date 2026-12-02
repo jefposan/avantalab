@@ -2732,6 +2732,56 @@ button.commercial-indicator-target[aria-disabled="true"] { cursor: default; }
 /* Filtros de Recebimentos: títulos visíveis e campos alinhados. */
 .receivable-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(170px, .45fr) minmax(190px, .5fr); align-items: end; gap: 14px; margin-bottom: 16px; }
 .receivable-filters .avanta-campo-busca { min-width: 0; }
+.receivable-filters.receivable-list-filters {
+  grid-template-columns: minmax(0, 1fr) minmax(150px, .46fr) minmax(165px, .52fr) 130px;
+  scroll-margin-top: calc(var(--av-topbar-height) + 12px);
+}
+.receivable-page-size-control { position: relative; min-width: 0; }
+.receivable-page-size .receivable-page-size-control select {
+  appearance: none;
+  padding-inline: 28px;
+  text-align: center;
+  text-align-last: center;
+  background: color-mix(in srgb, var(--av-profile-primary) 5%, var(--av-surface));
+  border-color: color-mix(in srgb, var(--av-profile-primary) 32%, var(--av-border));
+}
+.receivable-page-size-control .icon {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%) rotate(90deg);
+  pointer-events: none;
+}
+.receivables-table th[aria-sort="descending"]::after { content: " ↓"; }
+.receivable-pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid var(--av-border-soft);
+  color: var(--av-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.receivable-pagination p { margin: 0; }
+.receivable-pagination strong { color: var(--av-text-strong); }
+.receivable-pagination nav { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.receivable-pagination nav button { color: var(--av-text-strong); }
+.receivable-pagination button[data-av-action="compact"][aria-current="page"] > span:not(.badge) {
+  background: color-mix(in srgb, var(--av-profile-primary) 13%, var(--av-surface));
+  border-color: var(--av-profile-primary);
+  font-weight: 750;
+}
+.receivable-pagination .receivable-prev-page .icon { transform: rotate(180deg); }
+@media (max-width: 940px) {
+  .receivable-filters.receivable-list-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .receivable-filters.receivable-list-filters { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (max-width: 760px) {
   .receivable-filters { grid-template-columns: minmax(0, 1fr); }
 }

@@ -46,7 +46,8 @@ import AvisoFormulario from '@/app/components/AvisoFormulario';
 import CampoSelecaoPesquisavel, { type EstadoOpcoesPesquisaveis } from '@/app/components/CampoSelecaoPesquisavel';
 import {opcoesClientePedido,clienteDoRegistro} from '../lib/customer-selection';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { RecordActionFlowContext, useActionCommit, useRecordActionFlow } from './RecordActionFlow';
+import { Fragment, createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { AdaptiveModuleLogo, ModuleHeaderNavigation } from '@/app/components/ModuloHeader';
 import Tooltip from '@/app/components/Tooltip';
 import ChaveAtivacao from '@/app/components/ChaveAtivacao';
@@ -1072,42 +1073,70 @@ function EmptyState({ title, description }: { title: string; description: string
   return <div className="empty-state" role="status"><span><Icon name="document" size={25}/></span><h3>{title}</h3><p>{description}</p></div>;
 }
 
-function Table({ headers, children, minWidth = 960, className = '' }: { headers: string[]; children: ReactNode; minWidth?: number; className?: string }) {
-  return <div className={`table-scroll ${className}`}><table style={{ minWidth }}><thead><tr>{headers.map((header, index) => <th key={`${header}-${index}`}>{header}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
+function Table({ headers, children, minWidth = 960, className = '', descendingColumn }: { headers: string[]; children: ReactNode; minWidth?: number; className?: string; descendingColumn?: number }) {
+  return <div className={`table-scroll ${className}`}><table style={{ minWidth }}><thead><tr>{headers.map((header, index) => <th key={`${header}-${index}`} aria-sort={index === descendingColumn ? 'descending' : undefined}>{header}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
 }
 
 function SearchToolbar({ value, onChange, children, placeholder = 'Buscar por cliente, número ou situação' }: { value: string; onChange: (value: string) => void; children?: ReactNode; placeholder?: string }) {
   return <div className="toolbar"><label className="search-field"><span className="sr-only">Buscar</span><Icon name="search" size={18}/><input type="search" value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder}/>{value && <button type="button" className="search-field-clear" onClick={() => onChange('')} aria-label="Limpar pesquisa">×</button>}</label>{children}</div>;
 }
 
-export function Dialog({ open, title, description, onClose, children, eyebrow = 'Vendas e serviços', titleExtra }: { open: boolean; title: string; description: string; onClose: () => void; children: ReactNode; eyebrow?: string; titleExtra?: ReactNode }) {
+export function Dialog({ open, title, description, onClose, children, eyebrow = 'Vendas e serviços', titleExtra, actionMenu = false }: { open: boolean; title: string; description: string; onClose: () => void; children: ReactNode; eyebrow?: string; titleExtra?: ReactNode; actionMenu?: boolean }) {
+  const id = useId();
+  const flow = useContext(RecordActionFlowContext);
+  const register = flow?.register;
+  const isTop = flow?.isTop;
+  const active = !flow?.top || flow.top === id;
   const dialogRef = useRef<HTMLDivElement>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
-  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
-  useEffect(() => {
+  useLayoutEffect(() => { onCloseRef.current = onClose; }, [onClose]);
+  useLayoutEffect(() => {
     if (!open) return;
-    openerRef.current = document.activeElement as HTMLElement | null;
-    const timer = window.setTimeout(() => dialogRef.current?.querySelector<HTMLElement>('input,select,textarea,button')?.focus(), 0);
+    const opener = document.activeElement as HTMLElement | null;
+    const unregister = register?.({id, menu: actionMenu, close: () => onCloseRef.current()});
+    return () => {
+      unregister?.();
+      window.requestAnimationFrame(() => {
+        if (opener?.isConnected && !opener.closest('[hidden]')) opener.focus();
+      });
+    };
+  }, [actionMenu, id, open, register]);
+  useEffect(() => {
+    if (!open || !active) return;
+    const focusable = () => Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex="-1"])',
+    ) ?? []).filter(element => element.getClientRects().length > 0);
+    const timer = window.setTimeout(() => {
+      if (!dialogRef.current?.contains(document.activeElement)) (focusable()[0] ?? dialogRef.current)?.focus();
+    }, 0);
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { onCloseRef.current(); return; }
+      if (event.defaultPrevented || (isTop && !isTop(id))) return;
+      if (event.key === 'Escape') { event.preventDefault(); onCloseRef.current(); return; }
       if (event.key !== 'Tab') return;
-      const focusable = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex="-1"])') ?? []);
-      if (!focusable.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      const elements = focusable();
+      const first = elements[0];
+      const last = elements.at(-1);
+      if (!first) { event.preventDefault(); return; }
+      if (!dialogRef.current?.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault(); last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault(); first.focus();
+      }
     };
     window.addEventListener('keydown', handleKey);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener('keydown', handleKey);
-      openerRef.current?.focus();
     };
-  }, [open]);
+  }, [active, id, isTop, open]);
   if (!open) return null;
-  return <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><div ref={dialogRef} className="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><header><div><span>{eyebrow}</span>{titleExtra ? <div className="dialog-title-line"><h2 id="dialog-title">{title}</h2>{titleExtra}</div> : <h2 id="dialog-title">{title}</h2>}<p>{description}</p></div><button type="button" className="icon-button" onClick={onClose} aria-label="Fechar"><Icon name="close"/></button></header>{children}</div></div>;
+  return <div className="dialog-backdrop" role="presentation" hidden={!active} inert={!active}
+    style={active ? undefined : {display:'none'}} onMouseDown={event => {
+      if (active && event.target === event.currentTarget) onClose();
+    }}><div ref={dialogRef} tabIndex={-1} className="dialog" role="dialog" aria-modal={active || undefined} aria-labelledby={`${id}-title`}><header><div><span>{eyebrow}</span>{titleExtra ? <div className="dialog-title-line"><h2 id={`${id}-title`}>{title}</h2>{titleExtra}</div> : <h2 id={`${id}-title`}>{title}</h2>}<p>{description}</p></div><button type="button" className="icon-button" onClick={onClose} aria-label="Fechar"><Icon name="close"/></button></header>{children}</div></div>;
 }
 
 function NewRecordDialog({ type, fiscalOrigin, fiscalConfig, settings, onClose, onCreated }: { type: DocumentType | null; fiscalOrigin?: FiscalOrigin | null; fiscalConfig: FiscalConfig; settings: ModuleSettings; onClose: () => void; onCreated: (record: CreatedRecord) => void }) {
@@ -1928,6 +1957,7 @@ type RecordAction = {
   description: string;
   icon: IconName;
   onSelect?: () => void | Promise<ConfirmedSave>;
+  keepsMenu?: boolean;
   planned?: boolean;
   disabled?: boolean;
   disabledLabel?: string;
@@ -1985,7 +2015,7 @@ function OrderToolsDialog({request,companyLogoUrl = '',paperSize = 'A4',company,
   };
   return <Dialog open title={`${titles[action]} · ${record.id}`} description={record.client} onClose={()=>{if(!running.current)onClose();}}>
     <div className="dialog-body lifecycle-confirmation" aria-busy={busy}>
-      {action==='status'?<><p>Situação atual: <strong>{record.status}</strong>. Escolha uma etapa; os efeitos de estoque e financeiro seguem a confirmação da operação.</p><div className="order-tool-actions">{orderStatusActions(record.status||'').map(choice=><BotaoAcaoCompacto key={choice.action} variante={choice.action==='cancelar'?'destrutivo':'secundario'} disabled={choice.permissions.some(p=>!can(p))||(choice.action==='faturar'&&record.order?.fiscalDocument!=='nenhum'&&!can('fiscal.prepare'))} onClick={()=>{onClose();onStatus(record,choice.action);}}>{choice.label}</BotaoAcaoCompacto>)}</div>{!orderStatusActions(record.status||'').length&&<p>Este pedido está encerrado. Para uma nova venda, use Copiar pedido.</p>}</>:<>
+      {action==='status'?<><p>Situação atual: <strong>{record.status}</strong>. Escolha uma etapa; os efeitos de estoque e financeiro seguem a confirmação da operação.</p><div className="order-tool-actions">{orderStatusActions(record.status||'').map(choice=><BotaoAcaoCompacto key={choice.action} variante={choice.action==='cancelar'?'destrutivo':'secundario'} disabled={choice.permissions.some(p=>!can(p))||(choice.action==='faturar'&&record.order?.fiscalDocument!=='nenhum'&&!can('fiscal.prepare'))} onClick={()=>onStatus(record,choice.action)}>{choice.label}</BotaoAcaoCompacto>)}</div>{!orderStatusActions(record.status||'').length&&<p>Este pedido está encerrado. Para uma nova venda, use Copiar pedido.</p>}</>:<>
       {(action==='email'||action==='whatsapp')&&<><label className="field"><span>{action==='email'?'E-mail do destinatário':'WhatsApp com DDD'}</span><input type={action==='email'?'email':'tel'} value={destination} onChange={e=>setDestination(e.target.value)} /></label><p>Abre o aplicativo com a mensagem pronta. O PDF não é anexado automaticamente; baixe e anexe antes de enviar. Alterar este contato não muda o cadastro do cliente.</p></>}
       <div className="order-tool-actions"><BotaoAcaoCompacto disabled={busy||!can('sales.view')} onClick={()=>void generate()}>{busy?'Gerando…':url?'Gerar novamente':'Gerar PDF'}</BotaoAcaoCompacto>{url&&<><a className="button secondary" href={url} download={`pedido-${record.id.replace(/[^a-z0-9-]/gi,'-')}.pdf`}>Baixar PDF</a><BotaoAcaoCompacto onClick={()=>window.open(url,'_blank','noopener,noreferrer')}>Abrir para imprimir</BotaoAcaoCompacto></>}</div>
       {url&&<div className="order-tool-actions"><BotaoAcaoCompacto onClick={()=>void copyPdf()}><Icon name="copy" size={16}/>Copiar PDF</BotaoAcaoCompacto><BotaoAcaoCompacto onClick={()=>void sharePdf()}>Compartilhar PDF</BotaoAcaoCompacto></div>}
@@ -2010,15 +2040,23 @@ function groupCommercialRecordActions(actions: RecordAction[], can: (permission:
   };
 }
 
-function RecordActionsDialog({ title, description, actions, triggerLabel, compactOrder = false, recordStatus, singleAction = false }: { title: string; description: string; actions: RecordAction[]; triggerLabel: string; compactOrder?: boolean; recordStatus?: string; singleAction?: boolean }) {
-  const [open, setOpen] = useState(false);
+function RecordActionsDialog({ title, description, actions, triggerLabel, compactOrder = false, recordStatus, singleAction = false, recordKey }: { title: string; description: string; actions: RecordAction[]; triggerLabel: string; compactOrder?: boolean; recordStatus?: string; singleAction?: boolean; recordKey?: string }) {
+  const [localOpen, setLocalOpen] = useState(false);
+  const flow = useContext(RecordActionFlowContext);
+  const menuId = recordKey ?? `${triggerLabel}: ${title}`;
+  const open = flow ? flow.menu === menuId : localOpen;
+  const setOpen = (value: boolean) => flow ? flow.setMenu(value ? menuId : null) : setLocalOpen(value);
   const { can } = useContext(PermissionContext);
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const running = useRef(false);
   const sections = groupCommercialRecordActions(actions, can);
   const select = async (action: RecordAction) => {
     if(action.disabled)return;
-    if (!singleAction) { setOpen(false); action.onSelect?.(); return; }
+    if (!singleAction) {
+      if (!action.keepsMenu || !flow) setOpen(false);
+      action.onSelect?.();
+      return;
+    }
     if (running.current) return;
     running.current = true; setBusy(true); setError('');
     try {
@@ -2031,7 +2069,7 @@ function RecordActionsDialog({ title, description, actions, triggerLabel, compac
   const brief: Record<string, string> = { 'Abrir pedido': 'Itens, valores e histórico', 'Editar pedido': 'Abrir o formulário completo', 'Continuar pedido': 'Retomar o formulário completo', 'Faturar pedido': 'Gerar contas; estoque opcional', 'Estoque e reserva': 'Consultar baixas e reservas', 'Abrir histórico fiscal': 'Consultar documentos e eventos', 'Abrir rascunho fiscal': 'Consultar dados e pendências fiscais' };
   return <>
     <button type="button" className="row-action" aria-label={triggerLabel} onClick={() => { setError(''); setOpen(true); }}><Icon name="chevron" size={18}/></button>
-    <Dialog open={open} title={title} description={description} titleExtra={recordStatus ? <Badge>{recordStatus}</Badge> : undefined} onClose={() => { if (!running.current) setOpen(false); }}>
+    <Dialog actionMenu open={open} title={title} description={description} titleExtra={recordStatus ? <Badge>{recordStatus}</Badge> : undefined} onClose={() => { if (!running.current) setOpen(false); }}>
       <>
         <div className="dialog-body commercial-action-menu" data-single-action={singleAction || undefined} aria-busy={busy}>
           {error && <AvisoFormulario idMensagem="order-restore-error" titulo="Pedido não restaurado" mensagem={error}/>}
@@ -2048,7 +2086,7 @@ function RecordActionsDialog({ title, description, actions, triggerLabel, compac
 function CommercialRecordActions({ stockControlEnabled = true, onRestore, onCopy, onTool, record, fiscalPrepareLoading, onNavigate, onFiscalStart, onFiscalPrepare, onReceivables, onOpenLocal, onContinueOrder, onLifecycleRequest }: { stockControlEnabled?:boolean; onRestore?: (record:CreatedRecord)=>Promise<ConfirmedSave>; onCopy?: (record:CreatedRecord)=>void; onTool?: (record:CreatedRecord, action:OrderTool)=>void; record: CommercialOperationRecord; fiscalPrepareLoading?: boolean; onNavigate: (view: View) => void; onFiscalStart: (origin: FiscalOrigin) => void; onFiscalPrepare: (draft: FiscalDraftRecord) => void; onReceivables: (origin: string) => void; onOpenLocal: (record: CreatedRecord) => void; onContinueOrder: (record: CreatedRecord) => void; onLifecycleRequest: (record: CreatedRecord, action: OrderLifecycleAction) => void }) {
   const local = record.localRecord;
   const openDetails: RecordAction = local?.order
-    ? { label: `Abrir ${record.type.toLocaleLowerCase('pt-BR')}`, description: 'Itens, valores, estoque e histórico do registro', icon: 'document', onSelect: () => onOpenLocal(local), permission: 'sales.view' }
+    ? { label: `Abrir ${record.type.toLocaleLowerCase('pt-BR')}`, description: 'Itens, valores, estoque e histórico do registro', icon: 'document', keepsMenu: true, onSelect: () => onOpenLocal(local), permission: 'sales.view' }
     : { label: `Abrir ${record.type.toLocaleLowerCase('pt-BR')}`, description: 'Detalhes, histórico e auditoria do registro', icon: 'document', planned: true };
   const communication: RecordAction[] = [
     { label: 'Enviar por e-mail', description: 'Usará o contato do cliente e o documento da operação', icon: 'mail', planned: true },
@@ -2082,16 +2120,16 @@ function CommercialRecordActions({ stockControlEnabled = true, onRestore, onCopy
     const financialAvailable = !local || ['Faturado', 'Devolvido'].includes(local.status ?? '');
     const editBlocks=[...(local?.order?.stockState==='Baixado'?['estornar a baixa de estoque']:[]),...(local?.status==='Faturado'?['estornar o faturamento em Recebimentos']:[]),...(!['Confirmado','Em separação','Faturado'].includes(local?.status||'')?['retornar o pedido a uma etapa editável']:[])];
     const lifecycleActions: RecordAction[] = local?.type === 'pedido' && local.order ? [
-      ...(local.status!=='Rascunho'?[{label:'Editar pedido',description:'Abrir o formulário completo',icon:'edit' as IconName,disabled:editBlocks.length>0,disabledLabel:`Para editar, é necessário ${editBlocks.join(' e ')}.`,onSelect:()=>onLifecycleRequest(local,'editar' as OrderLifecycleAction),permissions:['sales.edit','stock.exit']}]:[]),
+      ...(local.status!=='Rascunho'?[{label:'Editar pedido',description:'Abrir o formulário completo',icon:'edit' as IconName,disabled:editBlocks.length>0,disabledLabel:`Para editar, é necessário ${editBlocks.join(' e ')}.`,keepsMenu: true, onSelect:()=>onLifecycleRequest(local,'editar' as OrderLifecycleAction),permissions:['sales.edit','stock.exit']}]:[]),
       ...(['Confirmado', 'Em separação'].includes(local.status ?? '') ? [
-        { label: 'Faturar pedido', description: 'Gera as contas a receber e permite escolher a baixa de estoque', icon: 'check' as IconName, onSelect: () => onLifecycleRequest(local, 'faturar' as OrderLifecycleAction), permissions: ['sales.invoice', 'stock.exit', ...(local.order.fiscalDocument !== 'nenhum' ? ['fiscal.prepare'] : [])] },
+        { label: 'Faturar pedido', description: 'Gera as contas a receber e permite escolher a baixa de estoque', icon: 'check' as IconName, keepsMenu: true, onSelect: () => onLifecycleRequest(local, 'faturar' as OrderLifecycleAction), permissions: ['sales.invoice', 'stock.exit', ...(local.order.fiscalDocument !== 'nenhum' ? ['fiscal.prepare'] : [])] },
       ] : []),
-      ...(local.order.stockState==='Baixado'&&['Confirmado','Em separação','Faturado'].includes(local.status??'')?[{label:'Estornar baixa de estoque',description:'Devolve os produtos ao saldo; preserva faturamento e nota fiscal',icon:'back' as IconName,onSelect:()=>onLifecycleRequest(local,'estornar_estoque'),permissions:['sales.edit','stock.adjust']}]:[]),
-      ...(['Confirmado', 'Em separação', 'Faturado'].includes(local.status ?? '') ? [{ label: 'Cancelar pedido', description: local.status === 'Faturado' ? 'Cancela a venda e estorna estoque e parcelas; a nota fiscal permanece preservada' : 'Cancela o pedido e libera eventual reserva', icon: 'close' as IconName, onSelect: () => onLifecycleRequest(local, 'cancelar' as OrderLifecycleAction), permissions: local.status === 'Faturado' || local.order.stockState === 'Baixado' ? ['sales.cancel', 'stock.adjust'] : ['sales.cancel', 'stock.exit'] }] : []),
-      ...(local.status === 'Rascunho' ? [{ label: 'Cancelar rascunho', description: 'Cancela o registro sem efeito sobre o estoque', icon: 'close' as IconName, onSelect: () => onLifecycleRequest(local, 'cancelar' as OrderLifecycleAction), permission: 'sales.cancel' }] : []),
+      ...(local.order.stockState==='Baixado'&&['Confirmado','Em separação','Faturado'].includes(local.status??'')?[{label:'Estornar baixa de estoque',description:'Devolve os produtos ao saldo; preserva faturamento e nota fiscal',icon:'back' as IconName,keepsMenu: true, onSelect:()=>onLifecycleRequest(local,'estornar_estoque'),permissions:['sales.edit','stock.adjust']}]:[]),
+      ...(['Confirmado', 'Em separação', 'Faturado'].includes(local.status ?? '') ? [{ label: 'Cancelar pedido', description: local.status === 'Faturado' ? 'Cancela a venda e estorna estoque e parcelas; a nota fiscal permanece preservada' : 'Cancela o pedido e libera eventual reserva', icon: 'close' as IconName, keepsMenu: true, onSelect: () => onLifecycleRequest(local, 'cancelar' as OrderLifecycleAction), permissions: local.status === 'Faturado' || local.order.stockState === 'Baixado' ? ['sales.cancel', 'stock.adjust'] : ['sales.cancel', 'stock.exit'] }] : []),
+      ...(local.status === 'Rascunho' ? [{ label: 'Cancelar rascunho', description: 'Cancela o registro sem efeito sobre o estoque', icon: 'close' as IconName, keepsMenu: true, onSelect: () => onLifecycleRequest(local, 'cancelar' as OrderLifecycleAction), permission: 'sales.cancel' }] : []),
     ] : [];
     actions = [
-      ...(local?.status === 'Rascunho' && local.order ? [{ label: 'Continuar pedido', description: 'Reabre este rascunho para revisar itens, condições e confirmar', icon: 'edit' as IconName, onSelect: () => onContinueOrder(local), permission: 'sales.edit' }] : []),
+      ...(local?.status === 'Rascunho' && local.order ? [{ label: 'Continuar pedido', description: 'Reabre este rascunho para revisar itens, condições e confirmar', icon: 'edit' as IconName, keepsMenu: true, onSelect: () => onContinueOrder(local), permission: 'sales.edit' }] : []),
       openDetails,
       ...lifecycleActions,
       ...(local?.status === 'Faturado' ? [{ label: 'Estornar lançamentos', description: 'Abrir as parcelas do pedido para estornar faturamento ou recebimentos', icon: 'back' as IconName, onSelect: () => onReceivables(record.id), permission: 'receivables.refund' }] : []),
@@ -2099,7 +2137,7 @@ function CommercialRecordActions({ stockControlEnabled = true, onRestore, onCopy
       financialAvailable
         ? { label: 'Contas do pedido', description: 'Parcelas, recebimentos e possíveis estornos', icon: 'money', onSelect: () => onReceivables(record.id), permission: 'receivables.view' }
         : { label: 'Contas a receber', description: 'As parcelas serão criadas quando o pedido for faturado', icon: 'money', disabled: true, disabledLabel: 'Disponíveis após o faturamento' },
-      ...(local?.order && ['Confirmado','Em separação','Faturado'].includes(local.status||'') && local.order.stockState==='Sem movimentação' && local.order.lines.some(line=>line.kind==='produto') ? [{label:'Lançar no estoque',description:local.status==='Faturado'?'Registrar a baixa dos produtos deste pedido':'Ativar a reserva dos produtos; baixa ao faturar',icon:'stock' as IconName,onSelect:()=>onLifecycleRequest(local,'estoque'),permissions:['sales.view','sales.edit','stock.exit']}] : []),
+      ...(local?.order && ['Confirmado','Em separação','Faturado'].includes(local.status||'') && local.order.stockState==='Sem movimentação' && local.order.lines.some(line=>line.kind==='produto') ? [{label:'Lançar no estoque',description:local.status==='Faturado'?'Registrar a baixa dos produtos deste pedido':'Ativar a reserva dos produtos; baixa ao faturar',icon:'stock' as IconName,keepsMenu: true, onSelect:()=>onLifecycleRequest(local,'estoque'),permissions:['sales.view','sales.edit','stock.exit']}] : []),
       ...(fiscalDraft?.persistenceSource === 'server' && fiscalDraft.documentType === 'nfe' && !fiscalDraft.emissionId
         ? [{ label: fiscalPrepareLoading ? 'Abrindo emissão…' : 'Abrir emissão fiscal', description: 'Abre a preparação da NF-e no ambiente fiscal configurado.', icon: 'fiscal' as IconName, onSelect: () => onFiscalPrepare(fiscalDraft), disabled: fiscalPrepareLoading, disabledLabel: 'Abrindo', permission: 'fiscal.prepare' }]
         : []),
@@ -2118,13 +2156,14 @@ function CommercialRecordActions({ stockControlEnabled = true, onRestore, onCopy
         ['Enviar por e-mail','Preparar mensagem e PDF para envio','mail','email'],
         ['Enviar pelo WhatsApp','Preparar mensagem e PDF para compartilhar','whatsapp','whatsapp'],
         ['Alterar status','Escolher a próxima etapa permitida','edit','status'],
-      ] as const).map(([label,description,icon,action])=>({label,description,icon,planned:!local?.order||!onTool,onSelect:local&&onTool?()=>onTool(local,action):undefined,permission:action==='status'?'sales.edit':'sales.view'})),
+      ] as const).map(([label,description,icon,action])=>({label,description,icon,planned:!local?.order||!onTool,keepsMenu:action!=='print',onSelect:local&&onTool?()=>onTool(local,action):undefined,permission:action==='status'?'sales.edit':'sales.view'})),
     ];
   }
   return <RecordActionsDialog title={`Ações ${record.type === 'Pedido' ? 'do pedido' : 'de'} ${record.id}`} description={record.type === 'Pedido' ? record.client : `${record.type} de ${record.client}`} actions={stockControlEnabled?actions:actions.filter(action=>!/estoque|reserva/i.test(action.label))} singleAction={record.type === 'Pedido' && (record.status === 'Cancelado' || local?.status === 'Cancelado')} compactOrder={record.type === 'Pedido'} recordStatus={record.status} triggerLabel={`Ações de ${record.id}`}/>;
 }
 
-function NewServiceOrderView({ clientRecords, catalogRecords, settings, issuerRegistry, connected, initialClient = '', initialSku = '', onCancel, onCreated }: { clientRecords: ClientRecord[]; catalogRecords: CatalogItem[]; settings: ModuleSettings; issuerRegistry: FiscalIssuerRegistry; connected: boolean; initialClient?: string; initialSku?: string; onCancel: () => void; onCreated: (record: CreatedRecord) => void }) {
+function NewServiceOrderView({ clientRecords, catalogRecords, settings, issuerRegistry, connected, initialClient = '', initialSku = '', onCancel, onCreated }: { clientRecords: ClientRecord[]; catalogRecords: CatalogItem[]; settings: ModuleSettings; issuerRegistry: FiscalIssuerRegistry; connected: boolean; initialClient?: string; initialSku?: string; onCancel: () => void; onCreated: (record: CreatedRecord) => Promise<ConfirmedSave> }) {
+  const {saving,error,dismiss,commit} = useActionCommit(initialClient,onCancel,false);
   const clientRef = useRef<HTMLSelectElement>(null);
   const [clientName, setClientName] = useState(initialClient);
   const [contactName, setContactName] = useState('');
@@ -2203,7 +2242,7 @@ function NewServiceOrderView({ clientRecords, catalogRecords, settings, issuerRe
       return;
     }
     const now = new Date().toISOString();
-    onCreated({
+    void commit(() => onCreated({
       id: `OS-${Date.now().toString().slice(-6)}`,
       type: 'ordem_servico',
       client: clientName,
@@ -2231,7 +2270,7 @@ function NewServiceOrderView({ clientRecords, catalogRecords, settings, issuerRe
         completionNotes: '',
       },
       events: [{ date: now, label: status === 'Agendado' ? 'Ordem agendada' : 'Rascunho salvo', description: status === 'Agendado' ? `Atendimento marcado para ${displayIsoDate(scheduledDate)} às ${scheduledTime}, com ${technician}.` : 'Ordem salva sem gerar recebimento ou documento fiscal.' }],
-    });
+    }));
   };
 
   return <>
@@ -2268,7 +2307,7 @@ function NewServiceOrderView({ clientRecords, catalogRecords, settings, issuerRe
           <label className="field field-wide"><span>Observações para o cliente</span><textarea rows={3} value={customerNotes} onChange={(event) => setCustomerNotes(event.target.value)} placeholder="Informações que poderão constar na ordem impressa"/></label>
         </div></section>
       </div>
-      <aside className="order-aside"><section className="order-summary-card"><header><h2>Resumo da ordem</h2><Badge>{serviceReady ? 'Pronta para agendar' : 'Em preenchimento'}</Badge></header><div className="order-summary-values"><div><span>Serviços</span><strong>{lines.length}</strong></div><div><span>Duração</span><strong>{Number(durationMinutes) >= 60 ? `${Number(durationMinutes) / 60} h` : `${durationMinutes} min`}</strong></div><div><span>Responsável</span><strong>{technician}</strong></div><div className="grand-total"><span>Total</span><strong>{money(totals.total)}</strong></div></div><div className="order-validation"><strong>Prontidão da agenda</strong>{validation.errors.length === 0 && !issuerError ? <p className="ready"><Icon name="check" size={15}/> Dados operacionais completos</p> : [...validation.errors, ...(issuerError ? [issuerError] : [])].map((message) => <p key={message}><Icon name="warning" size={15}/>{message}</p>)}{validation.warnings.map((message) => <p key={message}><Icon name="warning" size={15}/>{message}</p>)}</div></section><div className="order-actions"><button type="button" className="button secondary" onClick={onCancel}>Cancelar</button><button type="button" className="button secondary" onClick={() => finish('Rascunho')}>Salvar rascunho</button><button type="button" className="button primary" onClick={() => finish('Agendado')}><Icon name="calendar" size={17}/> Agendar OS</button></div></aside>
+      <aside className="order-aside"><section className="order-summary-card"><header><h2>Resumo da ordem</h2><Badge>{serviceReady ? 'Pronta para agendar' : 'Em preenchimento'}</Badge></header><div className="order-summary-values"><div><span>Serviços</span><strong>{lines.length}</strong></div><div><span>Duração</span><strong>{Number(durationMinutes) >= 60 ? `${Number(durationMinutes) / 60} h` : `${durationMinutes} min`}</strong></div><div><span>Responsável</span><strong>{technician}</strong></div><div className="grand-total"><span>Total</span><strong>{money(totals.total)}</strong></div></div><div className="order-validation"><strong>Prontidão da agenda</strong>{validation.errors.length === 0 && !issuerError ? <p className="ready"><Icon name="check" size={15}/> Dados operacionais completos</p> : [...validation.errors, ...(issuerError ? [issuerError] : [])].map((message) => <p key={message}><Icon name="warning" size={15}/>{message}</p>)}{validation.warnings.map((message) => <p key={message}><Icon name="warning" size={15}/>{message}</p>)}</div></section><div className="order-actions">{error && <AvisoFormulario idMensagem="new-service-save-error" titulo="Ordem não salva" mensagem={error}/>}<button type="button" className="button secondary" onClick={dismiss} disabled={saving}>Cancelar</button><button type="button" className="button secondary" disabled={saving} onClick={() => finish('Rascunho')}>Salvar rascunho</button><button type="button" className="button primary" disabled={saving} onClick={() => finish('Agendado')}><Icon name="calendar" size={17}/> Agendar OS</button></div></aside>
     </div>
   </>;
 }
@@ -2287,7 +2326,8 @@ function OrderDetailsDialog({ record, onClose }: { record: CreatedRecord | null;
   </Dialog>;
 }
 
-function OrderLifecycleDialog({ request, onClose, onConfirm }: { request: { record: CreatedRecord; action: OrderConfirmationAction } | null; onClose: () => void; onConfirm: (record: CreatedRecord, action: OrderLifecycleAction, moveStock?: boolean) => void }) {
+function OrderLifecycleDialog({ request, onClose, onConfirm }: { request: { record: CreatedRecord; action: OrderConfirmationAction } | null; onClose: () => void; onConfirm: (record: CreatedRecord, action: OrderLifecycleAction, moveStock?: boolean) => Promise<ConfirmedSave> }) {
+  const { saving, error, dismiss, commit } = useActionCommit(request, onClose);
   const [moveStock, setMoveStock] = useState(false);
   useEffect(() => { setMoveStock(request?.record.order?.reserveStock === true); }, [request]);
   if (!request) return null;
@@ -2301,24 +2341,25 @@ function OrderLifecycleDialog({ request, onClose, onConfirm }: { request: { reco
     cancelar: { title: 'Cancelar pedido', description: record.status === 'Faturado' ? 'A venda sairá do faturamento comercial, as parcelas em aberto serão canceladas e a saída de estoque será estornada. A nota fiscal continuará com sua situação atual na Central Fiscal. Valores já recebidos exigem estorno em Recebimentos.' : order.stockState === 'Reservado' || order.stockState === 'Em separação' ? 'A reserva será liberada e o saldo voltará ao disponível.' : 'O pedido será cancelado sem movimentar estoque.', button: 'Cancelar pedido' },
     devolver: { title: 'Registrar devolução total', description: 'Os produtos retornarão ao saldo disponível e as parcelas e recebimentos vinculados serão estornados.', button: 'Confirmar devolução' },
   }[action];
-  return <Dialog open title={`${info.title} · ${record.id}`} description={info.description} onClose={onClose}>
+  return <Dialog open title={`${info.title} · ${record.id}`} description={info.description} onClose={dismiss}>
     <div className="dialog-body lifecycle-confirmation">
       <div className="lifecycle-summary"><div><span>Cliente</span><strong>{record.client}</strong></div><div><span>Situação atual</span><Badge>{record.status}</Badge></div><div><span>Estoque atual</span><Badge tone="info">{order.stockState}</Badge></div><div><span>Total</span><strong>{money(record.total)}</strong></div></div>
       {action === 'faturar' && order.stockState === 'Baixado' && <p>Estoque já baixado. O refaturamento preserva a baixa existente e a nota fiscal.</p>}
       {action === 'faturar' && order.stockState !== 'Baixado' && <label className="check-field"><input type="checkbox" checked={moveStock} disabled={!order.reserveStock} onChange={(event) => setMoveStock(event.target.checked)}/><span><strong>Baixar estoque neste faturamento</strong><small>{!order.reserveStock ? 'Este pedido está sem controle de estoque. Use Lançar no estoque nas ações do pedido para ativar.' : moveStock ? 'A reserva será convertida em saída física.' : 'Sem saída física; eventual reserva será liberada.'}</small></span></label>}
     </div>
-    <footer className="dialog-footer"><BotaoAcaoCompacto type="button" variante="secundario" onClick={onClose}>Voltar</BotaoAcaoCompacto><BotaoAcaoCompacto type="button" variante={action === 'cancelar' ? 'destrutivo' : 'primario'} onClick={() => { onConfirm(record, action, moveStock); onClose(); }}>{info.button}</BotaoAcaoCompacto></footer>
+    <footer className="dialog-footer">{error && <AvisoFormulario idMensagem="order-lifecycle-error" titulo="Ação não confirmada" mensagem={error}/>}<BotaoAcaoCompacto type="button" variante="secundario" disabled={saving} onClick={dismiss}>Voltar</BotaoAcaoCompacto><BotaoAcaoCompacto type="button" variante={action === 'cancelar' ? 'destrutivo' : 'primario'} disabled={saving} onClick={() => void commit(() => onConfirm(record, action, moveStock))}>{saving ? 'Confirmando…' : info.button}</BotaoAcaoCompacto></footer>
   </Dialog>;
 }
 
 function OrderStockDialog({record,onClose,onConfirm,reverse=false}:{reverse?:boolean;record:CreatedRecord|null;onClose:()=>void;onConfirm:(record:CreatedRecord)=>Promise<ConfirmedSave>}) {
+  const completeActions = useContext(RecordActionFlowContext)?.complete;
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const running=useRef(false);
   useEffect(()=>{setError('');},[record?.id]);
   useEffect(()=>{if(!busy)return;const leave=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};window.addEventListener('beforeunload',leave);return()=>window.removeEventListener('beforeunload',leave);},[busy]);
   if(!record?.order)return null;
   const debit=record.status==='Faturado';
-  const confirm=async()=>{if(running.current)return;running.current=true;setBusy(true);setError('');try{const result=await onConfirm(record);if(result.ok)onClose();else setError(result.message||'Não foi possível lançar o estoque. Atualize a lista antes de tentar novamente.');}catch{setError('Não foi possível confirmar o lançamento. Atualize a lista antes de repetir; a solicitação pode já ter sido concluída.');}finally{running.current=false;setBusy(false);}};
+  const confirm=async()=>{if(running.current)return;running.current=true;setBusy(true);setError('');try{const result=await onConfirm(record);if(result.ok){completeActions?.();onClose();}else setError(result.message||'Não foi possível lançar o estoque. Atualize a lista antes de tentar novamente.');}catch{setError('Não foi possível confirmar o lançamento. Atualize a lista antes de repetir; a solicitação pode já ter sido concluída.');}finally{running.current=false;setBusy(false);}};
   return <Dialog open title={`${reverse?'Estornar baixa de estoque':'Lançar no estoque'} · ${record.id}`} description={reverse?'Devolver os produtos ao saldo físico e disponível, preservando faturamento e nota fiscal.':debit?'Registrar a baixa dos produtos deste pedido no estoque principal.':'Ativar o controle de estoque: reservar agora e baixar ao faturar.'} onClose={()=>{if(!running.current)onClose();}}>
     <div className="dialog-body lifecycle-confirmation" aria-busy={busy}><p><strong>{record.client}</strong> · {record.status}</p><p>{reverse?'O saldo físico e o disponível serão aumentados pelas quantidades abaixo.':debit?'O saldo físico e o disponível serão reduzidos pelas quantidades abaixo.':'As quantidades ficarão reservadas, sem reduzir o saldo físico nesta etapa.'} Valores, cobranças e documentos fiscais não serão alterados.</p>
       <Table headers={['Produto','Quantidade','Unidade']} minWidth={0}><>{record.order.lines.filter(line=>line.kind==='produto').map((line,index)=><tr key={`${line.sku}-${index}`}><td>{line.name}<small> · {line.sku}</small></td><td className="numeric">{formatLineNumber(line.quantity,false)}</td><td>{line.unit}</td></tr>)}</></Table>{!reverse&&<p>Sem saldo registrado, o lançamento poderá deixar o estoque negativo. As próximas entradas compensarão esse saldo. O servidor mantém o histórico e bloqueia lançamentos repetidos.</p>}</div>
@@ -2347,7 +2388,8 @@ function ServiceOrderDetailsDialog({ record, client, company, onClose, onNotify,
   </Dialog>;
 }
 
-function ServiceLifecycleDialog({ request, onClose, onConfirm }: { request: { record: CreatedRecord; action: ServiceLifecycleAction } | null; onClose: () => void; onConfirm: (record: CreatedRecord, action: ServiceLifecycleAction, notes: string) => void }) {
+function ServiceLifecycleDialog({ request, onClose, onConfirm }: { request: { record: CreatedRecord; action: ServiceLifecycleAction } | null; onClose: () => void; onConfirm: (record: CreatedRecord, action: ServiceLifecycleAction, notes: string) => Promise<ConfirmedSave> }) {
+  const { saving, error, dismiss, commit } = useActionCommit(request, onClose);
   const [notes, setNotes] = useState('');
   useEffect(() => setNotes(''), [request]);
   if (!request?.record.serviceOrder) return null;
@@ -2361,10 +2403,11 @@ function ServiceLifecycleDialog({ request, onClose, onConfirm }: { request: { re
       ? { title: 'Estornar conclusão da ordem', description: 'Materiais consumidos retornarão ao estoque e os efeitos financeiros e fiscais locais serão estornados, preservando todo o histórico.', button: 'Estornar conclusão' }
       : { title: 'Cancelar ordem de serviço', description: 'A agenda será cancelada, mantendo o histórico e estornando efeitos financeiros ou fiscais existentes.', button: 'Cancelar ordem' },
   }[action];
-  return <Dialog open title={`${info.title} · ${record.id}`} description={info.description} onClose={onClose}><div className="dialog-body lifecycle-confirmation"><div className="lifecycle-summary"><div><span>Cliente</span><strong>{record.client}</strong></div><div><span>Situação atual</span><Badge>{record.status}</Badge></div><div><span>Agenda</span><strong>{displayIsoDate(serviceOrder.scheduledDate)} · {serviceOrder.scheduledTime}</strong></div><div><span>Total</span><strong>{money(record.total)}</strong></div></div><label className="field"><span>{action === 'cancelar' ? 'Motivo do cancelamento ou estorno' : 'Observação da etapa'}</span><textarea rows={4} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Registre informações úteis para o histórico da ordem"/></label><p className="lifecycle-safety">{record.persistence?.operationId ? 'A operação ficará vinculada ao perfil empresarial. Emissão e transmissão fiscal reais permanecem condicionadas à homologação.' : 'A operação ficará registrada somente neste navegador.'}</p></div><footer className="dialog-footer"><BotaoAcaoCompacto type="button" variante="secundario" onClick={onClose}>Voltar</BotaoAcaoCompacto><BotaoAcaoCompacto type="button" variante={action === 'cancelar' ? 'destrutivo' : 'primario'} onClick={() => { onConfirm(record, action, notes); onClose(); }}>{info.button}</BotaoAcaoCompacto></footer></Dialog>;
+  return <Dialog open title={`${info.title} · ${record.id}`} description={info.description} onClose={dismiss}><div className="dialog-body lifecycle-confirmation"><div className="lifecycle-summary"><div><span>Cliente</span><strong>{record.client}</strong></div><div><span>Situação atual</span><Badge>{record.status}</Badge></div><div><span>Agenda</span><strong>{displayIsoDate(serviceOrder.scheduledDate)} · {serviceOrder.scheduledTime}</strong></div><div><span>Total</span><strong>{money(record.total)}</strong></div></div><label className="field"><span>{action === 'cancelar' ? 'Motivo do cancelamento ou estorno' : 'Observação da etapa'}</span><textarea rows={4} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Registre informações úteis para o histórico da ordem"/></label><p className="lifecycle-safety">{record.persistence?.operationId ? 'A operação ficará vinculada ao perfil empresarial. Emissão e transmissão fiscal reais permanecem condicionadas à homologação.' : 'A operação ficará registrada somente neste navegador.'}</p></div><footer className="dialog-footer">{error && <AvisoFormulario idMensagem="service-lifecycle-error" titulo="Ação não confirmada" mensagem={error}/>}<BotaoAcaoCompacto type="button" variante="secundario" disabled={saving} onClick={dismiss}>Voltar</BotaoAcaoCompacto><BotaoAcaoCompacto type="button" variante={action === 'cancelar' ? 'destrutivo' : 'primario'} disabled={saving} onClick={() => void commit(() => onConfirm(record, action, notes))}>{saving ? 'Confirmando…' : info.button}</BotaoAcaoCompacto></footer></Dialog>;
 }
 
-function ServiceExecutionDialog({ record, catalogRecords, onClose, onSave }: { record: CreatedRecord | null; catalogRecords: CatalogItem[]; onClose: () => void; onSave: (record: CreatedRecord, execution: ServiceExecutionInput, conclude: boolean) => boolean }) {
+function ServiceExecutionDialog({ record, catalogRecords, onClose, onSave }: { record: CreatedRecord | null; catalogRecords: CatalogItem[]; onClose: () => void; onSave: (record: CreatedRecord, execution: ServiceExecutionInput, conclude: boolean) => Promise<ConfirmedSave> }) {
+  const {saving,error,dismiss,commit} = useActionCommit(record, onClose);
   const order = record?.serviceOrder;
   const productOptions = catalogRecords.filter((item) => item.category !== 'Serviço' && item.saleStatus === 'Ativo');
   const nowForInput = () => {
@@ -2442,11 +2485,11 @@ function ServiceExecutionDialog({ record, catalogRecords, onClose, onSave }: { r
   };
   const submit = (conclude: boolean) => {
     if (conclude && !validation.ready) { setSubmitted(true); return; }
-    if (onSave(record, execution, conclude)) onClose();
+    void commit(() => onSave(record, execution, conclude));
   };
   const canConclude = !['Concluído', 'Cancelado'].includes(record.status ?? '');
 
-  return <Dialog open title={`Execução operacional · ${record.id}`} description="Registre o que foi realizado, materiais, evidências e aceite antes de concluir a ordem." onClose={onClose}>
+  return <Dialog open title={`Execução operacional · ${record.id}`} description="Registre o que foi realizado, materiais, evidências e aceite antes de concluir a ordem." onClose={dismiss}>
     <div className="dialog-body service-execution-form">
       <div className="service-execution-summary"><div><span>Cliente</span><strong>{record.client}</strong></div><div><span>Responsável</span><strong>{order.technician}</strong></div><div><span>Previsto</span><strong>{formatDuration(order.durationMinutes)}</strong></div><div><span>Situação</span><Badge>{record.status}</Badge></div></div>
       <section className="client-form-section"><div className="client-section-heading"><h3>Apontamento do atendimento</h3><p>Tempo efetivo e relato que acompanharão o documento operacional.</p></div><div className="form-grid">
@@ -2474,7 +2517,7 @@ function ServiceExecutionDialog({ record, catalogRecords, onClose, onSave }: { r
       </div></section>
       {(submitted || validation.warnings.length > 0) && <div className="service-execution-validation" aria-live="polite">{submitted && validation.errors.map((message) => <p className="error" key={message}><Icon name="warning" size={15}/>{message}</p>)}{validation.warnings.map((message) => <p className="warning" key={message}><Icon name="warning" size={15}/>{message}</p>)}</div>}
     </div>
-    <footer className="dialog-footer service-execution-footer"><BotaoAcaoCompacto type="button" variante="secundario" onClick={onClose}>Cancelar</BotaoAcaoCompacto><BotaoAcaoCompacto type="button" variante="secundario" onClick={() => submit(false)}>Salvar apontamentos</BotaoAcaoCompacto>{canConclude && <BotaoAcaoCompacto type="button" variante="primario" onClick={() => submit(true)}><Icon name="check" size={17}/> Concluir serviço</BotaoAcaoCompacto>}</footer>
+    <footer className="dialog-footer service-execution-footer">{error && <AvisoFormulario idMensagem="service-execution-save-error" titulo="Execução não salva" mensagem={error}/>}<BotaoAcaoCompacto type="button" variante="secundario" disabled={saving} onClick={dismiss}>Cancelar</BotaoAcaoCompacto><BotaoAcaoCompacto type="button" variante="secundario" disabled={saving} onClick={() => submit(false)}>Salvar apontamentos</BotaoAcaoCompacto>{canConclude && <BotaoAcaoCompacto type="button" variante="primario" disabled={saving} onClick={() => submit(true)}><Icon name="check" size={17}/> Concluir serviço</BotaoAcaoCompacto>}</footer>
   </Dialog>;
 }
 
@@ -2484,11 +2527,11 @@ function ServiceRecordActions({ record, onNavigate, onFiscalStart, onDetails, on
   const fiscalAuthorized = record.nfse === 'Autorizada';
   const fiscalLabel = draft ? 'Abrir rascunho de NFS-e' : fiscalAuthorized ? 'Abrir NFS-e autorizada' : record.nfse === 'Rascunho' ? 'Abrir rascunho de NFS-e' : record.nfse === 'Pronta para emitir' ? 'Revisar NFS-e na Central Fiscal' : 'Preparar rascunho de NFS-e';
   const actions: RecordAction[] = [
-    { label: 'Abrir ordem de serviço', description: 'Dados, agenda, execução e histórico da ordem', icon: 'service', onSelect: local ? onDetails : undefined, planned: !local, permission: 'services.view' },
-    ...(local?.status === 'Rascunho' ? [{ label: 'Agendar atendimento', description: 'Confirma responsável, data e horário da ordem', icon: 'calendar' as IconName, onSelect: () => onLifecycleRequest(local, 'agendar'), permission: 'services.edit' }] : []),
-    ...(local?.status === 'Agendado' ? [{ label: 'Iniciar atendimento', description: 'Registra o início da execução da ordem', icon: 'arrow' as IconName, onSelect: () => onLifecycleRequest(local, 'iniciar'), permission: 'services.edit' }] : []),
-    ...(local?.status === 'Em execução' ? [{ label: 'Registrar execução e concluir', description: 'Horas, materiais, evidências, aceite e conclusão', icon: 'check' as IconName, onSelect: () => onExecutionRequest(local), permission: 'services.complete' }] : []),
-    ...(local?.status === 'Concluído' ? [{ label: 'Abrir apontamentos e aceite', description: 'Consulta ou complementa o documento operacional', icon: 'edit' as IconName, onSelect: () => onExecutionRequest(local), permission: 'services.edit' }] : []),
+    { label: 'Abrir ordem de serviço', description: 'Dados, agenda, execução e histórico da ordem', icon: 'service', keepsMenu: true, onSelect: local ? onDetails : undefined, planned: !local, permission: 'services.view' },
+    ...(local?.status === 'Rascunho' ? [{ label: 'Agendar atendimento', description: 'Confirma responsável, data e horário da ordem', icon: 'calendar' as IconName, keepsMenu: true, onSelect: () => onLifecycleRequest(local, 'agendar'), permission: 'services.edit' }] : []),
+    ...(local?.status === 'Agendado' ? [{ label: 'Iniciar atendimento', description: 'Registra o início da execução da ordem', icon: 'arrow' as IconName, keepsMenu: true, onSelect: () => onLifecycleRequest(local, 'iniciar'), permission: 'services.edit' }] : []),
+    ...(local?.status === 'Em execução' ? [{ label: 'Registrar execução e concluir', description: 'Horas, materiais, evidências, aceite e conclusão', icon: 'check' as IconName, keepsMenu: true, onSelect: () => onExecutionRequest(local), permission: 'services.complete' }] : []),
+    ...(local?.status === 'Concluído' ? [{ label: 'Abrir apontamentos e aceite', description: 'Consulta ou complementa o documento operacional', icon: 'edit' as IconName, keepsMenu: true, onSelect: () => onExecutionRequest(local), permission: 'services.edit' }] : []),
     fiscalAuthorized
       ? { label: fiscalLabel, description: 'Consulta o documento e seus eventos na Central Fiscal', icon: 'fiscal', onSelect: () => onNavigate('fiscal') }
       : local && local.status !== 'Concluído' && !draft
@@ -2496,16 +2539,17 @@ function ServiceRecordActions({ record, onNavigate, onFiscalStart, onDetails, on
         : { label: fiscalLabel, description: 'Abre a preparação local com ordem, tomador, serviço e valor vinculados, sem transmitir', icon: 'fiscal', onSelect: () => onFiscalStart({ id: record.id, client: record.client, item: record.service, total: record.total, documentType: 'nfse', sourceLabel: 'Ordem de serviço' }), permission: 'fiscal.prepare' },
     { label: 'Abrir recebimentos', description: 'Parcelas e recebimentos vinculados ao serviço', icon: 'money', onSelect: local ? () => onReceivables(record.id) : () => onNavigate('recebimentos'), permission: 'receivables.view' },
     ...(local?.serviceOrder?.materials?.some((material) => material.source === 'Catálogo' && material.sku) ? [{ label: 'Ver consumo no estoque', description: 'Movimentações de materiais vinculadas a esta ordem', icon: 'stock' as IconName, onSelect: () => onStock(record.id), permission: 'stock.view' }] : []),
-    { label: 'Compartilhar ou salvar PDF', description: 'Documento operacional com empresa ativa, execução e aceite', icon: 'print', onSelect: local ? () => onPdf(local) : undefined, planned: !local },
+    { label: 'Compartilhar ou salvar PDF', description: 'Documento operacional com empresa ativa, execução e aceite', icon: 'print', keepsMenu: true, onSelect: local ? () => onPdf(local) : undefined, planned: !local },
     { label: 'Enviar por e-mail', description: 'Usará o contato do cliente e o documento da operação', icon: 'mail', planned: true },
     { label: 'Enviar pelo WhatsApp', description: 'Abrirá a mensagem com o documento correspondente', icon: 'whatsapp', planned: true },
-    ...(local && !['Concluído', 'Cancelado'].includes(local.status ?? '') ? [{ label: 'Cancelar ordem', description: 'Cancela a agenda sem apagar o histórico', icon: 'warning' as IconName, onSelect: () => onLifecycleRequest(local, 'cancelar'), permission: 'services.edit' }] : []),
-    ...(local?.status === 'Concluído' ? [{ label: 'Estornar conclusão', description: 'Devolve materiais ao estoque e estorna efeitos financeiros e fiscais locais', icon: 'warning' as IconName, onSelect: () => onLifecycleRequest(local, 'cancelar'), permission: 'services.edit' }] : []),
+    ...(local && !['Concluído', 'Cancelado'].includes(local.status ?? '') ? [{ label: 'Cancelar ordem', description: 'Cancela a agenda sem apagar o histórico', icon: 'warning' as IconName, keepsMenu: true, onSelect: () => onLifecycleRequest(local, 'cancelar'), permission: 'services.edit' }] : []),
+    ...(local?.status === 'Concluído' ? [{ label: 'Estornar conclusão', description: 'Devolve materiais ao estoque e estorna efeitos financeiros e fiscais locais', icon: 'warning' as IconName, keepsMenu: true, onSelect: () => onLifecycleRequest(local, 'cancelar'), permission: 'services.edit' }] : []),
   ];
   return <RecordActionsDialog title={`Ações de ${record.id}`} description={`${record.service} para ${record.client}. A emissão contextual permanece controlada pela Central Fiscal.`} actions={actions} triggerLabel={`Ações de ${record.id}`}/>;
 }
 
-function CatalogItemDialog({ item, onClose, onSave }: { item: CatalogItem | null; onClose: () => void; onSave: (item: CatalogItem) => void }) {
+function CatalogItemDialog({ item, onClose, onSave }: { item: CatalogItem | null; onClose: () => void; onSave: (item: CatalogItem) => boolean }) {
+  const completeActions = useContext(RecordActionFlowContext)?.complete;
   const [draft, setDraft] = useState<CatalogItem | null>(item ? normalizeCatalogTaxProfile(item) as CatalogItem : null);
   useEffect(() => setDraft(item ? normalizeCatalogTaxProfile(item) as CatalogItem : null), [item]);
   if (!item || !draft) return null;
@@ -2516,7 +2560,8 @@ function CatalogItemDialog({ item, onClose, onSave }: { item: CatalogItem | null
   const save = () => {
     const normalized = normalizeCatalogTaxProfile(draft) as CatalogItem;
     const fiscal = evaluateCatalogTaxProfile(normalized).status;
-    onSave({ ...normalized, fiscal });
+    if (!onSave({ ...normalized, fiscal })) return;
+    completeActions?.();
     onClose();
   };
   return <Dialog open title={`Complementos de ${item.name}`} description="Dados comerciais, operacionais e fiscais mantidos por Vendas sem alterar a composição de Custos e Precificação." onClose={onClose}>
@@ -2612,25 +2657,26 @@ function CatalogItemDialog({ item, onClose, onSave }: { item: CatalogItem | null
 function CatalogRecordActions({ stockControlEnabled = true, item, onNavigate, onEdit, onNewOrder, onNewService, onNewQuote }: { stockControlEnabled?:boolean; item: CatalogItem; onNavigate: (view: View) => void; onEdit: () => void; onNewOrder: () => void; onNewService: () => void; onNewQuote: () => void }) {
   const isService = item.category === 'Serviço';
   const actions: RecordAction[] = isService ? [
-    { label: 'Novo orçamento', description: 'Inicia uma proposta com este serviço já incluído', icon: 'document', onSelect: onNewQuote, permission: 'services.create' },
-    { label: 'Nova ordem de serviço', description: 'Inicia a agenda com este serviço já incluído', icon: 'service', onSelect: onNewService, permission: 'services.create' },
-    { label: 'Editar complementos', description: 'Disponibilidade, descrição e operação comercial', icon: 'edit', onSelect: onEdit, permission: 'catalog.edit' },
+    { label: 'Novo orçamento', description: 'Inicia uma proposta com este serviço já incluído', icon: 'document', keepsMenu: true, onSelect: onNewQuote, permission: 'services.create' },
+    { label: 'Nova ordem de serviço', description: 'Inicia a agenda com este serviço já incluído', icon: 'service', keepsMenu: true, onSelect: onNewService, permission: 'services.create' },
+    { label: 'Editar complementos', description: 'Disponibilidade, descrição e operação comercial', icon: 'edit', keepsMenu: item.origin !== 'Custos e Precificação', onSelect: onEdit, permission: 'catalog.edit' },
     { label: 'Agenda e ordens de serviço', description: 'Atendimentos vinculados a este serviço', icon: 'calendar', onSelect: () => onNavigate('servicos'), permission: 'services.view' },
     { label: 'Custos e precificação', description: 'Composição e preço publicados pelo módulo de Custos', icon: 'chart', planned: true },
-    { label: 'Abrir perfil fiscal para NFS-e', description: 'DPS, serviço, ISS, PIS/COFINS, IBS/CBS e revisão', icon: 'fiscal', onSelect: onEdit, permission: 'catalog.edit' },
+    { label: 'Abrir perfil fiscal para NFS-e', description: 'DPS, serviço, ISS, PIS/COFINS, IBS/CBS e revisão', icon: 'fiscal', keepsMenu: item.origin !== 'Custos e Precificação', onSelect: onEdit, permission: 'catalog.edit' },
   ] : [
-    { label: 'Novo pedido', description: 'Inicia um pedido com este produto já incluído', icon: 'sale', onSelect: onNewOrder, permission: 'sales.create' },
-    { label: 'Novo orçamento', description: 'Inicia uma proposta com este produto já incluído', icon: 'document', onSelect: onNewQuote, permission: 'sales.create' },
-    { label: 'Editar complementos', description: 'Disponibilidade, descrição, estoque e dados fiscais', icon: 'edit', onSelect: onEdit, permission: 'catalog.edit' },
+    { label: 'Novo pedido', description: 'Inicia um pedido com este produto já incluído', icon: 'sale', keepsMenu: true, onSelect: onNewOrder, permission: 'sales.create' },
+    { label: 'Novo orçamento', description: 'Inicia uma proposta com este produto já incluído', icon: 'document', keepsMenu: true, onSelect: onNewQuote, permission: 'sales.create' },
+    { label: 'Editar complementos', description: 'Disponibilidade, descrição, estoque e dados fiscais', icon: 'edit', keepsMenu: item.origin !== 'Custos e Precificação', onSelect: onEdit, permission: 'catalog.edit' },
     { label: 'Ver estoque', description: 'Saldo, reserva, mínimo e valor disponível', icon: 'stock', onSelect: () => onNavigate('estoque'), permission: 'stock.view' },
     { label: 'Movimentações', description: 'Entradas, saídas, ajustes e inventários', icon: 'arrow', onSelect: () => onNavigate('estoque'), permission: 'stock.view' },
     { label: 'Custos e precificação', description: 'Composição e preço publicados pelo módulo de Custos', icon: 'chart', planned: true },
-    { label: 'Abrir perfil fiscal', description: 'NCM, CEST, CFOP, ICMS, PIS/COFINS, IBS/CBS e revisão', icon: 'fiscal', onSelect: onEdit, permission: 'catalog.edit' },
+    { label: 'Abrir perfil fiscal', description: 'NCM, CEST, CFOP, ICMS, PIS/COFINS, IBS/CBS e revisão', icon: 'fiscal', keepsMenu: item.origin !== 'Custos e Precificação', onSelect: onEdit, permission: 'catalog.edit' },
   ];
   return <RecordActionsDialog title={`Ações de ${item.sku}`} description={`${item.name}. O catálogo comercial preserva a origem em Custos e separa estoque e fiscal.`} actions={stockControlEnabled?actions:actions.filter(action=>action.permission!=='stock.view')} triggerLabel={`Ações de ${item.name}`}/>;
 }
 
-function QuoteView({ source, clientRecords, catalogRecords, settings, connected, pricing, initialClient = '', initialSku = '', onCancel, onCreated }: { source: 'vendas' | 'servicos'; clientRecords: ClientRecord[]; catalogRecords: CatalogItem[]; settings: ModuleSettings; connected: boolean; pricing?: FiscalNoteEditorOptions; initialClient?: string; initialSku?: string; onCancel: () => void; onCreated: (record: CreatedRecord) => void }) {
+function QuoteView({ source, clientRecords, catalogRecords, settings, connected, pricing, initialClient = '', initialSku = '', onCancel, onCreated }: { source: 'vendas' | 'servicos'; clientRecords: ClientRecord[]; catalogRecords: CatalogItem[]; settings: ModuleSettings; connected: boolean; pricing?: FiscalNoteEditorOptions; initialClient?: string; initialSku?: string; onCancel: () => void; onCreated: (record: CreatedRecord) => Promise<ConfirmedSave> }) {
+  const {saving,error,dismiss,commit} = useActionCommit(initialClient,onCancel,false);
   const clientRef = useRef<HTMLSelectElement>(null);
   const [clientId, setClientId] = useState(() => clienteDoRegistro(clientRecords, {client: initialClient})?.id || '');
   const selectedClient = clientRecords.find(client => client.id === clientId);
@@ -2708,7 +2754,7 @@ function QuoteView({ source, clientRecords, catalogRecords, settings, connected,
       source,
       seller,
     };
-    onCreated({ id, type: 'orcamento', client: clientName, customerId: clientId, priceTableId, total: totals.total, createdAt: new Date().toISOString(), status: 'Salvo', quote });
+    void commit(() => onCreated({ id, type: 'orcamento', client: clientName, customerId: clientId, priceTableId, total: totals.total, createdAt: new Date().toISOString(), status: 'Salvo', quote }));
   };
 
   return <>
@@ -2761,7 +2807,7 @@ function QuoteView({ source, clientRecords, catalogRecords, settings, connected,
         </div></section>
         <section className="order-card" aria-labelledby="quote-conditions-title"><header><div><h2 id="quote-conditions-title">Condições da proposta</h2><p>Ajustes que também aparecem no PDF enviado ao cliente.</p></div></header><div className="order-card-body order-form-grid"><label className="field"><span>Desconto geral</span><MoneyInput value={discount} onChange={setDiscount} ariaLabel="Desconto geral do orçamento"/></label><label className="field"><span>Frete ou deslocamento</span><MoneyInput value={freight} onChange={setFreight} ariaLabel="Frete ou deslocamento"/></label><label className="field field-wide"><span>Observações ao cliente</span><textarea rows={4} value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={100} /></label></div></section>
       </div>
-      <aside className="order-summary" aria-label="Resumo do orçamento"><section><header><span>Resumo do orçamento</span><Badge tone={clientName && lines.length ? 'success' : 'warning'}>{clientName && lines.length ? 'Pronto para salvar' : 'Preencha a proposta'}</Badge></header><dl><div><dt>Itens</dt><dd>{money(totals.subtotal)}</dd></div><div><dt>Desconto</dt><dd>− {money(totals.discount)}</dd></div><div><dt>Frete</dt><dd>{money(totals.freight)}</dd></div><div className="order-total"><dt>Total</dt><dd>{money(totals.total)}</dd></div></dl><div className="order-effects"><div><Icon name="calendar" size={16}/><span><strong>Válido até {validUntil.split('-').reverse().join('/')}</strong><small>Prazo informado no PDF</small></span></div><div><Icon name="document" size={16}/><span><strong>PDF pronto após salvar</strong><small>Compartilhar ou baixar</small></span></div></div></section><div className="order-actions"><button type="button" className="button secondary" onClick={onCancel}>Cancelar</button><button type="button" className="button primary" onClick={save} disabled={pricingUnavailable || pendingTable !== null}><Icon name="check" size={17}/> Salvar orçamento</button></div></aside>
+      <aside className="order-summary" aria-label="Resumo do orçamento"><section><header><span>Resumo do orçamento</span><Badge tone={clientName && lines.length ? 'success' : 'warning'}>{clientName && lines.length ? 'Pronto para salvar' : 'Preencha a proposta'}</Badge></header><dl><div><dt>Itens</dt><dd>{money(totals.subtotal)}</dd></div><div><dt>Desconto</dt><dd>− {money(totals.discount)}</dd></div><div><dt>Frete</dt><dd>{money(totals.freight)}</dd></div><div className="order-total"><dt>Total</dt><dd>{money(totals.total)}</dd></div></dl><div className="order-effects"><div><Icon name="calendar" size={16}/><span><strong>Válido até {validUntil.split('-').reverse().join('/')}</strong><small>Prazo informado no PDF</small></span></div><div><Icon name="document" size={16}/><span><strong>PDF pronto após salvar</strong><small>Compartilhar ou baixar</small></span></div></div></section><div className="order-actions">{error && <AvisoFormulario idMensagem="new-quote-save-error" titulo="Orçamento não salvo" mensagem={error}/>}<button type="button" className="button secondary" onClick={dismiss} disabled={saving}>Cancelar</button><button type="button" className="button primary" onClick={save} disabled={saving || pricingUnavailable || pendingTable !== null}><Icon name="check" size={17}/> Salvar orçamento</button></div></aside>
     </div>
   </>;
 }
@@ -2916,7 +2962,7 @@ function QuotesView({ brand, created, state, canView, onNew, onRetry, onConvert,
         <td data-label="Número">{record.id}</td><td data-label="Data">{new Date(record.createdAt).toLocaleDateString('pt-BR')}</td><td data-label="Cliente"><strong>{record.client}</strong></td>
         <td data-label="Origem">{record.quote?.source === 'servicos' ? 'Serviços' : 'Vendas'}</td><td data-label="Situação"><Badge tone="neutral">{record.status || 'Salvo'}</Badge></td><td data-label="Total" className="numeric">{money(record.total)}</td>
         <td data-label="Ações" className="quote-actions-cell"><RecordActionsDialog triggerLabel="Ações do orçamento" title={`Orçamento ${record.id}`} description={record.client} actions={[
-          ...(record.status !== 'Cancelado' ? [{ label: 'Transformar em pedido', description: 'Abre o pedido para revisão e confirmação.', icon: 'sale' as const, permission: 'sales.create', onSelect: () => onConvert(record) }] : []),
+          ...(record.status !== 'Cancelado' ? [{ label: 'Transformar em pedido', description: 'Abre o pedido para revisão e confirmação.', icon: 'sale' as const, permission: 'sales.create', keepsMenu: true, onSelect: () => onConvert(record) }] : []),
           { label: 'Baixar PDF', description: 'Salva uma cópia do orçamento.', icon: 'document', onSelect: () => downloadQuote(record) },
           { label: 'Compartilhar', description: 'Compartilha o orçamento em PDF.', icon: 'document', onSelect: () => void shareQuote(record, onNotify) },
         ]}/></td>
@@ -2925,7 +2971,7 @@ function QuotesView({ brand, created, state, canView, onNew, onRetry, onConvert,
   </div>;
 }
 
-function SalesView({ payments, receivables = [], financialState = 'ready', stockControlEnabled = true, brand = '#003e73', companyLogoUrl = '', paperSize = 'A4', company, clients, onCopy, created, connected, fiscalDrafts, fiscalPrepareState, onNew, onNotify, onNavigate, onFiscalStart, onFiscalPrepare, onReceivables, onContinueOrder, onLifecycle, onStockLaunch, onStockReverse, onRestoreOrder }: { payments: PaymentSettings; receivables?:ReceivableRecord[]; financialState?:'loading'|'ready'|'error'; stockControlEnabled?:boolean; brand?: string; companyLogoUrl?:string; paperSize?:'A4'|'A5'; company:CompanyProfile; clients:ClientRecord[]; onCopy:(record:CreatedRecord)=>void; created: CreatedRecord[]; connected: boolean; fiscalDrafts: FiscalDraftRecord[]; fiscalPrepareState: Record<string, { loading: boolean; message: string }>; onNew: (type: DocumentType) => void; onNotify: (message: string) => void; onNavigate: (view: View) => void; onFiscalStart: (origin: FiscalOrigin) => void; onFiscalPrepare: (draft: FiscalDraftRecord) => void; onReceivables: (origin: string) => void; onContinueOrder: (record: CreatedRecord) => void; onLifecycle: (record: CreatedRecord, action: OrderLifecycleAction) => void; onStockLaunch:(record:CreatedRecord)=>Promise<ConfirmedSave>; onStockReverse:(record:CreatedRecord)=>Promise<ConfirmedSave>; onRestoreOrder:(record:CreatedRecord)=>Promise<ConfirmedSave> }) {
+function SalesView({ payments, receivables = [], financialState = 'ready', stockControlEnabled = true, brand = '#003e73', companyLogoUrl = '', paperSize = 'A4', company, clients, onCopy, created, connected, fiscalDrafts, fiscalPrepareState, onNew, onNotify, onNavigate, onFiscalStart, onFiscalPrepare, onReceivables, onContinueOrder, onLifecycle, onStockLaunch, onStockReverse, onRestoreOrder }: { payments: PaymentSettings; receivables?:ReceivableRecord[]; financialState?:'loading'|'ready'|'error'; stockControlEnabled?:boolean; brand?: string; companyLogoUrl?:string; paperSize?:'A4'|'A5'; company:CompanyProfile; clients:ClientRecord[]; onCopy:(record:CreatedRecord)=>void; created: CreatedRecord[]; connected: boolean; fiscalDrafts: FiscalDraftRecord[]; fiscalPrepareState: Record<string, { loading: boolean; message: string }>; onNew: (type: DocumentType) => void; onNotify: (message: string) => void; onNavigate: (view: View) => void; onFiscalStart: (origin: FiscalOrigin) => void; onFiscalPrepare: (draft: FiscalDraftRecord) => void; onReceivables: (origin: string) => void; onContinueOrder: (record: CreatedRecord) => void; onLifecycle: (record: CreatedRecord, action: OrderLifecycleAction, moveStock?: boolean) => Promise<ConfirmedSave>; onStockLaunch:(record:CreatedRecord)=>Promise<ConfirmedSave>; onStockReverse:(record:CreatedRecord)=>Promise<ConfirmedSave>; onRestoreOrder:(record:CreatedRecord)=>Promise<ConfirmedSave> }) {
   const [period, setPeriod] = useState<SalePeriod>(monthPeriod(new Date().getFullYear(), new Date().getMonth()));
   const inPeriod = (record: CreatedRecord) => (!period.start || (record.order?.orderDate || record.createdAt).slice(0, 10) >= period.start) && (!period.end || (record.order?.orderDate || record.createdAt).slice(0, 10) <= period.end);
   const [query, setQuery] = useState('');
@@ -3012,7 +3058,7 @@ function SalesView({ payments, receivables = [], financialState = 'ready', stock
   </>;
 }
 
-function ServicesView({ brand='#003e73', created, connected, clients: clientRecords, catalogRecords, fiscalDrafts, company, onNew, onQuote, onNavigate, onFiscalStart, onReceivables, onStock, onLifecycle, onExecutionSave, onOpenAttachment, onNotify }: { brand?:string; created: CreatedRecord[]; connected: boolean; clients: ClientRecord[]; catalogRecords: CatalogItem[]; fiscalDrafts: FiscalDraftRecord[]; company: CompanyProfile; onNew: (type: DocumentType) => void; onQuote: () => void; onNavigate: (view: View) => void; onFiscalStart: (origin: FiscalOrigin) => void; onReceivables: (origin: string) => void; onStock: (origin: string) => void; onLifecycle: (record: CreatedRecord, action: ServiceLifecycleAction, notes: string) => void; onExecutionSave: (record: CreatedRecord, execution: ServiceExecutionInput, conclude: boolean) => boolean; onOpenAttachment: (attachment: ServiceAttachment) => void; onNotify: (message: string) => void }) {
+function ServicesView({ brand='#003e73', created, connected, clients: clientRecords, catalogRecords, fiscalDrafts, company, onNew, onQuote, onNavigate, onFiscalStart, onReceivables, onStock, onLifecycle, onExecutionSave, onOpenAttachment, onNotify }: { brand?:string; created: CreatedRecord[]; connected: boolean; clients: ClientRecord[]; catalogRecords: CatalogItem[]; fiscalDrafts: FiscalDraftRecord[]; company: CompanyProfile; onNew: (type: DocumentType) => void; onQuote: () => void; onNavigate: (view: View) => void; onFiscalStart: (origin: FiscalOrigin) => void; onReceivables: (origin: string) => void; onStock: (origin: string) => void; onLifecycle: (record: CreatedRecord, action: ServiceLifecycleAction, notes: string) => Promise<ConfirmedSave>; onExecutionSave: (record: CreatedRecord, execution: ServiceExecutionInput, conclude: boolean) => Promise<ConfirmedSave>; onOpenAttachment: (attachment: ServiceAttachment) => void; onNotify: (message: string) => void }) {
   const [period,setPeriod]=useState<SalePeriod>(monthPeriod(new Date().getFullYear(),new Date().getMonth()));
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('Todas as situações');
@@ -3102,6 +3148,7 @@ function formatName(value: string) {
 }
 
 function ClientFormDialog({ priceTables=[],open, client, clientRecords, sellers, defaultSeller, connected, onClose, onSave }: { priceTables?:FiscalNoteEditorOptions['priceTables'];open: boolean; client: ClientRecord | null; clientRecords: ClientRecord[]; sellers: string[]; defaultSeller: string; connected: boolean; onClose: () => void; onSave: (client: ClientRecord) => Promise<ConfirmedSave> }) {
+  const completeActions = useContext(RecordActionFlowContext)?.complete;
   const cepLookupRequestRef=useRef(0);
   const [form, setForm] = useState<ClientRecord>(() => client ? { ...client } : emptyClient(defaultSeller));
   const [error, setError] = useState('');
@@ -3318,6 +3365,7 @@ function ClientFormDialog({ priceTables=[],open, client, clientRecords, sellers,
     const result = await onSave(saved);
     setSaving(false);
     if (result.ok) {
+      completeActions?.();
       onClose();
       return;
     }
@@ -3473,15 +3521,15 @@ function ClientRecordActions({ client, onEdit, onReport, onNewOrder, onNewServic
     void navigator.clipboard.writeText(content).catch(() => onNotify('Não foi possível copiar os dados cadastrais.'));
   };
   const actions: RecordAction[] = [
-    { label: 'Novo pedido', description: 'Inicia um pedido com o cliente já selecionado', icon: 'sale', onSelect: onNewOrder, permission: 'sales.create' },
-    { label: 'Novo orçamento', description: 'Abre uma proposta comercial para este cliente', icon: 'document', onSelect: onNewQuote, permission: 'sales.create' },
-    { label: 'Nova ordem de serviço', description: 'Abre a agenda com o cliente já selecionado', icon: 'service', onSelect: onNewService, permission: 'services.create' },
-    { label: 'Editar cadastro', description: 'Atualiza dados fiscais, contato, endereço e preferências', icon: 'edit', onSelect: onEdit, permission: 'clients.edit' },
-    { label: 'Relatório do cliente', description: 'Faturamento, ticket, pendências e histórico consolidado', icon: 'chart', onSelect: onReport, permission: 'clients.reports' },
-    { label: 'Histórico comercial', description: 'Pedidos, orçamentos e serviços vinculados ao cadastro', icon: 'clock', onSelect: onReport, permission: 'clients.reports' },
+    { label: 'Novo pedido', description: 'Inicia um pedido com o cliente já selecionado', icon: 'sale', keepsMenu: true, onSelect: onNewOrder, permission: 'sales.create' },
+    { label: 'Novo orçamento', description: 'Abre uma proposta comercial para este cliente', icon: 'document', keepsMenu: true, onSelect: onNewQuote, permission: 'sales.create' },
+    { label: 'Nova ordem de serviço', description: 'Abre a agenda com o cliente já selecionado', icon: 'service', keepsMenu: true, onSelect: onNewService, permission: 'services.create' },
+    { label: 'Editar cadastro', description: 'Atualiza dados fiscais, contato, endereço e preferências', icon: 'edit', keepsMenu: true, onSelect: onEdit, permission: 'clients.edit' },
+    { label: 'Relatório do cliente', description: 'Faturamento, ticket, pendências e histórico consolidado', icon: 'chart', keepsMenu: true, onSelect: onReport, permission: 'clients.reports' },
+    { label: 'Histórico comercial', description: 'Pedidos, orçamentos e serviços vinculados ao cadastro', icon: 'clock', keepsMenu: true, onSelect: onReport, permission: 'clients.reports' },
     { label: 'Copiar dados cadastrais', description: 'CNPJ, endereço e contatos prontos para uso', icon: 'copy', onSelect: copyData },
   ];
-  return <RecordActionsDialog title={`Ações de ${client.tradeName}`} description="Crie novas operações ou consulte tudo o que já está relacionado a este cliente." actions={actions} triggerLabel={`Ações de ${client.tradeName}`}/>;
+  return <RecordActionsDialog recordKey={`cliente:${client.id}`} title={`Ações de ${client.tradeName}`} description="Crie novas operações ou consulte tudo o que já está relacionado a este cliente." actions={actions} triggerLabel={`Ações de ${client.tradeName}`}/>;
 }
 
 function ClientsView({ companyId='',importOrigin='',brand='#003E73',priceTables,clientRecords, createdRecords, receivableRecords, settings, connected, onSave, onNewOrder, onNewService, onNewQuote, onNotify }: { companyId?:string;importOrigin?:string;brand?:string;priceTables?:FiscalNoteEditorOptions['priceTables'];clientRecords: ClientRecord[]; createdRecords: CreatedRecord[]; receivableRecords: ReceivableRecord[]; settings: ModuleSettings; connected: boolean; onSave: (client: ClientRecord) => Promise<ConfirmedSave>; onNewOrder: (client: ClientRecord) => void; onNewService: (client: ClientRecord) => void; onNewQuote: (client: ClientRecord) => void; onNotify: (message: string) => void }) {
@@ -3526,7 +3574,7 @@ function ClientsView({ companyId='',importOrigin='',brand='#003E73',priceTables,
   </>;
 }
 
-function CatalogView({ stockControlEnabled = true, catalogRecords, onSave, onNavigate, onOpenCosts, onNewOrder, onNewService, onNewQuote }: { stockControlEnabled?:boolean; catalogRecords: CatalogItem[]; onSave: (item: CatalogItem) => void; onNavigate: (view: View) => void; onOpenCosts: () => void; onNewOrder: (item: CatalogItem) => void; onNewService: (item: CatalogItem) => void; onNewQuote: (item: CatalogItem) => void }) {
+function CatalogView({ stockControlEnabled = true, catalogRecords, onSave, onNavigate, onOpenCosts, onNewOrder, onNewService, onNewQuote }: { stockControlEnabled?:boolean; catalogRecords: CatalogItem[]; onSave: (item: CatalogItem) => boolean; onNavigate: (view: View) => void; onOpenCosts: () => void; onNewOrder: (item: CatalogItem) => void; onNewService: (item: CatalogItem) => void; onNewQuote: (item: CatalogItem) => void }) {
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('Todos');
   const [statusFilter, setStatusFilter] = useState('Todos');
@@ -3586,6 +3634,7 @@ function stockDateLabel(date: string) {
 }
 
 function StockMovementForm({ mode, products, suppliers, initialItem, settings, onClose, onSave }: { mode: StockMovementMode; products: CatalogItem[]; suppliers: SupplierRecord[]; initialItem: CatalogItem | null; settings: ModuleSettings; onClose: () => void; onSave: (item: CatalogItem, movement: StockMovementRecord) => Promise<ConfirmedSave> }) {
+  const completeActions = useContext(RecordActionFlowContext)?.complete;
   const [sku, setSku] = useState(initialItem?.sku ?? products[0]?.sku ?? '');
   const [nature, setNature] = useState(mode === 'entrada' ? settings.stock.defaultEntryReason : settings.stock.defaultExitReason);
   const [quantity, setQuantity] = useState('1');
@@ -3639,6 +3688,7 @@ function StockMovementForm({ mode, products, suppliers, initialItem, settings, o
     const saved = await onSave({ ...selected, current: result.nextCurrent, available: result.nextAvailable }, movement);
     setSaving(false);
     if (saved.ok) {
+      completeActions?.();
       onClose();
       return;
     }
@@ -3671,6 +3721,7 @@ function StockMovementForm({ mode, products, suppliers, initialItem, settings, o
 }
 
 function StockInventoryForm({ products, initialItem, settings, onClose, onSave }: { products: CatalogItem[]; initialItem: CatalogItem | null; settings: ModuleSettings; onClose: () => void; onSave: (item: CatalogItem, movement: StockMovementRecord) => Promise<ConfirmedSave> }) {
+  const completeActions = useContext(RecordActionFlowContext)?.complete;
   const [sku, setSku] = useState(initialItem?.sku ?? products[0]?.sku ?? '');
   const selected = products.find((item) => item.sku === sku);
   const [counted, setCounted] = useState(String(initialItem?.current ?? products[0]?.current ?? 0));
@@ -3724,7 +3775,7 @@ function StockInventoryForm({ products, initialItem, settings, onClose, onSave }
     setSaving(true);
     const saved = await onSave({ ...selected, current: result.nextCurrent, available: result.nextAvailable }, movement);
     setSaving(false);
-    if (saved.ok) onClose();
+    if (saved.ok) { completeActions?.(); onClose(); }
     else setSaveError(saved.message);
   };
   return <Dialog open title="Novo inventário" description="Registre a contagem física e preserve a divergência como movimento auditável." onClose={saving ? () => undefined : onClose}>
@@ -3759,6 +3810,7 @@ function StockMovementDetails({ movement, onClose }: { movement: StockMovementRe
 }
 
 function StockMinimumDialog({item,onClose,onSave}:{item:CatalogItem|null;onClose:()=>void;onSave:(item:CatalogItem,minimum:number)=>Promise<ConfirmedSave>}) {
+  const completeActions = useContext(RecordActionFlowContext)?.complete;
   const [value,setValue]=useState(()=>String(item?.minimum??0).replace('.',','));
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const running=useRef(false);
@@ -3768,7 +3820,7 @@ function StockMinimumDialog({item,onClose,onSave}:{item:CatalogItem|null;onClose
     const normalized=value.trim().replace(',','.');const minimum=Number(normalized);
     if(!/^\d+(?:\.\d{1,3})?$/.test(normalized)||!Number.isFinite(minimum)){setError('Informe uma quantidade igual ou maior que zero, com até três casas decimais.');return;}
     running.current=true;setBusy(true);setError('');
-    try{const result=await onSave(item,minimum);if(result.ok)onClose();else setError(result.message||'Não foi possível atualizar o estoque mínimo.');}
+    try{const result=await onSave(item,minimum);if(result.ok){completeActions?.();onClose();}else setError(result.message||'Não foi possível atualizar o estoque mínimo.');}
     catch{setError('Não foi possível confirmar a atualização. Atualize o catálogo antes de tentar novamente.');}
     finally{running.current=false;setBusy(false);}
   };
@@ -3777,10 +3829,10 @@ function StockMinimumDialog({item,onClose,onSave}:{item:CatalogItem|null;onClose
 
 function StockItemActions({ item, onEntry, onExit, onInventory, onHistory, onMinimum, controlEnabled = true, globalControlEnabled = true }: { item: CatalogItem; onEntry: () => void; onExit: () => void; onInventory: () => void; onHistory: () => void; onMinimum: () => void; controlEnabled?:boolean; globalControlEnabled?:boolean }) {
   const actions: RecordAction[] = [
-    { label: 'Registrar entrada', description: 'Adicionar quantidade', icon: 'plus', onSelect: onEntry, permission: 'stock.entry' },
-    { label: 'Registrar saída manual', description: 'Reduzir quantidade', icon: 'arrow', onSelect: onExit, permission: 'stock.exit' },
-    { label: 'Contar estoque', description: 'Conferir saldo físico', icon: 'stock', onSelect: onInventory, permission: 'stock.inventory' },
-    { label: 'Configurar estoque mínimo', description: 'Limite de reposição', icon: 'settings', onSelect: onMinimum, permission: 'stock.adjust' },
+    { label: 'Registrar entrada', description: 'Adicionar quantidade', icon: 'plus', keepsMenu: true, onSelect: onEntry, permission: 'stock.entry' },
+    { label: 'Registrar saída manual', description: 'Reduzir quantidade', icon: 'arrow', keepsMenu: true, onSelect: onExit, permission: 'stock.exit' },
+    { label: 'Contar estoque', description: 'Conferir saldo físico', icon: 'stock', keepsMenu: true, onSelect: onInventory, permission: 'stock.inventory' },
+    { label: 'Configurar estoque mínimo', description: 'Limite de reposição', icon: 'settings', keepsMenu: true, onSelect: onMinimum, permission: 'stock.adjust' },
     { label: 'Ver movimentações', description: 'Filtra o histórico deste produto', icon: 'clock', onSelect: onHistory },
   ];
   return <RecordActionsDialog title={`Estoque de ${item.sku}`} description={item.name} actions={actions.map(action=>(!controlEnabled||!globalControlEnabled)&&['Registrar entrada','Registrar saída manual','Contar estoque'].includes(action.label)?{...action,disabled:true,disabledLabel:'Controle de estoque desativado'}:action)} triggerLabel={`Ações de estoque de ${item.name}`}/>;
@@ -4059,13 +4111,13 @@ function FiscalDraftRecordActions({ draft, remoteStatus, statusLoading, prepareL
   const xml = remoteStatus?.artifacts.find((artifact) => artifact.artifactType === 'processed_xml');
   const danfe = remoteStatus?.artifacts.find((artifact) => artifact.artifactType === 'danfe_pdf');
   const actions: RecordAction[] = [
-    { label: authorized || ['submitted','processing'].includes(state) ? 'Abrir nota' : 'Editar nota', description: authorized ? 'Resultado, DANFE, XML e compartilhamento' : 'Conferir os dados, salvar ou emitir', icon: 'document', onSelect: !authorized && !['submitted','processing','canceled'].includes(state) ? onEdit || onReview || onDetails : onDetails },
-    ...(!draft.pendingVersion && !authorized && !['submitted','processing','canceled'].includes(state) ? [{label:'Excluir rascunho',description:'Retira da lista e libera numeração ainda não utilizada',icon:'close' as IconName,onSelect:onCancel,permission:'fiscal.cancel'}] : []),
-    ...(authorized && !canceled ? [{ label: 'Cancelar NF-e', description: 'Solicita o cancelamento fiscal e preserva a autorização no histórico', icon: 'warning' as IconName, onSelect: onCancel, permission: 'fiscal.cancel', disabled: !remoteStatus?.authorized || statusLoading || !nfeStandardCancellationAvailability(remoteStatus).allowed, disabledLabel: remoteStatus?.authorized ? 'Fora do prazo' : 'Consultar situação' }] : []),
+    { label: authorized || ['submitted','processing'].includes(state) ? 'Abrir nota' : 'Editar nota', description: authorized ? 'Resultado, DANFE, XML e compartilhamento' : 'Conferir os dados, salvar ou emitir', icon: 'document', keepsMenu: true, onSelect: !authorized && !['submitted','processing','canceled'].includes(state) ? onEdit || onReview || onDetails : onDetails },
+    ...(!draft.pendingVersion && !authorized && !['submitted','processing','canceled'].includes(state) ? [{label:'Excluir rascunho',description:'Retira da lista e libera numeração ainda não utilizada',icon:'close' as IconName,keepsMenu: true, onSelect:onCancel,permission:'fiscal.cancel'}] : []),
+    ...(authorized && !canceled ? [{ label: 'Cancelar NF-e', description: 'Solicita o cancelamento fiscal e preserva a autorização no histórico', icon: 'warning' as IconName, keepsMenu: true, onSelect: onCancel, permission: 'fiscal.cancel', disabled: !remoteStatus?.authorized || statusLoading || !nfeStandardCancellationAvailability(remoteStatus).allowed, disabledLabel: remoteStatus?.authorized ? 'Fora do prazo' : 'Consultar situação' }] : []),
     ...(xml && onDownload ? [{ label: 'Baixar XML autorizado', description: 'Arquivo fiscal processado e vinculado à autorização', icon: 'document' as IconName, onSelect: () => onDownload(xml.id, xml.artifactType), permission: 'fiscal.documents.xml.download' }] : []),
     ...(danfe && onDownload ? [{ label: 'Baixar DANFE', description: 'Representação em PDF da nota autorizada', icon: 'print' as IconName, onSelect: () => onDownload(danfe.id, danfe.artifactType), permission: 'fiscal.documents.danfe.download' }] : []),
   ];
-  return <RecordActionsDialog title={`Ações da nota · ${identity}`} description={`${draft.client} · ${draft.sourceLabel}: ${draft.originId}`} actions={actions} triggerLabel={`Ações fiscais de ${draft.originId}`}/>;
+  return <RecordActionsDialog recordKey={`nota:${draft.id}`} title={`Ações da nota · ${identity}`} description={`${draft.client} · ${draft.sourceLabel}: ${draft.originId}`} actions={actions} triggerLabel={`Ações fiscais de ${draft.originId}`}/>;
 }
 
 function fiscalDraftListCategory(draft: FiscalDraftRecord, remoteStatus?: FiscalEmissionStatus) {
@@ -4932,6 +4984,8 @@ function FiscalNumberingDialog({ open, ledger, documentScope, actor, readOnly, o
 }
 
 function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEditor,editorError,onReloadEditor,companyId, catalogRecords, clientRecords, issuerRegistry, records, origin, drafts, fiscalPrepareState, config, execution, company, settings, numberingLedger, activeUserName, onClearOrigin, onPrepare, onValidate, onReserveNumber, onContinueIssuance, onRevalidate, onCancel, onOpenCertificate, onNavigate, onSaveNumbering, onNewFiscal, onResumeStandalone, onPreviewDraft, onResolveIssue, resumeDraftId, onCheckout, onOpenNumbering, resultRequest }: { brand?:string; onStatusesChange?: (statuses:Record<string,FiscalEmissionStatus>)=>void; onSaveClient: (client: ClientRecord) => Promise<ConfirmedSave>; fiscalEditor?:FiscalNoteEditorOptions;editorError?:string;onReloadEditor?:(refreshNumbering?:boolean)=>void;companyId: string; catalogRecords: CatalogItem[]; clientRecords: ClientRecord[]; issuerRegistry: FiscalIssuerRegistry; records: CreatedRecord[]; origin: FiscalOrigin | null; drafts: FiscalDraftRecord[]; fiscalPrepareState: Record<string, { loading: boolean; message: string }>; config: FiscalConfig; execution: FiscalExecutionReadiness | null; company: CompanyProfile; settings: ModuleSettings; numberingLedger: FiscalNumberingLedger; activeUserName: string; onClearOrigin: () => void; onPrepare: (draft: FiscalDraftRecord) => void; onValidate: (draft: FiscalDraftRecord) => void; onReserveNumber: (draft: FiscalDraftRecord, expectedVersion: number) => void; onContinueIssuance: (draft: FiscalDraftRecord, expectedVersion: number) => void; onRevalidate: (draft: FiscalDraftRecord) => void; onCancel: (draft: FiscalDraftRecord) => void; onOpenCertificate: () => void; onNavigate: (view: View) => void; onSaveNumbering: (ledger: FiscalNumberingLedger, message: string) => boolean; onNewFiscal: () => void; onResumeStandalone?: (draft:FiscalDraftRecord)=>void; onPreviewDraft?: (draft: FiscalDraftRecord) => FiscalDraftRecord; onResolveIssue?: (draft: FiscalDraftRecord, key: string, productTarget?: string) => void; resumeDraftId?: string; onCheckout?: (draft: FiscalDraftRecord, action: 'save' | 'issue') => Promise<FiscalCheckoutResult>; onOpenNumbering?: () => void; resultRequest?: {draftId: string; requestId: string} }) {
+  const actionFlow = useContext(RecordActionFlowContext);
+  const completeActions = actionFlow?.complete;
   const [period,setPeriod]=useState<SalePeriod>(monthPeriod(new Date().getFullYear(),new Date().getMonth()));
   const correctionWaiters = useRef(new Map<string,(result: ConfirmedSave)=>void>());
   const { can } = useContext(PermissionContext);
@@ -5104,6 +5158,7 @@ function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEdi
       setRemoteStatuses((current) => ({ ...current, [draft.emissionId as string]: { ...current[draft.emissionId as string], state: 'canceled', stateLabel: 'Cancelada · demonstração', version: remoteStatus.version + 1, cancellationStatusCode: '135', cancellationProtocol: '135260000000099', canceledAt, authorized: true, finalDocumentReady: false, statusReason: 'Cancelamento fictício concluído somente no navegador.' } }));
       setStatusSync((current) => ({ ...current, [draft.emissionId as string]: { loading: false, message: 'Cancelamento demonstrado sem transmissão governamental.' } }));
       setFiscalBridgeMessage('Demonstração concluída: o evento não foi transmitido e não possui valor fiscal.');
+      completeActions?.();
       setCancelDraft(null);
       return;
     }
@@ -5151,7 +5206,7 @@ function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEdi
         window.clearTimeout(pending.timer);pendingFiscalRequestsRef.current.delete(event.data.requestId);
         setDeletingDraftId('');
         if(event.data.ok!==true){setFiscalBridgeMessage(String(event.data.message || 'Não foi possível excluir.'));return;}
-        setCancelDraft(null);setIssueDraft(null);setResultDraft(null);setFiscalBridgeMessage('');return;
+        completeActions?.();setCancelDraft(null);setIssueDraft(null);setResultDraft(null);setFiscalBridgeMessage('');return;
       }
       const correctionResponse = parseFiscalCorrectionResponse(event.data);
       if (correctionResponse) {
@@ -5195,6 +5250,7 @@ function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEdi
         setRemoteStatuses((current) => ({ ...current, [emission.emissionId]: { ...current[emission.emissionId], state: 'canceled', stateLabel: 'Cancelada', version: emission.version, cancellationStatusCode: emission.cancellationStatusCode, cancellationProtocol: emission.cancellationProtocol, canceledAt: emission.canceledAt, authorized: true, finalDocumentReady: false, statusReason: 'Cancelamento fiscal confirmado e autorização original preservada.' } }));
         setStatusSync((current) => ({ ...current, [emission.emissionId]: { loading: false, message: `Cancelamento confirmado · protocolo ${emission.cancellationProtocol}` } }));
         setFiscalBridgeMessage('Cancelamento fiscal confirmado. A autorização e os documentos originais permanecem no histórico.');
+        completeActions?.();
         setCancelDraft(null);
         return;
       }
@@ -5313,7 +5369,7 @@ function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEdi
       if(['signed','submitted','processing'].includes(status.state) && !(status.state==='signed' && status.statusCode==='217')){
         if(!issue)return {ok:false,message:'Os dados da tentativa assinada estão preservados. Conclua a emissão antes de alterar a nota.'};
         const response=await checkoutAndShowResult({...rejectedDraft,remoteState:status.state,remoteVersion:status.version},'issue');
-        if(response.ok && response.emission && ['authorized','artifacts_stored','danfe_ready'].includes(response.emission.state)){setIssueDraft(null);setEditingDraft(null);}
+        if(response.ok && response.emission && ['authorized','artifacts_stored','danfe_ready'].includes(response.emission.state)){completeActions?.();setIssueDraft(null);setEditingDraft(null);}
         return response;
       }
       const saved=await requestFiscalCorrection(rejectedDraft,status,[],note,!issue);
@@ -5321,11 +5377,11 @@ function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEdi
       if(issue){
         if(!saved.correctedEmission || saved.correctedEmission.emissionId!==rejectedDraft.emissionId) return {ok:false,field:'fiscal',message:'A revisão foi salva, mas o vínculo para emissão não foi confirmado. Seus dados permanecem nesta tela.'};
         const response=await checkoutAndShowResult({...rejectedDraft,remoteState:saved.correctedEmission.state,remoteVersion:saved.correctedEmission.version},'issue');
-        if(response.ok && response.emission && ['authorized','artifacts_stored','danfe_ready'].includes(response.emission.state)){setIssueDraft(null);setEditingDraft(null);}
+        if(response.ok && response.emission && ['authorized','artifacts_stored','danfe_ready'].includes(response.emission.state)){completeActions?.();setIssueDraft(null);setEditingDraft(null);}
         return response;
       }
-      setIssueDraft(null);setEditingDraft(null);return saved;
-    }}} onCancel={()=>{setIssueDraft(null);setEditingDraft(null);}} onCreated={()=>undefined}/>;
+      completeActions?.();setIssueDraft(null);setEditingDraft(null);setResultDraft(null);return saved;
+    }}} onCancel={()=>{completeActions?.();setIssueDraft(null);setEditingDraft(null);}} onCreated={()=>undefined}/>;
   }
 
   return <>
@@ -5353,7 +5409,7 @@ function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEdi
     </Panel>
     <FiscalDraftDetailsDialog key={detailDraft?.id} draft={detailDraft ? drafts.find((draft) => draft.id === detailDraft.id) ?? detailDraft : null} remoteStatus={detailDraft?.emissionId ? remoteStatuses[detailDraft.emissionId] : undefined} company={company} onClose={() => setDetailDraft(null)} onRevalidate={onRevalidate}/>
     {<FiscalIssueReviewDialog onCheckout={checkoutAndShowResult}   draft={issueDraft ? onPreviewDraft?.(fiscalDraftForReview(drafts.find((draft) => draft.id === issueDraft.id) ?? issueDraft, issueDraft.emissionId ? remoteStatuses[issueDraft.emissionId] : undefined)) ?? fiscalDraftForReview(drafts.find((draft) => draft.id === issueDraft.id) ?? issueDraft) : null} onResolveIssue={(draft,key,productTarget)=>{setIssueDraft(null);if(key==='submission-status')openFiscalResult(draft);else onResolveIssue?.(draft,key,productTarget);}} remoteStatus={issueDraft?.emissionId ? remoteStatuses[issueDraft.emissionId] : undefined}  company={company}  onClose={() => setIssueDraft(null)}    onCorrect={(target) => { setIssueDraft(null); onNavigate(target); }}/>}
-    {resultDraft && <FiscalNoteResultDialog draft={currentResultDraft ?? resultDraft} status={resultEmissionId ? remoteStatuses[resultEmissionId] : undefined} loading={resultEmissionId ? statusSync[resultEmissionId]?.loading : false} message={fiscalBridgeMessage || (resultEmissionId ? statusSync[resultEmissionId]?.message : '')} sharingFile={sharingFile} onClose={()=>{resultGenerationRef.current++;setResultDraft(null);setSharingFile(null);}} onShareReady={()=>{if(!sharingFile)return;if(navigator.share&&navigator.canShare?.({files:[sharingFile]})){void navigator.share({title:'Nota fiscal',files:[sharingFile]}).then(()=>{setSharingFile(null);setFiscalBridgeMessage('');}).catch(error=>{if(error?.name!=='AbortError')setFiscalBridgeMessage('O compartilhamento não foi concluído. Você pode baixar o arquivo.');});}else{const url=URL.createObjectURL(sharingFile);const link=document.createElement('a');link.href=url;link.download=sharingFile.name;link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);setSharingFile(null);setFiscalBridgeMessage('Este navegador não oferece compartilhamento de arquivos. O documento foi baixado para compartilhar manualmente.');}}} onDownload={requestFiscalDownload} onShare={(id,type)=>requestFiscalDownload(id,type,true)} onDetails={()=>{setResultDraft(null);setDetailDraft(resultDraft);}} onReview={()=>{setResultDraft(null);setIssueDraft(resultDraft);}} onCancel={()=>{setResultDraft(null);setCancelDraft(resultDraft);}}/>}
+    {resultDraft && <FiscalNoteResultDialog draft={currentResultDraft ?? resultDraft} status={resultEmissionId ? remoteStatuses[resultEmissionId] : undefined} loading={resultEmissionId ? statusSync[resultEmissionId]?.loading : false} message={fiscalBridgeMessage || (resultEmissionId ? statusSync[resultEmissionId]?.message : '')} sharingFile={sharingFile} onClose={()=>{resultGenerationRef.current++;setResultDraft(null);setSharingFile(null);}} onShareReady={()=>{if(!sharingFile)return;if(navigator.share&&navigator.canShare?.({files:[sharingFile]})){void navigator.share({title:'Nota fiscal',files:[sharingFile]}).then(()=>{setSharingFile(null);setFiscalBridgeMessage('');}).catch(error=>{if(error?.name!=='AbortError')setFiscalBridgeMessage('O compartilhamento não foi concluído. Você pode baixar o arquivo.');});}else{const url=URL.createObjectURL(sharingFile);const link=document.createElement('a');link.href=url;link.download=sharingFile.name;link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);setSharingFile(null);setFiscalBridgeMessage('Este navegador não oferece compartilhamento de arquivos. O documento foi baixado para compartilhar manualmente.');}}} onDownload={requestFiscalDownload} onShare={(id,type)=>requestFiscalDownload(id,type,true)} onDetails={()=>{if(!actionFlow?.menu)setResultDraft(null);setDetailDraft(resultDraft);}} onReview={()=>{if(!actionFlow?.menu)setResultDraft(null);setIssueDraft(resultDraft);}} onCancel={()=>{if(!actionFlow?.menu)setResultDraft(null);setCancelDraft(resultDraft);}}/>}
     <FiscalNumberingDialog open={numberingOpen} ledger={numberingLedger} documentScope={settings.fiscal.documentScope} actor={activeUserName} readOnly={!can('fiscal.configure')} onClose={() => setNumberingOpen(false)} onSave={onSaveNumbering}/>
     {cancelDraft && cancelDraft.emissionId && remoteStatuses[cancelDraft.emissionId]?.authorized && remoteStatuses[cancelDraft.emissionId]?.state !== 'canceled'
       ? <FiscalCancellationDialog draft={cancelDraft} remoteStatus={remoteStatuses[cancelDraft.emissionId]} loading={statusSync[cancelDraft.emissionId]?.loading} onClose={() => setCancelDraft(null)} onSubmit={(justification) => requestFiscalCancellation(cancelDraft, remoteStatuses[cancelDraft.emissionId as string], justification)}/>
@@ -5388,6 +5444,7 @@ function ReceivableDetailsDialog({ record, onClose }: { record: ReceivableRecord
 }
 
 function ReceivableOperationDialog({ mode, records, initialId, connected, onClose, onSave }: { mode: ReceivableOperation; records: ReceivableRecord[]; initialId: string; connected: boolean; onClose: () => void; onSave: (mode: ReceivableOperation, input: ReceivableOperationInput) => Promise<ConfirmedSave> }) {
+  const completeActions = useContext(RecordActionFlowContext)?.complete;
   const eligible = records.filter((record) => mode === 'receber' ? receivableBalance(record) > 0 : record.received - record.refunded > 0);
   const [id, setId] = useState(initialId || eligible[0]?.id || '');
   const selected = records.find((record) => record.id === id) ?? eligible[0];
@@ -5413,6 +5470,7 @@ function ReceivableOperationDialog({ mode, records, initialId, connected, onClos
     const result = await onSave(mode, { id: selected?.id ?? '', amount: commercialNumber(amount), date, method, account, description });
     setSaving(false);
     if (!result.ok) { setError(result.message); return; }
+    completeActions?.();
     onClose();
   };
   const isRefund = mode === 'estornar_recebimento';
@@ -5436,6 +5494,7 @@ function ReceivableOperationDialog({ mode, records, initialId, connected, onClos
 
 type ReceivableTermsInput={id:string;method:string;installments:number;firstDueDate:string;expectedVersions:Array<{id:string;version:number}>;idempotencyKey:string};
 function ReceivableTermsDialog({payments,record,records,onClose,onSave}:{payments:PaymentSettings;record:ReceivableRecord;records:ReceivableRecord[];onClose:()=>void;onSave:(input:ReceivableTermsInput)=>Promise<ConfirmedSave>}){
+  const completeActions = useContext(RecordActionFlowContext)?.complete;
  const [group]=useState(()=>records.filter(r=>r.persistence?.operationId===record.persistence?.operationId).sort((a,b)=>Number(a.installment.split('/')[0])-Number(b.installment.split('/')[0])));
  const active=group.filter(r=>!['cancelado','estornado'].includes(r.status||''));
  const hasMovements=group.some(r=>r.received>0||r.refunded>0);
@@ -5447,7 +5506,7 @@ function ReceivableTermsDialog({payments,record,records,onClose,onSave}:{payment
  const consigned=method==='consignado';
  const [key]=useState(()=>`terms:${crypto.randomUUID()}`);
  const [saving,setSaving]=useState(false),[error,setError]=useState('');const lock=useRef(false);
- const submit=async()=>{if(lock.current)return;lock.current=true;setSaving(true);setError('');try{const result=await onSave({id:record.id,method,installments:consigned?0:Number(count),firstDueDate:consigned?'':due,expectedVersions:group.map(r=>({id:r.id,version:r.persistence?.version||0})),idempotencyKey:key});if(result.ok)onClose();else setError(result.message||'Não foi possível alterar o pagamento.');}catch{setError('Não foi possível confirmar a alteração. Tente novamente com os mesmos dados.');}finally{lock.current=false;setSaving(false);}};
+ const submit=async()=>{if(lock.current)return;lock.current=true;setSaving(true);setError('');try{const result=await onSave({id:record.id,method,installments:consigned?0:Number(count),firstDueDate:consigned?'':due,expectedVersions:group.map(r=>({id:r.id,version:r.persistence?.version||0})),idempotencyKey:key});if(result.ok){completeActions?.();onClose();}else setError(result.message||'Não foi possível alterar o pagamento.');}catch{setError('Não foi possível confirmar a alteração. Tente novamente com os mesmos dados.');}finally{lock.current=false;setSaving(false);}};
  return <Dialog open title="Alterar pagamento e parcelas" eyebrow="" description="" onClose={()=>{if(!lock.current)onClose();}}><div className="dialog-body">
   <div className="form-grid receivable-terms-grid"><label className="field"><span>Forma de pagamento</span><select value={method} disabled={saving} onChange={e=>setMethod(e.target.value)}>{options.map(option => <option key={option} value={option} disabled={!payments.enabledMethods.includes(option)}>{paymentMethodLabel(option)}</option>)}</select></label>
   <div className="field"><LineNumberEditor notApplicable={consigned} label="Parcelas" caption="Parcelas" value={Number(count)||1} onChange={value=>setCount(String(value))} min={1} max={120} integer compact showSteppers disabled={saving||hasMovements}/></div>
@@ -5459,20 +5518,24 @@ function ReceivableTermsDialog({payments,record,records,onClose,onSave}:{payment
 
 function ReceivableRecordActions({ record, onDetails, onOperation, onReverseBilling, onChangeTerms }: { record: ReceivableRecord; onDetails: () => void; onOperation: (mode: ReceivableOperation) => void; onReverseBilling?: () => void; onChangeTerms:()=>void }) {
   const actions: RecordAction[] = [
-    { label: 'Abrir detalhes', description: 'Origem, valores e histórico financeiro da parcela', icon: 'document', onSelect: onDetails },
-    ...(receivableBalance(record)>0&&record.persistence&&record.status!=='cancelado'?[{label:'Alterar pagamento e parcelas',description:'Forma prevista e parcelamento da operação',icon:'edit' as IconName,onSelect:onChangeTerms,permissions:['receivables.receive',record.operationType==='ordem_servico'?'services.edit':'sales.edit']}]:[]),
-    ...(receivableBalance(record) > 0 ? [{ label: 'Registrar recebimento', description: 'Baixa parcial ou total vinculada à parcela', icon: 'money' as IconName, onSelect: () => onOperation('receber'), permission: 'receivables.receive' }] : []),
-    ...(record.received - record.refunded > 0 ? [{ label: 'Estornar recebimento', description: 'Reabre o saldo sem apagar o histórico original', icon: 'back' as IconName, onSelect: () => onOperation('estornar_recebimento'), permission: 'receivables.refund' }] : []),
-    ...(onReverseBilling && record.status !== 'cancelado' && record.reversed < record.value ? [{label:'Estornar faturamento',description:'Estorna todas as parcelas do pedido; preserva estoque e nota fiscal',icon:'back' as IconName,onSelect:onReverseBilling,permissions:['sales.edit','receivables.refund']}] : []),
+    { label: 'Abrir detalhes', description: 'Origem, valores e histórico financeiro da parcela', icon: 'document', keepsMenu: true, onSelect: onDetails },
+    ...(receivableBalance(record)>0&&record.persistence&&record.status!=='cancelado'?[{label:'Alterar pagamento e parcelas',description:'Forma prevista e parcelamento da operação',icon:'edit' as IconName,keepsMenu: true, onSelect:onChangeTerms,permissions:['receivables.receive',record.operationType==='ordem_servico'?'services.edit':'sales.edit']}]:[]),
+    ...(receivableBalance(record) > 0 ? [{ label: 'Registrar recebimento', description: 'Baixa parcial ou total vinculada à parcela', icon: 'money' as IconName, keepsMenu: true, onSelect: () => onOperation('receber'), permission: 'receivables.receive' }] : []),
+    ...(record.received - record.refunded > 0 ? [{ label: 'Estornar recebimento', description: 'Reabre o saldo sem apagar o histórico original', icon: 'back' as IconName, keepsMenu: true, onSelect: () => onOperation('estornar_recebimento'), permission: 'receivables.refund' }] : []),
+    ...(onReverseBilling && record.status !== 'cancelado' && record.reversed < record.value ? [{label:'Estornar faturamento',description:'Estorna todas as parcelas do pedido; preserva estoque e nota fiscal',icon:'back' as IconName,keepsMenu: true, onSelect:onReverseBilling,permissions:['sales.edit','receivables.refund']}] : []),
     { label: 'Enviar cobrança', description: 'E-mail ou WhatsApp com link e documento da parcela', icon: 'mail', planned: true },
     { label: 'Gerar comprovante', description: 'Documento da empresa após integração financeira', icon: 'print', planned: true },
   ];
-  return <RecordActionsDialog title={`Ações ${/^Pedido /i.test(record.origin)?'do pedido '+record.origin.replace(/^Pedido /i,''):'de '+record.origin} - ${record.client}`} description="" actions={actions} triggerLabel={`Ações de ${record.origin} - ${record.client}`}/>;
+  return <RecordActionsDialog recordKey={`recebimento:${record.id}`} title={`Ações ${/^Pedido /i.test(record.origin)?'do pedido '+record.origin.replace(/^Pedido /i,''):'de '+record.origin} - ${record.client}`} description="" actions={actions} triggerLabel={`Ações de ${record.origin} - ${record.client}`}/>;
 }
 
 function ReceivablesView({ payments, records, initialOrigin, connected, onReceive, onRefund, onReverseBilling, onChangeTerms }: { payments: PaymentSettings; records: ReceivableRecord[]; initialOrigin: string; connected: boolean; onChangeTerms:(input:ReceivableTermsInput)=>Promise<ConfirmedSave>; onReverseBilling: (record:ReceivableRecord)=>Promise<ConfirmedSave>; onReceive: (input: ReceivableOperationInput) => Promise<ConfirmedSave>; onRefund: (input: ReceivableOperationInput) => Promise<ConfirmedSave> }) {
+  const completeActions = useContext(RecordActionFlowContext)?.complete;
   const { can } = useContext(PermissionContext);
   const [query, setQuery] = useState(initialOrigin);
+  const [pageSize, setPageSize] = useState(20);
+  const [page, setPage] = useState(1);
+  const filtersRef = useRef<HTMLDivElement>(null);
   const [termsRecord,setTermsRecord]=useState<ReceivableRecord|null>(null);
   const [billingReversal,setBillingReversal]=useState<ReceivableRecord|null>(null);
   const [reversingBilling,setReversingBilling]=useState(false);
@@ -5482,11 +5545,45 @@ function ReceivablesView({ payments, records, initialOrigin, connected, onReceiv
   const [paymentFilter, setPaymentFilter] = useState('Todas as formas');
   const [detailRecord, setDetailRecord] = useState<ReceivableRecord | null>(null);
   const [operation, setOperation] = useState<{ mode: ReceivableOperation; id: string } | null>(null);
-  useEffect(() => { if (initialOrigin) setQuery(initialOrigin); }, [initialOrigin]);
+  const changeQuery = (value: string) => { setQuery(value); setPage(1); };
+  useEffect(() => {
+    if (initialOrigin) {
+      setQuery(initialOrigin);
+      setPage(1);
+    }
+  }, [initialOrigin]);
   const today = todayIso();
   const normalizedQuery = normalizeSearch(query);
   const rows = records.map((record) => ({ record, status: receivableStatus(record, today), balance: receivableBalance(record), netReceived: Math.max(0, record.received - record.refunded) })).filter(({record,status})=>(status==='Consignado'||record.status!=='cancelado'||status==='Estorno pendente')&&status!=='Estornado');
   const filtered = rows.filter(({ record, status, balance }) => (paymentFilter === 'Todas as formas' || paymentMethodKey(record.method) === paymentFilter) && (!normalizedQuery || normalizeSearch(`${record.id} ${record.client} ${record.origin} ${record.method} ${status}`).includes(normalizedQuery)) && (statusFilter === 'Todas as situações' || (statusFilter === 'Em aberto' ? balance > 0 : status === statusFilter)));
+  const ordered = filtered.map(row => ({
+    ...row,
+    orderDay: row.record.orderDate || localDateTimeInput(row.record.createdAt || '').slice(0, 10),
+    createdTime: Date.parse(row.record.createdAt) || 0,
+  })).sort((a, b) =>
+    b.orderDay.localeCompare(a.orderDay)
+    || b.createdTime - a.createdTime
+    || (a.record.installment || '').localeCompare(b.record.installment || '', 'pt-BR', { numeric: true })
+    || a.record.id.localeCompare(b.record.id)
+  );
+  const pageCount = Math.max(1, Math.ceil(ordered.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const startIndex = (currentPage - 1) * pageSize;
+  const pageRows = ordered.slice(startIndex, startIndex + pageSize);
+  const firstNumber = Math.max(1, Math.min(currentPage - 1, pageCount - 3));
+  const pageNumbers = pageCount <= 6
+    ? Array.from({ length: pageCount }, (_, index) => index + 1)
+    : [...new Set([1, firstNumber, firstNumber + 1, firstNumber + 2, firstNumber + 3, pageCount])];
+  useEffect(() => {
+    if (page !== currentPage) setPage(currentPage);
+  }, [page, currentPage]);
+
+  const goToPage = (nextPage: number) => {
+    if (nextPage === currentPage) return;
+    setPage(nextPage);
+    filtersRef.current?.focus({ preventScroll: true });
+    filtersRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  };
   const paymentMethods = paymentFilterOptions(payments, records.map(record => record.method));
   const openRows = rows.filter(({ balance }) => balance > 0);
   const openTotal = openRows.reduce((sum, row) => sum + row.balance, 0);
@@ -5496,12 +5593,63 @@ function ReceivablesView({ payments, records, initialOrigin, connected, onReceiv
   const saveOperation = (mode: ReceivableOperation, input: ReceivableOperationInput) => mode === 'receber' ? onReceive(input) : onRefund(input);
   return <>
     <PageHeading view="recebimentos" action={<button type="button" className="button primary" onClick={() => openRows[0] && setOperation({ mode: 'receber', id: openRows[0].record.id })} disabled={!openRows.length || !can('receivables.receive')}><Icon name="plus" size={17}/> Registrar recebimento</button>}/>
-    {initialOrigin && <div className="receivable-origin-banner" role="status"><span><Icon name="sale" size={19}/></span><div><strong>Contas vinculadas a {initialOrigin}</strong><p>A busca foi aplicada a partir das ações da operação comercial.</p></div><button type="button" className="button secondary" onClick={() => setQuery('')}>Mostrar todas</button></div>}
+    {initialOrigin && <div className="receivable-origin-banner" role="status"><span><Icon name="sale" size={19}/></span><div><strong>Contas vinculadas a {initialOrigin}</strong><p>A busca foi aplicada a partir das ações da operação comercial.</p></div><button type="button" className="button secondary" onClick={() => changeQuery('')}>Mostrar todas</button></div>}
     <div className="metric-grid module-financial-summary"><Metric label="A receber" value={money(openTotal)} note={`${openRows.length} ${openRows.length === 1 ? 'lançamento' : 'lançamentos'}`}/><Metric label="Recebido líquido" value={money(netReceivedTotal)} note={connected ? 'No perfil empresarial' : 'Nos registros locais'} tone="cyan"/><Metric label="Vence hoje" value={money(dueTodayRows.reduce((sum, row) => sum + row.balance, 0))} note={`${dueTodayRows.length} ${dueTodayRows.length === 1 ? 'parcela' : 'parcelas'}`} tone="warning"/><Metric label="Em atraso" value={money(overdueRows.reduce((sum, row) => sum + row.balance, 0))} note={`${overdueRows.length} ${overdueRows.length === 1 ? 'parcela' : 'parcelas'}`} tone="warning"/></div>
-    <Panel title="Contas a receber" subtitle={`${filtered.length} de ${rows.length} registros · a origem comercial nunca é perdida`}><div className="receivable-filters" role="group" aria-label="Filtros de recebimentos"><label className="field"><span>Buscar</span><CampoBusca value={query} onChange={setQuery} placeholder="Cliente, pedido ou recebimento"/></label><label className="field"><span>Situação</span><select aria-label="Situação financeira" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>Todas as situações</option><option>Em aberto</option><option>Vence hoje</option><option>Atrasado</option><option>Recebido parcial</option><option>Recebido</option><option>Consignado</option></select></label><label className="field"><span>Forma de pagamento</span><select value={paymentFilter} onChange={event=>setPaymentFilter(event.target.value)}><option>Todas as formas</option>{paymentMethods.map(({value,label})=><option key={value} value={value}>{label}</option>)}</select></label></div><Table headers={['Data do pedido', 'Cliente e origem', 'Vencimento', 'Condição', 'Valor', 'Recebido', 'Saldo', 'Situação', 'Ações']} minWidth={0} className="receivables-table"><>{filtered.map(({ record, status, balance, netReceived }) => <tr key={record.id}><td data-label="Data do pedido">{record.orderDate ? displayIsoDate(record.orderDate) : '—'}</td><td data-label="Cliente e origem"><div className="receivable-party"><strong>{record.client}</strong><small>{record.origin}</small></div></td><td data-label="Vencimento">{normalizeSearch(record.method)==='consignado'?'—':displayIsoDate(record.dueDate)}</td><td data-label="Condição"><div className="receivable-condition"><strong>{record.method}</strong><small>{normalizeSearch(record.method)==='consignado'?'—':record.installment}</small></div></td><td data-label="Valor" className="numeric"><strong>{money(record.value)}</strong></td><td data-label="Recebido" className="numeric">{money(netReceived)}</td><td data-label="Saldo" className="numeric"><strong>{money(balance)}</strong></td><td data-label="Situação"><Badge tone={financialTone(status)}>{status}</Badge></td><td data-label="Ações" className="receivable-actions-cell"><ReceivableRecordActions record={record} onChangeTerms={()=>setTermsRecord(record)} onReverseBilling={record.operationType==='pedido'||/^Pedido /i.test(record.origin)||!record.persistence?()=>{setBillingError('');setBillingReversal(record);}:undefined} onDetails={() => setDetailRecord(record)} onOperation={(mode) => setOperation({ mode, id: record.id })}/></td></tr>)}</></Table>{!filtered.length && <EmptyState title="Nenhum lançamento encontrado" description="Ajuste a busca ou a situação para consultar outros recebimentos."/>}</Panel>
+    <Panel title="Contas a receber">
+      <div ref={filtersRef} className="receivable-filters receivable-list-filters" role="group" aria-label="Filtros de recebimentos" tabIndex={-1}>
+        <label className="field"><span>Buscar</span><CampoBusca value={query} onChange={changeQuery} placeholder="Cliente, pedido ou recebimento"/></label>
+        <label className="field">
+          <span>Situação</span>
+          <select aria-label="Situação financeira" value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setPage(1); }}>
+            <option>Todas as situações</option><option>Em aberto</option><option>Vence hoje</option><option>Atrasado</option><option>Recebido parcial</option><option>Recebido</option><option>Consignado</option>
+          </select>
+        </label>
+        <label className="field">
+          <span>Forma de pagamento</span>
+          <select value={paymentFilter} onChange={event => { setPaymentFilter(event.target.value); setPage(1); }}>
+            <option>Todas as formas</option>{paymentMethods.map(({value,label}) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label className="field receivable-page-size">
+          <span>Linhas por página</span>
+          <span className="receivable-page-size-control">
+            <select value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setPage(1); }}>
+              {[20, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}
+            </select>
+            <Icon name="chevron" size={16}/>
+          </span>
+        </label>
+      </div>
+      {pageRows.length > 0 ? <>
+        <Table headers={['Data do pedido', 'Cliente e origem', 'Vencimento', 'Condição', 'Valor', 'Recebido', 'Saldo', 'Situação', 'Ações']} minWidth={0} className="receivables-table" descendingColumn={0}>
+          {pageRows.map(({ record, status, balance, netReceived }) => <tr key={record.id}>
+            <td data-label="Data do pedido">{record.orderDate ? displayIsoDate(record.orderDate) : '—'}</td>
+            <td data-label="Cliente e origem"><div className="receivable-party"><strong>{record.client}</strong><small>{record.origin}</small></div></td>
+            <td data-label="Vencimento">{normalizeSearch(record.method)==='consignado'?'—':displayIsoDate(record.dueDate)}</td>
+            <td data-label="Condição"><div className="receivable-condition"><strong>{record.method}</strong><small>{normalizeSearch(record.method)==='consignado'?'—':record.installment}</small></div></td>
+            <td data-label="Valor" className="numeric"><strong>{money(record.value)}</strong></td>
+            <td data-label="Recebido" className="numeric">{money(netReceived)}</td>
+            <td data-label="Saldo" className="numeric"><strong>{money(balance)}</strong></td>
+            <td data-label="Situação"><Badge tone={financialTone(status)}>{status}</Badge></td>
+            <td data-label="Ações" className="receivable-actions-cell"><ReceivableRecordActions record={record} onChangeTerms={()=>setTermsRecord(record)} onReverseBilling={record.operationType==='pedido'||/^Pedido /i.test(record.origin)||!record.persistence?()=>{setBillingError('');setBillingReversal(record);}:undefined} onDetails={() => setDetailRecord(record)} onOperation={(mode) => setOperation({ mode, id: record.id })}/></td>
+          </tr>)}
+        </Table>
+        <footer className="receivable-pagination">
+          <p role="status"><strong>{startIndex + 1}–{startIndex + pageRows.length}</strong> de {ordered.length} {ordered.length === 1 ? 'lançamento' : 'lançamentos'}</p>
+          <nav aria-label="Paginação de recebimentos">
+            <BotaoAcaoCompacto className="receivable-prev-page" disabled={currentPage === 1} onClick={() => goToPage(currentPage - 1)}><Icon name="chevron" size={16}/>Anterior</BotaoAcaoCompacto>
+            {pageNumbers.map((number, index) => <Fragment key={number}>
+              {index > 0 && number - pageNumbers[index - 1] > 1 && <span aria-hidden="true">…</span>}
+              <BotaoAcaoCompacto aria-label={`Página ${number}`} aria-current={number === currentPage ? 'page' : undefined} onClick={() => goToPage(number)}>{number}</BotaoAcaoCompacto>
+            </Fragment>)}
+            <BotaoAcaoCompacto disabled={currentPage === pageCount} onClick={() => goToPage(currentPage + 1)}>Próximo<Icon name="chevron" size={16}/></BotaoAcaoCompacto>
+          </nav>
+        </footer>
+      </> : <EmptyState title="Nenhum lançamento encontrado" description="Ajuste a busca ou os filtros para consultar outros recebimentos."/>}
+    </Panel>
     <Dialog open={Boolean(billingReversal)} title="Estornar faturamento" description={billingReversal ? `${billingReversal.client} · ${billingReversal.origin}` : ''} onClose={()=>{if(!reversingBillingRef.current)setBillingReversal(null);}}>
       <div className="dialog-body"><p>Todas as parcelas serão estornadas e o pedido ficará pendente de faturamento. Estoque e nota fiscal serão mantidos.</p>{billingError&&<AvisoFormulario idMensagem="billing-reversal-error" titulo="Não foi possível estornar" mensagem={billingError}/>}</div>
-      <footer className="dialog-footer"><BotaoAcaoCompacto disabled={reversingBilling} onClick={()=>setBillingReversal(null)}>Cancelar</BotaoAcaoCompacto><BotaoAcaoCompacto variante="destrutivo" disabled={reversingBilling} onClick={async()=>{if(!billingReversal||reversingBillingRef.current)return;reversingBillingRef.current=true;setReversingBilling(true);setBillingError('');try{const result=await onReverseBilling(billingReversal);if(result.ok)setBillingReversal(null);else setBillingError(result.message||'Não foi possível estornar o faturamento.');}catch{setBillingError('Não foi possível confirmar o estorno. Confira a lista antes de repetir.');}finally{reversingBillingRef.current=false;setReversingBilling(false);}}}>{reversingBilling?'Estornando…':'Estornar faturamento'}</BotaoAcaoCompacto></footer>
+      <footer className="dialog-footer"><BotaoAcaoCompacto disabled={reversingBilling} onClick={()=>setBillingReversal(null)}>Cancelar</BotaoAcaoCompacto><BotaoAcaoCompacto variante="destrutivo" disabled={reversingBilling} onClick={async()=>{if(!billingReversal||reversingBillingRef.current)return;reversingBillingRef.current=true;setReversingBilling(true);setBillingError('');try{const result=await onReverseBilling(billingReversal);if(result.ok){completeActions?.();setBillingReversal(null);}else setBillingError(result.message||'Não foi possível estornar o faturamento.');}catch{setBillingError('Não foi possível confirmar o estorno. Confira a lista antes de repetir.');}finally{reversingBillingRef.current=false;setReversingBilling(false);}}}>{reversingBilling?'Estornando…':'Estornar faturamento'}</BotaoAcaoCompacto></footer>
     </Dialog>
     {termsRecord&&<ReceivableTermsDialog payments={payments} key={termsRecord.id} record={termsRecord} records={records} onClose={()=>setTermsRecord(null)} onSave={onChangeTerms}/>}
     <ReceivableDetailsDialog record={detailRecord} onClose={() => setDetailRecord(null)}/>
@@ -6318,6 +6466,7 @@ function SettingsView({ stockControlContext,fiscalDefaultsContext,settings, conn
 }
 
 export function VendasServicosPrototype({ integratedManagementRuntime = false }: { integratedManagementRuntime?: boolean }) {
+  const recordActionFlow = useRecordActionFlow();
   const moduleRouter = useRouter();
   const [view, setView] = useState<View>('painel');
   const commercialRootRef=useRef<HTMLDivElement>(null);
@@ -6464,7 +6613,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
   const pendingFiscalNumberRef = useRef(new Map<string, { draftId: string; timer: number }>());
   const pendingFiscalIssueRef = useRef(new Map<string, { draftId: string; timer: number }>());
   const pendingOrderWorkflowRef = useRef(new Map<string, { recordId: string; target: 'salvo' | 'confirmado' | 'em_separacao' | 'faturado' | 'cancelado' | 'devolvido' | 'estoque' | 'restaurar' | 'estornar_faturamento' | 'estornar_estoque'; timer: number; previous?: CreatedRecord; resolve?:(result:ConfirmedSave)=>void }>());
-  const pendingServiceWorkflowRef = useRef(new Map<string, { recordId: string; action: 'start' | 'complete' | 'cancel' | 'reverse'; timer: number }>());
+  const pendingServiceWorkflowRef = useRef(new Map<string, { recordId: string; action: 'start' | 'complete' | 'cancel' | 'reverse'; timer: number; resolve: (result: ConfirmedSave) => void }>());
   const pendingReceivableRef = useRef(new Map<string, PendingConfirmedSave>());
   const pendingStockRef = useRef(new Map<string, PendingConfirmedSave>());
   const pendingCustomerRef = useRef(new Map<string, PendingConfirmedSave>());
@@ -6879,7 +7028,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
         const pending = pendingServiceWorkflowRef.current.get(serviceWorkflow.requestId);
         if (!pending) return;
         window.clearTimeout(pending.timer); pendingServiceWorkflowRef.current.delete(serviceWorkflow.requestId);
-        if (!serviceWorkflow.ok) { setToast(serviceWorkflow.message); return; }
+        if (!serviceWorkflow.ok) { pending.resolve({ok:false,message:serviceWorkflow.message}); setToast(serviceWorkflow.message); return; }
         const now = new Date().toISOString();
         const status = pending.action === 'start' ? 'Em execução' as const : pending.action === 'complete' ? 'Concluído' as const : 'Cancelado' as const;
         setCreated((current) => {
@@ -6895,6 +7044,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
           } : record);
           return next;
         });
+        pending.resolve({ok:true,message:'Atualização da ordem confirmada.'});
         setToast(pending.action === 'complete' ? 'Serviço concluído com estoque, cobrança e fiscal sincronizados.' : pending.action === 'start' ? 'Atendimento iniciado no perfil empresarial.' : pending.action === 'reverse' ? 'Conclusão estornada com estoque, cobrança e fiscal sincronizados.' : 'Ordem cancelada e reservas liberadas.');
         return;
       }
@@ -7171,7 +7321,10 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     pendingFiscalIssueRef.current.clear();
     pendingOrderWorkflowRef.current.forEach((request) => {window.clearTimeout(request.timer);request.resolve?.({ok:false,message:'O perfil ou a tela foi alterado. Confira o estoque no perfil de origem antes de repetir.'});});
     pendingOrderWorkflowRef.current.clear();
-    pendingServiceWorkflowRef.current.forEach((request) => window.clearTimeout(request.timer));
+    pendingServiceWorkflowRef.current.forEach(request => {
+      window.clearTimeout(request.timer);
+      request.resolve({ok:false,message:'O perfil empresarial mudou durante a atualização da ordem.'});
+    });
     pendingServiceWorkflowRef.current.clear();
     pendingReceivableRef.current.forEach((pending) => { window.clearTimeout(pending.timer); pending.resolve({ ok: false, message: 'A tela foi encerrada antes da confirmação financeira.' }); });
     pendingReceivableRef.current.clear();
@@ -7808,7 +7961,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     return 1;
   };
 
-  const navigate = (next: View) => { if (next === 'orcamentos' && !can('sales.view') && !can('services.view')) return; const required = viewPermission[next]; if (required && !authorize(required, `acessar ${viewInfo[next].title.toLocaleLowerCase('pt-BR')}`)) return; if (next !== 'novo_pedido') setStandaloneFiscal(false); if (next !== 'fiscal') setFiscalOrigin(null); if (next === 'recebimentos') setReceivableOrigin(''); if (next === 'estoque') setStockOrigin(''); if(next==='relatorios')setReportEntry(n=>n+1);setView(next); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const navigate = (next: View, returnToActions = false) => { if (next === 'orcamentos' && !can('sales.view') && !can('services.view')) return; const required = viewPermission[next]; if (required && !authorize(required, `acessar ${viewInfo[next].title.toLocaleLowerCase('pt-BR')}`)) return; if (!returnToActions) recordActionFlow.setMenu(null); if (next !== 'novo_pedido') setStandaloneFiscal(false); if (next !== 'fiscal') setFiscalOrigin(null); if (next === 'recebimentos') setReceivableOrigin(''); if (next === 'estoque') setStockOrigin(''); if(next==='relatorios')setReportEntry(n=>n+1);setView(next); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const openReceivables = (origin: string) => { if (!authorize('receivables.view', 'consultar recebimentos')) return; setFiscalOrigin(null); setReceivableOrigin(origin); setView('recebimentos'); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const openStockMovements = (origin: string) => { if (!authorize('stock.view', 'consultar movimentações de estoque')) return; setFiscalOrigin(null); setStockOrigin(origin); setView('estoque'); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const startFiscal = (origin: FiscalOrigin) => {
@@ -8188,14 +8341,15 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     return { ok: true, message };
   };
   const saveCatalogItem = (item: CatalogItem) => {
-    if (managementCatalogBridge) { setToast('O catálogo conectado é somente leitura. Faça alterações em Custos e Precificação.'); return; }
-    if (!authorize('catalog.edit', 'editar produtos e serviços')) return;
+    if (managementCatalogBridge) { setToast('O catálogo conectado é somente leitura. Faça alterações em Custos e Precificação.'); return false; }
+    if (!authorize('catalog.edit', 'editar produtos e serviços')) return false;
     setCatalogRecords((current) => {
       const normalized = normalizeCatalogTaxProfile(item) as CatalogItem;
       const next = current.map((record) => record.sku === item.sku ? normalized : record);
       writeCompanyStorage(CATALOG_STORAGE_KEY, JSON.stringify({ version: 3, catalog: next }));
       return next;
     });
+    return true;
   };
   const saveStockControl=async(enabled:boolean):Promise<ConfirmedSave>=>{
     if(!authorize('stock.adjust','alterar controle de estoque')||!authorize('settings.edit','alterar controle geral'))return {ok:false,message:'Sem permissão para alterar este controle.'};
@@ -8494,7 +8648,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
           result = savedId ? await requestFiscalCheckout({ action: 'issue', draftId: savedId, idempotencyKey: `avulsa-checkout:${savedId}` }) : { ok: false, message: 'O vínculo da nota não foi confirmado. Atualize as notas antes de emitir.' };
         }
         if (issue && result.draftId) setFiscalResultRequest({draftId:result.draftId,requestId:crypto.randomUUID()});
-        if (result.ok && !keepOpen) { setStandaloneFiscal(false); setEditingOrder(null); setFiscalOrigin(null); setView('fiscal'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+        if (result.ok && !keepOpen) { recordActionFlow.complete(); setStandaloneFiscal(false); setEditingOrder(null); setFiscalOrigin(null); setView('fiscal'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
         resolve(result);
       };
       window.parent.postMessage({ type: STANDALONE_FISCAL_SAVE_REQUEST_TYPE, requestId, document: { ...document, draftId } }, managementBridgeOrigin, [channel.port2]);
@@ -8628,6 +8782,12 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
       if(!result.ok)return result;
       savedResult=result;
     }
+    if (managementCatalogBridge && ['orcamento', 'ordem_servico'].includes(record.type)) {
+      const result = await new Promise<ConfirmedSave>(resolve => {
+        if (!syncSavedOperation(record, previous, resolve)) resolve({ok:false,message:'Não foi possível salvar o documento no perfil ativo.'});
+      });
+      if (!result.ok) return result;
+    }
     if (record.type === 'pedido' && record.status === 'Confirmado' && record.convertedFromId) {
       const mark = (rows: CreatedRecord[]) => rows.map(item => item.quote && (item.persistence?.operationId || item.id) === record.convertedFromId
         ? { ...item, confirmedOrderId: record.id } : item);
@@ -8635,13 +8795,13 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
       if (!managementCatalogBridge) writeCompanyStorage(STORAGE_KEY, JSON.stringify({ version: 1, created: mark(next) }));
     }
     if(options?.keepOpen)return savedResult;
+    recordActionFlow.complete();
     setNewType(null);
     setToast(managementCatalogBridge
       ? record.type === 'pedido' && record.status === 'Confirmado'
         ? 'Pedido confirmado no perfil ativo.'
         : `${documentLabel(record.type)} em confirmação. O registro só permanecerá após a Gestão confirmar o vínculo com o perfil ativo.`
       : `${documentLabel(record.type)} ${record.status ? record.status.toLocaleLowerCase('pt-BR') : 'demonstrativo criado'}. Nenhum dado foi enviado.`);
-    if (['orcamento', 'ordem_servico'].includes(record.type)) window.setTimeout(() => syncSavedOperation(record, previous), 0);
     setEditingOrder(null);
     if (record.type === 'orcamento') setView(can('sales.view') || can('services.view') ? 'orcamentos' : commercialReturnView);
     else if (['pedido', 'venda'].includes(record.type)) setView('vendas');
@@ -8689,41 +8849,44 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     setCreated(next);
     return { ok: true, message: 'Pedido restaurado como rascunho.' };
   };
-  const updateOrderLifecycle = (record: CreatedRecord, action: OrderLifecycleAction, moveStock?: boolean) => {
-    if(action==='estornar_estoque'){void reverseOrderStock(record);return;}
-    if(action==='estoque'){void launchOrderStock(record);return;}
-    if (!record.order) return;
+  const updateOrderLifecycle = async (record: CreatedRecord, action: OrderLifecycleAction, moveStock?: boolean): Promise<ConfirmedSave> => {
+    const failed = {ok: false, message: 'Não foi possível concluir a ação do pedido. Confira as permissões e a situação atual.'};
+    if(action==='estornar_estoque')return reverseOrderStock(record);
+    if(action==='estoque')return launchOrderStock(record);
+    if (!record.order) return failed;
     const commercialPermission = action === 'faturar' ? 'sales.invoice' : action === 'cancelar' || action === 'devolver' ? 'sales.cancel' : 'sales.edit';
-    if (!authorize(commercialPermission, action === 'faturar' ? 'faturar pedidos' : action === 'cancelar' || action === 'devolver' ? 'cancelar ou devolver pedidos' : 'alterar pedidos')) return;
+    if (!authorize(commercialPermission, action === 'faturar' ? 'faturar pedidos' : action === 'cancelar' || action === 'devolver' ? 'cancelar ou devolver pedidos' : 'alterar pedidos')) return failed;
     const reversesInvoice = action === 'devolver' || (action === 'cancelar' && record.order.stockState === 'Baixado');
-    if (!authorize(reversesInvoice ? 'stock.adjust' : 'stock.exit', 'executar o efeito de estoque do pedido')) return;
-    if (action === 'devolver' && (!authorize('receivables.refund', 'estornar as parcelas') || !authorize('fiscal.cancel', 'encerrar o vínculo fiscal'))) return;
-    if (action === 'faturar' && record.order.fiscalDocument !== 'nenhum' && !authorize('fiscal.prepare', 'preparar o documento fiscal do faturamento')) return;
+    if (!authorize(reversesInvoice ? 'stock.adjust' : 'stock.exit', 'executar o efeito de estoque do pedido')) return failed;
+    if (action === 'devolver' && (!authorize('receivables.refund', 'estornar as parcelas') || !authorize('fiscal.cancel', 'encerrar o vínculo fiscal'))) return failed;
+    if (action === 'faturar' && record.order.fiscalDocument !== 'nenhum' && !authorize('fiscal.prepare', 'preparar o documento fiscal do faturamento')) return failed;
     if (action === 'faturar' && !(record.total > 0)) {
       setToast('O pedido precisa ter valor total maior que zero antes do faturamento.');
-      return;
+      return failed;
     }
     if (managementCatalogBridge && (record.persistence || record.persistenceKey)) {
       if (action === 'editar' || action === 'separar' || action === 'faturar' || action === 'cancelar' || action === 'devolver') {
-        syncCommercialOrder(record, action === 'editar' ? 'salvo' : action === 'faturar' ? 'faturado' : action === 'cancelar' ? 'cancelado' : action === 'devolver' ? 'devolvido' : 'em_separacao', undefined, moveStock);
-        return;
+        return new Promise(resolve => {
+          const target = action === 'editar' ? 'salvo' : action === 'faturar' ? 'faturado' : action === 'cancelar' ? 'cancelado' : action === 'devolver' ? 'devolvido' : 'em_separacao';
+          if (!syncCommercialOrder(record, target, undefined, moveStock, resolve)) resolve(failed);
+        });
       }
     }
     if (action === 'editar') {
-      if (!['Confirmado', 'Em separação'].includes(record.status ?? '')) return;
-      if (['Reservado', 'Em separação'].includes(record.order.stockState) && !applyOrderStockEffect(record, 'liberar')) return;
+      if (!['Confirmado', 'Em separação'].includes(record.status ?? '')) return failed;
+      if (['Reservado', 'Em separação'].includes(record.order.stockState) && !applyOrderStockEffect(record, 'liberar')) return failed;
       const reopened: CreatedRecord = { ...record, status: 'Rascunho', order: { ...record.order, stockState: 'Sem movimentação' }, events: [...(record.events ?? []), { date: new Date().toISOString(), label: 'Pedido reaberto para edição', description: 'Reserva liberada; confirme novamente após editar.' }] };
       const next = created.map((item) => item.id === record.id ? reopened : item);
       setCreated(next);
       writeCompanyStorage(STORAGE_KEY, JSON.stringify({ version: 1, created: next }));
       continueOrder(reopened);
-      return;
+      return {ok:true,message:'Pedido reaberto para edição.'};
     }
     if (action === 'faturar' && moveStock === false && record.order.stockState !== 'Baixado') {
-      if (['Reservado', 'Em separação'].includes(record.order.stockState) && !applyOrderStockEffect(record, 'liberar')) return;
+      if (['Reservado', 'Em separação'].includes(record.order.stockState) && !applyOrderStockEffect(record, 'liberar')) return failed;
       record = { ...record, order: { ...record.order, reserveStock: false, stockState: 'Sem movimentação' } };
     }
-    if (!record.order) return;
+    if (!record.order) return failed;
     const stockAlreadyPosted = record.order.stockState === 'Baixado';
     const hasProducts = record.order.reserveStock && record.order.lines.some((line) => line.kind === 'produto');
     const transition = action === 'faturar' && hasProducts && !stockAlreadyPosted
@@ -8733,9 +8896,9 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
         : (action === 'devolver' || (action === 'cancelar' && record.order.stockState === 'Baixado')) && hasProducts
           ? 'devolver'
           : null;
-    if (transition && !applyOrderStockEffect(record, transition)) return;
+    if (transition && !applyOrderStockEffect(record, transition)) return failed;
     const generatedInstallments = action === 'faturar' ? createOperationReceivables(record) : 0;
-    if (generatedInstallments < 0) return;
+    if (generatedInstallments < 0) return failed;
     const reversedInstallments = action === 'cancelar' || action === 'devolver'
       ? reverseOperationReceivables(record, action === 'devolver' ? `Parcelas e recebimentos estornados pela devolução total de ${record.id}.` : `Parcelas estornadas pelo cancelamento de ${record.id}.`)
       : 0;
@@ -8757,6 +8920,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     setCreated(next);
     writeCompanyStorage(STORAGE_KEY, JSON.stringify({ version: 1, created: next }));
     setToast(`${lifecycle.label} em ${record.id}. ${lifecycle.description}`);
+    return {ok:true,message:lifecycle.label};
   };
   const reverseOrderBilling = async (receivable:ReceivableRecord):Promise<ConfirmedSave> => {
     if(!can('sales.edit')||!can('receivables.refund'))return {ok:false,message:'Seu acesso não permite estornar faturamento.'};
@@ -8772,33 +8936,33 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     setCreated(next);writeCompanyStorage(STORAGE_KEY,JSON.stringify({version:1,created:next}));setToast('Faturamento estornado; pedido pendente de faturamento.');
     return {ok:true,message:'Faturamento estornado.'};
   };
-  const syncServiceWorkflow = (record: CreatedRecord, action: 'start' | 'complete' | 'cancel' | 'reverse', input: Record<string, unknown>) => {
-    if (!record.serviceOrder || !record.persistence?.operationId || !managementCatalogBridge || !managementBridgeOrigin || window.parent === window) return false;
-    if ([...pendingServiceWorkflowRef.current.values()].some((pending) => pending.recordId === record.id)) { setToast('Esta ordem já está sendo atualizada. Aguarde a conclusão.'); return true; }
+  const syncServiceWorkflow = (record: CreatedRecord, action: 'start' | 'complete' | 'cancel' | 'reverse', input: Record<string, unknown>): Promise<ConfirmedSave> => new Promise(resolve => {
+    if (!record.serviceOrder || !record.persistence?.operationId || !managementCatalogBridge || !managementBridgeOrigin || window.parent === window) { resolve({ok:false,message:'Não foi possível conectar a ordem ao perfil empresarial.'}); return; }
+    if ([...pendingServiceWorkflowRef.current.values()].some((pending) => pending.recordId === record.id)) { resolve({ok:false,message:'Esta ordem já está sendo atualizada. Aguarde a conclusão.'}); return; }
     const requestId = `service:${typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`}`;
     const idempotencyKey = `${record.persistenceKey || record.persistence.operationId}:${action}:${record.persistence.version}`;
     const localId = catalogRecords.find((item) => item.trackStock && item.stockLocationId)?.stockLocationId || '';
     const message = createCommercialServiceWorkflowRequest({ requestId, idempotencyKey, action, orderId: record.persistence.operationId, expectedVersion: record.persistence.version, localId, input });
-    if (!message) { setToast('Não foi possível preparar a atualização da ordem. Recarregue a página e tente novamente.'); return true; }
-    const timer = window.setTimeout(() => { pendingServiceWorkflowRef.current.delete(requestId); setToast('A atualização da ordem demorou além do esperado. Tente novamente; a operação é protegida contra duplicidade.'); }, 20_000);
-    pendingServiceWorkflowRef.current.set(requestId, { recordId: record.id, action, timer });
+    if (!message) { resolve({ok:false,message:'Não foi possível preparar a atualização da ordem. Recarregue a página e tente novamente.'}); return; }
+    const timer = window.setTimeout(() => { pendingServiceWorkflowRef.current.delete(requestId); resolve({ok:false,message:'A atualização da ordem demorou. Confira a situação antes de tentar novamente.'}); }, 20_000);
+    pendingServiceWorkflowRef.current.set(requestId, { recordId: record.id, action, timer, resolve });
     window.parent.postMessage(message, managementBridgeOrigin);
     setToast(action === 'start' ? 'Iniciando atendimento e reservando materiais…' : action === 'complete' ? 'Concluindo serviço, estoque, cobrança e fiscal…' : action === 'reverse' ? 'Estornando conclusão, materiais, parcelas e fiscal…' : 'Cancelando ordem e liberando reservas…');
-    return true;
-  };
-  const updateServiceLifecycle = (record: CreatedRecord, action: ServiceLifecycleAction, notes: string) => {
-    if (!record.serviceOrder) return;
-    if (!authorize('services.edit', 'alterar ordens de serviço')) return;
-    if (action === 'cancelar' && record.status === 'Concluído' && (!authorize('stock.adjust', 'estornar os materiais da ordem') || !authorize('receivables.refund', 'estornar as parcelas da ordem') || !authorize('fiscal.cancel', 'encerrar o vínculo fiscal da ordem'))) return;
-    if (managementCatalogBridge && record.persistence?.operationId && action === 'iniciar') { syncServiceWorkflow(record, 'start', { startedAt: new Date().toISOString() }); return; }
-    if (managementCatalogBridge && record.persistence?.operationId && action === 'cancelar') { syncServiceWorkflow(record, record.status === 'Concluído' ? 'reverse' : 'cancel', { reason: notes.trim() || (record.status === 'Concluído' ? 'Estorno da conclusão solicitado pelo usuário.' : 'Cancelamento solicitado pelo usuário.') }); return; }
-    if (managementCatalogBridge && record.persistence?.operationId) { setToast('A ordem já está agendada e persistida no perfil ativo.'); return; }
+  });
+  const updateServiceLifecycle = async (record: CreatedRecord, action: ServiceLifecycleAction, notes: string): Promise<ConfirmedSave> => {
+    const failed = {ok:false,message:'Não foi possível atualizar a ordem. Confira as permissões e a situação atual.'};
+    if (!record.serviceOrder) return failed;
+    if (!authorize('services.edit', 'alterar ordens de serviço')) return failed;
+    if (action === 'cancelar' && record.status === 'Concluído' && (!authorize('stock.adjust', 'estornar os materiais da ordem') || !authorize('receivables.refund', 'estornar as parcelas da ordem') || !authorize('fiscal.cancel', 'encerrar o vínculo fiscal da ordem'))) return failed;
+    if (managementCatalogBridge && record.persistence?.operationId && action === 'iniciar') return syncServiceWorkflow(record, 'start', { startedAt: new Date().toISOString() });
+    if (managementCatalogBridge && record.persistence?.operationId && action === 'cancelar') return syncServiceWorkflow(record, record.status === 'Concluído' ? 'reverse' : 'cancel', { reason: notes.trim() || (record.status === 'Concluído' ? 'Estorno da conclusão solicitado pelo usuário.' : 'Cancelamento solicitado pelo usuário.') });
+    if (managementCatalogBridge && record.persistence?.operationId) { setToast('A ordem já está agendada e persistida no perfil ativo.'); return failed; }
     const reversesConclusion = action === 'cancelar' && record.status === 'Concluído';
     const hasMaterialConsumption = record.serviceOrder.materialStockState === 'Baixado' || stockMovementRecords.some((movement) => movement.origin === record.id && movement.type === 'Saída por ordem de serviço');
     const stockEffect = reversesConclusion && hasMaterialConsumption
       ? prepareServiceMaterialStockEffect(record, record.serviceOrder.materials ?? [], 'estornar')
       : { valid: true, error: '', movements: [] as StockMovementRecord[], nextCatalog: catalogRecords, affected: 0 };
-    if (!stockEffect.valid) { setToast(stockEffect.error); return; }
+    if (!stockEffect.valid) { setToast(stockEffect.error); return failed; }
     const reversedInstallments = action === 'cancelar' ? reverseOperationReceivables(record, `Parcelas estornadas pelo cancelamento de ${record.id}.`) : 0;
     const fiscalDraftCanceled = action === 'cancelar' ? cancelOrderFiscalDraft(record, `Rascunho encerrado pelo cancelamento de ${record.id}. Nenhum documento foi transmitido.`) : 0;
     commitServiceMaterialStockEffect(stockEffect);
@@ -8821,37 +8985,37 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     setCreated(next);
     writeCompanyStorage(STORAGE_KEY, JSON.stringify({ version: 1, created: next }));
     setToast(`${lifecycle.label} em ${record.id}. ${lifecycle.description}`);
+    return {ok:true,message:lifecycle.label};
   };
-  const uploadServiceAttachments = (record: CreatedRecord, attachments: ServiceAttachment[], afterSuccess: (saved: ServiceAttachment[]) => void) => {
+  const uploadServiceAttachments = (record: CreatedRecord, attachments: ServiceAttachment[], afterSuccess: (saved: ServiceAttachment[]) => Promise<ConfirmedSave>): Promise<ConfirmedSave> => new Promise(resolve => {
     const files = attachments.flatMap((attachment) => attachment.file ? [attachment.file] : []);
-    if (!files.length) { afterSuccess(attachments); return true; }
-    if (!record.persistence?.operationId || !managementBridgeOrigin || window.parent === window) { setToast('Salve a ordem no perfil empresarial antes de anexar evidências.'); return false; }
+    if (!files.length) { resolve(afterSuccess(attachments)); return; }
+    if (!record.persistence?.operationId || !managementBridgeOrigin || window.parent === window) { resolve({ok:false,message:'Salve a ordem no perfil empresarial antes de anexar evidências.'}); return; }
     const requestId = `service-attachment:${Date.now()}:${Math.random().toString(36).slice(2, 9)}`;
     const request = createServiceAttachmentUploadRequest({ requestId, orderId: record.persistence.operationId, files });
-    if (!request) { setToast('Revise os anexos selecionados e tente novamente.'); return false; }
+    if (!request) { resolve({ok:false,message:'Revise os anexos selecionados e tente novamente.'}); return; }
     const channel = new MessageChannel();
     let finished = false;
     const timer = window.setTimeout(() => {
       if (finished) return;
       finished = true; channel.port1.close();
-      setToast('O envio dos anexos demorou além do esperado. Confirme a ordem antes de repetir.');
+      resolve({ok:false,message:'O envio dos anexos demorou. Confira a ordem antes de repetir.'});
     }, 45_000);
     channel.port1.onmessage = (event) => {
       const response = parseServiceAttachmentResponse(event.data);
       if (!response || response.requestId !== requestId || finished) return;
       finished = true; window.clearTimeout(timer); channel.port1.close();
-      if (!response.ok) { setToast(response.message || 'Não foi possível guardar os anexos.'); return; }
+      if (!response.ok) { resolve({ok:false,message:response.message || 'Não foi possível guardar os anexos.'}); return; }
       const persisted = response.attachments as ServiceAttachment[];
       const existing = attachments.filter((attachment) => !attachment.file);
       const saved = [...existing, ...persisted];
       setCreated((current) => current.map((item) => item.id === record.id && item.serviceOrder ? { ...item, serviceOrder: { ...item.serviceOrder, attachments: saved } } : item));
       setToast(response.message || 'Anexos protegidos salvos no perfil.');
-      afterSuccess(saved);
+      resolve(afterSuccess(saved));
     };
     window.parent.postMessage(request, managementBridgeOrigin, [channel.port2]);
     setToast('Guardando anexos no perfil empresarial…');
-    return true;
-  };
+  });
   const openServiceAttachment = (attachment: ServiceAttachment) => {
     if (!managementBridgeOrigin || window.parent === window || !/^[0-9a-f-]{36}$/i.test(attachment.id)) { setToast('Este anexo existe somente na demonstração local.'); return; }
     const popup = window.open('', '_blank');
@@ -8870,10 +9034,11 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     };
     window.parent.postMessage(request, managementBridgeOrigin, [channel.port2]);
   };
-  const saveServiceExecution = (record: CreatedRecord, execution: ServiceExecutionInput, conclude: boolean) => {
-    if (!record.serviceOrder) return false;
-    if (!authorize(conclude ? 'services.complete' : 'services.edit', conclude ? 'concluir ordens de serviço' : 'editar apontamentos de serviço')) return false;
-    if (conclude && record.serviceOrder.fiscalDocument === 'nfse' && !authorize('fiscal.prepare', 'preparar o documento fiscal da ordem de serviço')) return false;
+  const saveServiceExecution = async (record: CreatedRecord, execution: ServiceExecutionInput, conclude: boolean): Promise<ConfirmedSave> => {
+    const failed = {ok:false,message:'Não foi possível guardar os apontamentos. Confira as permissões e a situação da ordem.'};
+    if (!record.serviceOrder) return failed;
+    if (!authorize(conclude ? 'services.complete' : 'services.edit', conclude ? 'concluir ordens de serviço' : 'editar apontamentos de serviço')) return failed;
+    if (conclude && record.serviceOrder.fiscalDocument === 'nfse' && !authorize('fiscal.prepare', 'preparar o documento fiscal da ordem de serviço')) return failed;
     const finalizedMaterials = finalizeServiceMaterials(execution.materials);
     const validation = validateServiceExecution({
       actualDurationMinutes: execution.actualDurationMinutes,
@@ -8886,11 +9051,10 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
       acceptedBy: execution.acceptance.acceptedBy,
     });
     if (conclude && !validation.ready) {
-      setToast(validation.errors[0] ?? 'Revise o apontamento antes de concluir a ordem.');
-      return false;
+      return {ok:false,message:validation.errors[0] ?? 'Revise o apontamento antes de concluir a ordem.'};
     }
     if (managementCatalogBridge && record.persistence?.operationId) {
-      if (!conclude) { setToast('Os apontamentos serão persistidos ao concluir a ordem; nenhum dado local foi alterado.'); return false; }
+      if (!conclude) return {ok:false,message:'Os apontamentos são persistidos ao concluir a ordem.'};
       const costs = calculateServiceExecutionCost({ serviceLines: record.serviceOrder.lines, materials: finalizedMaterials, actualDurationMinutes: execution.actualDurationMinutes, total: record.total });
       const complete = () => syncServiceWorkflow(record, 'complete', {
         actualDurationMinutes: execution.actualDurationMinutes, completedAt: execution.completedAt || new Date().toISOString(), notes: execution.completionNotes,
@@ -8898,22 +9062,22 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
         acceptanceNotes: execution.acceptance.notes, materials: finalizedMaterials.map((material) => ({ id: material.id, catalogItemId: material.catalogItemId || catalogRecords.find((item) => item.sku === material.sku)?.catalogItemId || '', source: material.source, name: material.name, unit: material.unit, quantity: material.quantity, cost: material.cost })),
         checklist: execution.checklist.map((item) => ({ id: item.id, label: item.label, complete: item.complete })),
       });
-      return uploadServiceAttachments(record, execution.attachments, () => { complete(); });
+      return uploadServiceAttachments(record, execution.attachments, complete);
     }
     const alreadyConcluded = record.status === 'Concluído';
     if (alreadyConcluded && record.serviceOrder.materialStockState === 'Baixado' && serviceMaterialSignature(finalizedMaterials) !== serviceMaterialSignature(record.serviceOrder.materials ?? [])) {
       setToast('Os materiais desta ordem já foram baixados. Estorne a conclusão antes de alterar o consumo.');
-      return false;
+      return failed;
     }
     const hasCatalogMaterials = finalizedMaterials.some((material) => material.source === 'Catálogo');
     const shouldConsumeStock = hasCatalogMaterials && ((conclude && !alreadyConcluded) || (alreadyConcluded && record.serviceOrder.materialStockState !== 'Baixado'));
     const stockEffect = shouldConsumeStock
       ? prepareServiceMaterialStockEffect(record, finalizedMaterials, 'consumir')
       : { valid: true, error: '', movements: [] as StockMovementRecord[], nextCatalog: catalogRecords, affected: 0 };
-    if (!stockEffect.valid) { setToast(stockEffect.error); return false; }
+    if (!stockEffect.valid) { return {ok:false,message:stockEffect.error}; }
     const costs = calculateServiceExecutionCost({ serviceLines: record.serviceOrder.lines, materials: finalizedMaterials, actualDurationMinutes: execution.actualDurationMinutes, total: record.total });
     const generatedInstallments = conclude && !alreadyConcluded ? createOperationReceivables(record) : 0;
-    if (generatedInstallments < 0) return false;
+    if (generatedInstallments < 0) return failed;
     const hadFiscalDraft = fiscalDraftRecords.some((draft) => draft.originId === record.id);
     const fiscalDraftCreated = conclude && !alreadyConcluded && record.serviceOrder.fiscalDocument === 'nfse'
       ? (ensureFiscalDraft({ id: record.id, client: record.client, item: record.serviceOrder.lines.map((line) => line.name).join(', '), total: record.total, documentType: 'nfse', sourceLabel: 'Ordem de serviço' }), hadFiscalDraft ? 0 : 1)
@@ -8948,7 +9112,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     setCreated(next);
     writeCompanyStorage(STORAGE_KEY, JSON.stringify({ version: 1, created: next }));
     setToast(`${label} em ${record.id}. ${description}`);
-    return true;
+    return {ok:true,message:label};
   };
 
   const stockNotices=can('stock.view')?stockMinimumNotices(catalogRecords,stockControls):[];
@@ -8995,7 +9159,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     moduleRouter.push(gestaoHref);
   };
 
-  return <PermissionContext.Provider value={{ can, user: activeUser, role: activeRole }}><div ref={commercialRootRef} className={`commercial-app${profileDark ? ' commercial-app-dark' : ''}${reportResult ? ' report-result-open' : ''}`} style={{ '--av-profile-primary': profileColor, '--av-profile-on-primary': corEhClara(profileColor) ? '#0f172a' : '#ffffff' } as CSSProperties}>
+  return <RecordActionFlowContext.Provider value={recordActionFlow}><PermissionContext.Provider value={{ can, user: activeUser, role: activeRole }}><div ref={commercialRootRef} className={`commercial-app${profileDark ? ' commercial-app-dark' : ''}${reportResult ? ' report-result-open' : ''}`} style={{ '--av-profile-primary': profileColor, '--av-profile-on-primary': corEhClara(profileColor) ? '#0f172a' : '#ffffff' } as CSSProperties}>
     <header ref={topbarRef} className="topbar">
       <div className="topbar-start">
         <ModuleHeaderNavigation title="Vendas e Serviços" corPrimaria={profileColor} darkMode={profileDark}>
@@ -9082,7 +9246,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
           onRestoreOrder={restoreCanceledOrder}
         />}
         {view==='novo_pedido'&&standaloneFiscal&&!realFiscalEditor&&<section role="alert"><p>{editorError||'Carregando dados do perfil para a emissão…'}</p><BotaoAcaoCompacto onClick={()=>void loadRealFiscalEditor()}>Tentar novamente</BotaoAcaoCompacto></section>}
-        {view === 'novo_pedido' && (!standaloneFiscal||realFiscalEditor) && <NewOrderView findSavedOrder={operationId => created.find(record => record.type === 'pedido' && record.persistence?.operationId === operationId)} navigationRef={editorNavigationRef} onBusyChange={setEditorSaving} onSaveClient={saveClient} clientPriceTables={realFiscalEditor?.priceTables} companyFiscalDefaults={realFiscalEditor} stockControlEnabled={stockControls.enabled} commercialPricing={quotePricing} fiscalEditor={standaloneFiscal?realFiscalEditor:undefined} companyId={managementCatalogBridge?.companyId || ''} key={standaloneFiscal ? 'nova-nota-avulsa' : editingOrder?.persistence?.operationId || editingOrder?.id || 'novo-pedido'} clientRecords={clientRecords} customerOptionsState={customerOptionsState} catalogRecords={standaloneFiscal ? catalogRecords.filter((item) => item.category !== 'Serviço') : catalogRecords} settings={moduleSettings} issuerRegistry={fiscalIssuerRegistry} connected={Boolean(managementCatalogBridge)} initialClient={commercialClient} initialSku={commercialSku} initialRecord={editingOrder} fiscalOnly={standaloneFiscal} onFiscalCreated={saveStandaloneFiscal} onFiscalCorrection={result=>{const key=fiscalCheckoutCorrection(result);if(!key||!authorize(fiscalCorrectionAction(key).permission,'corrigir a configuração fiscal'))return;if(key==='numbering'){fiscalNumberingTargetRef.current=result.draftId;setFiscalNumberingOpen(true);}else if(key==='certificado')setCertificateOpen(true);else if(key==='submission-status'&&result.draftId){setFiscalResultRequest({draftId:result.draftId,requestId:crypto.randomUUID()});setStandaloneFiscal(false);setView('fiscal');}}} onCancel={() => { setStandaloneFiscal(false); setEditingOrder(null); navigate(commercialReturnView); }} onCreated={createRecord}/>}
+        {view === 'novo_pedido' && (!standaloneFiscal||realFiscalEditor) && <NewOrderView findSavedOrder={operationId => created.find(record => record.type === 'pedido' && record.persistence?.operationId === operationId)} navigationRef={editorNavigationRef} onBusyChange={setEditorSaving} onSaveClient={saveClient} clientPriceTables={realFiscalEditor?.priceTables} companyFiscalDefaults={realFiscalEditor} stockControlEnabled={stockControls.enabled} commercialPricing={quotePricing} fiscalEditor={standaloneFiscal?realFiscalEditor:undefined} companyId={managementCatalogBridge?.companyId || ''} key={standaloneFiscal ? 'nova-nota-avulsa' : editingOrder?.persistence?.operationId || editingOrder?.id || 'novo-pedido'} clientRecords={clientRecords} customerOptionsState={customerOptionsState} catalogRecords={standaloneFiscal ? catalogRecords.filter((item) => item.category !== 'Serviço') : catalogRecords} settings={moduleSettings} issuerRegistry={fiscalIssuerRegistry} connected={Boolean(managementCatalogBridge)} initialClient={commercialClient} initialSku={commercialSku} initialRecord={editingOrder} fiscalOnly={standaloneFiscal} onFiscalCreated={saveStandaloneFiscal} onFiscalCorrection={result=>{const key=fiscalCheckoutCorrection(result);if(!key||!authorize(fiscalCorrectionAction(key).permission,'corrigir a configuração fiscal'))return;if(key==='numbering'){fiscalNumberingTargetRef.current=result.draftId;setFiscalNumberingOpen(true);}else if(key==='certificado')setCertificateOpen(true);else if(key==='submission-status'&&result.draftId){setFiscalResultRequest({draftId:result.draftId,requestId:crypto.randomUUID()});setStandaloneFiscal(false);setView('fiscal');}}} onCancel={() => { setStandaloneFiscal(false); setEditingOrder(null); navigate(commercialReturnView, true); }} onCreated={createRecord}/>}
         {view === 'novo_orcamento' && (managementCatalogBridge && !quotePricing
           ? <>
             {currentQuotePricing?.error
@@ -9090,10 +9254,10 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
                 <button className="button secondary" type="button" onClick={() => { setQuotePricingSnapshot(undefined); setQuotePricingRetry(count => count + 1); }}>Tentar novamente</button>
               </AvisoFormulario>
               : <CarregamentoDadosModulo ativo variante="local" titulo="Carregando listas de preços" mensagem="Consultando as listas de preços do perfil…"/>}
-            <button className="button secondary" type="button" onClick={() => navigate(commercialReturnView)}>Cancelar</button>
+            <button className="button secondary" type="button" onClick={() => navigate(commercialReturnView, true)}>Cancelar</button>
           </>
-          : <QuoteView source={quoteSource} clientRecords={clientRecords} catalogRecords={catalogRecords} settings={moduleSettings} connected={Boolean(managementCatalogBridge)} pricing={quotePricing} initialClient={commercialClient} initialSku={commercialSku} onCancel={() => navigate(commercialReturnView)} onCreated={createRecord}/>)}
-        {view === 'nova_ordem_servico' && <NewServiceOrderView clientRecords={clientRecords} catalogRecords={catalogRecords} settings={moduleSettings} issuerRegistry={fiscalIssuerRegistry} connected={Boolean(managementCatalogBridge)} initialClient={serviceClient} initialSku={serviceSku} onCancel={() => navigate(serviceReturnView)} onCreated={createRecord}/>}
+          : <QuoteView source={quoteSource} clientRecords={clientRecords} catalogRecords={catalogRecords} settings={moduleSettings} connected={Boolean(managementCatalogBridge)} pricing={quotePricing} initialClient={commercialClient} initialSku={commercialSku} onCancel={() => navigate(commercialReturnView, true)} onCreated={createRecord}/>)}
+        {view === 'nova_ordem_servico' && <NewServiceOrderView clientRecords={clientRecords} catalogRecords={catalogRecords} settings={moduleSettings} issuerRegistry={fiscalIssuerRegistry} connected={Boolean(managementCatalogBridge)} initialClient={serviceClient} initialSku={serviceSku} onCancel={() => navigate(serviceReturnView, true)} onCreated={createRecord}/>}
         {view === 'servicos' && <ServicesView brand={profileColor} created={created} connected={Boolean(managementCatalogBridge)} clients={clientRecords} catalogRecords={catalogRecords} fiscalDrafts={fiscalDraftRecords} company={moduleSettings.company} onNew={openNew} onQuote={() => openQuote('servicos')} onNavigate={navigate} onFiscalStart={startFiscal} onReceivables={openReceivables} onStock={openStockMovements} onLifecycle={updateServiceLifecycle} onExecutionSave={saveServiceExecution} onOpenAttachment={openServiceAttachment} onNotify={setToast}/>}
         {view === 'clientes' && <ClientsView companyId={managementCatalogBridge?.companyId||''} importOrigin={managementBridgeOrigin||''} brand={profileColor} priceTables={realFiscalEditor?.priceTables} clientRecords={clientRecords} createdRecords={created} receivableRecords={receivableRecords} settings={moduleSettings} connected={Boolean(managementCatalogBridge)} onSave={saveClient} onNewOrder={openClientOrder} onNewService={openClientService} onNewQuote={openClientQuote} onNotify={setToast}/>}
         {view === 'catalogo' && <CatalogView stockControlEnabled={stockControls.enabled} catalogRecords={catalogRecords} onSave={saveCatalogItem} onNavigate={navigate} onOpenCosts={() => openCosts()} onNewOrder={openCatalogOrder} onNewService={openCatalogService} onNewQuote={openCatalogQuote}/>}
@@ -9177,7 +9341,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     <SupplierFormDialog open={supplierCreateOpen} suppliers={supplierRecords} onClose={() => setSupplierCreateOpen(false)} onSave={saveSupplier}/>
     <SettingsDialog onSaveCompany={saveCompanyRegistration} section={companyRegistrationOpen ? 'empresa' : null} settings={moduleSettings} onClose={() => { setCompanyRegistrationOpen(false); setCertificateOpen(true); }} onSave={saveModuleSettings}/>
     {toast && <div className={`toast ${toastTone}`} role={toastTone === 'error' ? 'alert' : 'status'}><Icon name={toastTone === 'error' ? 'warning' : 'document'} size={18}/><span>{toast}</span><button type="button" onClick={() => setToast('')} aria-label="Fechar mensagem"><Icon name="close" size={16}/></button></div>}
-  </div></PermissionContext.Provider>;
+  </div></PermissionContext.Provider></RecordActionFlowContext.Provider>;
 }
 
 /** Página de avaliação local: reutiliza o formulário e os itens reais, com dados sintéticos. */
