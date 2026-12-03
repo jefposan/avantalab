@@ -1,6 +1,6 @@
 <!-- ava-version: 3.3.0.51 -->
 
-> Revisão 3.3.0.51: No PWA AvantaPreços, saldos passam a atualizar automaticamente por evento e recuperação de conexão, sem recarregar a página. Venda, saída e reserva continuam exigindo escolha do estoque; Saldão e Online permanecem separados. Edição em andamento não é sobrescrita. A confirmação externa do Mercado Livre depende da API e da fila, podendo ficar pendente. Sem impacto operacional na Gestão nativa. Entrega local, ainda não publicada.
+> Revisão 3.3.0.51: No PWA AvantaPreços, saldos passam a atualizar automaticamente por evento e recuperação de conexão, sem recarregar a página. Venda, saída e reserva continuam exigindo escolha do estoque; Saldão e Online permanecem separados. Edição em andamento não é sobrescrita. A confirmação externa do Mercado Livre depende da API e da fila, podendo ficar pendente. Sem impacto operacional na Gestão nativa. Integração de código, ainda não publicada.
 
 <!-- ava-version: 3.3.0.50 -->
 

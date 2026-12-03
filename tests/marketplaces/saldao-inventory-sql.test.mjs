@@ -105,5 +105,9 @@ test('Saldão: baixa local e venda ML atualizam todos os vínculos, sem tocar On
   await f.db.exec(`set request.jwt.claim.sub='${crypto.randomUUID()}';`);
   assert.equal((await f.db.query('select count(*)::int n from marketplace_warehouse_balances')).rows[0].n,0,'não vaza outra empresa ou usuário revogado');
   await f.db.exec('reset role');
+  const beforePreflight=await f.stock(p),proof=await f.db.exec(read('supabase/operations/marketplace_saldao_preflight.sql'));
+  const contracts=proof.find(result=>result.rows.some(row=>row.check_name==='enqueue_contract')).rows;
+  assert.ok(contracts.filter(row=>row.check_name!=='realtime_publication').every(row=>row.ready),'contratos do preflight conferidos em SQL real');
+  assert.equal(await f.stock(p),beforePreflight,'preflight somente leitura não altera estoque');
  }finally{await f.db.close();}
 });

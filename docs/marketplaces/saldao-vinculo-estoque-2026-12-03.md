@@ -1,5 +1,7 @@
 # 3.3.0.51 — Caixa aberta, estoque Saldão e atualização automática
 
+Registro da candidata original, anterior à integração. Para a preparação atual, consulte [Integração para publicação](integracao-saldao-2026-12-03.md).
+
 Implementação local no branch `codex/avantaprecos-posts-salvos-20261203`, isolada da raiz canônica. PADRÃO AVANTA 1.25.0. Não houve publicação, push, anúncio real ou alteração no banco remoto.
 
 ## Fluxo aplicado

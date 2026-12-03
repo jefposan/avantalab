@@ -1,6 +1,6 @@
 <!-- ava-version: 3.3.0.51 -->
 
-> Revisão 3.3.0.51: Sem impacto operacional no AvantaVendas; este ajuste pertence a Marketplaces e ao PWA AvantaPreços. Entrega local, sem publicação.
+> Revisão 3.3.0.51: Sem impacto operacional no AvantaVendas; este ajuste pertence a Marketplaces e ao PWA AvantaPreços. Integração de código, sem publicação.
 
 <!-- ava-version: 3.3.0.50 -->
 

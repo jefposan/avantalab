@@ -1,6 +1,11 @@
 {
-  "baseDeploymentId": "dpl_EkuePUNqgsnuCa7p9jCSu5x7dPZY",
-  "version": "3.3.0.50",
-  "scope": "Vendas e Serviços, Saldão Aline, AvantaPreços e CRM: compactar PDFs, filtrar recebimentos e atualizar vitrine, posts e seletor de CRMs",
-  "migrations": []
+  "baseDeploymentId": "dpl_BfCiKRqJNDmEigdn2aFZyVEhfKMJ",
+  "version": "3.3.0.51",
+  "scope": "Marketplaces e AvantaPreços: Caixa aberta vinculada ao Saldão, saldo automático e proteção por origem",
+  "migrations": [
+    {
+      "path": "supabase/migrations/20261203190000_marketplace_listing_warehouse.sql",
+      "sha256": "3cd9c5aac18e41d414798b01f7d4fb98f3947aa80db2e8a2a92a7f4f8ac0494f"
+    }
+  ]
 }

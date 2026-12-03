@@ -1,0 +1,30 @@
+{
+  "checkedAt": "2026-12-03T18:59:28.629Z",
+  "alias": {
+    "alias": "avantalab.com.br",
+    "projectId": "prj_AiYSXppfsqysQ4z0khaxb7EOFJP3",
+    "deploymentId": "dpl_BfCiKRqJNDmEigdn2aFZyVEhfKMJ"
+  },
+  "deployment": {
+    "id": "dpl_BfCiKRqJNDmEigdn2aFZyVEhfKMJ",
+    "state": "READY",
+    "projectId": "prj_AiYSXppfsqysQ4z0khaxb7EOFJP3",
+    "gitSha": "9016708f3077c525510517e135ac1dc4e1b7710f",
+    "gitMessage": "3.3.0.50 — Vendas e Serviços, Saldão Aline, AvantaPreços e CRM: compactar PDFs, filtrar recebimentos e atualizar vitrine, posts e seletor de CRMs"
+  },
+  "pending": [],
+  "project": {
+    "id": "prj_AiYSXppfsqysQ4z0khaxb7EOFJP3",
+    "buildCommand": null,
+    "resourceConfig": {
+      "fluid": true,
+      "functionDefaultRegions": [
+        "iad1"
+      ],
+      "buildMachineSelection": "fixed",
+      "elasticConcurrencyEnabled": true,
+      "buildMachineElasticReason": "long-build-duration",
+      "buildMachineType": "enhanced"
+    }
+  }
+}
