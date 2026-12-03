@@ -3,3 +3,8 @@ export function fiscalNoteResult(status?: FiscalEmissionStatus, fallbackState?: 
 export function nfeStandardCancellationAvailability(status?: {state?: string; accessKey?: string; authorizedAt?: string}, now?: number): {allowed: boolean; reason: string};
 
 export function nfePublicConsultationUrl(environment?: string): string;
+
+export function nfeOpeningAction(
+  draft?: { emissionId?: string; pendingVersion?: number; remoteState?: string; remoteStatusCode?: string; status?: string },
+  options?: { status?: Partial<Pick<FiscalEmissionStatus, 'state' | 'authorized' | 'statusCode'>>; canEdit?: boolean }
+): { label: string; description: string };

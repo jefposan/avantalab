@@ -82,7 +82,7 @@ function expectedDigest(draft) {
   });
 }
 
-function validateDraft(draft) {
+function validateDraft(draft, openEditor) {
   if (!draft) return issue('AV-COMMERCIAL-FISCAL-DRAFT-NOT-FOUND', 'draft', 'O rascunho fiscal não foi localizado nesta empresa.');
   if (draft.documentType !== 'nfe') {
     return issue('AV-COMMERCIAL-FISCAL-DOCUMENT-UNSUPPORTED', 'documentType', 'Este piloto prepara somente NF-e. NFC-e e NFS-e permanecem preservadas para os conectores próprios.');
@@ -90,7 +90,7 @@ function validateDraft(draft) {
   if (!fiscalDraftOriginReady(draft)) {
     return issue('AV-COMMERCIAL-FISCAL-ORIGIN', 'order', 'O vínculo fiscal da nota com sua origem não está pronto para emissão.');
   }
-  if (draft.status !== 'pronto') {
+  if (draft.status !== 'pronto' && !(openEditor && draft.status === 'pendencia_cadastral' && draft.originType === 'pedido')) {
     return issue('AV-COMMERCIAL-FISCAL-DRAFT-PENDING', 'draft', 'Conclua as pendências cadastrais e fiscais antes de preparar a emissão.');
   }
   if (!UUID.test(clean(draft.issuerSnapshot?.establishmentId))) {
@@ -166,7 +166,7 @@ export function createCommercialFiscalEmissionBridge({ draftRepository, emission
   if (!draftRepository?.get) throw new TypeError('Informe o repositório server-side de rascunhos fiscais.');
   if (!emissionLifecycle?.create) throw new TypeError('Informe o ciclo transacional privado de emissão.');
   return Object.freeze({
-    async createNfeDraft({ context, draftId, idempotencyKey } = {}) {
+    async createNfeDraft({ context, draftId, idempotencyKey, openEditor = false } = {}) {
       const denied = accessError(context);
       if (denied) return { ok: false, errors: [denied] };
       if (!UUID.test(clean(draftId)) || !KEY.test(clean(idempotencyKey))) {
@@ -174,7 +174,7 @@ export function createCommercialFiscalEmissionBridge({ draftRepository, emission
       }
       try {
         const draft = await draftRepository.get({ companyId: context.companyId, draftId: clean(draftId) });
-        const invalid = validateDraft(draft);
+        const invalid = validateDraft(draft, openEditor);
         if (invalid) return { ok: false, errors: [invalid] };
         const invalidLink = existingEmissionError(draft);
         if (invalidLink) return { ok: false, errors: [invalidLink] };

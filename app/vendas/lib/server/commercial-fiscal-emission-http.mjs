@@ -48,7 +48,7 @@ export async function handleCommercialFiscalEmissionPrepareRequest({ request, ru
     effectivePermissions: access.effectivePermissions || {},
   };
   let result;
-  try { result = await runtime.emissionBridge.createNfeDraft({ context, draftId: safeDraftId, idempotencyKey }); }
+  try { result = await runtime.emissionBridge.createNfeDraft({ context, draftId: safeDraftId, idempotencyKey, openEditor: body?.openEditor === true }); }
   catch { return reply(503, { ok: false, code: 'AV-COMMERCIAL-FISCAL-PREPARE-UNAVAILABLE', message: 'Não foi possível preparar a emissão fiscal neste momento.' }); }
   if (!result?.ok) {
     const error = publicError(result);

@@ -1,3 +1,5 @@
+import { canResumeFiscalDraft } from './fiscal-checkout.mjs';
+
 /** Resultado usa somente estados confirmados e documentos devolvidos pelo servidor. */
 export function fiscalNoteResult(status, fallbackState = '') {
   const state = status?.state || fallbackState;
@@ -32,4 +34,32 @@ export function nfeStandardCancellationAvailability(status, now = Date.now()) {
 export function nfePublicConsultationUrl(environment) {
   const host = environment === 'homologacao' ? 'hom.nfe.fazenda.gov.br' : environment === 'producao' ? 'www.nfe.fazenda.gov.br' : '';
   return host ? `https://${host}/portal/consultaRecaptcha.aspx?tipoConsulta=resumo&tipoConteudo=7PhJ%2BgAVw2g%3D` : '';
+}
+
+export function nfeOpeningAction(draft, { status, canEdit = true } = {}) {
+  const state = status?.state || draft?.remoteState || '';
+  if (state === 'canceled' || (draft?.status === 'Cancelado' && !canResumeFiscalDraft(draft, status))) {
+    return { label: 'Ver nota cancelada', description: 'Consulta os dados e o histórico do cancelamento.' };
+  }
+  if (status?.authorized || ['authorized', 'artifacts_stored', 'danfe_ready'].includes(state)) {
+    return { label: 'Ver nota autorizada', description: 'Consulta o protocolo, o XML e o DANFE.' };
+  }
+  if (state === 'failed') {
+    return { label: 'Ver motivo da falha', description: 'Consulta a falha registrada na emissão.' };
+  }
+  const submissionPending = ['submitted', 'processing'].includes(state)
+    || (state === 'signed' && (status?.statusCode ?? draft?.remoteStatusCode) !== '217');
+  if (submissionPending) {
+    return { label: 'Acompanhar envio', description: 'Consulta a situação da tentativa de emissão.' };
+  }
+  if (!canEdit) {
+    return { label: 'Consultar nota fiscal', description: 'Abre os dados e a situação da nota.' };
+  }
+  if (state === 'rejected') {
+    return { label: 'Corrigir', description: 'Abre o formulário completo com o motivo da rejeição.' };
+  }
+  if (state || draft?.emissionId || draft?.pendingVersion) {
+    return { label: 'Editar rascunho', description: 'Abre o formulário completo da nota já preparada.' };
+  }
+  return { label: 'Preparar nota fiscal', description: 'Abre o formulário completo para revisar antes de emitir.' };
 }

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { fiscalDraftOriginReady } from './fiscal-draft-origin.mjs';
+import { fiscalDraftOriginReady, fiscalDraftReadyForIssue } from './fiscal-draft-origin.mjs';
 import { buildUnsignedNfeSpXml, NFE_SP_XML_REFERENCE, prototypeDraftToNfeSpXmlInput } from '../nfe-sp-xml.mjs';
 import { buildCommercialNfePreparationInput, commercialNfeFiscalSnapshotDigest } from './commercial-nfe-preparation.mjs';
 import { NFE_ISSUANCE_PREPARATION_REFERENCE } from './nfe-issuance-preparation.mjs';
@@ -61,7 +61,7 @@ export function validateCommercialNfeSigningSource(data, expectedVersion, enviro
   if (emission.version !== expectedVersion) return issue('AV-NFE-SIGNING-CONFLICT', 'expectedVersion', 'A emissão foi alterada; atualize a Central Fiscal antes de continuar.');
   if (emission.documentType !== 'nfe' || emission.model !== '55' || !['homologacao', 'producao'].includes(environment) || emission.environment !== environment) return issue('AV-NFE-SIGNING-DOCUMENT', 'documentType', 'A preparação de assinatura exige NF-e modelo 55 no ambiente configurado.');
   if (emission.state !== 'number_reserved') return issue('AV-NFE-SIGNING-STATE', 'state', 'A NF-e precisa estar preparada e com a numeração reservada.');
-  if (draft.documentType !== 'nfe' || draft.status !== 'pronto' || !fiscalDraftOriginReady(draft, { allowRejected: true })) return issue('AV-NFE-SIGNING-ORIGIN', 'draft', 'A origem precisa manter seu rascunho fiscal pronto.');
+  if (draft.documentType !== 'nfe' || !fiscalDraftReadyForIssue(draft) || !fiscalDraftOriginReady(draft, { allowRejected: true })) return issue('AV-NFE-SIGNING-ORIGIN', 'draft', 'A origem precisa manter seu rascunho fiscal pronto.');
   if (emission.id !== draft.id || emission.draftId !== draft.id || emission.originId !== draft.operationId || emission.companyId !== draft.companyId || emission.establishmentId !== draft.issuerSnapshot?.establishmentId) return issue('AV-NFE-SIGNING-LINK', 'draft', 'O vínculo entre pedido, rascunho, emissor e emissão não pôde ser confirmado.');
   if (reservation.id !== emission.reservationId || reservation.emissionId !== emission.id || reservation.companyId !== emission.companyId || reservation.establishmentId !== emission.establishmentId || reservation.documentType !== 'nfe' || reservation.status !== 'reserved' || reservation.series !== emission.series || reservation.number !== emission.number) return issue('AV-NFE-SIGNING-NUMBER', 'numbering', 'A reserva fiscal não corresponde à série e ao número da emissão.');
   if (!DIGEST.test(clean(draft.contentDigest)) || expectedDraftDigest(draft) !== clean(draft.contentDigest).toLowerCase()) return issue('AV-NFE-SIGNING-INTEGRITY', 'draft', 'A integridade dos dados comerciais congelados não pôde ser confirmada.');
@@ -110,6 +110,7 @@ function mapDraft(row) {
     originType: row.origem_tipo,
     documentType: row.documento_tipo,
     status: row.situacao,
+    fiscalEditComplete: row.fiscal_edit_complete === true,
     issuerSnapshot: row.emitente_retrato || {},
     customerSnapshot: row.destinatario_retrato || {},
     itemsSnapshot: row.itens_retrato || [],
@@ -132,6 +133,7 @@ export function createPostgresCommercialNfeSigningPreparationRepository({ pool }
           coalesce(c.items_snapshot,r.itens_retrato) as itens_retrato,
           coalesce(c.totals_snapshot,r.totais_retrato) as totais_retrato,
           coalesce(c.payment_snapshot,r.pagamento_retrato) as pagamento_retrato,
+          coalesce(c.preparation_payload->'fiscalEditComplete' = 'true'::jsonb, false) as fiscal_edit_complete,
           coalesce(c.correction_digest,r.conteudo_hash) as conteudo_hash,
           o.situacao as operacao_situacao,o.situacao_fiscal as operacao_situacao_fiscal,
           e.id as emissao_id,e.company_id as emissao_empresa_id,e.establishment_id,e.draft_id,e.origin_id,

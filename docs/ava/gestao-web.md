@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.54 -->
+
+> Revisão 3.3.0.54. Em Vendas, edite propostas salvas e confira o documento fiscal sugerido ao converter um orçamento. Prepare, edite e corrija a NF-e pelo formulário completo. Pedidos faturados podem preparar NF-e vinculada com contas e estoque preservados. Em Marketplaces, Caixa aberta usa o estoque Saldão, com sincronização de saldos dos anúncios vinculados.
+
 <!-- ava-version: 3.3.0.51 -->
 
 > Revisão 3.3.0.51: Caixa aberta no Mercado Livre exige produto cadastrado e saldo disponível confirmado no Saldão. Sem saldo, exibe “Estoque indisponível para esse tipo de anúncio”. O vínculo por anúncio fixa a origem; vendas, saídas, reservas e devoluções atualizam a fila de todos os anúncios desse estoque após a gravação, com disparo prioritário e confirmação por releitura. Online e Saldão não misturam saldos. Ao zerar, pausa confirmada; cancelamento de reserva só reativa pausa comprovada do sistema e do mesmo estoque. AvantaPreços e Estoques recebem atualização automática por evento, com recuperação por foco/conexão e consulta periódica. Falha externa mantém pendência e nova tentativa: não prometer latência zero nem ausência absoluta de vendas simultâneas entre plataformas. A categoria ainda precisa oferecer Caixa aberta. Migração 20261203190000 aplicada e conferida no banco; reconciliação dos anúncios registrados concluída sem mudança de saldos. A nova interface depende da publicação do código desta versão.

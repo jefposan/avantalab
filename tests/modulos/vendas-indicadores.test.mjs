@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
+import { nfeOpeningAction } from '../../app/vendas/lib/fiscal-note-result.mjs';
 
 const source = readFileSync('app/vendas/sistema/VendasServicosPrototype.tsx', 'utf8');
 const snippet = source.slice(source.indexOf('function commercialRecordIndicators('), source.indexOf('function CommercialIndicatorIcon('));
@@ -40,7 +41,7 @@ test('cancelamento comercial preserva nota autorizada e distingue estoque devolv
 
 test('ícones elegíveis abrem suas confirmações; bloqueios têm tooltip oficial e não executam ações', () => {
   let permissions = () => true;
-  const jsxSandbox = { exports: {}, require: () => ({ jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) }), Tooltip: 'tooltip', useContext: () => ({can: permissions}), PermissionContext: {} };
+  const jsxSandbox = { nfeOpeningAction, exports: {}, require: () => ({ jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) }), Tooltip: 'tooltip', useContext: () => ({can: permissions}), PermissionContext: {} };
   const component = source.slice(source.indexOf('function commercialRecordIndicators('), source.indexOf('function SalesView('));
   vm.runInNewContext(ts.transpileModule(component + '\nexports.render = CommercialRecordIndicators;', { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText, jsxSandbox);
   const local = {type:'pedido',status:'Confirmado',order:{stockState:'Sem movimentação',fiscalDocument:'nfe',lines:[{kind:'produto'}]}};
@@ -49,6 +50,9 @@ test('ícones elegíveis abrem suas confirmações; bloqueios têm tooltip ofici
   const render = patch => jsxSandbox.exports.render({record:{...record,...patch},onStock:()=>calls.push('estoque'),onBilling:()=>calls.push('faturamento'),onFiscal:()=>calls.push('fiscal')});
   const tree=render({});
   assert.equal(tree.props.role,'group');
+  assert.equal(tree.props.children[2].props.texto,'Preparar nota fiscal');
+  assert.equal(render({fiscalDraft:{emissionId:'e1',remoteState:'draft'}}).props.children[2].props.texto,'Editar rascunho');
+  assert.equal(render({fiscalDraft:{emissionId:'e1',remoteState:'rejected'}}).props.children[2].props.texto,'Corrigir');
   assert.equal(calls.length,0,'renderizar não lança nem fatura');
   for(const tooltip of tree.props.children){
     assert.equal(tooltip.type,'tooltip');assert.equal(tooltip.props.posicao,'bottom');
@@ -63,6 +67,13 @@ test('ícones elegíveis abrem suas confirmações; bloqueios têm tooltip ofici
   canceled.props.children.forEach(tip=>assert.equal(tip.props.children.props.onClick,undefined));
   const noFiscal=render({localRecord:{...local,order:{...local.order,fiscalDocument:'nenhum'}}});
   assert.match(noFiscal.props.children[2].props.texto,/Defina o documento fiscal/);
+  const afterBilling = render({
+    status: 'Faturado', nfeAfterBilling: true,
+    localRecord: { ...local, status: 'Faturado', order: { ...local.order, fiscalDocument: 'nenhum', stockState: 'Baixado' } },
+  }).props.children[2];
+  assert.equal(afterBilling.props.texto, 'Preparar nota fiscal');
+  afterBilling.props.children.props.onClick();
+  assert.equal(calls.at(-1), 'fiscal');
   const services=render({localRecord:{...local,order:{...local.order,lines:[{kind:'servico'}]}}});
   assert.match(services.props.children[0].props.texto,/Pedido sem produtos/);
   permissions=()=>false;

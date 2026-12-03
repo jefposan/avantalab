@@ -38,7 +38,7 @@ export async function handleFiscalEditorSettings({request,runtime,companyId,defa
  if(!UUID.test(companyId||'')||!['GET','POST','PATCH'].includes(request.method))return reply(400,{ok:false,message:'Perfil ou operação inválida.'});
  if(!runtime?.configured||!runtime.fiscalEditorRepository)return reply(503,{ok:false,message:'As opções da emissão estão indisponíveis.'});
  try{const access=await runtime.accessResolver.resolve(request,{companyId});if(!access?.authenticated)return reply(401,{ok:false,message:'Confirme novamente sua sessão.'});const pricingOnly=request.method==='GET'&&new URL(request.url).searchParams.get('section')==='pricing';
- const permissions=pricingOnly?['sales.create','services.create']:[request.method==='GET'?'fiscal.prepare':'fiscal.configure'];
+ const permissions=pricingOnly?['sales.create','services.create','sales.edit','services.edit']:[request.method==='GET'?'fiscal.prepare':'fiscal.configure'];
  const allowed=permissions.some(permission=>{
   const decision=evaluateAccessDecision({boundary:access.boundary,effectivePermissions:access.effectivePermissions,permission});
   return decision.allowed&&decision.session.companyId===companyId;

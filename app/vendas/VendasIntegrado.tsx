@@ -1132,11 +1132,11 @@ export default function VendasIntegrado({ initialContext, initialCompanyId }: { 
             const response = await fetch(`/api/modulos/vendas/fiscal/documents/${encodeURIComponent(draftId)}/prepare?${params}`, {
               method: 'POST',
               headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-              body: JSON.stringify({ idempotencyKey: requestId }),
+              body: JSON.stringify({ idempotencyKey: requestId, openEditor: true }),
               cache: 'no-store',
             });
             const payload = await response.json().catch(() => ({}));
-            if (!response.ok || payload.ok !== true) { fail(payload.message || 'Não foi possível preparar a emissão fiscal.',payload); return; }
+            if (!response.ok || payload.ok !== true) { fail(payload.message || 'Não foi possível abrir o editor fiscal.',payload); return; }
             destination.postMessage({ type: responseType, requestId, ok: true, emission: payload.emission }, origemPrototipo);
             await carregarDocumentosFiscais(empresaId, token);
             return;

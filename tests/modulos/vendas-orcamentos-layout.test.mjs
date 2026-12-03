@@ -45,14 +45,15 @@ test('período personalizado inclui os dois limites e filtra a lista de vendas',
 });
 
 test('orçamentos distinguem espera de lista vazia e preservam resultados na falha parcial', () => {
- const quotes = source.slice(source.indexOf('function QuotesView('), source.indexOf('\nfunction SalesView('));
+ const quotes = source.slice(source.indexOf('function canEditQuote('), source.indexOf('\nfunction SalesView('));
  const env = {exports:{},React,CampoBusca:()=>null,monthPeriod:()=>({}),useState:value=>[typeof value==='function'?value():value,()=>{}],
   matchesCommercialListPeriod:()=>true,SalesPeriodFilter:()=>null,PageHeading:()=>null,Panel:({children})=>children,
   CarregamentoDadosModulo:({mensagem})=>React.createElement('p',{role:'status'},mensagem),
   BotaoAcaoCompacto:({children})=>React.createElement('button',null,children),Badge:({children})=>children,
   Table:({className,headers,children})=>React.createElement('table',{className},React.createElement('thead',null,
     React.createElement('tr',null,headers.map(h=>React.createElement('th',{key:h},h)))),React.createElement('tbody',null,children)),
-  RecordActionsDialog:()=>React.createElement('button',{className:'row-action'},'Ações'),Icon:()=>null,money:String};
+  RecordActionsDialog:({actions})=>React.createElement('button',{className:'row-action'},
+    actions.map(action=>[action.label,action.permission].filter(Boolean).join(' ')).join(' · ')),Icon:()=>null,money:String};
  vm.runInNewContext(ts.transpileModule(quotes+'\nexports.QuotesView=QuotesView;',{
   compilerOptions:{jsx:ts.JsxEmit.React,target:ts.ScriptTarget.ES2022},fileName:'orcamentos.tsx',
  }).outputText,env);
@@ -67,6 +68,11 @@ test('orçamentos distinguem espera de lista vazia e preservam resultados na fal
  assert.match(html,/<th>Situação<\/th><th>Total<\/th><th>Ações<\/th>/);
  assert.match(html,/data-label="Total" class="numeric"/);
  assert.match(html,/data-label="Ações" class="quote-actions-cell"/);
+ assert.match(html,/Editar orçamento sales\.edit/);
+ assert.match(view('ready',[{...quote,quote:{...quote.quote,source:'servicos'}}]),/Editar orçamento services\.edit/);
+ assert.doesNotMatch(view('ready',[{...quote,status:'Cancelado'}]),/Editar orçamento/);
+ assert.doesNotMatch(view('ready',[{...quote,confirmedOrderId:'confirmado'}]),/Editar orçamento/);
+
 });
 
 test('a lista de Vendas chega ao iframe mesmo quando a consulta de Serviços falha', async () => {

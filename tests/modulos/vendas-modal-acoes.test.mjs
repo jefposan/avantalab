@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { nfeOpeningAction } from '../../app/vendas/lib/fiscal-note-result.mjs';
 
 test('modal de ações comerciais cabe na viewport sem rolagem horizontal', async () => {
   const css = await readFile('app/vendas/sistema/vendas.css', 'utf8');
@@ -18,12 +19,44 @@ test('menu aprovado preserva todas as ações e separa recurso previsto de condi
   const source = await readFile('app/vendas/sistema/VendasServicosPrototype.tsx', 'utf8');
   const groups = source.slice(source.indexOf('function groupCommercialRecordActions('), source.indexOf('function RecordActionsDialog('));
   const menu = source.slice(source.indexOf('function CommercialRecordActions('), source.indexOf('function NewServiceOrderView('));
-  const sandbox = { exports: {}, require: () => ({ jsx: (_type, props) => props }), RecordActionsDialog: () => null, documentLabel: () => 'NF-e' };
+  const sandbox = { nfeOpeningAction, exports: {}, require: () => ({ jsx: (_type, props) => props }), RecordActionsDialog: () => null, documentLabel: () => 'NF-e' };
   vm.runInNewContext(ts.transpileModule(groups + menu + '\nexports.groups=groupCommercialRecordActions; exports.menu=CommercialRecordActions;', { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, sandbox);
   let canceled = 0;
   const props = sandbox.exports.menu({ record: { id: '2026/1', type: 'Pedido', client: 'Cliente', status: 'Confirmado', fiscal: 'Cancelado', localRecord: { type: 'pedido', status: 'Confirmado', order: { fiscalDocument: 'nfe' } }, fiscalDraft: { status: 'Cancelado', documentType: 'nfe' } }, onLifecycleRequest: (_record, action) => { if (action === 'cancelar') canceled++; } });
   const all = sandbox.exports.groups(props.actions, () => true);
   assert.equal(props.compactOrder, true);
+  const calls = [];
+  const snapshots = [
+    [undefined, 'Preparar nota fiscal', 'open'],
+    [{documentType:'nfe', persistenceSource:'server'}, 'Preparar nota fiscal', 'prepare'],
+    [{documentType:'nfe', emissionId:'e1', remoteState:'draft'}, 'Editar rascunho', 'open'],
+    [{documentType:'nfe', emissionId:'e1', remoteState:'rejected'}, 'Corrigir', 'open'],
+  ];
+  for (const [fiscalDraft, label, expected] of snapshots) {
+    const record = {id:'2026/1',type:'Pedido',fiscal:'NF-e prevista',localRecord:{type:'pedido', status:'Faturado',order:{fiscalDocument:'nfe'}},fiscalDraft};
+    const menuProps = sandbox.exports.menu({record,onFiscalStart:()=>calls.push('open'),onFiscalPrepare:()=>calls.push('prepare')});
+    const options = menuProps.actions.filter(action=>action.icon==='fiscal');
+    assert.equal(options.length,1);
+    assert.equal(options[0].label,label);
+    options[0].onSelect();
+    assert.equal(calls.pop(),expected);
+  }
+  const backedOrder = {type:'pedido', status:'Faturado', order:{fiscalDocument:'nenhum', stockState:'Baixado'}};
+  for (const nfeAfterBilling of [false, true]) {
+    const menuProps = sandbox.exports.menu({
+      record:{id:'2026/46',type:'Pedido',fiscal:'Não definida',localRecord:backedOrder,nfeAfterBilling},
+      onFiscalStart: origin => calls.push(origin.documentType),
+    });
+    const fiscal = menuProps.actions.find(action=>action.icon==='fiscal');
+    if (nfeAfterBilling) {
+      assert.equal(fiscal.label,'Preparar nota fiscal');
+      fiscal.onSelect();
+      assert.equal(calls.pop(),'nfe');
+    } else {
+      assert.equal(fiscal.label,'Documento fiscal não definido');
+      assert.equal(fiscal.disabled,true);
+    }
+  }
   assert.equal(all.available.length, 4);
   assert.ok(!props.actions.some(action=>action.label==='Iniciar separação'));
   assert.equal(all.planned.length, 6);

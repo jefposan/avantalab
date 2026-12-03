@@ -106,7 +106,7 @@ test('reabrir nota carregada conserva documentos e não dispara leitura ou consu
  const fn=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name.text==='FiscalView');
  const declaration=fn.body.statements.find(n=>ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.text==='openFiscalResult'));
  let calls=0,opened,cache={[emissionId]:status};
- const scope={exports:{},resultGenerationRef:{current:0},setIssueDraft(){},setDetailDraft(){},setSharingFile(){},setFiscalBridgeMessage(){},setResultDraft:value=>opened=value,remoteStatuses:cache,requestFiscalStatus:()=>calls++,requestedEmissionsRef:{current:new Set()},setRemoteStatuses:update=>{cache=update(cache);}};
+ const scope={exports:{},resultGenerationRef:{current:0},setEditingDraft(){},setIssueDraft(){},setDetailDraft(){},setSharingFile(){},setFiscalBridgeMessage(){},setResultDraft:value=>opened=value,remoteStatuses:cache,requestFiscalStatus:()=>calls++,requestedEmissionsRef:{current:new Set()},setRemoteStatuses:update=>{cache=update(cache);}};
  vm.runInNewContext(ts.transpileModule(declaration.getText(ast)+'\nexports.open=openFiscalResult;',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,scope);
  scope.exports.open({id:'draft',emissionId});assert.equal(calls,0);assert.equal(opened.emissionId,emissionId);assert.equal(cache[emissionId].artifacts.length,2);
  scope.exports.open({id:'draft',emissionId},status);assert.equal(calls,0);assert.equal(cache[emissionId].state,'danfe_ready');
@@ -127,9 +127,34 @@ test('rascunho sem status abre diretamente o editor pendente, sem montar a prév
  let editor,preview='previous',requests=0,refreshes=0;
  const scope={exports:{},remoteStatuses:{},setResultDraft(){},setDetailDraft(){},setFiscalBridgeMessage(){},setIssueDraft:value=>preview=value,setEditingDraft:value=>editor=value,requestFiscalStatus:()=>requests++,onReloadEditor:force=>{if(force)refreshes++;}};
  vm.runInNewContext(ts.transpileModule(declaration.getText(ast)+'\nexports.open=openFiscalResult;',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,scope);
- const draft={id:'draft',emissionId,remoteState:'draft'};scope.exports.open(draft);
- assert.equal(editor,draft);assert.equal(preview,null);assert.equal(requests,1);assert.equal(refreshes,1);
+ scope.exports.open({ id:'avulsa', documentType:'nfe' });
+ assert.equal(preview,'previous','NF-e sem vínculo não usa a conferência');
+ preview=null;
+ const draft={id:'draft',documentType:'nfe',emissionId,remoteState:'draft'};scope.exports.open(draft);
+ assert.equal(editor,draft);assert.equal(preview,null);assert.equal(requests,1);assert.equal(refreshes,2);
  const waiting=fn.body.statements.find(n=>ts.isIfStatement(n)&&n.getText(ast).includes('data-note-editor-loading'));
  assert.ok(waiting);assert.ok(fn.body.statements.indexOf(waiting)<fn.body.statements.findIndex(n=>ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.getText(ast)==='editableDraft')));
  assert.doesNotMatch(waiting.getText(ast),/FiscalIssueReviewDialog/);
+});
+
+test('NF-e abre o editor pelo tipo de rascunho e consulta o resultado quando já autorizada',()=>{
+ const source=readFileSync('app/vendas/sistema/VendasServicosPrototype.tsx','utf8');
+ const ast=ts.createSourceFile('view.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+ const fn=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='FiscalView');
+ const declaration=fn.body.statements.find(n=>ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.getText(ast)==='openFiscalDocument'));
+ const events=[];
+ const scope={exports:{},remoteStatuses:{},can:()=>true,canResumeFiscalDraft:()=>true,
+  openFiscalResult:draft=>events.push(['emission',draft.id]),setDetailDraft:draft=>events.push(['details',draft.id]),
+  onResumeStandalone:draft=>events.push(['avulsa',draft.id]),onPrepare:draft=>events.push(['link',draft.id]),
+ };
+ vm.runInNewContext(ts.transpileModule(declaration.getText(ast)+'\nexports.open=openFiscalDocument;',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,scope);
+ for (const draft of [
+  {id:'pedido-sem-vinculo',documentType:'nfe',persistenceSource:'browser'},
+  {id:'pedido-ja-salvo',documentType:'nfe',persistenceSource:'server'},
+  {id:'avulsa',documentType:'nfe',pendingVersion:4},
+  {id:'pedido-editavel',documentType:'nfe',emissionId,remoteState:'draft'},
+  {id:'pedido-autorizado',documentType:'nfe',emissionId,remoteState:'authorized'},
+  {id:'servico',documentType:'nfse'},
+ ]) scope.exports.open(draft);
+ assert.deepEqual(events,[['link','pedido-sem-vinculo'],['link','pedido-ja-salvo'],['avulsa','avulsa'],['emission','pedido-editavel'],['emission','pedido-autorizado'],['details','servico']]);
 });

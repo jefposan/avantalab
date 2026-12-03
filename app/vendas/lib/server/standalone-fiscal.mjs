@@ -35,7 +35,7 @@ export function createPostgresStandaloneFiscalRepository({ pool }) {
   });
 }
 
-export function createStandaloneFiscalService({ repository, customerResolver, catalogResolver, issuerResolver, pendingRepository }) {
+export function createStandaloneFiscalService({ repository, customerResolver, catalogResolver, issuerResolver, pendingRepository, buildOrderSnapshot = false }) {
   return Object.freeze({
     async create({ context, input }) {
       if (!context?.active || !context.moduleActive || context.moduleId !== 'vendas' || !UUID.test(context.companyId || '') || !UUID.test(context.actorId || '') || context.effectivePermissions?.['fiscal.prepare'] !== true) {
@@ -59,7 +59,8 @@ export function createStandaloneFiscalService({ repository, customerResolver, ca
         if (prepared.errors.length) return { ok: false, errors: prepared.errors, warnings: prepared.warnings };
         const op = prepared.operation;
         const issuer = normalizeIssuer(await issuerResolver({ companyId: context.companyId }) || {});
-        if (!saveOnly && (!issuer.ready || op.fiscalStatus !== 'pronto' || op.items.some(item => !item.fiscalReady || item.itemType !== 'produto'))) return { ok: false, errors: [issue('AV-FISCAL-STANDALONE-REGISTRATION', 'Revise o cadastro fiscal da empresa, do cliente e dos produtos antes de preparar a NF-e.')] };
+        const registrationReady = issuer.ready && op.fiscalStatus === 'pronto' && op.items.every(item => item.fiscalReady && item.itemType === 'produto');
+        if (!saveOnly && !registrationReady && (!buildOrderSnapshot || op.items.some(item => item.itemType !== 'produto'))) return { ok: false, errors: [issue('AV-FISCAL-STANDALONE-REGISTRATION', 'Revise o cadastro fiscal da empresa, do cliente e dos produtos antes de preparar a NF-e.')] };
         const items = op.items.map((item, index) => ({ position: index + 1, productId: item.productId, itemType: item.itemType,
           sku: item.sku, name: cfopItems.find(row=>row.catalogItemId===item.productId)?.noteItem?.name||item.name, description: item.description, unit: cfopItems.find(row=>row.catalogItemId===item.productId)?.noteItem?.unit||item.unit, quantity: item.quantity,
           unitPrice: item.unitPrice, unitDiscount: item.discountUnit, gross: item.gross, discount: item.discount, net: item.net,
@@ -78,7 +79,7 @@ export function createStandaloneFiscalService({ repository, customerResolver, ca
           const document=await pendingRepository.save({id:input.draftId,companyId:context.companyId,actorId:context.actorId,expectedVersion:Number(input.expectedVersion)||0,snapshot,hash:createHash('sha256').update(JSON.stringify(stable(snapshot))).digest('hex')});return {ok:true,document,errors:[]};
         }
         const document = await repository.create({expectedVersion:Number(input.expectedVersion)||0, id: input.draftId, companyId: context.companyId, actorId: context.actorId,
-          issuer, customer: op.customerSnapshot, items, totals, payment: op.paymentSnapshot, hash, key });
+          issuer, customer: op.customerSnapshot, items, totals, payment: op.paymentSnapshot, hash, key, registrationReady });
         return { ok: true, document, errors: [] };
       } catch (error) {
         return { ok: false, errors: [issue(error.code === 'FISCAL-CONFLICT' ? 'AV-FISCAL-STANDALONE-CONFLICT' : 'AV-FISCAL-STANDALONE-STORAGE', error.code === 'FISCAL-CONFLICT' ? 'Esta solicitação já foi salva com outro conteúdo. Reabra a criação da nota.' : 'Não foi possível salvar a nota avulsa. Seus dados continuam no formulário.')] };

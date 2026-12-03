@@ -4,17 +4,17 @@ import vm from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
 import {canResumeFiscalDraft} from '../../app/vendas/lib/fiscal-checkout.mjs';
-import {nfeStandardCancellationAvailability} from '../../app/vendas/lib/fiscal-note-result.mjs';
+import {nfeOpeningAction,nfeStandardCancellationAvailability} from '../../app/vendas/lib/fiscal-note-result.mjs';
 
 const source = readFileSync('app/vendas/sistema/VendasServicosPrototype.tsx', 'utf8');
 const start = source.indexOf('function FiscalDraftRecordActions(');
 const end = source.indexOf('\nfunction homologationTone', start);
-const sandbox = { canResumeFiscalDraft, nfeStandardCancellationAvailability, exports: {}, require: () => ({ jsx: (_component, props) => props }), RecordActionsDialog: () => null, documentLabel: () => 'NF-e' };
+const sandbox = { nfeOpeningAction, canResumeFiscalDraft, nfeStandardCancellationAvailability, exports: {}, require: () => ({ jsx: (_component, props) => props }), RecordActionsDialog: () => null, documentLabel: () => 'NF-e' };
 vm.runInNewContext(ts.transpileModule(`${source.slice(start, end)}\nexports.actions = FiscalDraftRecordActions; exports.category = fiscalDraftListCategory;`, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText, sandbox);
 const draft = { id: 'nota-1', originId: '2026/1', sourceLabel: 'Pedido', client: 'Cliente', documentType: 'nfe', status: 'Pronto para homologação', emissionId: 'emissao-1', number: '123', series: '1' };
 
 test('nota autorizada no retrato não oferece cancelamento de rascunho enquanto consulta a situação', () => {
-  const result = sandbox.exports.actions({ draft: { ...draft, remoteState: 'authorized' }, onReview() {}, onCancel() {}, onRevalidate() {} });
+  const result = sandbox.exports.actions({ draft: { ...draft, remoteState: 'authorized' }, canEdit:true, onOpen() {}, onCancel() {}, onRevalidate() {} });
   assert.ok(!result.actions.some(action => action.label === 'Cancelar rascunho'));
   assert.ok(!result.actions.some(action => action.label === 'Revisar para emissão'));
   assert.equal(result.actions.find(action => action.label === 'Cancelar NF-e').disabled, true);
@@ -24,7 +24,7 @@ test('nota autorizada no retrato não oferece cancelamento de rascunho enquanto 
 test('nota autorizada oferece XML e DANFE corretos; cancelada preserva arquivos sem oferecer novo cancelamento', () => {
   const calls = [];
   const artifacts = [{ id: 'xml-1', artifactType: 'processed_xml' }, { id: 'danfe-1', artifactType: 'danfe_pdf' }];
-  const props = { draft, remoteStatus: { state: 'danfe_ready', authorized: true, number: 123, series: '1', artifacts }, onDownload: (...args) => calls.push(args), onDetails() {}, onCancel() {}, onRevalidate() {} };
+  const props = { draft, remoteStatus: { state: 'danfe_ready', authorized: true, number: 123, series: '1', artifacts }, onDownload: (...args) => calls.push(args), canEdit:true, onOpen() {}, onCancel() {}, onRevalidate() {} };
   const live = sandbox.exports.actions(props);
   live.actions.find(action => action.label === 'Baixar XML autorizado').onSelect();
   live.actions.find(action => action.label === 'Baixar DANFE').onSelect();
@@ -36,7 +36,7 @@ test('nota autorizada oferece XML e DANFE corretos; cancelada preserva arquivos 
 });
 
 test('nota em processamento não oferece nova emissão nem cancelamento de rascunho', () => {
-  const result = sandbox.exports.actions({ draft: { ...draft, remoteState: 'processing' }, onReview() {}, onCancel() {}, onRevalidate() {} });
+  const result = sandbox.exports.actions({ draft: { ...draft, remoteState: 'processing' }, canEdit:true, onOpen() {}, onCancel() {}, onRevalidate() {} });
   assert.ok(!result.actions.some(action => /Emitir|Continuar emissão|Cancelar rascunho|Revisar para emissão/.test(action.label)));
 });
 
@@ -49,17 +49,54 @@ test('filtros e contadores usam a situação fiscal atual sem contar autorizada 
 });
 
 
-test('ações abrem conferência sem botão de consulta técnica e sem transmitir ao abrir',()=>{
- for(const state of ['draft','prepared','signed','submitted','processing']){
-  let opened=0;const result=sandbox.exports.actions({draft:{...draft,remoteState:state},onReview:()=>opened++,onDetails(){},onCancel(){},onRevalidate(){}});
-  assert.ok(!result.actions.some(a=>/Consultar|Verificar envio|Atualizar situação/.test(a.label)));
-  assert.equal(result.actions.length,['submitted','processing'].includes(state)?1:2);assert.equal(result.actions.some(a=>a.label==='Excluir rascunho'),!['submitted','processing'].includes(state));result.actions.find(a=>a.label!=='Excluir rascunho').onSelect();assert.equal(opened,['submitted','processing'].includes(state)?0:1);
+test('a ação principal abre pelo mesmo caminho, inclusive para o rascunho sem emissão',()=>{
+ for (const [state, label] of [['','Preparar nota fiscal'],['draft','Editar rascunho'],['prepared','Editar rascunho'],['rejected','Corrigir'],['signed','Acompanhar envio'],['submitted','Acompanhar envio'],['processing','Acompanhar envio'],['authorized','Ver nota autorizada'],['canceled','Ver nota cancelada']]) {
+  let opened=0;
+  const result=sandbox.exports.actions({draft:{...draft,emissionId:state ? draft.emissionId : undefined,remoteState:state},canEdit:true,onOpen:()=>opened++,onCancel(){}});
+  const action = result.actions[0];
+  assert.equal(action.label,label);
+  assert.equal(action.keepsMenu,true);
+  assert.ok(!result.actions.some(a=>/Emitir nota|Atualizar situação/.test(a.label)));
+  action.onSelect();
+  assert.equal(opened,1);
  }
 });
 
- test('Editar nota abre a conferência completa sem transmitir ou excluir ao abrir',()=>{
- let edits=0,reviews=0;
- const result=sandbox.exports.actions({draft:{...draft,remoteState:'number_reserved'},remoteStatus:{state:'number_reserved',number:1,series:'1',artifacts:[]},onEdit:()=>edits++,onReview:()=>reviews++,onCancel(){},onDetails(){},onRevalidate(){}});
- assert.ok(!result.actions.some(a=>a.label==='Emitir nota'));const edit=result.actions.find(a=>a.label==='Editar nota');assert.ok(edit);assert.ok(!edit.disabled);edit.onSelect();assert.equal(edits,1);assert.equal(reviews,0);
- for(const state of ['authorized','processing','submitted','canceled'])assert.ok(!sandbox.exports.actions({draft:{...draft,remoteState:state},onEdit(){},onDetails(){},onCancel(){},onRevalidate(){}}).actions.some(a=>a.label==='Editar nota'));
- });
+test('falta de permissão mantém a consulta e o carregamento impede novo clique',()=>{
+ const result=sandbox.exports.actions({draft:{...draft,remoteState:'draft'},canEdit:false,onOpen(){},onCancel(){}});
+ assert.equal(result.actions[0].label,'Consultar nota fiscal');
+ const loading=sandbox.exports.actions({draft:{...draft,emissionId:undefined},canEdit:true,prepareLoading:true,onOpen(){},onCancel(){}});
+ assert.equal(loading.actions[0].label,'Preparar nota fiscal');
+ assert.equal(loading.actions[0].disabled,true);
+});
+
+test('avulsa salva retoma a edição e tentativa sem recebimento volta ao rascunho', () => {
+  const props = { canEdit: true, onOpen() {}, onCancel() {} };
+  const standalone = sandbox.exports.actions({ ...props, draft: { ...draft, sourceLabel: 'Nota avulsa', emissionId: undefined, pendingVersion: 1 } });
+  assert.equal(standalone.actions[0].label, 'Editar rascunho');
+  const retry = sandbox.exports.actions({ ...props, draft: { ...draft, remoteState: 'signed', remoteStatusCode: '217' } });
+  assert.equal(retry.actions[0].label, 'Editar rascunho');
+});
+
+test('a NF-e avulsa usa a permissão fiscal, enquanto o pedido exige permissão de vendas', () => {
+  const start = source.indexOf('  useEffect(() => {\n    if (!activeUser?.active) return;\n    const required =');
+  const end = source.indexOf('\n\n', start);
+  assert.ok(start >= 0 && end > start);
+  const code = ts.transpileModule(source.slice(start, end), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  const viewPermission = { novo_pedido: 'sales.create', painel: 'dashboard.view' };
+  for (const [standaloneFiscal, permission, redirect] of [
+    [true, 'fiscal.prepare', false],
+    [true, 'sales.create', true],
+    [false, 'fiscal.prepare', true],
+    [false, 'sales.create', false],
+  ]) {
+    const visited = [];
+    vm.runInNewContext(code, {
+      activeUser: { active: true }, view: 'novo_pedido', viewPermission, standaloneFiscal,
+      effectivePermissions: { 'dashboard.view': true, [permission]: true },
+      useEffect: effect => effect(),
+      setView: view => visited.push(view),
+    });
+    assert.deepEqual(visited, redirect ? ['painel'] : []);
+  }
+});

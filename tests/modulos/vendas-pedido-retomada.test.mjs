@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { nfeOpeningAction } from '../../app/vendas/lib/fiscal-note-result.mjs';
 import {reconcileConfirmedOperationSnapshot} from '../../app/vendas/lib/confirmed-receivable-snapshot.mjs';
 import { handleCommercialOperationRequest } from '../../app/vendas/lib/server/commercial-operation-http.mjs';
 import { createCommercialOrderWorkflow } from '../../app/vendas/lib/server/commercial-order-workflow.mjs';
@@ -16,7 +17,7 @@ test('menu real oferece edição e faturamento para confirmados e cancelamento t
   const source = await readFile('app/vendas/sistema/VendasServicosPrototype.tsx', 'utf8');
   const start = source.indexOf('function CommercialRecordActions(');
   const end = source.indexOf('\nfunction NewServiceOrderView', start);
-  const sandbox = { exports: {}, require: () => ({ jsx: (_component, props) => props }), RecordActionsDialog: () => null, documentLabel: () => 'NF-e' };
+  const sandbox = { nfeOpeningAction, exports: {}, require: () => ({ jsx: (_component, props) => props }), RecordActionsDialog: () => null, documentLabel: () => 'NF-e' };
   const compiled = ts.transpileModule(`${source.slice(start, end)}\nexports.menu = CommercialRecordActions;`, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
   vm.runInNewContext(compiled, sandbox);
   const names = status => {

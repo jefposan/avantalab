@@ -16,8 +16,7 @@ const customer={id:customerId,status:'ativo',document:'12345678901',legalName:'C
 const issuer={establishmentId:companyId,document:'12345678000190',legalName:'Empresa teste',state:'SP',cityCode:'3550308'};
 const product={id:productId,sku:'P1',name:'Produto teste',type:'produto',unit:'UN',salePrice:99,active:true,published:true,fiscalReady:true,fiscal:{ncm:'96032900',csosn:'102',taxableUnit:'UN'}};
 
-test('nota do pedido confirmado fica vinculada sem faturar, repor ou baixar estoque; faturamento posterior reutiliza a nota',async()=>{
- const db=new PGlite();try{
+async function setupFiscalOrders(db) {
   await db.exec(`create schema fiscal_private; create table fiscal_private.draft_deletions(company_id uuid,draft_id uuid); create schema auth;create role anon;create role authenticated;create role service_role;
    create table auth.users(id uuid primary key);create table empresas(id uuid primary key);
    create table custos_tabelas_preco(id uuid primary key,empresa_id uuid);create table vendas_mobile_catalogos(id uuid primary key,empresa_id uuid);create table vendas_mobile_catalogo_produtos(id uuid primary key,catalogo_id uuid);`);
@@ -29,6 +28,12 @@ test('nota do pedido confirmado fica vinculada sem faturar, repor ou baixar esto
   await db.query(`insert into vendas_clientes(id,empresa_id,codigo,tipo_pessoa,documento_tipo,documento,razao_social,nome_exibicao) values($1,$2,1,'fisica','cpf','12345678901','Cliente teste','Cliente teste')`,[customerId,companyId]);
   const pool={query:(...a)=>db.query(...a),connect:async()=>({query:(...a)=>db.query(...a),release(){}})};
   const resolvers={customerResolver:async()=>customer,catalogResolver:async()=>({items:[product]}),issuerResolver:async()=>issuer};
+  return { pool, resolvers };
+}
+
+test('nota do pedido confirmado fica vinculada sem faturar, repor ou baixar estoque; faturamento posterior reutiliza a nota',async()=>{
+ const db=new PGlite();try{
+  const { pool, resolvers } = await setupFiscalOrders(db);
   const orders=createCommercialOperationService({repository:createPostgresCommercialOperationRepository({pool}),...resolvers});
   const created=await orders.create({context,input:{type:'pedido',channel:'vendas',customerId,fiscalDocument:'nfe',reserveStock:false,idempotencyKey:'teste:pedido:independente',items:[{catalogItemId:productId,quantity:2,unitPrice:99,discountUnit:1}],payment:{method:'pix',installments:1,firstDueDate:'2026-11-05'}}});
   assert.equal(created.ok,true,JSON.stringify(created.errors));
@@ -66,4 +71,72 @@ test('nota do pedido confirmado fica vinculada sem faturar, repor ou baixar esto
   const restarted=await service.create({context,input:{originOrderId:orderId,expectedVersion:Number(beforeDelete.versao)}});assert.equal(restarted.ok,true,JSON.stringify(restarted.errors));assert.notEqual(restarted.document.draftId,saved.document.draftId);assert.equal((await service.create({context,input:{originOrderId:orderId,expectedVersion:Number(beforeDelete.versao)}})).document.draftId,restarted.document.draftId);assert.deepEqual(await load(),beforeDelete);
   assert.equal(Number((await db.query('select count(*) n from vendas_fiscal_rascunhos')).rows[0].n),2,'a tentativa antiga fica somente na auditoria');
  }finally{await db.close();}
+});
+
+test('NF-e posterior de pedido faturado preserva o pedido, contas abertas, baixa e saldo de estoque', async () => {
+  const db = new PGlite();
+  try {
+    const { pool, resolvers } = await setupFiscalOrders(db);
+    await db.exec('create role avanta_vendas_runtime');
+    // A migração original cadastra o perfil de uma empresa preexistente.
+    await db.query('insert into empresas values($1)', ['ec9604fd-38f2-429b-9c00-c4bc6c642b0e']);
+    await db.exec(readFileSync('supabase/migrations/20260910183000_vendas_perfil_fiscal_empresa.sql', 'utf8'));
+    const localId = '77777777-7777-4777-8777-777777777777';
+    await db.query("insert into vendas_estoque_locais(id,empresa_id,codigo,nome) values($1,$2,'PRINCIPAL','Principal')", [localId, companyId]);
+    await db.query('insert into vendas_estoque_saldos(empresa_id,local_id,produto_id,saldo_fisico,saldo_reservado) values($1,$2,$3,10,0)', [companyId, localId, productId]);
+    const orderResolvers = { ...resolvers, catalogResolver: async () => ({ items: [{ ...product, controlsStock: true }] }) };
+    const orders = createCommercialOperationService({ repository: createPostgresCommercialOperationRepository({ pool }), ...orderResolvers });
+    const result = await orders.create({ context, input: {
+      type: 'pedido', channel: 'vendas', customerId, fiscalDocument: 'nenhum', reserveStock: true,
+      idempotencyKey: 'teste:pedido:sem-tipo', items: [{ catalogItemId: productId, quantity: 2, unitPrice: 99, discountUnit: 1 }],
+      payment: { method: 'pix', installments: 1, firstDueDate: '2026-12-03' },
+    } });
+    assert.equal(result.ok, true, JSON.stringify(result.errors));
+    const orderId = result.operation.id;
+    const load = async () => (await db.query('select * from vendas_operacoes where id=$1', [orderId])).rows[0];
+    const command = async key => ({ companyId, actorId, orderId, localId, expectedVersion: (await load()).versao, idempotencyKey: key });
+    const service = createOrderFiscalDraftService({ repository: createPostgresOrderFiscalDraftRepository({ pool }), ...orderResolvers });
+    const prepare = async (selection = {}) => service.create({ context, input: {
+      originOrderId: orderId, expectedVersion: Number((await load()).versao), ...selection,
+    } });
+    const lifecycle = createPostgresCommercialSalesOrderLifecycleRepository({ pool });
+    await lifecycle.confirm(await command('teste:confirmar:sem-tipo'));
+    assert.equal((await prepare({ fiscalDocument: 'nfe' })).ok, false, 'pedido sem tipo só pode receber NF-e por esta ação depois de faturado');
+    await lifecycle.startSeparation(await command('teste:separar:sem-tipo'));
+    const billing = createPostgresCommercialSalesOrderBillingRepository({ pool });
+    const invoice = await billing.invoice({ ...await command('teste:faturar:sem-tipo'), issuerSnapshot: issuer, moveStock: true });
+    assert.equal(invoice.fiscalDraftId, '');
+    assert.equal(invoice.receivableCount, 1);
+    assert.equal((await load()).situacao_estoque, 'baixado');
+
+    const tables = ['vendas_contas_receber', 'vendas_estoque_movimentos', 'vendas_estoque_saldos', 'vendas_estoque_reservas'];
+    const snapshot = async () => ({
+      order: await load(),
+      rows: await Promise.all(tables.map(async table => (await db.query(`select * from ${table} order by id`)).rows)),
+    });
+    const before = await snapshot();
+    assert.equal(before.rows[0][0].situacao, 'aberto');
+    assert.equal(Number(before.rows[2][0].saldo_fisico), 8);
+    assert.equal((await prepare()).ok, false, 'pedido sem tipo exige a escolha explícita de NF-e');
+    assert.match((await prepare({ fiscalDocument: 'nfe' })).errors[0].message, /habilitada/);
+    await db.query("insert into vendas_fiscal_perfis(empresa_id,documentos_habilitados,documento_padrao,ambiente_fiscal) values($1,array['nfe'],'nfe','producao')", [companyId]);
+    assert.equal((await prepare({ fiscalDocument: 'nfe', expectedVersion: 999 })).ok, false);
+
+    const saved = await prepare({ fiscalDocument: 'nfe' });
+    assert.equal(saved.ok, true, JSON.stringify(saved.errors));
+    const replay = await prepare({ fiscalDocument: 'nfe' });
+    assert.equal(replay.document.reused, true);
+    assert.equal(replay.document.draftId, saved.document.draftId);
+    const drafts = (await db.query('select * from vendas_fiscal_rascunhos where operacao_id=$1', [orderId])).rows;
+    assert.equal(drafts.length, 1);
+    assert.equal(drafts[0].documento_tipo, 'nfe');
+    assert.equal(drafts[0].totais_retrato.total, 196);
+    assert.equal(fiscalDraftOriginReady({
+      originType: drafts[0].origem_tipo, operationStatus: before.order.situacao,
+      operationFiscalStatus: before.order.situacao_fiscal, totalsSnapshot: drafts[0].totais_retrato,
+    }), true);
+    assert.deepEqual(await snapshot(), before);
+  } finally {
+    await db.close();
+  }
 });

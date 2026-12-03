@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { nfeOpeningAction } from '../../app/vendas/lib/fiscal-note-result.mjs';
 import {PGlite} from '@electric-sql/pglite';
 import {createCommercialOperationService} from '../../app/vendas/lib/server/commercial-operation-service.mjs';
 import {createPostgresCommercialOperationRepository} from '../../app/vendas/lib/server/commercial-operation-repository.mjs';
@@ -73,7 +74,7 @@ test('restauração exige Cancelado, versão atual, empresa correta e sales.edit
 });
 test('menu real cancelado contém somente restauração; Rascunho recupera as opções normais',()=>{
  const source=readFileSync('app/vendas/sistema/VendasServicosPrototype.tsx','utf8'),start=source.indexOf('function CommercialRecordActions('),end=source.indexOf('\nfunction NewServiceOrderView',start);
- const sandbox={exports:{},require:()=>({jsx:(_c,props)=>props}),RecordActionsDialog:()=>null,documentLabel:()=> 'NF-e'};
+ const sandbox={ nfeOpeningAction,exports:{},require:()=>({jsx:(_c,props)=>props}),RecordActionsDialog:()=>null,documentLabel:()=> 'NF-e'};
  vm.runInNewContext(ts.transpileModule(source.slice(start,end)+'\nexports.menu=CommercialRecordActions;',{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS}}).outputText,sandbox);
  let called=0;const record=status=>({id:'2026/1',type:'Pedido',status,fiscal:'Não aplicável',localRecord:{type:'pedido',status,order:{fiscalDocument:'nenhum',stockState:'Sem movimentação',lines:[]}}});
  const props=sandbox.exports.menu({record:record('Cancelado'),onRestore:async()=>{called++;return {ok:true};}});

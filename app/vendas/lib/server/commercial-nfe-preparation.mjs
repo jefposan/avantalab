@@ -1,6 +1,6 @@
 import {fiscalFormForXml} from './fiscal-note-fields.mjs';
 import { createHash } from 'node:crypto';
-import { fiscalDraftOriginReady } from './fiscal-draft-origin.mjs';
+import { fiscalDraftOriginReady, fiscalDraftReadyForIssue } from './fiscal-draft-origin.mjs';
 import { NFE_SP_XML_REFERENCE } from '../nfe-sp-xml.mjs';
 import { saoPauloFiscalTimestamp } from './fiscal-local-guard.mjs';
 import { buildNfeIssuancePreparation, NFE_ISSUANCE_PREPARATION_REFERENCE } from './nfe-issuance-preparation.mjs';
@@ -61,6 +61,7 @@ function mapDraft(row) {
     originType: row.origem_tipo,
     documentType: row.documento_tipo,
     status: row.situacao,
+    fiscalEditComplete: row.fiscal_edit_complete === true,
     issuerSnapshot: row.effective_issuer || row.emitente_retrato || {},
     customerSnapshot: row.effective_customer || row.destinatario_retrato || {},
     itemsSnapshot: row.effective_items || row.itens_retrato || [],
@@ -92,7 +93,7 @@ function validateContext(data, environment) {
   if (draft.documentType !== 'nfe' || emission.documentType !== 'nfe' || emission.model !== '55') {
     return issue('AV-NFE-PREPARE-DOCUMENT', 'documentType', 'Esta preparação aceita somente NF-e modelo 55.');
   }
-  if (draft.status !== 'pronto' || !fiscalDraftOriginReady(draft)) {
+  if (!fiscalDraftReadyForIssue(draft) || !fiscalDraftOriginReady(draft)) {
     return issue('AV-NFE-PREPARE-ORIGIN', 'draft', 'O rascunho fiscal e sua origem precisam estar prontos para emissão.');
   }
   if (emission.state !== 'draft' || emission.environment !== environment) {
@@ -281,6 +282,7 @@ export function createPostgresCommercialNfePreparationRepository({ pool } = {}) 
           coalesce(c.items_snapshot,r.itens_retrato) as effective_items,
           coalesce(c.totals_snapshot,r.totais_retrato) as effective_totals,
           coalesce(c.payment_snapshot,r.pagamento_retrato) as effective_payment,
+          coalesce(c.preparation_payload->'fiscalEditComplete' = 'true'::jsonb, false) as fiscal_edit_complete,
           coalesce(c.correction_digest,r.conteudo_hash) as effective_digest,o.situacao as operacao_situacao,o.situacao_fiscal as operacao_situacao_fiscal,
           e.id as emissao_id,e.establishment_id,e.draft_id,e.origin_id,
           e.document_type as emissao_documento_tipo,e.model,e.environment,e.state,e.version

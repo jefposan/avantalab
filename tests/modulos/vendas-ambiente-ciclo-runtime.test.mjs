@@ -41,3 +41,24 @@ for(const environment of ['homologacao','producao']){
   assert.equal(result.ok,false);assert.ok(result.errors.some(e=>e.code==='AV-FISCAL-LIFECYCLE-ENVIRONMENT'));assert.equal(f.emissions.size,0);assert.equal(f.events.length,0);
  });
 }
+
+test('abrir o editor de NF-e com pendências cria apenas o vínculo, sem numerar, assinar ou enviar', async () => {
+ const f=fixture('producao');
+ const draft={id,companyId,operationId:actorId,originType:'pedido',operationStatus:'faturado',operationFiscalStatus:'rascunho_criado',documentType:'nfe',status:'pendencia_cadastral',issuerSnapshot:{establishmentId:companyId},customerSnapshot:{name:'Cliente sintético'},itemsSnapshot:[],totalsSnapshot:{total:10},paymentSnapshot:{method:'Dinheiro',amount:10}};
+ draft.contentDigest=createHash('sha256').update(JSON.stringify(stable({companyId,orderId:actorId,documentType:'nfe',issuer:draft.issuerSnapshot,customer:draft.customerSnapshot,items:draft.itemsSnapshot,totals:draft.totalsSnapshot,payment:draft.paymentSnapshot}))).digest('hex');
+ const bridge=createCommercialFiscalEmissionBridge({draftRepository:{get:async()=>({...draft,emission:f.emissions.get(id)})},emissionLifecycle:f.lifecycle,environment:'producao'});
+ const input={context,draftId:id,idempotencyKey:'pending-note-editor'};
+ const blocked=await bridge.createNfeDraft(input);
+ assert.equal(blocked.ok,false);
+ assert.equal(blocked.errors[0].code,'AV-COMMERCIAL-FISCAL-DRAFT-PENDING');
+ assert.equal(f.emissions.size,0);
+ const opened=await bridge.createNfeDraft({...input,openEditor:true});
+ assert.equal(opened.ok,true,JSON.stringify(opened.errors));
+ assert.equal(opened.result.state,'draft');
+ assert.equal(opened.result.numberReserved,false);
+ assert.equal(opened.result.signed,false);
+ assert.equal(opened.result.submitted,false);
+ assert.equal((await bridge.createNfeDraft({...input,openEditor:true})).result.reused,true);
+ assert.equal(f.emissions.size,1);
+ assert.equal(f.events.length,1);
+});

@@ -1,4 +1,11 @@
-# 3.3.0.51 — Marketplaces: Caixa aberta vinculada ao Saldão e saldo ao vivo
+## 3.3.0.54 — Vendas e Serviços, Marketplaces e AvantaPreços: preparar NF-e de pedidos e integrar Caixa aberta ao Saldão
+
+- Em Vendas, orçamentos salvos podem ser editados e a conversão para pedido sugere o documento fiscal padrão da empresa.
+- Preparar nota fiscal, Editar rascunho e Corrigir abrem o formulário completo da NF-e, inclusive nas notas avulsas. Pedidos já faturados sem documento previsto podem preparar uma NF-e vinculada com as contas e o estoque preservados.
+- No Mercado Livre, Caixa aberta respeita as categorias aceitas e usa exclusivamente o saldo do Saldão. Os anúncios vinculados acompanham as movimentações daquele estoque e entram em pausa ao zerar o saldo.
+- Marketplaces e AvantaPreços atualizam saldos automaticamente, preservando alterações em andamento. A migração e a reconciliação do Saldão estão registradas na revisão 3.3.0.51.
+
+## 3.3.0.51 — Marketplaces: Caixa aberta vinculada ao Saldão e saldo ao vivo
 
 - Caixa aberta usa exclusivamente o saldo Saldão confirmado do produto; bloqueia saldo inexistente/zerado, divergência, sincronização desativada ou banco sem o vínculo preparado.
 - Vínculo durável por anúncio e evento de venda; baixa ML, cancelamento seguro, baixa/venda local, reserva e retorno enfileiram todos os anúncios da origem sem misturar Online e Saldão, revisões ou autorização de reposição.

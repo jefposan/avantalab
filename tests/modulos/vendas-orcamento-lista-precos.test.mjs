@@ -43,12 +43,12 @@ function find(node, predicate) {
   return predicate(node) ? node : find(node.props.children, predicate);
 }
 
-function quoteForm({ initialClient = '', initialSku = '', sourceChannel = 'vendas' } = {}) {
+function quoteForm({ initialClient = '', initialSku = '', sourceChannel = 'vendas', initialRecord } = {}) {
   const states = [];
   let cursor = 0;
   let saved;
   const start = source.indexOf('function QuoteView(');
-  const helper = source.slice(source.indexOf('function addCatalogItemAtTop('), source.indexOf('function orderLineFromRecord('));
+  const helper = source.slice(source.indexOf('function addCatalogItemAtTop('), source.indexOf('const defaultModuleSettings'));
   const QuoteView = load(helper + source.slice(start, source.indexOf('\nfunction Dashboard(', start)), 'QuoteView', {
     useRef: current => ({ current }),
     useState(initial) {
@@ -60,7 +60,8 @@ function quoteForm({ initialClient = '', initialSku = '', sourceChannel = 'venda
     useActionCommit: (_, dismiss) => ({ saving:false, error:"", dismiss, commit: action=>action() }),
     isoAfterDays: () => '2026-12-11',
     orderLineFromCatalog: item => ({...item, id: item.sku, quantity: 1, unitPrice: item.price, unitDiscount: 0, kind: 'produto'}),
-    priceFromTable, repriceNoteLines, commercialNumber: Number,
+    priceFromTable, repriceNoteLines, commercialNumber: value => Number(value.replace(',', '.')),
+    formatLineNumber: value => value.toFixed(2).replace('.', ','),
     calculateOrder(lines, discount, freight) {
       const subtotal = lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
       return { subtotal, discount, freight, total: subtotal - discount + freight };
@@ -71,7 +72,7 @@ function quoteForm({ initialClient = '', initialSku = '', sourceChannel = 'venda
   const render = () => {
     cursor = 0;
     return QuoteView({
-      source: sourceChannel, clientRecords: [client], catalogRecords: items, pricing, initialClient, initialSku,
+      source: sourceChannel, clientRecords: [client], catalogRecords: items, pricing, initialClient, initialSku, initialRecord,
       connected: true, settings: { commercial: { sellers: ['Ana', 'Rui'], defaultSeller: 'Ana' } },
       onCreated: record => { saved = record; },
     });
@@ -166,8 +167,11 @@ test('o orçamento envia a lista ao persistir e preserva a lista e os preços na
   assert.equal(messages[0].operation.items[0].unitPrice, 80);
   let order;
   const start = source.indexOf('  const openQuoteAsOrder =');
-  const convert = load(source.slice(start, source.indexOf('  const continueOrder =', start)), 'openQuoteAsOrder', {
-    authorize: () => true, created: [], catalogRecords: items, crypto,
+  const fiscalSettings = { commercial: { defaultFiscalDocument: 'nfe' }, fiscal: { documentScope: ['nfe'] } };
+  const fiscalDefault = source.slice(source.indexOf('function defaultOrderFiscalDocument('), source.indexOf('function NewOrderView('));
+  const savedOrders = [];
+  const convert = load(fiscalDefault + source.slice(start, source.indexOf('  const continueOrder =', start)), 'openQuoteAsOrder', {
+    authorize: () => true, created: savedOrders, catalogRecords: items, crypto, moduleSettings: fiscalSettings,
     setStandaloneFiscal() {}, setNewType() {}, setEditingOrder: value => { order = value; },
     setCommercialClient() {}, setCommercialSku() {}, setCommercialReturnView() {}, setView() {}, window: {scrollTo() {}},
   });
@@ -175,6 +179,20 @@ test('o orçamento envia a lista ao persistir e preserva a lista e os preços na
   assert.equal(order.priceTableId, clientTableId);
   assert.equal(order.order.seller, 'Rui');
   assert.equal(order.order.lines[0].unitPrice, 80);
+  assert.equal(order.order.fiscalDocument, 'nfe');
+
+  fiscalSettings.commercial.defaultFiscalDocument = 'nfce';
+  fiscalSettings.fiscal.documentScope = ['nfce'];
+  convert({ ...record, quoteOrder: undefined });
+  assert.equal(order.order.fiscalDocument, 'nfce');
+  fiscalSettings.fiscal.documentScope = ['nfe'];
+  convert(record);
+  assert.equal(order.order.fiscalDocument, 'nenhum', 'documento desabilitado não entra como padrão');
+
+  savedOrders.push({ ...order, persistence: { operationId: 'pedido-salvo' }, order: { ...order.order, fiscalDocument: 'nenhum' } });
+  fiscalSettings.commercial.defaultFiscalDocument = 'nfe';
+  convert(record);
+  assert.equal(order, savedOrders[0], 'retomar conversão preserva a seleção fiscal já salva');
 });
 
 test('consulta de preços atende Vendas e Serviços sem expor opções fiscais a essas permissões', async () => {
@@ -185,7 +203,7 @@ test('consulta de preços atende Vendas e Serviços sem expor opções fiscais a
     accessResolver: {resolve: async () => ({authenticated: true, boundary, effectivePermissions: {}})},
   };
   const request = section => new Request('http://localhost/editor?section=' + section);
-  for (const permission of ['sales.create', 'services.create']) {
+  for (const permission of ['sales.create', 'services.create', 'sales.edit', 'services.edit']) {
     runtime.accessResolver.resolve = async () => ({authenticated: true, boundary, effectivePermissions: {[permission]: true}});
     const response = await handleFiscalEditorSettings({request: request('pricing'), runtime, companyId});
     assert.equal(response.status, 200);
@@ -194,4 +212,34 @@ test('consulta de preços atende Vendas e Serviços sem expor opções fiscais a
     const otherCompany = '10000000-0000-4000-8000-000000000002';
     assert.equal((await handleFiscalEditorSettings({request: request('pricing'), runtime, companyId: otherCompany})).status, 403);
   }
+});
+
+test('reabre proposta de serviço com os dados salvos e mantém a identidade e a versão do orçamento', () => {
+  const persistence = { operationId: '40000000-0000-4000-8000-000000000001', customerId: clientId, version: 7, status: 'salvo' };
+  const previous = {
+    id: '2026/14', createdAt: '2026-12-01T10:00:00Z', status:'Salvo', priceTableId: standardId, persistence,
+    quote: { source: 'servicos', validUntil:'17/12/2026', items: [{sku:'A', name:'Serviço A', quantity:2, unitPrice:80}], subtotal:200, discount:50, freight:8, total:158, notes:'Condição salva' },
+    quoteOrder: {
+      seller:'Responsável anterior',
+      lines: [{sku:'A', name:'Serviço A', kind:'servico', unit:'UN', quantity:2, unitPrice:100, unitDiscount:20, cost:10}],
+      commercialTotals: {orderDiscount:10},
+    },
+  };
+  const form = quoteForm({ initialRecord:previous, sourceChannel:'servicos' });
+  assert.equal(form.field(0).props.value, clientId);
+  assert.equal(form.field(1).props.value, 'Responsável anterior');
+  assert.equal(form.field(2).props.value, standardId);
+  const quantity = find(form.render(), node => node.props.label === 'Quantidade de Serviço A');
+  assert.equal(quantity.props.value, 2);
+  quantity.props.onChange(3);
+  const saved = form.save();
+  assert.equal(saved.id, previous.id);
+  assert.equal(saved.createdAt, previous.createdAt);
+  assert.equal(saved.persistence, persistence);
+  assert.equal(saved.quote.validUntil, previous.quote.validUntil);
+  assert.equal(saved.quote.notes, previous.quote.notes);
+  assert.equal(saved.quoteOrder.lines[0].unitPrice, 100);
+  assert.equal(saved.quoteOrder.lines[0].unitDiscount, 20);
+  assert.equal(saved.quoteOrder.commercialTotals.orderDiscount, 10);
+  assert.equal(saved.total, 238);
 });

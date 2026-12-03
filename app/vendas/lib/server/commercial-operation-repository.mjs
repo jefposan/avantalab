@@ -232,6 +232,11 @@ export function createPostgresCommercialOperationRepository({ pool } = {}) {
         if (!current) throw operationError('AV-COMMERCIAL-OPERATION-NOT-FOUND', 'Operação não localizada.');
         if (Number(current.versao) !== expectedVersion) throw operationError('AV-COMMERCIAL-OPERATION-CONFLICT', 'Versão desatualizada.');
         if (!['rascunho', 'salvo'].includes(current.situacao) || current.tipo !== operation.type || current.canal !== operation.channel) throw operationError('AV-COMMERCIAL-OPERATION-NOT-EDITABLE', 'Operação não editável.');
+        if (operation.type === 'orcamento') {
+          const confirmedOrder = await client.query(`select ${confirmedOrderId}
+            from public.vendas_operacoes source where source.empresa_id=$1 and source.id=$2`, [operation.companyId, operationId]);
+          if (confirmedOrder.rows[0]?.pedido_confirmado_id) throw operationError('AV-COMMERCIAL-OPERATION-ALREADY-CONVERTED', 'O orçamento já foi convertido.');
+        }
         const updated = await client.query(`
           update public.vendas_operacoes set
             cliente_id=$3,cliente_retrato=$4::jsonb,tabela_preco_id=$5,tabela_preco_retrato=$6::jsonb,

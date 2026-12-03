@@ -1,7 +1,7 @@
 {
   "baseDeploymentId": "dpl_BfCiKRqJNDmEigdn2aFZyVEhfKMJ",
-  "version": "3.3.0.51",
-  "scope": "Marketplaces e AvantaPreços: Caixa aberta vinculada ao Saldão, saldo automático e proteção por origem",
+  "version": "3.3.0.54",
+  "scope": "Vendas e Serviços, Marketplaces e AvantaPreços: editor de NF-e, padrão fiscal na conversão, Caixa aberta com Saldão e saldo automático",
   "migrations": [
     {
       "path": "supabase/migrations/20261203190000_marketplace_listing_warehouse.sql",

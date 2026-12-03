@@ -5,3 +5,9 @@ export function fiscalDraftOriginReady(draft, { allowRejected = false, requireFi
   return draft?.originType === 'pedido' && draft.operationStatus === 'faturado'
     && (!requireFiscalStatus || draft.operationFiscalStatus === 'rascunho_criado' || (allowRejected && draft.operationFiscalStatus === 'rejeitado'));
 }
+
+export function fiscalDraftReadyForIssue(draft) {
+  if (draft?.totalsSnapshot?.pendingFiscalRevision === true) return false;
+  return draft?.status === 'pronto' || (draft?.status === 'pendencia_cadastral' && draft.originType === 'pedido'
+    && draft.fiscalEditComplete === true);
+}

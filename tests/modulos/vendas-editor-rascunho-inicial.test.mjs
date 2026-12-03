@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createCommercialNfeRejectionCorrectionService,NFE_REJECTION_CORRECTION_CONFIRMATION} from '../../app/vendas/lib/server/commercial-nfe-rejection-correction.mjs';
 import {parseFiscalCorrectionResponse,FISCAL_CORRECTION_RESPONSE_TYPE} from '../../app/vendas/lib/fiscal-status-bridge.mjs';
+import {fiscalDraftReadyForIssue} from '../../app/vendas/lib/server/fiscal-draft-origin.mjs';
 import {newFiscalNoteFields} from '../../app/vendas/lib/fiscal-note-editor.mjs';
 const id='11111111-1111-4111-8111-111111111111',companyId='22222222-2222-4222-8222-222222222222',actorId='33333333-3333-4333-8333-333333333333';
 const context={companyId,actorId,moduleId:'vendas',active:true,moduleActive:true,effectivePermissions:{'fiscal.prepare':true}};
@@ -63,5 +64,22 @@ test('documento em produção conserva o ambiente ao atravessar a ponte e montar
  for(const [environment,label]of [['producao','Produção'],['homologacao','Homologação']]){
   const parsed=parseFiscalDocumentsMessage({type:FISCAL_DOCUMENTS_MESSAGE_TYPE,companyId,documents:[{draftId:id,originId:id,originType:'avulsa',documentType:'nfe',draftStatus:'pronto',emissionId:id,emission:{id,environment,state:'draft',version:1}}]});
   assert.equal(parsed.documents[0].emission.environment,environment);assert.equal(scope.exports.map(parsed.documents[0]).environment,label);
+ }
+});
+
+test('pedido com pendências precisa de revisão concluída antes da preparação e assinatura', async () => {
+ for (const saveOnly of [true,false]) {
+  const f=fixture('producao');
+  f.data.draft.originType='pedido';
+  f.data.draft.status='pendencia_cadastral';
+  f.data.draft.operationStatus='faturado';
+  f.data.draft.operationFiscalStatus='rascunho_criado';
+  assert.equal(fiscalDraftReadyForIssue(f.data.draft),false);
+  const result=await f.run(saveOnly);
+  assert.equal(result.ok,true,JSON.stringify(result.errors));
+  assert.equal(result.result.number,0);
+  assert.equal(result.result.transmitted,false);
+  const revision=f.saves[0];
+  assert.equal(fiscalDraftReadyForIssue({...revision.draft,fiscalEditComplete:revision.preparationPayload.fiscalEditComplete}),!saveOnly);
  }
 });
