@@ -5,7 +5,7 @@
 - Worker relê o estoque correto antes do envio, confirma pausa/quantidade no provedor e mantém falhas recuperáveis. Cancelamento de reserva Saldão usa recibo próprio para reativar somente pausas do sistema.
 - AvantaPreços mobile/PWA e Marketplaces Web recebem invalidação por Realtime autorizado e recuperação periódica/foco/conexão; edição aberta preservada.
 - Reativação manual/em lote usa o saldo da origem, e o editor impede quantidade avulsa do Saldão. Preparar funciona com Saldão confirmado mesmo sem Online confirmado.
-- Migração 20261203190000 preparada e testada em PostgreSQL local; não aplicada remotamente. Sem publicação ou anúncio real. Integração de código autorizada; checkout canônico preservado.
+- Migração 20261203190000 aplicada e registrada no Supabase, com checksum e RLS conferidos. Reconciliação de 492 registros: nenhuma Caixa aberta, nenhum saldo ou vínculo remapeado. Sem publicação ou anúncio real. Integração de código autorizada; checkout canônico preservado.
 
 ## 3.3.0.50 — Vendas e Serviços, Saldão Aline, AvantaPreços e CRM: compactar PDFs, filtrar recebimentos e atualizar vitrine, posts e seletor de CRMs
 

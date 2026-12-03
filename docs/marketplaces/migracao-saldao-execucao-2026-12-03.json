@@ -1,0 +1,59 @@
+{
+  "version": "3.3.0.51",
+  "projectRef": "qzewxhdkwettnlmkjoqd",
+  "verifiedAt": "2026-12-03T20:26:46.88307+00:00",
+  "migration": {
+    "name": "marketplace_listing_warehouse",
+    "sha256": "3cd9c5aac18e41d414798b01f7d4fb98f3947aa80db2e8a2a92a7f4f8ac0494f",
+    "version": "20261203190000",
+    "state": "applied-and-verified"
+  },
+  "reconciliation": {
+    "state": "completed",
+    "source": "atributos oficiais dos retratos sincronizados pela aplicação",
+    "listings": 492,
+    "explicitConditionAttributes": 492,
+    "new": 490,
+    "used": 2,
+    "openBox": 0,
+    "links": 487,
+    "activeOrPausedWithoutLink": 0,
+    "terminalListingsWithoutLink": 5,
+    "inconsistentLinks": 0,
+    "remappedLinks": 0,
+    "changedBalances": 0,
+    "changedProducts": 0
+  },
+  "security": {
+    "anonRead": false,
+    "authenticatedRead": true,
+    "authenticatedWrite": false,
+    "helperCallable": false,
+    "realReadOnlyRlsAssertions": "passed"
+  },
+  "realtime": true,
+  "worker": {
+    "finished_at": "2026-12-03T20:26:35.435+00:00",
+    "issue": null,
+    "scanIssues": 0,
+    "cronActive": true,
+    "schedule": "30 seconds"
+  },
+  "outbox": {
+    "excluded": 43,
+    "synced": 444
+  },
+  "preexistingPendingInventoryEvents": 1,
+  "publication": {
+    "at": "2026-12-03T20:28:11.786Z",
+    "id": "dpl_BfCiKRqJNDmEigdn2aFZyVEhfKMJ",
+    "state": "READY",
+    "sha": "9016708f3077c525510517e135ac1dc4e1b7710f",
+    "summary": "3.3.0.50 — Vendas e Serviços, Saldão Aline, AvantaPreços e CRM: compactar PDFs, filtrar recebimentos e atualizar vitrine, posts e seletor de CRMs",
+    "pending": [],
+    "publishedByThisWork": false
+  },
+  "remainingDeliverySteps": [
+    "publicar o código validado"
+  ]
+}

@@ -1,3 +1,5 @@
+> Atualização: migração e reconciliação autorizadas e concluídas. Veja [registro de execução](migracao-saldao-execucao-2026-12-03.md). As instruções abaixo preservam o plano original; não reaplicar a migração já registrada. Somente a publicação permanece pendente.
+
 # Integração para publicação — 3.3.0.51
 
 Estado: pacote 3.3.0.51 integrado sobre a main oficial e validado para a próxima publicação. Integração Git autorizada; publicação e aplicação de banco não executadas nesta etapa.

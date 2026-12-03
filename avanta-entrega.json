@@ -5,7 +5,15 @@
   "migrations": [
     {
       "path": "supabase/migrations/20261203190000_marketplace_listing_warehouse.sql",
-      "sha256": "3cd9c5aac18e41d414798b01f7d4fb98f3947aa80db2e8a2a92a7f4f8ac0494f"
+      "sha256": "3cd9c5aac18e41d414798b01f7d4fb98f3947aa80db2e8a2a92a7f4f8ac0494f",
+      "state": "applied",
+      "verifiedAt": "2026-12-03T20:26:46.88307+00:00",
+      "projectRef": "qzewxhdkwettnlmkjoqd",
+      "executionRecord": "docs/marketplaces/migracao-saldao-execucao-2026-12-03.json"
     }
-  ]
+  ],
+  "stockReconciliation": {
+    "state": "completed",
+    "record": "docs/marketplaces/migracao-saldao-execucao-2026-12-03.json"
+  }
 }
