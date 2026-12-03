@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import type {WarehouseContext} from '@/app/modules/marketplaces/warehouses';
 import CampoMoeda from '@/app/components/CampoMoeda';
-import {loadProductPost,saveProductPost,type PostScope,type PostRequest} from './product-post-store';
+import {loadProductPost,saveProductPost,type PostScope,type PostRequest,type SavedProductPost} from './product-post-store';
 import {preparePostPhoto} from './product-post-photo';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import {formatarMoedaDigitada} from '@/app/lib/formatters';
@@ -25,6 +25,7 @@ export function ProductPostImage({product,companyName,storageScope,request,refer
  const [generating,setGenerating]=useState(false),[sharing,setSharing]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[file,setFile]=useState<File|null>(null),[preview,setPreview]=useState('');
  const [image,setImage]=useState(product.image||''),[photoBusy,setPhotoBusy]=useState(false),[loadingSaved,setLoadingSaved]=useState(Boolean(storageScope)),[saved,setSaved]=useState(false),[revision,setRevision]=useState(0),[source,setSource]=useState<Blob|null>(null),[loadFailed,setLoadFailed]=useState(false),[readyDraft,setReadyDraft]=useState<ProductPostDraft|null>(null);
  const [stock,setStock]=useState<WarehouseContext|null>(null);
+ const [savedChoice,setSavedChoice]=useState<SavedProductPost|null>(null);
  const stockReady=stock?.warehousesReady===true;
  const gallery=useRef<HTMLInputElement|null>(null),camera=useRef<HTMLInputElement|null>(null),photoRun=useRef<AbortController|null>(null);
  const generation=useRef<AbortController|null>(null),currentUrl=useRef(''),alive=useRef(true),locked=useRef(false),shareLocked=useRef(false),sourceUrl=useRef(''),attempt=useRef('');
@@ -34,13 +35,27 @@ export function ProductPostImage({product,companyName,storageScope,request,refer
   let active=true;const controller=new AbortController();
   void loadProductPost(storageScope,request,controller.signal).then(context=>{
    if(!active)return;setStock(context.stock);const saved=context.post;
-   if(!saved)return;
-   const localSource=URL.createObjectURL(saved.source);sourceUrl.current=localSource;
-   const d={...saved.draft,image:localSource};setSource(saved.source);setRevision(saved.revision);setDescription(d.description);setVoltage(d.voltage);setCondition(d.condition);setDetails(d.details??d.damage??'');setPrice(formatarMoedaDigitada(String(d.priceCents)));setOriginalPrice(formatarMoedaDigitada(String(d.originalPriceCents)));setImage(d.image);setReadyDraft(d);setSaved(true);
-   const url=URL.createObjectURL(saved.image);currentUrl.current=url;setPreview(url);setFile(new File([saved.image],'post-produto.png',{type:'image/png'}));
+   if(saved){setRevision(saved.revision);setSavedChoice(saved);}
   }).catch(reason=>{if(active){setLoadFailed(true);setError(reason instanceof Error?reason.message:'Não foi possível abrir o post salvo.');}}).finally(()=>{if(active)setLoadingSaved(false);});
   return()=>{active=false;controller.abort();};
  },[storageScope?.companyId,storageScope?.productId,storageScope?.historyId,request]);
+ async function useSaved(){
+  if(!savedChoice||locked.current)return;
+  const saved=savedChoice;
+  if(!saved.source){setError('A foto original do post salvo não está disponível. Tente reabrir ou escolha Gerar novo post. O histórico foi preservado.');return;}
+  locked.current=true;setLoadingSaved(true);setError('');
+  const controller=new AbortController();generation.current=controller;
+  try{
+   const localSource=URL.createObjectURL(saved.source);sourceUrl.current=localSource;
+   const d={...saved.draft,image:localSource};setSource(saved.source);setRevision(saved.revision);setDescription(d.description);setVoltage(d.voltage);setCondition(d.condition);setDetails(d.details??d.damage??'');setPrice(formatarMoedaDigitada(String(d.priceCents)));setOriginalPrice(formatarMoedaDigitada(String(d.originalPriceCents)));setImage(d.image);setReadyDraft(d);setSaved(true);setSavedChoice(null);
+   // Usar o salvo reapresenta os mesmos dados sem criar revisão.
+   const blob=await createProductPostImage(d,controller.signal);
+   if(!alive.current||controller.signal.aborted)return;
+   const url=URL.createObjectURL(blob);currentUrl.current=url;setPreview(url);setFile(new File([blob],'post-produto.png',{type:'image/png'}));
+  }catch(reason){
+   if(alive.current&&!controller.signal.aborted)setError(`Não foi possível atualizar a apresentação do post salvo. ${reason instanceof Error?reason.message:''} Revise os campos e gere novamente; o histórico foi preservado.`);
+  }finally{locked.current=false;if(alive.current)setLoadingSaved(false);}
+ }
  async function choosePhoto(input:HTMLInputElement){
   const chosen=input.files?.[0];input.value='';if(!chosen)return;
   photoRun.current?.abort();const controller=new AbortController();photoRun.current=controller;setPhotoBusy(true);setError('');
@@ -55,7 +70,7 @@ export function ProductPostImage({product,companyName,storageScope,request,refer
  }
  function clearPreview(){if(currentUrl.current)URL.revokeObjectURL(currentUrl.current);currentUrl.current='';setPreview('');setFile(null);setError('');setNotice('');attempt.current='';}
  async function generate(event:FormEvent){
-  event.preventDefault();if(locked.current||photoBusy||loadingSaved||loadFailed)return;
+  event.preventDefault();if(locked.current||photoBusy||loadingSaved||loadFailed||savedChoice)return;
   const draft:ProductPostDraft={company:companyName,name:product.name,image,description,voltage,condition,details,priceCents:Number(price.replace(/\D/g,'')),originalPriceCents:Number(originalPrice.replace(/\D/g,'')),primaryColor:postPrimaryColor(primaryColor)};
   const invalid=validateProductPost(draft);
   if(invalid){setError(invalid.message);document.getElementById(`post-${invalid.field}`)?.focus();return;}
@@ -79,14 +94,20 @@ export function ProductPostImage({product,companyName,storageScope,request,refer
  }
  return <DirectDialog title={loadingSaved?'Abrindo post…':file?'Post pronto':'Criar post'} onClose={onClose} dark={dark} brand={postPrimaryColor(primaryColor)}>
   <div className={styles.body} data-dark={dark||undefined}>
-   {onChooseDestination&&<BotaoAcaoCompacto disabled={generating||sharing} onClick={onChooseDestination}>Escolher outro estoque</BotaoAcaoCompacto>}
+   {onChooseDestination&&<BotaoAcaoCompacto disabled={generating||sharing||loadingSaved} onClick={onChooseDestination}>Escolher outro estoque</BotaoAcaoCompacto>}
    {stockReady&&<section className={styles.stockChooser} aria-label="Saldos do produto">
     <dl className={styles.stockOptions}>
      {[{id:'all',name:'Todos',quantity:stock.warehouses.every(w=>w.quantity!==null)?stock.warehouses.reduce((sum,w)=>sum+(w.quantity||0),0):null},...stock.warehouses].map(w=><div key={w.id} className={styles.stockIndicator}><dt>{w.name}</dt><dd>{w.quantity===null?'Indisponível':`${w.quantity} un.`}</dd></div>)}
     </dl>
    </section>}
    {!loadingSaved&&storageScope&&!stockReady&&<p role="status">{stock?.warehouseError||'Saldo indisponível no momento.'}</p>}
-   {loadingSaved?<p role="status">Abrindo post salvo…</p>:loadFailed?<BotaoAcaoCompacto onClick={onClose}>Fechar</BotaoAcaoCompacto>:file?<>
+   {loadingSaved?<p role="status">Abrindo post salvo…</p>:loadFailed?<BotaoAcaoCompacto onClick={onClose}>Fechar</BotaoAcaoCompacto>:savedChoice?<>
+    <p>Este produto já tem um post salvo. Como deseja continuar?</p>
+    <div className={styles.actions}>
+     <BotaoAcaoCompacto onClick={()=>void useSaved()}>Usar post salvo</BotaoAcaoCompacto>
+     <BotaoAcaoCompacto variante="primario" onClick={()=>{setSavedChoice(null);setError('');}}>Gerar novo post</BotaoAcaoCompacto>
+    </div>
+   </>:file?<>
     <img className={styles.preview} src={preview} alt={`Post de ${product.name}, ${POST_CONDITIONS[condition as keyof typeof POST_CONDITIONS]}, ${voltage}, de ${money.format(Number(originalPrice.replace(/\D/g,''))/100)} por ${money.format(Number(price.replace(/\D/g,''))/100)}`} />
     {readyDraft&&<section className={styles.caption} aria-label="Legenda do WhatsApp"><p>{productPostCaption(readyDraft,storageScope?.companyId)}</p></section>}
     {generating&&<p role="status">Salvando post…</p>}

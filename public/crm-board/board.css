@@ -538,3 +538,31 @@ textarea:focus, textarea:focus-visible {
 .card-tags .crm-return-complete:hover {
   background: color-mix(in srgb, var(--primary) 22%, var(--bg-card));
 }
+
+#pickerDialog .modal { max-width: 480px; overflow: hidden; }
+#pickerDialog .modal-header {
+  padding: 10px 20px;
+  background: var(--primary);
+  color: var(--on-primary, #fff);
+}
+#pickerDialog .modal-header .btn-icon { color: inherit; min-width: 44px; min-height: 44px; }
+#pickerDialog .modal-body { padding: 16px 20px; gap: 12px; }
+#pickerDialog .modal-footer { padding: 12px 20px; }
+#pickerCreate[hidden] { display: none; }
+#pickerGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 3px; margin: -3px; }
+#pickerGrid .picker-card {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+}
+#pickerGrid .picker-card strong { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+#pickerGrid .picker-card small { font-size: 11px; white-space: nowrap; }
+#pickerGrid .picker-card svg { flex: none; margin-inline-start: auto; color: var(--primary); }
+#pickerGrid .picker-card[aria-current="true"] { background: color-mix(in srgb, var(--primary) 13%, var(--bg-card)); }
+@media (max-width: 359px) {
+  #pickerGrid { grid-template-columns: minmax(0, 1fr); }
+}

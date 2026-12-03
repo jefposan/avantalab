@@ -10,3 +10,5 @@
 .offers span{min-width:0}.offers strong,.offers small{display:block;overflow-wrap:anywhere}.offers small{font-size:12px;color:#52657a}.offers b{white-space:nowrap}
 .root[data-dark=true] .content{background:color-mix(in srgb,var(--brand) 12%,#0f172a);color:#e2e8f0}
 .root[data-dark=true] .offers a{background:#182235}.root[data-dark=true] .facts dt,.root[data-dark=true] .offers small{color:#bccbdb}
+
+.centered > button {display:flex;margin-inline:auto;}

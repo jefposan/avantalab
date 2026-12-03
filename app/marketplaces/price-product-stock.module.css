@@ -32,7 +32,7 @@
 .stock button:disabled { opacity: .55; cursor: default; }
 .stock button:focus-visible, .stock input:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .stock { container-type: inline-size; }
-.compactSummary { padding-top: 0; }
+.compactSummary { padding-top:0;padding-bottom:6px;margin-bottom:8px; }
 .balanceTotals {margin:0 0 4px;}
 .balanceTotals > div {min-height:44px;background:color-mix(in srgb,currentColor 6%,transparent);}
 .balanceControls {display:flex;align-items:center;justify-content:flex-end;gap:8px;}

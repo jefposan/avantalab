@@ -70,15 +70,6 @@ const PRICE_CONTINUATION_TIMEOUT_MS = 180_000;
 const PRICE_CONTINUATION_INTERVAL_MS = 2_000;
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
-function priceReferenceLabel(source?: PriceSource) {
-  if (source === 'mercadolivre_catalog') return 'Referência do Mercado Livre';
-  if (source === 'local_reference') return 'Referência cadastrada';
-  if (source === 'google_shopping' || source === 'openai_web_search') return 'Média dos até 5 menores preços';
-  if (source === 'manual_reference') return 'Preço informado';
-  if (source === 'catalog_reference') return 'Preço de catálogo';
-  return 'Preço médio Mercado Livre';
-}
-
 function priceReferenceNote(source?: PriceSource) {
   if (source === 'mercadolivre_catalog') return 'Referência obtida das ofertas do catálogo do Mercado Livre.';
   if (source === 'local_reference') return 'Valor salvo no cadastro do produto. Use Atualizar preço para pesquisar o mercado novamente.';
@@ -303,6 +294,8 @@ export default function MarketplaceMobileApp() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scannerIssue, setScannerIssue] = useState<ScannerIssue>(null);
   const [marketPriceDraft, setMarketPriceDraft] = useState('');
+  const [editingReference,setEditingReference]=useState(false);
+  const referenceInput=useRef<HTMLInputElement>(null);
   const [savingPrice, setSavingPrice] = useState(false);
   const [stockBusy, setStockBusy] = useState(false);
   const [postOpen,setPostOpen]=useState(false);
@@ -465,7 +458,9 @@ export default function MarketplaceMobileApp() {
 
   useEffect(() => {
     setMarketPriceDraft(result?.prices ? formatarMoedaDigitada(String(Math.round(result.prices.market * 100))) : '');
-  }, [result?.historyId, result?.prices?.market]);
+    setEditingReference(false);
+  }, [company?.id,result?.localProductId,result?.historyId, result?.prices?.market]);
+  useEffect(()=>{if(editingReference)referenceInput.current?.focus();},[editingReference]);
 
   useEffect(()=>{
     if(!pricedProductsOpen||!company?.id)return;
@@ -602,6 +597,7 @@ export default function MarketplaceMobileApp() {
       });
       const row = body.history as HistoryRow;
       setResult(body.result || historyToConsultation(row));
+      setEditingReference(false);
       void loadHistory(company.id);
     } catch (reason) { setResultError(`${reason instanceof Error ? reason.message : 'Não foi possível atualizar os cálculos.'} Reabra o produto para conferir o valor salvo antes de repetir.`); }
     finally { priceSaveBusyRef.current=false; setSavingPrice(false); }
@@ -723,6 +719,23 @@ export default function MarketplaceMobileApp() {
     </section>
   </main>;
 
+  const productActions = result?.status === 'found' ? <div className={styles.productResultActions}>
+    <BotaoAcaoCompacto variante="primario" disabled={loading||savingPrice||stockBusy||!priceSettings.settings||Boolean(result.localProductId||result.historyId)&&resultNotes===undefined} onClick={()=>setPostOpen(true)}>Criar post</BotaoAcaoCompacto>
+    {(result.localProductId || result.historyId) && <BotaoAcaoCompacto ref={searchTriggerRef} disabled={loading || savingPrice || stockBusy || (Boolean(result.localProductId) && !result.localProductRevision)} onClick={() => result.localProductId ? void refreshProductPrice() : void consult({ historyId: result.historyId })} aria-label={loading ? 'Calculando, aguarde' : 'Atualizar preço'}>{loading ? <><span className={styles.refreshingIcon} aria-hidden="true"><Icon name="refresh" /></span><span role="status" aria-live="polite">Calculando, aguarde…</span></> : <><Icon name="refresh" />Atualizar preço</>}</BotaoAcaoCompacto>}
+  </div> : null;
+
+  const referenceRow = result?.status === 'found' ? <form className={`${styles.marketPrice} ${styles.referenceRow}`} onSubmit={updateHistoryPrice}>
+    <label htmlFor={editingReference?'history-market-price':undefined}>Preço de referência</label>
+    {editingReference?<>
+      <CampoMoeda id="history-market-price" inputRef={referenceInput} aria-label="Preço de referência" aria-describedby="reference-price-help" value={marketPriceDraft} onChange={setMarketPriceDraft} placeholder="0,00" disabled={loading||savingPrice||stockBusy} required onKeyDown={event=>{if(event.key==='Escape'&&!savingPrice){setEditingReference(false);setMarketPriceDraft(result.prices?formatarMoedaDigitada(String(Math.round(result.prices.market*100))):'');}}}/>
+      <BotaoAcaoCompacto type="submit" disabled={loading||savingPrice||stockBusy}>{savingPrice?'Atualizando…':'Atualizar'}</BotaoAcaoCompacto>
+    </>:<>
+      <strong>{result.prices?money.format(result.prices.market):'—'}</strong>
+      {(result.localProductId||result.historyId)&&<BotaoAcaoCompacto somenteIcone variante="discreto" aria-label="Editar preço de referência" disabled={loading||savingPrice||stockBusy} onClick={()=>{setMarketPriceDraft(result.prices?formatarMoedaDigitada(String(Math.round(result.prices.market*100))):'');setEditingReference(true);}}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m16 3 5 5-12 12-6 1 1-6L16 3Z M13 6l5 5"/></svg></BotaoAcaoCompacto>}
+    </>}
+    <span id="reference-price-help" className={styles.referenceHelp}>Altere a referência e atualize os três preços sugeridos. Escape cancela a edição.</span>
+  </form> : null;
+
   return <div className={`${recebimentosStyles.page} ${styles.page} ${effectiveDark ? `${styles.dark} ${lotStyles.dark}` : ''}`} data-avantaprecos-viewport="ready">
     <ColaboradorTopbar nomeDoPerfil={(company?.nome || 'Perfil da empresa').toLocaleUpperCase('pt-BR')} descricaoDaOperacao="Consulta rápida de produtos e preços">
       <button type="button" className={`${recebimentosStyles.btn} ${recebimentosStyles.btnGhost} ${recebimentosStyles.btnSm}`} disabled={stockBusy} onClick={() => void logout()}>Sair</button>
@@ -748,7 +761,8 @@ export default function MarketplaceMobileApp() {
       {!loading && priceResearchFeedback && priceResearchFeedback.productId === result.localProductId && <p className={priceResearchFeedback.error ? styles.error : styles.searchNotice} role={priceResearchFeedback.error ? 'alert' : 'status'}>{priceResearchFeedback.message}</p>}
       {searchNotice && <p className={styles.searchNotice} role="status">{searchNotice}</p>}
       <article className={styles.resultCard}>
-        {company && (result.historyId || result.localProductId) && <PriceProductStock compactSummary refreshContainer={stockRefreshContainer} key={`${company.id}:${result.historyId || result.localProductId}`} dark={effectiveDark} brand={priceSettings.settings?.profileColor} companyId={company.id} historyId={result.historyId} productId={result.localProductId} request={request} disabled={loading || savingPrice} onBusyChange={setStockBusy} onStockUpdated={onStockUpdated} onInternalNotesLoaded={onInternalNotesLoaded} onProductRemoved={()=>{setResult(null);setResultDetailsOpen(false);setResultError('');setError('');setCandidates([]);setPricedProducts([]);setCatalogPage(1);setCatalogRefresh(value=>value+1);setRemovalNotice('Produto removido da lista ativa. Histórico preservado quando existente.');void loadHistory(company.id);}} />}
+        {company && (result.historyId || result.localProductId) && <PriceProductStock compactSummary refreshContainer={stockRefreshContainer} key={`${company.id}:${result.historyId || result.localProductId}`} dark={effectiveDark} brand={priceSettings.settings?.profileColor} companyId={company.id} historyId={result.historyId} productId={result.localProductId} request={request} disabled={loading || savingPrice} stockActions={productActions} onBusyChange={setStockBusy} onStockUpdated={onStockUpdated} onInternalNotesLoaded={onInternalNotesLoaded} onProductRemoved={()=>{setResult(null);setResultDetailsOpen(false);setResultError('');setError('');setCandidates([]);setPricedProducts([]);setCatalogPage(1);setCatalogRefresh(value=>value+1);setRemovalNotice('Produto removido da lista ativa. Histórico preservado quando existente.');void loadHistory(company.id);}} />}
+        {!(company && (result.historyId || result.localProductId)) && productActions}
         <div className={styles.productTop}>
           <div className={styles.productImage}>{result.product.image ? <img src={result.product.image} alt={`Imagem de ${result.product.name}`} /> : <Icon name="barcode" size={44} />}</div>
           <div><p className={styles.eyebrow}>Produto localizado</p><h1 id="result-title">{result.product.name}</h1>{result.ean && <p className={styles.ean}>EAN {result.ean}</p>}</div>
@@ -756,29 +770,22 @@ export default function MarketplaceMobileApp() {
         {(result.product.description || result.product.attributes?.some(attribute=>attribute.id!=='GTIN')) && <section className={styles.productFacts} aria-labelledby="product-facts-title"><div className={styles.productFactsHeading}><h2 id="product-facts-title">Características</h2><BotaoExpandirCard variante="painel" somenteIcone modo="lista" contexto="características do produto" controlsId="product-facts-content" expandido={productFactsExpanded} onClick={()=>setProductFactsExpanded(value=>!value)} darkMode={effectiveDark} corPrimaria={priceSettings.settings?.profileColor}/></div><div id="product-facts-content" hidden={!productFactsExpanded}>{result.product.description && <p className={styles.description}>{result.product.description}</p>}<dl>{result.product.attributes?.filter(attribute=>attribute.id!=='GTIN').map(attribute=><div key={attribute.id}><dt>{attribute.name}</dt><dd>{attribute.value}</dd></div>)}</dl></div></section>}
         {!!result.product.sources?.length && <div className={styles.productFactSources}><span>Fontes da ficha:</span>{result.product.sources.map((url,index)=><a key={url} href={url} target="_blank" rel="noreferrer">Fonte {index+1}</a>)}</div>}
         {result.prices ? <><div className={styles.priceGrid}>
-          <div className={styles.marketPrice}><span>{priceReferenceLabel(result.sample?.source)}</span><strong>{money.format(result.prices.market)}</strong></div>
-          <div className={styles.minimumPrice}><span>Preço mínimo</span><strong>{money.format(result.prices.minimum)}</strong></div>
-          <div className={styles.mediumPrice}><span>Preço médio de venda</span><strong>{money.format(result.prices.medium)}</strong></div>
-          <div className={styles.idealPrice}><span>Preço ideal</span><strong>{money.format(result.prices.ideal)}</strong></div>
+          {referenceRow}
+          <div className={styles.minimumPrice}><span>Mínimo</span><strong>{money.format(result.prices.minimum)}</strong></div>
+          <div className={styles.mediumPrice}><span>Médio</span><strong>{money.format(result.prices.medium)}</strong></div>
+          <div className={styles.idealPrice}><span>Ideal</span><strong>{money.format(result.prices.ideal)}</strong></div>
         </div><p className={styles.sampleNote}>{priceReferenceNote(result.sample?.source)}</p>
         </> : <section className={styles.assistedPrice} aria-labelledby="assisted-price-title">
           <h2 id="assisted-price-title">{loading ? 'Consultando preços' : searchNotice ? 'Pesquisa cancelada' : result.localProductId ? 'Produto cadastrado sem preço' : 'Preço indisponível'}</h2>
-          <p role="status">{loading ? 'Estamos acompanhando a coleta de ofertas automaticamente.' : searchNotice ? 'Você pode iniciar uma nova pesquisa.' : result.localProductId ? 'Informe uma referência em Ajustar preço médio ou toque em Atualizar preço para pesquisar novamente.' : 'Não foram encontradas ofertas comparáveis para este produto neste momento.'}</p>
+          <p role="status">{loading ? 'Estamos acompanhando a coleta de ofertas automaticamente.' : searchNotice ? 'Você pode iniciar uma nova pesquisa.' : result.localProductId ? 'Edite o Preço de referência no lápis ou toque em Atualizar preço para pesquisar novamente.' : 'Não foram encontradas ofertas comparáveis para este produto neste momento.'}</p>
           {!loading && result.historyId && <button type="button" className={styles.secondaryButton} onClick={() => void consult({ historyId: result.historyId })}><Icon name="refresh" />Consultar novamente</button>}
         </section>}
         {result.referenceStatus && result.prices && !loading && <p className={styles.searchNotice} role="status">{result.referenceStatus === 'preserved' ? 'Referência anterior preservada e conferida no servidor.' : 'Referência salva e conferida no servidor.'}</p>}
         {result.notice && !loading && !searchNotice && !priceResearchFeedback && <p className={styles.sampleNote} role="status">{result.notice}</p>}
         {resultError && !priceResearchFeedback?.error && <p className={styles.error} role="alert">{resultError}</p>}
-        <PriceResearchDetails key={`${result.localProductId||result.historyId}:${result.marketResearch?.checkedAt||result.consultedAt||"saved"}`} research={result.marketResearch} offers={result.sample?.offers} consultedAt={result.consultedAt} dark={effectiveDark} brand={priceSettings.settings?.profileColor}/>
-        {((result.prices && result.historyId) || result.localProductId) && <form className={styles.manualPriceEdit} onSubmit={updateHistoryPrice}>
-          <label htmlFor="history-market-price">Ajustar preço médio</label>
-          <p>Altere a referência e atualize os três preços sugeridos.</p>
-          <div><CampoMoeda id="history-market-price" value={marketPriceDraft} onChange={setMarketPriceDraft} placeholder="0,00" disabled={loading || savingPrice || stockBusy} /><button type="submit" disabled={loading || savingPrice || stockBusy}>{savingPrice ? 'Atualizando…' : 'Atualizar cálculos'}</button></div>
-        </form>}
-        <div className={styles.productResultActions}>
-         {(result.localProductId || result.historyId) && <BotaoAcaoCompacto ref={searchTriggerRef} disabled={loading || savingPrice || stockBusy || (Boolean(result.localProductId) && !result.localProductRevision)} onClick={() => result.localProductId ? void refreshProductPrice() : void consult({ historyId: result.historyId })} aria-label={loading ? 'Calculando, aguarde' : 'Atualizar preço'}>{loading ? <><span className={styles.refreshingIcon} aria-hidden="true"><Icon name="refresh" /></span><span role="status" aria-live="polite">Calculando, aguarde…</span></> : <><Icon name="refresh" />Atualizar preço</>}</BotaoAcaoCompacto>}
-         <BotaoAcaoCompacto variante="primario" disabled={loading||savingPrice||stockBusy||!priceSettings.settings||Boolean(result.localProductId||result.historyId)&&resultNotes===undefined} onClick={()=>setPostOpen(true)}>Criar post</BotaoAcaoCompacto>
-        </div>
+        {!result.prices&&(result.localProductId||result.historyId)&&<div className={styles.priceGrid}>{referenceRow}</div>}
+        <PriceResearchDetails centered key={`${result.localProductId||result.historyId}:${result.marketResearch?.checkedAt||result.consultedAt||"saved"}`} research={result.marketResearch} offers={result.sample?.offers} consultedAt={result.consultedAt} dark={effectiveDark} brand={priceSettings.settings?.profileColor}/>
+
         {priceSettings.error&&<p role="alert" className={styles.error}>{priceSettings.error}<BotaoAcaoCompacto onClick={priceSettings.refresh}>Atualizar configurações</BotaoAcaoCompacto></p>}
         {postOpen&&company&&<ProductPost key={`${company.id}:${result.localProductId||result.historyId||result.product.id}`} product={{...result.product,internalNotes:resultNotes}} companyName={company.nome} request={request} storageScope={{companyId:company.id,...(result.localProductId?{productId:result.localProductId}:{historyId:result.historyId})}} referencePrice={result.prices?.market} primaryColor={priceSettings.settings?.profileColor} prices={result.prices?{minimum:result.prices.minimum,medium:result.prices.medium,ideal:result.prices.ideal}:undefined} dark={effectiveDark} onClose={()=>setPostOpen(false)} onBusyChange={setStockBusy}/>}
       </article>

@@ -29,7 +29,7 @@ export async function buildOrderPdf(record:OrderDocument,company:OrderCompany,co
  const line=(top:number)=>page.drawLine({start:{x:m,y:top},end:{x:width-m,y:top},thickness:.6,color:rule});
  let logo:Awaited<ReturnType<typeof pdf.embedPng>>|undefined;
  if(company.logo){try{logo=company.logo.format==='jpg'?await pdf.embedJpg(company.logo.bytes):await pdf.embedPng(company.logo.bytes);}catch{throw Error('O logo não pôde ser incluído no PDF. Confira a imagem cadastrada na empresa.');}}
- const header=(continuation=false)=>{
+ const header=()=>{
   y=height-m;
   const identityW=w*.60,titleW=w*.38,titleX=width-m-titleW;
   let leftY=y;
@@ -44,18 +44,18 @@ export async function buildOrderPdf(record:OrderDocument,company:OrderCompany,co
   if(identity)leftY-=paragraph(identity,m,leftY,identityW,small);
   let rightY=y;
   rightY-=paragraph(`PEDIDO ${record.id}`,titleX,rightY,titleW,compact?12:16,true)+4;
-  rightY-=paragraph(`${date(record.createdAt)} · ${safe(continuation?'CONTINUAÇÃO':record.status||'Rascunho').toLocaleUpperCase('pt-BR')}`,titleX,rightY,titleW,small,true);
+  rightY-=paragraph(`${date(record.createdAt)} · ${safe(record.status||'Rascunho').toLocaleUpperCase('pt-BR')}`,titleX,rightY,titleW,small,true);
   y=Math.min(leftY,rightY)-8;line(y);y-=9;
  };
  const col=[m,m+w*.112,m+w*(compact?.64:.66),m+w*(compact?.74:.73),m+w*.855,width-m];
  const tableHeader=()=>{
-  const h=21;page.drawRectangle({x:m,y:y-h,width:w,height:h,color:tint});
+  const h=16;page.drawRectangle({x:m,y:y-h,width:w,height:h,color:tint});
   ['CÓDIGO','DESCRIÇÃO','QTD.','UNIT. (R$)','TOTAL (R$)'].forEach((label,i)=>{
    const size=compact?6.2:7;
-   text(label,i<2?col[i]+5:col[i+1]-5-bold.widthOfTextAtSize(label,size),y-7,size,true);
+   text(label,i<2?col[i]+5:col[i+1]-5-bold.widthOfTextAtSize(label,size),y-4,size,true);
   });y-=h;
  };
- const continuation=()=>{page=pdf.addPage([width,height]);header(true);tableHeader();};
+ const continuation=()=>{page=pdf.addPage([width,height]);y=height-m;tableHeader();};
  header();
  text('CLIENTE',m,y,small,true,muted);y-=small+4;
  y-=paragraph(contact.legalName||record.client,m,y,w,fs+.5,true);
@@ -67,8 +67,26 @@ export async function buildOrderPdf(record:OrderDocument,company:OrderCompany,co
  let metaH=0;metadata.forEach(([label,value],i)=>{const x=m+i*w/3;const h=paragraph(`${label}: ${value}`,x,y,w/3-8,small);metaH=Math.max(metaH,h);});
  y-=metaH+8;tableHeader();
  const items=record.order?.lines||[];
- const rowHeight=22;
- const bottom=m+28;
+ const rowHeight=compact?14.5:16;
+ const rowPadding=4;
+ const bottom=m+8;
+ const totals=record.order?.commercialTotals;
+ const gross=items.reduce((sum,i)=>sum+i.quantity*i.unitPrice,0);
+ const itemDiscount=items.reduce((sum,i)=>sum+i.quantity*i.unitDiscount,0);
+ const summary:Array<[string,string]>=[['Subtotal',currency(gross)]];
+ if(itemDiscount)summary.push(['Desconto nos itens','- '+currency(itemDiscount)]);
+ summary.push([itemDiscount?'Desconto geral':'Desconto','- '+currency(totals?.orderDiscount||0)],['Frete',currency(totals?.freight||0)]);
+ if(totals?.insurance)summary.push(['Seguro',currency(totals.insurance)]);
+ if(totals?.other)summary.push(['Outras despesas',currency(totals.other)]);
+ const sx=m+w*.55,sw=w*.45,totalSize=compact?11:13;
+ const totalLines=wrap(currency(record.total),totalSize,sw-14,bold);
+ const inline=totalLines.length===1&&bold.widthOfTextAtSize('TOTAL DO PEDIDO',small)+bold.widthOfTextAtSize(totalLines[0],totalSize)+21<sw;
+ const totalBoxH=inline?24:small+14+totalLines.length*(totalSize+3);
+ const delivery=[record.order?.fulfillment||'A combinar',record.order?.deliveryDate?`Previsão: ${date(record.order.deliveryDate)}`:''].filter(Boolean).join(' · ');
+ const deliveryH=small+6+wrap(delivery,fs,w*.49).length*(fs+3);
+ const summaryStep=small+4;
+ const summaryH=Math.max(totalBoxH+5+summary.length*summaryStep,deliveryH);
+ const endH=6+summaryH+12+small;
  for(const [index,item] of items.entries()) {
   const detail=[...wrap(item.name,fs,col[2]-col[1]-10)];
   if(item.unitDiscount)detail.push(...wrap(`Desc. unit.: ${currency(item.unitDiscount)}`,small,col[2]-col[1]-10));
@@ -77,13 +95,16 @@ export async function buildOrderPdf(record:OrderDocument,company:OrderCompany,co
   const numericLines=numbers.map((v,i)=>wrap(v,small,col[i+3]-col[i+2]-10));
   let offset=0;const count=Math.max(detail.length,code.length,...numericLines.map(rows=>rows.length));
   // Keep ordinary items together; only exceptionally long descriptions span pages.
-  const completeHeight=Math.max(rowHeight,count*lh+8);
-  if(y<bottom+completeHeight&&completeHeight<height-m-180)continuation();
+  const completeHeight=Math.max(rowHeight,count*lh+rowPadding);
+  const minimumWithClosing = completeHeight + (index === items.length - 1 ? endH : 0);
+  const continuationCapacity = height - m - 16 - bottom;
+  const requiredHeight = minimumWithClosing <= continuationCapacity ? minimumWithClosing : completeHeight;
+  if(y<bottom+requiredHeight&&requiredHeight<=continuationCapacity)continuation();
   while(offset<count){
    const minimum=rowHeight;
    if(y<bottom+minimum)continuation();
-   const capacity=Math.max(1,Math.floor((y-bottom-8)/lh)),take=Math.min(count-offset,capacity);
-   const h=Math.max(minimum,take*lh+8);
+   const capacity=Math.max(1,Math.floor((y-bottom-rowPadding)/lh)),take=Math.min(count-offset,capacity);
+   const h=Math.max(minimum,take*lh+rowPadding);
    if(index%2)page.drawRectangle({x:m,y:y-h,width:w,height:h,color:rgb(.975,.98,.985)});
    const contentTop=y-(h-take*lh)/2;
    code.slice(offset,offset+take).forEach((v,i)=>text(v,col[0]+5,contentTop-i*lh,small));
@@ -92,30 +113,18 @@ export async function buildOrderPdf(record:OrderDocument,company:OrderCompany,co
    y-=h;offset+=take;
   }
  }
- const totals=record.order?.commercialTotals;
- const gross=items.reduce((sum,i)=>sum+i.quantity*i.unitPrice,0),itemDiscount=items.reduce((sum,i)=>sum+i.quantity*i.unitDiscount,0);
- const summary:Array<[string,string]>=[['Subtotal',currency(gross)]];
- if(itemDiscount)summary.push(['Desconto nos itens','- '+currency(itemDiscount)]);
- summary.push([itemDiscount?'Desconto geral':'Desconto','- '+currency(totals?.orderDiscount||0)],['Frete',currency(totals?.freight||0)]);
- if(totals?.insurance)summary.push(['Seguro',currency(totals.insurance)]);
- if(totals?.other)summary.push(['Outras despesas',currency(totals.other)]);
- const sx=m+w*.58,sw=w*.42,totalSize=compact?11:12;
- const totalLines=wrap(currency(record.total),totalSize,sw-12,bold);
- const inline=totalLines.length===1&&bold.widthOfTextAtSize('TOTAL DO PEDIDO',small)+bold.widthOfTextAtSize(totalLines[0],totalSize)+14<sw;
- const totalBoxH=inline?29:totalLines.length*(totalSize+3)+22;
- const delivery=[record.order?.fulfillment||'A combinar',record.order?.deliveryDate?`Previsão: ${date(record.order.deliveryDate)}`:''].filter(Boolean).join(' · ');
- const deliveryH=small+6+wrap(delivery,fs,w*.53).length*(fs+3);
- const summaryH=Math.max(summary.length*(small+6)+totalBoxH,deliveryH);
- if(y<summaryH+52+bottom){page=pdf.addPage([width,height]);header(true);}
- const top=y-14;
- line(top+6);text('ENTREGA',m,top,small,true,muted);
- paragraph(delivery,m,top-small-6,w*.53,fs);
- let sy=top;summary.forEach(([label,value])=>{text(label,sx,sy,small);text(value,width-m-normal.widthOfTextAtSize(value,small),sy,small);sy-=small+6;});
- page.drawRectangle({x:sx-5,y:sy-totalBoxH+3,width:sw+5,height:totalBoxH,color:rgb(.91,.96,.95)});
- text('TOTAL DO PEDIDO',sx,inline?sy-20+small:sy-4,small,true);
- totalLines.forEach((v,i)=>text(v,width-m-bold.widthOfTextAtSize(v,totalSize),inline?sy-20+totalSize:sy-small-10-i*(totalSize+3),totalSize,true,accent));
- const receiptTop=top-summaryH-15;
- text('Recebido por: ____________________',m,receiptTop-10,small);text('Data: ____/____/______',width-m-(compact?99:128),receiptTop-10,small);
+ if(y<bottom+endH){page=pdf.addPage([width,height]);y=height-m;}
+ const top=y-6;
+ line(y);
+ text('ENTREGA',m,top+1,small,true,muted);
+ paragraph(delivery,m,top-small-5,w*.49,fs);
+ page.drawRectangle({x:sx,y:top-totalBoxH,width:sw,height:totalBoxH,color:rgb(.91,.96,.95)});
+ text('TOTAL DO PEDIDO',sx+7,inline?top-(totalBoxH-small)/2:top-5,small,true);
+ totalLines.forEach((v,i)=>text(v,width-m-7-bold.widthOfTextAtSize(v,totalSize),inline?top-(totalBoxH-totalSize)/2:top-small-9-i*(totalSize+3),totalSize,true,accent));
+ let sy=top-totalBoxH-5;
+ summary.forEach(([label,value])=>{text(label,sx+7,sy,small);text(value,width-m-7-normal.widthOfTextAtSize(value,small),sy,small);sy-=summaryStep;});
+ const receiptTop=top-summaryH-12;
+ text('Recebido por: ____________________',m,receiptTop,small);text('Data: ____/____/______',width-m-(compact?99:128),receiptTop,small);
  const pages=pdf.getPages();pages.forEach((p,i)=>{p.drawLine({start:{x:m,y:m},end:{x:width-m,y:m},thickness:.5,color:rule});p.drawText('Documento comercial. Não substitui nota fiscal.',{x:m,y:m-14,size:compact?6:8,font:normal,color:muted});p.drawText(`${i+1}/${pages.length}`,{x:width-m-20,y:m-14,size:small,font:normal,color:muted});});
  return pdf.save();
 }

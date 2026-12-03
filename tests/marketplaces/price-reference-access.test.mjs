@@ -8,13 +8,13 @@ import {createSearchRenderFixture} from './price-search-render-harness.mjs';
 test('consulta_precos vê edição manual e pesquisa ativa; revisão e carregamento continuam protegidos',()=>{
  const result={status:'found',localProductId:crypto.randomUUID(),localProductRevision:1,ean:'7908103790527',product:{id:'LOCAL:test',name:'Produto teste',description:'',image:null,attributes:[]},prices:{market:200,minimum:100,medium:140,ideal:180}};
  const fixture=extra=>createSearchRenderFixture({company:{id:crypto.randomUUID(),nome:'Teste',perfil:'consulta_precos'},resultDetailsOpen:true,result,...extra}).render().html;
- const html=fixture();assert.match(html,/Ajustar preço médio/);assert.match(html,/Atualizar cálculos/);
+ const html=fixture();assert.match(html,/Preço de referência/);assert.match(html,/Editar preço de referência/);
  const button=h=>h.match(/<button[^>]*aria-label="Atualizar preço"[^>]*>/)?.[0];
  assert.ok(button(html));assert.doesNotMatch(button(html),/disabled/);
  assert.match(button(fixture({result:{...result,localProductRevision:undefined}})),/disabled/);
  assert.match(button(fixture({savingPrice:true})),/disabled/);
- assert.match(fixture({result:{...result,prices:undefined}}),/Ajustar preço médio/);
- const missing=fixture({result:{...result,prices:undefined,referenceStatus:'missing'}});assert.match(missing,/Produto cadastrado sem preço/);assert.match(missing,/Informe uma referência/);assert.doesNotMatch(missing,/Referência salva e conferida/);
+ assert.match(fixture({result:{...result,prices:undefined}}),/Editar preço de referência/);
+ const missing=fixture({result:{...result,prices:undefined,referenceStatus:'missing'}});assert.match(missing,/Produto cadastrado sem preço/);assert.match(missing,/Edite o Preço de referência/);assert.doesNotMatch(missing,/Referência salva e conferida/);
  assert.match(fixture({result:{...result,referenceStatus:'saved'}}),/Referência salva e conferida no servidor/);
  assert.match(fixture({result:{...result,referenceStatus:'preserved'}}),/Referência anterior preservada/);
 });
@@ -50,4 +50,18 @@ test('SQL real: preço liberado por perfil ativo, sem conceder estoque/cadastro 
   assert.equal((await db.query('select count(*)::int n from marketplace_stock_movements')).rows[0].n,0);
   const rights=(await db.query("select has_function_privilege('authenticated','marketplace_price_reference_edit(uuid,uuid,uuid,bigint,bigint,uuid)','EXECUTE') e,has_function_privilege('anon','marketplace_price_reference_allowed(uuid,uuid)','EXECUTE') a")).rows[0];assert.deepEqual(rights,{e:false,a:false});
  }finally{await db.close();}
+});
+
+test('referência única: lápis abre valor atual, Escape descarta rascunho e atualização bloqueia controles',()=>{
+ const result={status:'found',historyId:'history',localProductId:'product',localProductRevision:2,product:{name:'Produto',image:null,attributes:[]},prices:{market:200,minimum:100,medium:140,ideal:180}};
+ const fixture=createSearchRenderFixture({result,resultDetailsOpen:true});
+ const all=n=>Array.isArray(n)?n.flatMap(all):n&&typeof n==='object'?[n,...all(n.props?.children)]:[];
+ const find=(tree,predicate)=>{const found=all(tree).find(predicate);assert.ok(found);return found;};
+ let view=fixture.render();assert.doesNotMatch(view.html,/id="history-market-price"/);assert.doesNotMatch(view.html,/Atualizar cálculos|Ajustar preço médio/);
+ find(view.tree,n=>n.props?.['aria-label']==='Editar preço de referência').props.onClick();
+ view=fixture.render();let input=find(view.tree,n=>n.props?.id==='history-market-price');assert.equal(input.props.value,'200,00');
+ input.props.onChange('250,00');assert.equal(fixture.state.marketPriceDraft,'250,00');assert.equal(fixture.state.result.prices.market,200,'digitar não confirma nem recalcula valores por conta própria');
+ view=fixture.render();input=find(view.tree,n=>n.props?.id==='history-market-price');input.props.onKeyDown({key:'Escape'});assert.equal(fixture.state.editingReference,false);assert.equal(fixture.state.marketPriceDraft,'200,00');
+ fixture.state.editingReference=true;fixture.state.savingPrice=true;view=fixture.render();assert.match(view.html,/Atualizando…/);assert.equal(find(view.tree,n=>n.props?.id==='history-market-price').props.disabled,true);
+ assert.equal(find(view.tree,n=>n.props?.type==='submit').props.disabled,true);
 });

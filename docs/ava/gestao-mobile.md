@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.50 -->
+
+> Revisão 3.3.0.50: Na vitrine do Saldão Aline, filtre pela condição do produto ou use Ver detalhes para abrir uma oferta. Em Falar pelo WhatsApp, escolha um dos contatos para abrir a conversa. No AvantaPreços, a ficha reúne a referência editável e os preços sugeridos Mínimo, Médio e Ideal. Clique no lápis para ajustar a referência ou em Atualizar preço para pesquisar o mercado. Ao reabrir um post compartilhado, escolha Usar post salvo para manter a arte ou Gerar novo post para refazê-la com o modelo atual e os dados salvos.
+
 <!-- ava-version: 3.3.0.45 -->
 
 > Revisão 3.3.0.45: Sem impacto operacional no aplicativo Gestão.

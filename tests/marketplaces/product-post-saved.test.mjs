@@ -23,3 +23,15 @@ test('fluxo recupera foto e arquivo, preserva campos, não compartilha antes de 
  assert.doesNotMatch(s,/Copiar legenda|neste navegador|navigator.clipboard/);assert.match(s,/Salvar novamente/);assert.match(s,/if\(!file\|\|!saved/);
  assert.doesNotMatch(s,/notifyDirectSalesChanged|localStorage|indexedDB/);
 });
+
+test('reabertura lê somente foto original; PNG antigo indisponível não impede apresentação atual',async()=>{
+ const before=globalThis.fetch,calls=[];
+ const draft={company:'Perfil salvo',name:'Produto salvo',description:'Descrição https://exemplo.com/item',voltage:'127 V',condition:'used',damage:'Marca antiga',priceCents:12345,originalPriceCents:23456,primaryColor:'#003E73'};
+ try{
+  globalThis.fetch=async(url)=>{calls.push(url);assert.equal(url,'https://storage/source.jpg');return new Response(new Blob(['foto original'],{type:'image/jpeg'}));};
+  const result=await loadProductPost(scope,async()=>({stock:{warehousesReady:true,warehouses:[]},post:{draft,sourceUrl:'https://storage/source.jpg',imageUrl:'https://storage/antigo-404.png',revision:7,productId:'product'}}));
+  assert.deepEqual(result.post.draft,{...draft,image:''});assert.equal(result.post.revision,7);assert.equal(await result.post.source.text(),'foto original');assert.equal(calls.length,1);
+  globalThis.fetch=async()=>new Response('',{status:404});
+  assert.equal((await loadProductPost(scope,async()=>({post:{draft,sourceUrl:'https://storage/source.jpg'}}))).post.source,null);
+ }finally{globalThis.fetch=before;}
+});

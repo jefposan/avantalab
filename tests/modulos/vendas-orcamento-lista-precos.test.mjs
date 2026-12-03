@@ -48,7 +48,8 @@ function quoteForm({ initialClient = '', initialSku = '', sourceChannel = 'venda
   let cursor = 0;
   let saved;
   const start = source.indexOf('function QuoteView(');
-  const QuoteView = load(source.slice(start, source.indexOf('\nfunction Dashboard(', start)), 'QuoteView', {
+  const helper = source.slice(source.indexOf('function addCatalogItemAtTop('), source.indexOf('function orderLineFromRecord('));
+  const QuoteView = load(helper + source.slice(start, source.indexOf('\nfunction Dashboard(', start)), 'QuoteView', {
     useRef: current => ({ current }),
     useState(initial) {
       const index = cursor++;
@@ -121,8 +122,28 @@ test('troca de lista permite manter os valores anteriores ou atualizar os itens 
     assert.equal(saved.priceTableId, standardId);
     assert.equal(saved.quote.seller, 'Rui');
     assert.equal(saved.quote.source, 'servicos');
-    assert.equal(saved.quote.items[0].unitPrice, applyToAll ? 109 : 80);
-    assert.equal(saved.quote.items[1].unitPrice, 50);
+    const bySku = Object.fromEntries(saved.quote.items.map(item => [item.sku, item.unitPrice]));
+    assert.equal(bySku.A, applyToAll ? 109 : 80);
+    assert.equal(bySku.B, 50);
+  }
+});
+
+test('orçamentos de vendas e serviços mantêm o último item no topo, inclusive ao adicionar novamente', () => {
+  for (const sourceChannel of ['vendas', 'servicos']) {
+    const form = quoteForm({ initialClient: client.name, sourceChannel });
+    form.add(0);
+    form.add(1);
+    const orderedLines = () => {
+      const list = find(form.render(), node => node.props.className === 'order-items');
+      return Array.from(list.props.children, item => item.key);
+    };
+    assert.deepEqual(orderedLines(), ['B', 'A']);
+
+    form.add(0);
+    assert.deepEqual(orderedLines(), ['A', 'B']);
+    const saved = form.save();
+    assert.deepEqual(Array.from(saved.quote.items, item => [item.sku, item.quantity, item.unitPrice]), [['A', 2, 80], ['B', 1, 40]]);
+    assert.equal(saved.quote.source, sourceChannel);
   }
 });
 

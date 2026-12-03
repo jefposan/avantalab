@@ -7,7 +7,8 @@ const source=readFileSync('app/vendas/sistema/VendasServicosPrototype.tsx','utf8
 test('produto novo fica no topo; adicionar novamente soma quantidade e traz a linha existente ao topo',()=>{
  const start=source.indexOf('  const addItem = (item: CatalogItem) => {');
  const end=source.indexOf('  const updateLine =',start);
- const code=ts.transpileModule(source.slice(start,end)+'\nreturn addItem;',{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+ const helper=source.slice(source.indexOf('function addCatalogItemAtTop('),source.indexOf('function orderLineFromRecord('));
+ const code=ts.transpileModule(helper+source.slice(start,end)+'\nreturn addItem;',{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
  let lines=[];
  const add=new Function('setLines','setSubmitted','orderLineFromCatalog',code)(update=>{lines=update(lines);},()=>{},item=>({id:item.sku,sku:item.sku,quantity:1}));
  add({sku:'A'});add({sku:'B'});add({sku:'C'});

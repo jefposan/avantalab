@@ -30,7 +30,7 @@ test('foco, clique, digitação, colagem e apagar mantêm valor mascarado e curs
 });
 test('ajuste de referência do AvantaPreços reutiliza campo oficial e mantém gravação explícita',()=>{
  const source=readFileSync(resolve(root,'app/marketplaces/consulta/MarketplaceMobileApp.tsx'),'utf8');
- assert.match(source,/<CampoMoeda id="history-market-price" value=\{marketPriceDraft\} onChange=\{setMarketPriceDraft\}/);
+ assert.match(source,/<CampoMoeda id="history-market-price"[^>]*inputRef=\{referenceInput\}[^>]*value=\{marketPriceDraft\} onChange=\{setMarketPriceDraft\}/);
  assert.match(source,/setMarketPriceDraft\(result\?\.prices \? formatarMoedaDigitada/);
  assert.match(source,/onSubmit=\{updateHistoryPrice\}/);
  assert.doesNotMatch(source,/<input id="history-market-price"/);

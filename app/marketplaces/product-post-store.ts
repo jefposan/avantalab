@@ -2,7 +2,7 @@ import type {ProductPostDraft} from '../modules/marketplaces/product-post.ts';
 import type {WarehouseContext} from '../modules/marketplaces/warehouses';
 export type PostRequest=(path:string,options?:RequestInit)=>Promise<unknown>;
 export type PostScope={companyId:string;productId?:string;historyId?:string};
-export type SavedProductPost={draft:ProductPostDraft;image:Blob;source:Blob;revision:number;productId:string};
+export type SavedProductPost={draft:ProductPostDraft;source:Blob|null;revision:number;productId:string};
 const PATH='/api/modulos/marketplaces/precos/post';
 function identity(scope:PostScope){
  if(!scope.companyId||(!scope.productId&&!scope.historyId))throw new Error('Selecione um produto cadastrado para salvar o post.');
@@ -16,8 +16,9 @@ async function readImage(url:string,signal?:AbortSignal){
 export async function loadProductPost(scope:PostScope,request:PostRequest,signal?:AbortSignal):Promise<{post:SavedProductPost|null;stock:WarehouseContext}>{
  const result=await request(`${PATH}?${new URLSearchParams(identity(scope))}`,{signal}) as {stock:WarehouseContext;post:null|{draft:Omit<ProductPostDraft,'image'>;imageUrl:string;sourceUrl:string;revision:number;productId:string}};
  if(!result.post)return {post:null,stock:result.stock};
- const p=result.post,[image,source]=await Promise.all([readImage(p.imageUrl,signal),readImage(p.sourceUrl,signal)]);
- return {post:{draft:{...p.draft,image:''},image,source,revision:p.revision,productId:p.productId},stock:result.stock};
+ const p=result.post;let source:Blob|null=null;
+ try{source=await readImage(p.sourceUrl,signal);}catch(reason){if(signal?.aborted)throw reason;}
+ return {post:{draft:{...p.draft,image:''},source,revision:p.revision,productId:p.productId},stock:result.stock};
 }
 export async function saveProductPost(scope:PostScope,request:PostRequest,draft:ProductPostDraft,image:Blob,source:Blob,revision:number,requestKey:string){
  const form=new FormData();for(const [key,value] of Object.entries(identity(scope)))form.set(key,value);

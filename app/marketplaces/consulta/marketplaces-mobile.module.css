@@ -96,7 +96,7 @@
 .resultNavigation { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .resultNavigation button > span { display: flex; gap: 6px; align-items: center; }
 .resultNavigation .newSearchButton > span { color: #fff; background: linear-gradient(rgb(0 0 0 / 33%), rgb(0 0 0 / 33%)), var(--av-ean-reading-background); border-color: transparent; }
-.productResultActions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px;}
+.productResultActions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px;}
 .productResultActions button {min-width:0;}
 .resultCard { padding: 20px; }
 @media (max-width: 540px) { .resultPage { padding-inline:8px; }.resultCard { padding:14px; } }
@@ -116,12 +116,12 @@
 .catalogResultsCard .historyList {padding-right:4px;}
 .catalogResultsCard .historyText strong {white-space:normal;overflow-wrap:anywhere;}
 .dark .catalogNavigation input {background:#182235;color:#edf3f8;border-color:#475569;}
-.productFacts { margin:12px 0; padding:12px; border-radius:12px; background:color-mix(in srgb,var(--brand) 5%,transparent); }
+.productFacts { margin:8px 0 12px; padding:6px 12px; border-radius:12px; background:color-mix(in srgb,var(--brand) 5%,transparent); }
 .productFacts h2 { margin:0; font-size:14px; }
 .productFactsHeading {display:flex;align-items:center;justify-content:space-between;gap:8px;}
 .productFactsHeading button {flex:none;}
 .productFacts [id="product-facts-content"]:not([hidden]) {padding-top:8px;}
-.productFacts dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 12px; margin:0; }
+.productFacts dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:3px 12px; margin:4px 0; }
 .productFacts dt { font-size:11px; opacity:.75; }
 .productFacts dd { margin:3px 0 0; font-size:12px; overflow-wrap:anywhere; }
 .productFactSources { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:8px 0 12px; font-size:11px; }
@@ -136,11 +136,10 @@
 .catalogPagination { display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:16px; }
 .catalogPagination > span { font-size:12px;text-align:center; }
 .catalogSort .pickerLabel { font-size: 11px; }
-.manualPriceEdit label { color: #344054; font-size: 12px; font-weight: 850; }
 .productTop { display: grid; grid-template-columns: 92px minmax(0,1fr); align-items: center; gap: 15px; }
-.productImage { display: grid; width: 92px; height: 92px; place-items: center; overflow: hidden; border-radius: 18px; color: #78909c; background: #f3f6f7; }
+.productImage { display: grid; width: 92px; height: 72px; place-items: center; overflow: hidden; border-radius: 18px; color: #78909c; background: #f3f6f7; }
 .productImage img { width: 100%; height: 100%; object-fit: contain; }
-.productTop h1 { margin: 4px 0 6px; font-size: 18px; line-height: 1.25; letter-spacing: -.02em; }
+.productTop h1 { margin: 2px 0 4px; font-size: 18px; line-height: 1.25; letter-spacing: -.02em; }
 .ean { margin: 0; color: #74808d; font-size: 11px; font-weight: 750; }
 .description { display: -webkit-box; overflow: hidden; margin: 16px 0 0; color: #657383; font-size: 12px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .assistedPrice { display: grid; gap: 12px; margin-top: 20px; border-radius: 17px; padding: 15px; color: #173c58; background: #edf7f8; }
@@ -158,11 +157,11 @@
 .manualPriceAction input:focus { border-color: #149e99; box-shadow: 0 0 0 3px rgba(20,158,153,.16); }
 .manualPriceAction button { min-width: 94px; min-height: 48px; border: 0; border-radius: 12px; padding: 0 13px; color: #fff; background: #087f8b; font: inherit; font-size: 12px; font-weight: 900; }
 .manualPriceAction button:disabled { opacity: .48; }
-.priceGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; margin-top: 20px; }
-.priceGrid > div { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 2px 12px; border-radius: 16px; padding: 14px 15px; }
+.priceGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 10px; }
+.priceGrid > div { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 2px 12px; border-radius: 16px; padding: 5px 15px; }
 .priceGrid span { font-size: 12px; font-weight: 900; }
 .priceGrid small { grid-column: 1; color: inherit; font-size: 9px; opacity: .72; }
-.priceGrid strong { grid-column: 2; grid-row: 1 / span 2; font-size: 21px; letter-spacing: -.03em; }
+.priceGrid strong { line-height:1.1; grid-column: 2; grid-row: 1 / span 2; font-size: 21px; letter-spacing: -.03em; }
 .marketPrice { color: #fff; background: linear-gradient(135deg,#003e73,#006c84); }
 .minimumPrice { color: #8a3d25; background: #fff0e9; }
 .mediumPrice { color: #7a6209; background: #fff8d8; }
@@ -179,13 +178,6 @@
 .priceSources small { display: block; overflow: hidden; color: #6b7885; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .priceSources b { color: #087f8b; font-size: 11px; white-space: nowrap; }
 .consultedAt { margin-top: 3px; }
-.manualPriceEdit { display: grid; gap: 7px; margin-top: 16px; border-radius: 16px; padding: 15px; color: #173c58; background: #edf7f8; }
-.manualPriceEdit > p { margin: -3px 0 3px; color: #526d7c; font-size: 11px; line-height: 1.4; }
-.manualPriceEdit > div { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
-.manualPriceEdit input { width: 100%; min-width: 0; height: 48px; border: 1px solid #a8c7ca; border-radius: 12px; padding: 0 12px; color: #172033; background: #fff; font: inherit; font-size: 16px; outline: none; }
-.manualPriceEdit input:focus { border-color: #149e99; box-shadow: 0 0 0 3px rgba(20,158,153,.16); }
-.manualPriceEdit button { min-height: 48px; border: 0; border-radius: 12px; padding: 0 13px; color: #fff; background: #087f8b; font: inherit; font-size: 12px; font-weight: 900; }
-.manualPriceEdit button:disabled { opacity: .48; }
 .secondaryButton, .primaryButton { display: inline-flex; width: 100%; min-height: 48px; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 14px; font-size: 13px; font-weight: 900; }
 .secondaryButton { margin-top: 16px; color: #086d75; background: #e6f4f4; }
 .refreshingIcon { display: inline-grid; place-items: center; animation: spin .8s linear infinite; }
@@ -259,8 +251,26 @@
 @media (min-width: 700px) { .content, .resultPage { padding-top: 32px; } .scanButton { min-height: 164px; } }
 @media (prefers-reduced-motion: reduce) { .inlineLoading span, .loadingStage > span, .cameraSpinner, .scanWindow > span, .historySkeleton span, .refreshingIcon { animation: none; } .scanButton:active { transform: none; } }
 
-.productFacts .description {display:block;overflow:visible;margin:0 0 12px;-webkit-line-clamp:unset;white-space:pre-line;}
+.productFacts .description {display:block;overflow:visible;margin:0 0 6px;-webkit-line-clamp:unset;white-space:pre-line;}
 
 .resultNavigationActions {display:flex;align-items:center;gap:8px;margin-left:auto;}
 .stockRefreshSlot {display:flex;align-items:center;}
 .stockRefreshSlot:empty {display:none;}
+
+/* Compactação aprovada: somente dimensões verticais da ficha. */
+.resultPage {padding-top:12px;padding-bottom:12px;}
+.resultPage .resultCard {padding-top:12px;padding-bottom:12px;}
+.productTop {row-gap:6px;}
+.productFacts dl > div {padding-block:3px;}
+.sampleNote {margin-top:6px;}
+
+/* Referência única e sugestões em grade; controles preservam alvos de 44px. */
+.priceGrid > div {display:flex;flex-direction:column;justify-content:center;gap:3px;padding:6px 4px;}
+.priceGrid > div strong {font-size:16px;max-width:100%;overflow-wrap:anywhere;}
+.referenceRow {grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px;border-radius:16px;padding:0 15px;margin:0;min-height:44px;}
+.referenceRow label {font-size:12px;font-weight:900;}
+.referenceRow strong {font-size:20px;line-height:1.1;}
+.referenceRow input {width:100px;max-width:100%;min-width:0;height:44px;padding:0 6px;border:1px solid #fff;border-radius:8px;background:#fff;color:#172033;font-size:16px;}
+.referenceRow input:focus-visible {outline:2px solid currentColor;outline-offset:2px;}
+.referenceRow button[data-av-action] > span {background:transparent;color:inherit;border-color:transparent;}
+.referenceHelp {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}

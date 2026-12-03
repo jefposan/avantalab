@@ -1,3 +1,12 @@
+## 3.3.0.50 — Vendas e Serviços, Saldão Aline, AvantaPreços e CRM: compactar PDFs, filtrar recebimentos e atualizar vitrine, posts e seletor de CRMs
+
+- Compacta os PDFs de pedidos, orçamentos e ordens de serviço. Os totais vêm logo após os itens e os dados da empresa aparecem somente na primeira página.
+- Coloca o último item adicionado no topo dos orçamentos de produtos e serviços, inclusive ao adicionar novamente um item da lista.
+- Atualiza os cards de Recebimentos conforme a busca e os filtros, somando os resultados de todas as páginas.
+- Organiza a vitrine do Saldão Aline em duas colunas, com preços, botão Ver detalhes e filtros por condição. Na oferta, Falar pelo WhatsApp permite escolher o contato.
+- Permite compartilhar a arte salva ou gerar um novo post no AvantaPreços. Compacta a ficha de produto, reúne as ações de post e atualização de preço e mantém a referência editável junto dos demais preços.
+- Compacta o seletor Meus CRMs, destaca o quadro em uso e exibe a criação de quadros de acordo com a permissão do usuário.
+
 ## 3.3.0.45 — Vendas e Serviços: corrigir a identificação no PDF de orçamentos
 
 - Baixar e compartilhar usam a identidade e o logo cadastrado da empresa ativa, inclusive para propostas salvas anteriormente.

@@ -1,6 +1,6 @@
 'use client';
 import {createPortal} from 'react-dom';
-import { useCallback, useEffect, useRef, useState, type FormEvent, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type CSSProperties, type ReactNode } from 'react';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import ModalConfirmacao from '@/app/components/ModalConfirmacao';
 import type { WarehouseContext } from '@/app/modules/marketplaces/warehouses';
@@ -19,11 +19,11 @@ import { PRODUCT_INTERNAL_NOTES_LIMIT, type ProductInternalNotes } from '@/app/m
 
 type Stock = { productId: string; quantity: number | null; confirmed: boolean; revision: number; canManage: boolean;canDeleteProduct?:boolean;importStockReview?:boolean;syncHint?:string;syncLinkedCount?:number } & Partial<WarehouseContext> & Partial<ProductInternalNotes>;
 type NotesLoaded = { productId: string; historyId?: string; notes: string };
-type Props = { companyId: string; historyId?: string; productId?: string; request: LotsRequest; disabled?: boolean; onBusyChange?: (busy: boolean) => void; onStockUpdated?: (revision: number) => void; onAccessLoaded?: (canManage: boolean) => void; onInternalNotesLoaded?: (value: NotesLoaded) => void; showInternalNotes?: boolean; showRemoval?:boolean;onProductRemoved?:()=>void;initialWarehouseId?: string; idPrefix?: string; dark?:boolean; brand?:string; compactSummary?: boolean; refreshContainer?: HTMLElement | null };
+type Props = { companyId: string; historyId?: string; productId?: string; request: LotsRequest; disabled?: boolean; onBusyChange?: (busy: boolean) => void; onStockUpdated?: (revision: number) => void; onAccessLoaded?: (canManage: boolean) => void; onInternalNotesLoaded?: (value: NotesLoaded) => void; showInternalNotes?: boolean; showRemoval?:boolean;onProductRemoved?:()=>void;initialWarehouseId?: string; idPrefix?: string; dark?:boolean; brand?:string; compactSummary?: boolean; stockActions?: ReactNode; refreshContainer?: HTMLElement | null };
 export default function PriceProductStock(props: Props) {
   return <StockController key={`${props.companyId}:${props.historyId || props.productId}`} {...props} />;
 }
-function StockController({ companyId, historyId, productId, request, disabled, onBusyChange, onStockUpdated, onAccessLoaded, onInternalNotesLoaded, showInternalNotes = true, showRemoval=true,onProductRemoved,initialWarehouseId, idPrefix = 'price',dark,brand, compactSummary = false, refreshContainer }: Props) {
+function StockController({ companyId, historyId, productId, request, disabled, onBusyChange, onStockUpdated, onAccessLoaded, onInternalNotesLoaded, showInternalNotes = true, showRemoval=true,onProductRemoved,initialWarehouseId, idPrefix = 'price',dark,brand, compactSummary = false, stockActions, refreshContainer }: Props) {
   const [stock, setStock] = useState<Stock | null>(null), [loading, setLoading] = useState(true), [editing, setEditing] = useState(false), [quantity, setQuantity] = useState(''), [saving, setSaving] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState(''), [refresh, setRefresh] = useState(0);
   const [quantityLocked, setQuantityLocked] = useState(false);
   const [syncing,setSyncing]=useState(false),[syncContext,setSyncContext]=useState<StockSyncContext|null>(null);
@@ -149,6 +149,7 @@ function StockController({ companyId, historyId, productId, request, disabled, o
           <BotaoAcaoCompacto ref={saleTrigger} className={styles.sellBalance} disabled={busy || !canSell || !hasSaleStock || requiredWarehouseMissing || stock.warehousesReady === false} onClick={() => { if (hasSaleStock && canSell && !busy) setSaleRequest(value=>value+1); }}>Venda</BotaoAcaoCompacto>
           <ReservationActions className={styles.reserveBalance} companyId={companyId} productId={stock.productId} request={request} disabled={!!busy||requiredWarehouseMissing||stock.warehousesReady===false} dark={dark} brand={brand} onChanged={()=>{directRefresh.current=true;setRefresh(value=>value+1);}} onBusyChange={onBusyChange}/>
         </div>}
+        {!editing && stockActions}
       </> : stock.warehousesReady && <div className={styles.allocations}><strong>Total: {totalLabel}</strong>{warehouses.map(w=><span key={w.id}>{w.name}{w.is_online&&w.name.toLowerCase()!=='online'?' · Online':''}: {`${w.quantity ?? 0} un.`}{!!w.reservedQuantity&&` · Reservado: ${w.reservedQuantity} un.`}</span>)}</div>}
       {warehouses.some(w=>!!w.reservedQuantity)&&<p role="status">Reservado: {warehouses.reduce((n,w)=>n+(w.reservedQuantity||0),0)} un. bloqueada(s). Os saldos por estoque são os disponíveis. Total inclui unidades reservadas. Para vender essas unidades, abra Reserva → Minhas reservas.</p>}
       {stock.warehouseError && <p role="alert">{stock.warehouseError}</p>}

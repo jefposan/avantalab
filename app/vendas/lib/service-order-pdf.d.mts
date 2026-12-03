@@ -1,7 +1,10 @@
+import type { OrderCompany } from './order-tools';
+
 export type ServiceOrderPdfInput = {
   number: string;
   status: string;
-  company?: { name: string; legalName?: string; document?: string; city?: string; logoInitials?: string };
+  total?: number;
+  company?: Omit<OrderCompany, 'logo'>;
   client: string;
   clientDocument?: string;
   scheduled: string;
@@ -21,4 +24,4 @@ export type ServiceOrderPdfInput = {
 };
 
 export function serviceOrderPdfFileName(number: string): string;
-export function buildServiceOrderPdf(order: ServiceOrderPdfInput): Uint8Array;
+export function buildServiceOrderPdf(order: ServiceOrderPdfInput, logo?: OrderCompany['logo']): Promise<Uint8Array>;

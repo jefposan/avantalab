@@ -52,3 +52,27 @@ test('forma de pagamento combina com situação e busca sem alterar os registros
  assert.deepEqual(run('Todas as situações','Todas as formas'),['futuro','atrasado','parcial','consignado']);
  assert.equal(sample[0].received,0);
 });
+
+test('os quatro cards refletem a busca e os filtros sobre todos os lançamentos encontrados', () => {
+ const summary = view.slice(view.indexOf('  const openRows ='), view.indexOf('  const saveOperation ='));
+ const sample = [
+  ...Array.from({length:21},(_,index)=>({...records[0],id:`ana-${index}`,client:'Ana Sá',value:10})),
+  {...records[1],client:'Ana Sá',value:35},
+  {...records[3],client:'Ana Sá',value:100,method:'Boleto',refunded:10},
+  {...records[2],client:'Ana Sá',id:'consignado',value:80,method:'Consignado'},
+  {...records[4],client:'Bruno Silva',value:200,received:200},
+ ];
+ const totals = (query='', statusFilter='Todas as situações', paymentFilter='Todas as formas') => {
+  const context = {records:sample,receivableStatus,receivableBalance,normalizeSearch,paymentMethodKey,
+   today:'2026-11-24',normalizedQuery:normalizeSearch(query),statusFilter,paymentFilter};
+  vm.runInNewContext(rowsCode+'\n'+filter+'\n'+summary+`
+   result = [openTotal, netReceivedTotal, dueTodayRows.reduce((sum,row)=>sum+row.balance,0),
+    overdueRows.reduce((sum,row)=>sum+row.balance,0), openRows.length];`,context);
+  return Array.from(context.result);
+ };
+ assert.deepEqual(totals(),[395,230,35,70,24]);
+ assert.deepEqual(totals('ana sa'),[395,30,35,70,24]);
+ assert.deepEqual(totals('ana','Em aberto','boleto'),[70,30,0,70,1]);
+ assert.deepEqual(totals('bruno'),[0,200,0,0,0]);
+ assert.deepEqual(totals('inexistente'),[0,0,0,0,0]);
+});

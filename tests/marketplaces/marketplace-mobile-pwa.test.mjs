@@ -112,7 +112,15 @@ test('resultado tem Voltar para início e Nova pesquisa abre o leitor no própri
 });
 
 test('resultado diferencia os quatro valores e o histórico pode ser reaberto, ajustado e pesquisado novamente', () => {
-  for (const text of ['Média dos até 5 menores preços', 'Preço mínimo', 'Preço médio de venda', 'Preço ideal', 'Últimas consultas', 'Consultar novamente', 'Atualizar cálculos', 'Resultados da pesquisa']) assert.match(client, new RegExp(text));
+  for (const text of ['Últimas consultas', 'Consultar novamente', 'Resultados da pesquisa']) {
+    assert.match(client, new RegExp(text));
+  }
+  assert.match(client, /onSubmit=\{updateHistoryPrice\}[\s\S]*?>Preço de referência<\/label>/);
+  assert.match(client, /id="history-market-price"[\s\S]*?aria-label="Preço de referência"/);
+  assert.match(client, /type="submit"[^}]*\{[^}]*\}[^>]*>\{savingPrice\?'Atualizando…':'Atualizar'\}/);
+  assert.match(client, /<span>Mínimo<\/span><strong>\{money\.format\(result\.prices\.minimum\)\}/);
+  assert.match(client, /<span>Médio<\/span><strong>\{money\.format\(result\.prices\.medium\)\}/);
+  assert.match(client, /<span>Ideal<\/span><strong>\{money\.format\(result\.prices\.ideal\)\}/);
   assert.doesNotMatch(client,/Registrar cálculo manual|saveManualRegistration|manual-product-name/);
   assert.match(client, /openHistoryResult\(item/);
   assert.match(client, /loadHistory\(company\.id\)/);

@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.50 -->
+
+> Revisão 3.3.0.50: Ao baixar ou compartilhar pedidos, orçamentos e ordens de serviço, o PDF mostra os totais logo após os itens e os dados da empresa apenas na primeira página. Em orçamentos, o item adicionado por último fica no topo. Os cards de Recebimentos somam todos os lançamentos que correspondem à busca, à situação e à forma de pagamento, considerando todas as páginas. Na vitrine do Saldão Aline, filtre pela condição do produto ou use Ver detalhes para abrir uma oferta. Em Falar pelo WhatsApp, escolha um dos contatos para abrir a conversa. No AvantaPreços, a ficha reúne a referência editável e os preços sugeridos Mínimo, Médio e Ideal. Clique no lápis para ajustar a referência ou em Atualizar preço para pesquisar o mercado. Ao reabrir um post compartilhado, escolha Usar post salvo para manter a arte ou Gerar novo post para refazê-la com o modelo atual e os dados salvos. Em Meus CRMs, escolha o quadro pelo nome. O quadro atual aparece como Em uso. A opção Novo CRM fica disponível para quem pode editar.
+
 <!-- ava-version: 3.3.0.45 -->
 
 > Revisão 3.3.0.45: Em Vendas e Serviços, o PDF baixado ou compartilhado em Orçamentos identifica a empresa ativa. O logo cadastrado aparece no cabeçalho. Sem logo, o cabeçalho exibe apenas o nome fantasia.

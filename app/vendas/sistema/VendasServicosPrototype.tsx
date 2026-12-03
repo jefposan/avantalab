@@ -859,6 +859,14 @@ function orderLineFromCatalog(item: CatalogItem): OrderLine {
   };
 }
 
+function addCatalogItemAtTop(current: OrderLine[], item: CatalogItem): OrderLine[] {
+  const existing = current.find(line => line.sku === item.sku);
+  if (!existing) return [orderLineFromCatalog(item), ...current];
+
+  const updated = { ...existing, quantity: existing.quantity + 1 };
+  return [updated, ...current.filter(line => line.id !== existing.id)];
+}
+
 function orderLineFromRecord(line: NonNullable<CreatedRecord['order']>['lines'][number], catalogRecords: CatalogItem[], index: number): OrderLine {
   const catalogItem = catalogRecords.find((item) => item.sku === line.sku);
   return {
@@ -1554,11 +1562,7 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
   }, [availableIssuers, fiscalDocument, fiscalIssuerId, issuerRegistry.defaultEstablishmentId]);
 
   const addItem = (item: CatalogItem) => {
-    setLines((current) => {
-      const existing = current.find((line) => line.sku === item.sku);
-      if (existing) return [{ ...existing, quantity: existing.quantity + 1 }, ...current.filter(line => line.id !== existing.id)];
-      return [orderLineFromCatalog(item), ...current];
-    });
+    setLines(current => addCatalogItemAtTop(current, item));
     setSubmitted(false);
   };
   const updateLine = (id: string, patch: Partial<OrderLine>) => setLines((current) => current.map((line) => line.id === id ? { ...line, ...patch } : line));
@@ -1849,7 +1853,7 @@ async function quotePdfFile(record: CreatedRecord, company: QuotePdfCompany, com
   }
 }
 
-function saveQuoteFile(file: File) {
+function saveCommercialPdfFile(file: File) {
   const url = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = url;
@@ -1862,7 +1866,7 @@ function saveQuoteFile(file: File) {
 
 async function downloadQuote(record: CreatedRecord, company: QuotePdfCompany, companyLogoUrl: string, onNotify: (message: string) => void) {
   const file = await quotePdfFile(record, company, companyLogoUrl, onNotify);
-  if (file) saveQuoteFile(file);
+  if (file) saveCommercialPdfFile(file);
 }
 
 async function shareQuote(record: CreatedRecord, company: QuotePdfCompany, companyLogoUrl: string, onNotify: (message: string) => void) {
@@ -1873,11 +1877,11 @@ async function shareQuote(record: CreatedRecord, company: QuotePdfCompany, compa
       await navigator.share({ title: `Orçamento ${record.id}`, text: `Orçamento comercial para ${record.client}.`, files: [file] });
       return;
     }
-    saveQuoteFile(file);
+    saveCommercialPdfFile(file);
     onNotify('O compartilhamento direto não está disponível neste navegador. O PDF foi salvo para você enviar.');
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') return;
-    saveQuoteFile(file);
+    saveCommercialPdfFile(file);
     onNotify('Não foi possível abrir o compartilhamento. O PDF foi salvo para envio manual.');
   }
 }
@@ -1893,6 +1897,7 @@ function servicePdfInput(record: CreatedRecord, client: ClientRecord | undefined
   return {
     number: record.id,
     status: record.status ?? 'Rascunho',
+    total: record.total,
     company,
     client: record.client,
     clientDocument: client?.document,
@@ -1913,53 +1918,49 @@ function servicePdfInput(record: CreatedRecord, client: ClientRecord | undefined
   };
 }
 
-function servicePdfBlob(record: CreatedRecord, client: ClientRecord | undefined, company: CompanyProfile) {
+async function servicePdfFile(record: CreatedRecord, client: ClientRecord | undefined, company: CompanyProfile, companyLogoUrl: string, onNotify: (message: string) => void) {
   const input = servicePdfInput(record, client, company);
   if (!input) return null;
-  const bytes = buildServiceOrderPdf(input);
-  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-  return new Blob([buffer], { type: 'application/pdf' });
+  try {
+    const logo = await prepareOrderLogo(companyLogoUrl);
+    const bytes = await buildServiceOrderPdf(input, logo);
+    return new File([new Uint8Array(bytes)], serviceOrderPdfFileName(record.id), { type: 'application/pdf' });
+  } catch (error) {
+    onNotify(error instanceof Error ? error.message : 'Não foi possível gerar o PDF da ordem de serviço.');
+    return null;
+  }
 }
 
-function downloadServiceOrder(record: CreatedRecord, client: ClientRecord | undefined, company: CompanyProfile) {
-  const blob = servicePdfBlob(record, client, company);
-  if (!blob) return;
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = serviceOrderPdfFileName(record.id);
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+async function downloadServiceOrder(record: CreatedRecord, client: ClientRecord | undefined, company: CompanyProfile, companyLogoUrl: string, onNotify: (message: string) => void) {
+  const file = await servicePdfFile(record, client, company, companyLogoUrl, onNotify);
+  if (file) saveCommercialPdfFile(file);
 }
 
-async function shareServiceOrder(record: CreatedRecord, client: ClientRecord | undefined, company: CompanyProfile, onNotify: (message: string) => void) {
-  const blob = servicePdfBlob(record, client, company);
-  if (!blob) return;
-  const file = new File([blob], serviceOrderPdfFileName(record.id), { type: 'application/pdf' });
+async function shareServiceOrder(record: CreatedRecord, client: ClientRecord | undefined, company: CompanyProfile, companyLogoUrl: string, onNotify: (message: string) => void) {
+  const file = await servicePdfFile(record, client, company, companyLogoUrl, onNotify);
+  if (!file) return;
   try {
     if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
       await navigator.share({ title: `Ordem de serviço ${record.id}`, text: `Ordem de serviço de ${record.client}.`, files: [file] });
       return;
     }
-    downloadServiceOrder(record, client, company);
+    saveCommercialPdfFile(file);
     onNotify('O compartilhamento direto não está disponível. O PDF da OS foi salvo para envio manual.');
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') return;
-    downloadServiceOrder(record, client, company);
+    saveCommercialPdfFile(file);
     onNotify('Não foi possível abrir o compartilhamento. O PDF da OS foi salvo para envio manual.');
   }
 }
 
-function ServicePdfDialog({ record, client, company, onNotify, onClose }: { record: CreatedRecord | null; client?: ClientRecord; company: CompanyProfile; onNotify: (message: string) => void; onClose: () => void }) {
+function ServicePdfDialog({ record, client, company, companyLogoUrl, onNotify, onClose }: { record: CreatedRecord | null; client?: ClientRecord; company: CompanyProfile; companyLogoUrl: string; onNotify: (message: string) => void; onClose: () => void }) {
   if (!record) return null;
-  return <Dialog open title={`Documento operacional · ${record.id}`} description="O PDF usa a identificação da empresa ativa e os apontamentos preservados nesta ordem." onClose={onClose}><div className="dialog-body quote-file-options"><button type="button" onClick={() => { onClose(); void shareServiceOrder(record, client, company, onNotify); }}><Icon name="arrow" size={19}/><span><strong>Compartilhar ordem de serviço</strong><small>Abre as opções disponíveis no dispositivo</small></span><Icon name="chevron" size={17}/></button><button type="button" onClick={() => { onClose(); downloadServiceOrder(record, client, company); }}><Icon name="document" size={19}/><span><strong>Salvar arquivo PDF</strong><small>Baixa o documento operacional com execução e aceite</small></span><Icon name="chevron" size={17}/></button></div><footer className="dialog-footer"><BotaoAcaoCompacto type="button" variante="secundario" onClick={onClose}>Cancelar</BotaoAcaoCompacto></footer></Dialog>;
+  return <Dialog open title={`Documento operacional · ${record.id}`} description="O PDF usa a identificação da empresa ativa e os apontamentos preservados nesta ordem." onClose={onClose}><div className="dialog-body quote-file-options"><button type="button" onClick={() => { onClose(); void shareServiceOrder(record, client, company, companyLogoUrl, onNotify); }}><Icon name="arrow" size={19}/><span><strong>Compartilhar ordem de serviço</strong><small>Abre as opções disponíveis no dispositivo</small></span><Icon name="chevron" size={17}/></button><button type="button" onClick={() => { onClose(); void downloadServiceOrder(record, client, company, companyLogoUrl, onNotify); }}><Icon name="document" size={19}/><span><strong>Salvar arquivo PDF</strong><small>Baixa o documento operacional com execução e aceite</small></span><Icon name="chevron" size={17}/></button></div><footer className="dialog-footer"><BotaoAcaoCompacto type="button" variante="secundario" onClick={onClose}>Cancelar</BotaoAcaoCompacto></footer></Dialog>;
 }
 
-function ServicePdfActions({ record, client, company, onNotify, compact = false }: { record: CreatedRecord; client?: ClientRecord; company: CompanyProfile; onNotify: (message: string) => void; compact?: boolean }) {
+function ServicePdfActions({ record, client, company, companyLogoUrl, onNotify, compact = false }: { record: CreatedRecord; client?: ClientRecord; company: CompanyProfile; companyLogoUrl: string; onNotify: (message: string) => void; compact?: boolean }) {
   const [open, setOpen] = useState(false);
-  return <><BotaoAcaoCompacto variante="secundario" className={compact ? 'service-pdf-compact' : ''} onClick={() => setOpen(true)}><Icon name="document" size={16}/> {compact ? 'PDF da OS' : 'Compartilhar ou salvar PDF'}</BotaoAcaoCompacto><ServicePdfDialog record={open ? record : null} client={client} company={company} onNotify={onNotify} onClose={() => setOpen(false)}/></>;
+  return <><BotaoAcaoCompacto variante="secundario" className={compact ? 'service-pdf-compact' : ''} onClick={() => setOpen(true)}><Icon name="document" size={16}/> {compact ? 'PDF da OS' : 'Compartilhar ou salvar PDF'}</BotaoAcaoCompacto><ServicePdfDialog record={open ? record : null} client={client} company={company} companyLogoUrl={companyLogoUrl} onNotify={onNotify} onClose={() => setOpen(false)}/></>;
 }
 
 type RecordAction = {
@@ -2377,7 +2378,7 @@ function OrderStockDialog({record,onClose,onConfirm,reverse=false}:{reverse?:boo
   </Dialog>;
 }
 
-function ServiceOrderDetailsDialog({ record, client, company, onClose, onNotify, onOpenAttachment }: { record: CreatedRecord | null; client?: ClientRecord; company: CompanyProfile; onClose: () => void; onNotify: (message: string) => void; onOpenAttachment: (attachment: ServiceAttachment) => void }) {
+function ServiceOrderDetailsDialog({ record, client, company, companyLogoUrl, onClose, onNotify, onOpenAttachment }: { record: CreatedRecord | null; client?: ClientRecord; company: CompanyProfile; companyLogoUrl: string; onClose: () => void; onNotify: (message: string) => void; onOpenAttachment: (attachment: ServiceAttachment) => void }) {
   if (!record?.serviceOrder) return null;
   const order = record.serviceOrder;
   const executionCosts = calculateServiceExecutionCost({ serviceLines: order.lines, materials: order.materials ?? [], actualDurationMinutes: order.actualDurationMinutes ?? order.durationMinutes, total: record.total });
@@ -2394,7 +2395,7 @@ function ServiceOrderDetailsDialog({ record, client, company, onClose, onNotify,
       {order.acceptance && <section><div className="client-section-heading"><h3>Aceite do cliente</h3><p>Registro declaratório vinculado à conclusão; não equivale a assinatura eletrônica certificada.</p></div><dl className="receivable-definition-list"><div><dt>Situação</dt><dd>{order.acceptance.status}</dd></div><div><dt>Responsável</dt><dd>{order.acceptance.acceptedBy || 'Não informado'}</dd></div><div><dt>Data e hora</dt><dd>{order.acceptance.acceptedAt ? displayDateTime(order.acceptance.acceptedAt) : 'Não registrada'}</dd></div><div><dt>Observação</dt><dd>{order.acceptance.notes || 'Sem observações'}</dd></div></dl></section>}
       <section><div className="client-section-heading"><h3>Histórico</h3><p>Eventos registrados sem apagar as etapas anteriores.</p></div><div className="receivable-event-list">{(record.events ?? []).map((event, index) => <div key={`${event.date}-${index}`}><span><Icon name="clock" size={15}/></span><div><strong>{event.label}</strong><small>{new Date(event.date).toLocaleString('pt-BR')}</small><p>{event.description}</p></div></div>)}</div></section>
     </div>
-    <footer className="dialog-footer"><BotaoAcaoCompacto type="button" variante="secundario" onClick={onClose}>Fechar</BotaoAcaoCompacto><ServicePdfActions record={record} client={client} company={company} onNotify={onNotify}/></footer>
+    <footer className="dialog-footer"><BotaoAcaoCompacto type="button" variante="secundario" onClick={onClose}>Fechar</BotaoAcaoCompacto><ServicePdfActions record={record} client={client} company={company} companyLogoUrl={companyLogoUrl} onNotify={onNotify}/></footer>
   </Dialog>;
 }
 
@@ -2732,11 +2733,7 @@ function QuoteView({ source, clientRecords, catalogRecords, settings, connected,
   };
 
   const addItem = (item: CatalogItem) => {
-    setLines((current) => {
-      const existing = current.find((line) => line.sku === item.sku);
-      if (existing) return current.map((line) => line.sku === item.sku ? { ...line, quantity: line.quantity + 1 } : line);
-      return [...current, orderLineFromCatalog(item)];
-    });
+    setLines(current => addCatalogItemAtTop(current, item));
     setSubmitted(false);
   };
   const updateLine = (id: string, patch: Partial<OrderLine>) => setLines((current) => current.map((line) => line.id === id ? { ...line, ...patch } : line));
@@ -3069,7 +3066,7 @@ function SalesView({ payments, receivables = [], financialState = 'ready', stock
   </>;
 }
 
-function ServicesView({ brand='#003e73', created, connected, clients: clientRecords, catalogRecords, fiscalDrafts, company, onNew, onQuote, onNavigate, onFiscalStart, onReceivables, onStock, onLifecycle, onExecutionSave, onOpenAttachment, onNotify }: { brand?:string; created: CreatedRecord[]; connected: boolean; clients: ClientRecord[]; catalogRecords: CatalogItem[]; fiscalDrafts: FiscalDraftRecord[]; company: CompanyProfile; onNew: (type: DocumentType) => void; onQuote: () => void; onNavigate: (view: View) => void; onFiscalStart: (origin: FiscalOrigin) => void; onReceivables: (origin: string) => void; onStock: (origin: string) => void; onLifecycle: (record: CreatedRecord, action: ServiceLifecycleAction, notes: string) => Promise<ConfirmedSave>; onExecutionSave: (record: CreatedRecord, execution: ServiceExecutionInput, conclude: boolean) => Promise<ConfirmedSave>; onOpenAttachment: (attachment: ServiceAttachment) => void; onNotify: (message: string) => void }) {
+function ServicesView({ brand='#003e73', companyLogoUrl='', created, connected, clients: clientRecords, catalogRecords, fiscalDrafts, company, onNew, onQuote, onNavigate, onFiscalStart, onReceivables, onStock, onLifecycle, onExecutionSave, onOpenAttachment, onNotify }: { brand?:string; companyLogoUrl?: string; created: CreatedRecord[]; connected: boolean; clients: ClientRecord[]; catalogRecords: CatalogItem[]; fiscalDrafts: FiscalDraftRecord[]; company: CompanyProfile; onNew: (type: DocumentType) => void; onQuote: () => void; onNavigate: (view: View) => void; onFiscalStart: (origin: FiscalOrigin) => void; onReceivables: (origin: string) => void; onStock: (origin: string) => void; onLifecycle: (record: CreatedRecord, action: ServiceLifecycleAction, notes: string) => Promise<ConfirmedSave>; onExecutionSave: (record: CreatedRecord, execution: ServiceExecutionInput, conclude: boolean) => Promise<ConfirmedSave>; onOpenAttachment: (attachment: ServiceAttachment) => void; onNotify: (message: string) => void }) {
   const [period,setPeriod]=useState<SalePeriod>(monthPeriod(new Date().getFullYear(),new Date().getMonth()));
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('Todas as situações');
@@ -3107,10 +3104,10 @@ function ServicesView({ brand='#003e73', created, connected, clients: clientReco
     <div className="metric-grid module-financial-summary"><Metric label="Em atendimento" value={String(inProgress || (connected ? 0 : 4))} note={inProgress || connected ? 'Ordens ativas' : '2 hoje'}/><Metric label="Agenda visível" value={String(upcoming.length)} note="Próximas ordens" tone="cyan"/><Metric label="Serviços concluídos" value={String(concluded || (connected ? 0 : 18))} note={concluded || connected ? 'Ordens do perfil' : 'No mês'} tone="success"/><Metric label="Prontos para NFS-e" value={money(readyForFiscal || (connected ? 0 : 2260))} note="Após conclusão" tone="warning"/></div>
     <div className="content-grid"><Panel title="Agenda dos próximos atendimentos" subtitle="Ordens, horários e responsáveis"><div className="service-agenda-list">{upcoming.length ? upcoming.map((record) => <button type="button" key={record.id} onClick={() => record.localRecord && setDetailRecord(record.localRecord)}><span><strong>{record.scheduled}</strong><small>{record.id}</small></span><span><strong>{record.client}</strong><small>{record.technician}</small></span><Badge>{record.status}</Badge></button>) : <EmptyState title="Agenda sem atendimentos" description="Crie uma ordem de serviço para iniciar a agenda."/>}</div></Panel><Panel title="Receita de serviços" subtitle={connected ? 'Ordens concluídas do perfil' : 'Ordens concluídas e demonstrativas'}><div className="service-summary"><strong>{money(localRecords.filter((record) => record.status === 'Concluído').reduce((sum, record) => sum + record.total, 0) || (connected ? 0 : 9360))}</strong><span>Receita operacional vinculada às ordens</span><div><i style={{ width: '19.2%' }}/></div></div></Panel></div>
     <Panel title="Ordens de serviço" subtitle="Da agenda ao documento operacional, recebimento e preparação da NFS-e"><SearchToolbar value={query} onChange={setQuery}><select aria-label="Situação da ordem" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>Todas as situações</option><option>Rascunho</option><option>Agendado</option><option>Em execução</option><option>Concluído</option><option>Cancelado</option></select></SearchToolbar><Table headers={['OS', 'Cliente', 'Serviço', 'Agendamento', 'Responsável', 'Situação', 'NFS-e', 'Valor', 'Ações']} minWidth={0} className="service-orders-table"><>{records.map((record) => <tr key={record.id}><td data-label="OS"><button type="button" className="row-link" onClick={() => record.localRecord && setDetailRecord(record.localRecord)}>{record.id}</button></td><td data-label="Cliente"><strong>{record.client}</strong></td><td data-label="Serviço">{record.service}</td><td data-label="Agendamento">{record.scheduled}</td><td data-label="Responsável">{record.technician}</td><td data-label="Situação"><Badge>{record.status}</Badge></td><td data-label="NFS-e"><Badge>{record.nfse}</Badge></td><td data-label="Valor" className="numeric"><strong>{money(record.total)}</strong></td><td data-label="Ações" className="service-actions-cell"><ServiceRecordActions record={record} onNavigate={onNavigate} onFiscalStart={onFiscalStart} onDetails={() => record.localRecord && setDetailRecord(record.localRecord)} onReceivables={onReceivables} onStock={onStock} onLifecycleRequest={(localRecord, action) => setLifecycleRequest({ record: localRecord, action })} onExecutionRequest={setExecutionRecord} onPdf={setPdfRecord}/></td></tr>)}</></Table>{records.length === 0 && <EmptyState title="Nenhuma ordem encontrada" description="Ajuste a busca ou o filtro para consultar os serviços."/>}</Panel>
-    <ServiceOrderDetailsDialog record={detailRecord} client={clientRecords.find((client) => client.name === detailRecord?.client)} company={company} onClose={() => setDetailRecord(null)} onNotify={onNotify} onOpenAttachment={onOpenAttachment}/>
+    <ServiceOrderDetailsDialog record={detailRecord} client={clientRecords.find((client) => client.name === detailRecord?.client)} company={company} companyLogoUrl={companyLogoUrl} onClose={() => setDetailRecord(null)} onNotify={onNotify} onOpenAttachment={onOpenAttachment}/>
     <ServiceLifecycleDialog request={lifecycleRequest} onClose={() => setLifecycleRequest(null)} onConfirm={onLifecycle}/>
     <ServiceExecutionDialog record={executionRecord} catalogRecords={catalogRecords} onClose={() => setExecutionRecord(null)} onSave={onExecutionSave}/>
-    <ServicePdfDialog record={pdfRecord} client={clientRecords.find((client) => client.name === pdfRecord?.client)} company={company} onNotify={onNotify} onClose={() => setPdfRecord(null)}/>
+    <ServicePdfDialog record={pdfRecord} client={clientRecords.find((client) => client.name === pdfRecord?.client)} company={company} companyLogoUrl={companyLogoUrl} onNotify={onNotify} onClose={() => setPdfRecord(null)}/>
   </>;
 }
 
@@ -5596,14 +5593,15 @@ function ReceivablesView({ payments, records, initialOrigin, connected, onReceiv
     filtersRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
   };
   const paymentMethods = paymentFilterOptions(payments, records.map(record => record.method));
-  const openRows = rows.filter(({ balance }) => balance > 0);
+  const firstOpenRow = rows.find(({ balance }) => balance > 0);
+  const openRows = filtered.filter(({ balance }) => balance > 0);
   const openTotal = openRows.reduce((sum, row) => sum + row.balance, 0);
-  const netReceivedTotal = rows.reduce((sum, row) => sum + row.netReceived, 0);
+  const netReceivedTotal = filtered.reduce((sum, row) => sum + row.netReceived, 0);
   const dueTodayRows = openRows.filter(({ record }) => normalizeSearch(record.method)!=='consignado' && record.dueDate === today);
   const overdueRows = openRows.filter(({ record }) => normalizeSearch(record.method)!=='consignado' && Boolean(record.dueDate) && record.dueDate < today);
   const saveOperation = (mode: ReceivableOperation, input: ReceivableOperationInput) => mode === 'receber' ? onReceive(input) : onRefund(input);
   return <>
-    <PageHeading view="recebimentos" action={<button type="button" className="button primary" onClick={() => openRows[0] && setOperation({ mode: 'receber', id: openRows[0].record.id })} disabled={!openRows.length || !can('receivables.receive')}><Icon name="plus" size={17}/> Registrar recebimento</button>}/>
+    <PageHeading view="recebimentos" action={<button type="button" className="button primary" onClick={() => firstOpenRow && setOperation({ mode: 'receber', id: firstOpenRow.record.id })} disabled={!firstOpenRow || !can('receivables.receive')}><Icon name="plus" size={17}/> Registrar recebimento</button>}/>
     {initialOrigin && <div className="receivable-origin-banner" role="status"><span><Icon name="sale" size={19}/></span><div><strong>Contas vinculadas a {initialOrigin}</strong><p>A busca foi aplicada a partir das ações da operação comercial.</p></div><button type="button" className="button secondary" onClick={() => changeQuery('')}>Mostrar todas</button></div>}
     <div className="metric-grid module-financial-summary"><Metric label="A receber" value={money(openTotal)} note={`${openRows.length} ${openRows.length === 1 ? 'lançamento' : 'lançamentos'}`}/><Metric label="Recebido líquido" value={money(netReceivedTotal)} note={connected ? 'No perfil empresarial' : 'Nos registros locais'} tone="cyan"/><Metric label="Vence hoje" value={money(dueTodayRows.reduce((sum, row) => sum + row.balance, 0))} note={`${dueTodayRows.length} ${dueTodayRows.length === 1 ? 'parcela' : 'parcelas'}`} tone="warning"/><Metric label="Em atraso" value={money(overdueRows.reduce((sum, row) => sum + row.balance, 0))} note={`${overdueRows.length} ${overdueRows.length === 1 ? 'parcela' : 'parcelas'}`} tone="warning"/></div>
     <Panel title="Contas a receber">
@@ -9269,7 +9267,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
           </>
           : <QuoteView source={quoteSource} clientRecords={clientRecords} catalogRecords={catalogRecords} settings={moduleSettings} connected={Boolean(managementCatalogBridge)} pricing={quotePricing} initialClient={commercialClient} initialSku={commercialSku} onCancel={() => navigate(commercialReturnView, true)} onCreated={createRecord}/>)}
         {view === 'nova_ordem_servico' && <NewServiceOrderView clientRecords={clientRecords} catalogRecords={catalogRecords} settings={moduleSettings} issuerRegistry={fiscalIssuerRegistry} connected={Boolean(managementCatalogBridge)} initialClient={serviceClient} initialSku={serviceSku} onCancel={() => navigate(serviceReturnView, true)} onCreated={createRecord}/>}
-        {view === 'servicos' && <ServicesView brand={profileColor} created={created} connected={Boolean(managementCatalogBridge)} clients={clientRecords} catalogRecords={catalogRecords} fiscalDrafts={fiscalDraftRecords} company={moduleSettings.company} onNew={openNew} onQuote={() => openQuote('servicos')} onNavigate={navigate} onFiscalStart={startFiscal} onReceivables={openReceivables} onStock={openStockMovements} onLifecycle={updateServiceLifecycle} onExecutionSave={saveServiceExecution} onOpenAttachment={openServiceAttachment} onNotify={setToast}/>}
+        {view === 'servicos' && <ServicesView brand={profileColor} companyLogoUrl={companyLogoUrl} created={created} connected={Boolean(managementCatalogBridge)} clients={clientRecords} catalogRecords={catalogRecords} fiscalDrafts={fiscalDraftRecords} company={moduleSettings.company} onNew={openNew} onQuote={() => openQuote('servicos')} onNavigate={navigate} onFiscalStart={startFiscal} onReceivables={openReceivables} onStock={openStockMovements} onLifecycle={updateServiceLifecycle} onExecutionSave={saveServiceExecution} onOpenAttachment={openServiceAttachment} onNotify={setToast}/>}
         {view === 'clientes' && <ClientsView companyId={managementCatalogBridge?.companyId||''} importOrigin={managementBridgeOrigin||''} brand={profileColor} priceTables={realFiscalEditor?.priceTables} clientRecords={clientRecords} createdRecords={created} receivableRecords={receivableRecords} settings={moduleSettings} connected={Boolean(managementCatalogBridge)} onSave={saveClient} onNewOrder={openClientOrder} onNewService={openClientService} onNewQuote={openClientQuote} onNotify={setToast}/>}
         {view === 'catalogo' && <CatalogView stockControlEnabled={stockControls.enabled} catalogRecords={catalogRecords} onSave={saveCatalogItem} onNavigate={navigate} onOpenCosts={() => openCosts()} onNewOrder={openCatalogOrder} onNewService={openCatalogService} onNewQuote={openCatalogQuote}/>}
         {view === 'estoque' && stockControls.enabled && (

@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.50 -->
+
+> Revisão 3.3.0.50: Ao baixar ou compartilhar pedidos, orçamentos e ordens de serviço, o PDF mostra os totais logo após os itens e os dados da empresa apenas na primeira página. Em orçamentos, o item adicionado por último fica no topo. Os cards de Recebimentos somam todos os lançamentos que correspondem à busca, à situação e à forma de pagamento, considerando todas as páginas.
+
 <!-- ava-version: 3.3.0.45 -->
 
 > Revisão 3.3.0.45: Em Orçamentos, baixe ou compartilhe novamente o PDF para gerar o documento com o cadastro da empresa ativa, inclusive em propostas salvas antes da atualização. O logo cadastrado aparece no cabeçalho. Sem logo, o cabeçalho exibe apenas o nome fantasia.

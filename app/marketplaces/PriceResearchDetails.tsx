@@ -7,7 +7,7 @@ import type {MarketPriceResearch} from '@/app/modules/marketplaces/market-price-
 import styles from './price-research-details.module.css';
 type Offer={title:string;seller:string;price:number;url:string};
 const reasons:Record<string,string>={dados_invalidos:'Dados incompletos',anuncio_repetido:'Anúncio repetido',outro_produto:'Outro produto',condicao_ou_indisponivel:'Condição ou disponibilidade',nossas_contas:'Nossas contas',mesmo_vendedor:'Mesmo vendedor',valor_extremo:'Valores extremos'};
-export default function PriceResearchDetails({research,offers=[],consultedAt,dark,brand,loadResearch}:{research?:MarketPriceResearch|null;offers?:Offer[];consultedAt?:string;dark?:boolean;brand?:string;loadResearch?:()=>Promise<MarketPriceResearch|null>}){
+export default function PriceResearchDetails({research,offers=[],consultedAt,dark,brand,loadResearch,centered=false}:{research?:MarketPriceResearch|null;offers?:Offer[];consultedAt?:string;dark?:boolean;brand?:string;loadResearch?:()=>Promise<MarketPriceResearch|null>;centered?:boolean}){
  const [open,setOpen]=useState(false),[loaded,setLoaded]=useState<MarketPriceResearch|null|undefined>(undefined),[loading,setLoading]=useState(false),[error,setError]=useState('');
  const id=useId(),busy=useRef(false),receipt=research||loaded,items=receipt?.offers||offers;
  if(!research&&!offers.length&&!loadResearch)return null;
@@ -15,7 +15,7 @@ export default function PriceResearchDetails({research,offers=[],consultedAt,dar
   setOpen(!open);if(open||!loadResearch||research||loaded!==undefined||busy.current)return;
   busy.current=true;setLoading(true);setError('');try{setLoaded(await loadResearch());}catch(e){setError(e instanceof Error?e.message:'Não foi possível carregar os resultados.');}finally{busy.current=false;setLoading(false);}
  }
- return <section className={styles.root} data-dark={dark||undefined} style={{'--brand':brand||'#003e73'} as CSSProperties} aria-label="Resultados da pesquisa de preços">
+ return <section className={`${styles.root} ${centered?styles.centered:''}`} data-dark={dark||undefined} style={{'--brand':brand||'#003e73'} as CSSProperties} aria-label="Resultados da pesquisa de preços">
   <BotaoAcaoCompacto aria-expanded={open} aria-controls={id} onClick={()=>void toggle()}>{open?'Ocultar resultados da pesquisa':'Ver resultados da pesquisa'}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d={open?'m6 15 6-6 6 6':'m6 9 6 6 6-6'}/></svg></BotaoAcaoCompacto>
   <div id={id} hidden={!open} className={styles.content}>
    {loading?<p role="status">Carregando resultados salvos…</p>:error?<p role="alert">{error}</p>:<>

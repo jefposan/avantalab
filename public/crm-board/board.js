@@ -419,7 +419,18 @@ async function restoreCRM(id) {
 
 function toggleNav(){const open=$('navMenu').classList.toggle('hidden');$('navButton').setAttribute('aria-expanded',String(!open))}
 function closeNav(){$('navMenu').classList.add('hidden');$('navButton').setAttribute('aria-expanded','false')}
-async function showPicker(){if(pendingSaves)await saveQueue;$('pickerGrid').innerHTML=boards.map(b=>`<button class="picker-card" data-board="${esc(b.id)}"><strong>${esc(b.name)}</strong><small>${b.id===activeId?'Em uso · ':''}Salvamento independente</small></button>`).join('');openModal('pickerDialog')}
+async function showPicker(){
+ if(pendingSaves)await saveQueue;
+ $('pickerGrid').innerHTML=boards.map(board=>{
+  const current=board.id===activeId;
+  return `<button type="button" class="picker-card" data-board="${esc(board.id)}"${current?' aria-current="true"':''}>
+   <strong>${esc(board.name)}</strong>${current?'<small>Em uso</small>':''}
+   <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+  </button>`;
+ }).join('');
+ $('pickerCreate').hidden=!podeEditar;
+ openModal('pickerDialog');
+}
 function openRenameCRM() {
  if ($('renameCRMButton').disabled || !activeId || !podeEditar) return;
  const input = $('renameCRMName');
@@ -633,7 +644,7 @@ addDialog('columnDialog','Adicionar Etapa','<form id="columnForm" onsubmit="even
 addDialog('askDialog','Confirmar','<p id="askText"></p>','<button class="btn btn-outline" onclick="closeModal(\'askDialog\')">Cancelar</button><button class="btn btn-danger" id="askConfirm">Excluir</button>');
 
 addDialog('deleteColumnDialog','Excluir etapa','<div class="delete-column-summary"><span>ETAPA</span><strong id="deleteColumnName"></strong><p id="deleteColumnText"></p></div><div id="deleteColumnDestinationGroup" class="form-group"><label for="deleteColumnDestination">Mover para</label><select id="deleteColumnDestination" onchange="validateColumnDestination()" required></select></div><p id="deleteColumnError" role="alert"></p>','<button id="deleteColumnCancel" class="btn btn-outline" onclick="closeModal(\'deleteColumnDialog\')">Cancelar</button><button id="deleteColumnConfirm" class="btn btn-danger" onclick="confirmDeleteColumn()">Excluir etapa</button>');
-addDialog('pickerDialog','Meus CRMs','<p class="muted">Escolha em qual CRM trabalhar. Cada CRM deste perfil tem salvamento independente.</p><div class="picker-grid" id="pickerGrid"></div>','<button class="btn btn-primary" onclick="newCRM()">+ Novo CRM</button>');
+addDialog('pickerDialog','Meus CRMs','<p>Escolha um CRM para abrir.</p><div class="picker-grid" id="pickerGrid"></div>','<button type="button" class="btn btn-primary" id="pickerCreate" onclick="newCRM()">+ Novo CRM</button>');
 addDialog('newCRMDialog','Criar novo CRM','<form id="newCRMForm" onsubmit="event.preventDefault();createCRM()"><label for="newCRMName">Nome do CRM</label><input id="newCRMName" required maxlength="100" placeholder="Ex.: Clientes de equipamentos"><p class="muted"><span id="newCRMColumns"></span></p><p id="newCRMError" role="alert"></p></form>','<button class="btn btn-outline" onclick="closeModal(\'newCRMDialog\')">Cancelar</button><button id="createCRMButton" class="btn btn-primary" onclick="createCRM()">Criar CRM</button>');
 addDialog('renameCRMDialog', 'Renomear CRM', `
  <form id="renameCRMForm">

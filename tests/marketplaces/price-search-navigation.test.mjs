@@ -16,7 +16,7 @@ function fixture(){
  request:(path,options)=>new Promise(resolve=>calls.push({path,options,resolve})),
  captureLotRead:async()=>null,resolveLotRead:async()=>{},loadHistory:async()=>{},normalizeEan:v=>v,PRICE_CONTINUATION_TIMEOUT_MS:180000,PRICE_CONTINUATION_INTERVAL_MS:2000,
  historyToConsultation:row=>({status:'found',historyId:row.id,prices:row.prices,sample:row.sample,consultedAt:row.consultedAt,product:{name:row.product_name}})};
- for(const name of ['Loading','HistoryLoading','SearchCancelable','SearchNotice','Candidates','Error','ResultError','PendingInput','ManualRegistration','ResultFromCatalog','Result','ResultDetailsOpen','HistorySearch','CatalogPage','CatalogRefresh','CatalogWarehouseId','PricedProductsOpen','PricedProductsLoading','PricedProducts','CatalogTotal','CatalogSearchRequested','CatalogError','SavingPrice'])env['set'+name]=value=>{const key=name[0].toLowerCase()+name.slice(1);states[key]=typeof value==='function'?value(states[key]||0):value;env[key]=states[key];};
+ for(const name of ['Loading','HistoryLoading','SearchCancelable','SearchNotice','Candidates','Error','ResultError','PendingInput','ManualRegistration','ResultFromCatalog','Result','ResultDetailsOpen','HistorySearch','CatalogPage','CatalogRefresh','CatalogWarehouseId','PricedProductsOpen','PricedProductsLoading','PricedProducts','CatalogTotal','CatalogSearchRequested','CatalogError','SavingPrice','EditingReference'])env['set'+name]=value=>{const key=name[0].toLowerCase()+name.slice(1);states[key]=typeof value==='function'?value(states[key]||0):value;env[key]=states[key];};
  env.setHistorySort=value=>{states.historySort=value;env.historySort=value;};env.setSearchIsLocal=value=>{states.searchIsLocal=value;env.searchIsLocal=value;};
  const cancel=source.match(/const cancelPriceSearch = useCallback\(\(silent = false\) => \{[\s\S]*?\}, \[\]\);/)[0];
  const script=cancel+part('  const consult =','  const updateHistoryPrice =')+part('  const openPricedProducts =','  const logout =')+part('  const openCatalogProduct =','  useEffect(() => {\n    setMarketPriceDraft')+part('  const updateHistoryPrice =','  const refreshProductPrice =')+'\nObject.assign(exports,{consult,cancel:cancelPriceSearch,catalog:openPricedProducts,searchCatalog,history:openHistoryResult,open:openCatalogProduct,save:updateHistoryPrice,clear:clearCatalogResults,back:returnFromProduct});';
@@ -43,7 +43,7 @@ test('produto não localizado mantém pesquisa com aviso, sem cadastro manual; v
  assert.match(home,/Produto não localizado/);assert.doesNotMatch(home,/Registrar cálculo manual|Salvar cálculo|manual-product-price|Ajustar preço médio/);
  const found={status:'found',historyId:'history',product:{id:'known',name:'Produto localizado',description:'',image:null,attributes:[]},prices:{market:200,minimum:100,medium:140,ideal:180}};
  const detail=createSearchRenderFixture({result:found,resultDetailsOpen:true}).render().html;
- assert.match(detail,/Ajustar preço médio/);assert.match(detail,/Atualizar cálculos/);
+ assert.match(detail,/Preço de referência/);assert.match(detail,/Editar preço de referência/);
  assert.doesNotMatch(source,/manualRegistration|saveManualRegistration/);
 });
 test('produto encontrado por descrição permanece na busca; detalhes abrem por seleção',async()=>{
@@ -56,7 +56,7 @@ test('EAN cadastrado abre diretamente o produto e preços sem pesquisar externam
  const f=fixture(),pending=f.consult({ean:'7897013514166'});await flush();
  f.calls[0].resolve({result:{status:'found',ean:'7897013514166',product:{name:'Calculadora'},prices:{market:200,minimum:100,medium:140,ideal:180}}});await pending;
  assert.equal(f.states.resultDetailsOpen,true);assert.equal(f.states.result.prices.market,200);assert.equal(f.calls.length,1);assert.match(f.calls[0].path,/precos\/produto$/);
- const detail=createSearchRenderFixture({resultDetailsOpen:f.states.resultDetailsOpen,result:f.states.result}).render().html;assert.match(detail,/result-title/);assert.match(detail,/Preço mínimo/);assert.match(detail,/Voltar/);assert.doesNotMatch(detail,/manual-ean/);
+ const detail=createSearchRenderFixture({resultDetailsOpen:f.states.resultDetailsOpen,result:f.states.result}).render().html;assert.match(detail,/result-title/);assert.match(detail,/Mínimo/);assert.match(detail,/Voltar/);assert.doesNotMatch(detail,/manual-ean/);
 });
 test('EAN novo digitado ou recebido do leitor abre detalhes assim que identificado',async()=>{
  const f=fixture(),pending=f.consult({ean:'7897013514166'});await flush();f.calls[0].resolve({result:null});await flush();

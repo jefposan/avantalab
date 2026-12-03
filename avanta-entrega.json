@@ -1,6 +1,6 @@
 {
-  "baseDeploymentId": "dpl_3peKcdMz58Bz8xJcXCVQStbdvWhq",
-  "version": "3.3.0.45",
-  "scope": "Vendas e Serviços: corrigir a identificação e o logo no PDF de orçamentos",
+  "baseDeploymentId": "dpl_EkuePUNqgsnuCa7p9jCSu5x7dPZY",
+  "version": "3.3.0.50",
+  "scope": "Vendas e Serviços, Saldão Aline, AvantaPreços e CRM: compactar PDFs, filtrar recebimentos e atualizar vitrine, posts e seletor de CRMs",
   "migrations": []
 }
