@@ -85,6 +85,8 @@ const messages: Record<string, string> = {
   invalid_response: 'A consulta ao Mercado Livre retornou dados incompletos. Aguarde uma nova leitura.',
   sales_history_setup: 'A recuperação das vendas anteriores precisa ser ativada no banco pelo administrador do sistema.',
   product_not_linked: 'Há venda sem produto local vinculado. Vincule o anúncio em Produtos e estoque.',
+  saldao_link_required: 'Anúncio Caixa aberta precisa de reconciliação do vínculo com o Saldão. Nenhum saldo Online foi usado por tentativa.',
+  saldao_stock_unavailable: 'Não foi possível confirmar o estoque Saldão vinculado. Confira o saldo e os avisos antes de reenviar.',
   stock_not_confirmed: 'Há produto vendido sem estoque inicial confirmado. Confira o saldo local.',
   variation_not_linked: 'Há venda com variação ainda sem estoque próprio vinculado.',
   insufficient_stock: 'Uma venda ultrapassou o saldo local. Confira o estoque físico antes do envio.',

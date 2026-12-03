@@ -1,6 +1,11 @@
-## Preparação local — Marketplaces: Caixa aberta
+# 3.3.0.51 — Marketplaces: Caixa aberta vinculada ao Saldão e saldo ao vivo
 
-- Adiciona a condição oficial Caixa aberta quando oferecida pela categoria; ainda sem publicação.
+- Caixa aberta usa exclusivamente o saldo Saldão confirmado do produto; bloqueia saldo inexistente/zerado, divergência, sincronização desativada ou banco sem o vínculo preparado.
+- Vínculo durável por anúncio e evento de venda; baixa ML, cancelamento seguro, baixa/venda local, reserva e retorno enfileiram todos os anúncios da origem sem misturar Online e Saldão, revisões ou autorização de reposição.
+- Worker relê o estoque correto antes do envio, confirma pausa/quantidade no provedor e mantém falhas recuperáveis. Cancelamento de reserva Saldão usa recibo próprio para reativar somente pausas do sistema.
+- AvantaPreços mobile/PWA e Marketplaces Web recebem invalidação por Realtime autorizado e recuperação periódica/foco/conexão; edição aberta preservada.
+- Reativação manual/em lote usa o saldo da origem, e o editor impede quantidade avulsa do Saldão. Preparar funciona com Saldão confirmado mesmo sem Online confirmado.
+- Migração 20261203190000 preparada e testada em PostgreSQL local; não aplicada remotamente. Sem publicação, push ou anúncio real. Checkout canônico preservado.
 
 ## 3.3.0.50 — Vendas e Serviços, Saldão Aline, AvantaPreços e CRM: compactar PDFs, filtrar recebimentos e atualizar vitrine, posts e seletor de CRMs
 

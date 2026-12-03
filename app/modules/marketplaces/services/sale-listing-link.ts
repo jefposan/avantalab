@@ -19,7 +19,7 @@ export function sameRemoteStockProduct(item: Record<string, unknown>, anchor: Re
 /** Recupera o vínculo do anúncio de venda/catálogo sem criar produto ou copiar saldo remoto. */
 export async function resolveSaleListingLink(db: SupabaseClient, connection: SellerConnection, id: string, deadline = Infinity) {
   if (!listingIdIsValid(id)) return false;
-  const links = () => db.from('marketplace_product_links').select('product_id,provider_listing_id,source_snapshot,updated_at')
+  const links = () => db.from('marketplace_product_links').select('product_id,provider_listing_id,source_snapshot,updated_at,stock_warehouse_id')
     .eq('empresa_id', connection.empresa_id).eq('connection_id', connection.id).eq('provider', 'mercado_livre');
   const known = await links().eq('provider_listing_id', id).maybeSingle();
   if (known.error) throw new MarketplaceError(503, 'inventory_database', 'Não foi possível conferir o vínculo da venda.');
@@ -45,9 +45,9 @@ export async function resolveSaleListingLink(db: SupabaseClient, connection: Sel
   const related = await links().in('provider_listing_id', ids);
   if (related.error) throw new MarketplaceError(503, 'inventory_database', 'Não foi possível conferir os anúncios relacionados.');
   const rows = (related.data || []).filter(row => row.provider_listing_id !== id);
-  if (!rows.length || new Set(rows.map(row => row.product_id)).size !== 1) return false;
+  if (!rows.length || new Set(rows.map(row => row.product_id)).size !== 1 || new Set(rows.map(row=>row.stock_warehouse_id||null)).size!==1) return false;
   const productId = rows[0].product_id;
-  if (known.data && known.data.product_id !== productId) return false;
+  if (known.data && (known.data.product_id !== productId || (known.data.stock_warehouse_id||null)!==(rows[0].stock_warehouse_id||null))) return false;
   const product = await db.from('marketplace_products').select('id').eq('empresa_id', connection.empresa_id).eq('id', productId).is('archived_at', null).maybeSingle();
   if (product.error) throw new MarketplaceError(503, 'inventory_database', 'Não foi possível conferir o cadastro da venda.');
   if (!product.data) return false;
@@ -61,12 +61,12 @@ export async function resolveSaleListingLink(db: SupabaseClient, connection: Sel
     connection_id: connection.id, provider: 'mercado_livre', provider_listing_id: id, product_id: productId,
     title: typeof item.title === 'string' ? item.title.slice(0, 500) : 'Produto', status: typeof item.status === 'string' ? item.status : 'unknown',
     reported_stock: Number.isSafeInteger(item.available_quantity) && Number(item.available_quantity) >= 0 ? item.available_quantity : null,
-    source_snapshot: { relationEvidence: evidence },
+    ...(rows[0].stock_warehouse_id?{stock_warehouse_id:rows[0].stock_warehouse_id}:{}),source_snapshot: { relationEvidence: evidence },
   }, { onConflict: 'empresa_id,connection_id,provider_listing_id', ignoreDuplicates: true });
   if (saved.error) throw new MarketplaceError(503, 'inventory_database', 'Não foi possível salvar o vínculo confirmado pelo Mercado Livre.');
   const verified = await links().eq('provider_listing_id', id).maybeSingle();
   if (verified.error) throw new MarketplaceError(503, 'inventory_database', 'Não foi possível confirmar o vínculo salvo.');
-  if (verified.data?.product_id !== productId) return false;
+  if ((verified.data?.product_id !== productId || (verified.data?.stock_warehouse_id||null)!==(rows[0].stock_warehouse_id||null))) return false;
   if (known.data) {
     const proof = await db.from('marketplace_product_links').update({ source_snapshot: { ...prior, relationEvidence: evidence } })
       .eq('empresa_id', connection.empresa_id).eq('connection_id', connection.id).eq('provider_listing_id', id)

@@ -15,9 +15,23 @@ export async function deliverCompanyStock(db:SupabaseClient,company:string){
  if(claim.error||!claim.data)return{pending:true};
  const deadline=Date.now()+40_000;
  try{
-  const jobs=await db.from('marketplace_inventory_outbox').select('*').eq('empresa_id',company).eq('state','pending').lte('next_attempt_at',new Date().toISOString()).order('next_attempt_at').limit(50);
-  if(jobs.error)throw Error('inventory_read_failed');
-  for(const job of jobs.data||[]){if(Date.now()>deadline-16_000)break;await deliverStockJob(db,job,deadline);}
+  const attempted = new Set<string>();
+  while (Date.now() <= deadline - 16_000) {
+    const jobs = await db.from('marketplace_inventory_outbox').select('*').eq('empresa_id',company).eq('state','pending')
+      .lte('next_attempt_at',new Date().toISOString()).order('next_attempt_at').limit(50);
+    if (jobs.error) throw Error('inventory_read_failed');
+    const pending = (jobs.data || []).filter(job => !attempted.has(`${job.link_id}:${job.generation}`));
+    if (!pending.length) break;
+    // Contas independentes não esperam a falha de outra conta. A fila e a
+    // revisão/geração continuam sendo a autoridade, inclusive nos retries.
+    for (let index = 0; index < pending.length && Date.now() <= deadline - 16_000; index += 4) {
+      await Promise.allSettled(pending.slice(index,index+4).map(async job => {
+        attempted.add(`${job.link_id}:${job.generation}`);
+        try { await deliverStockJob(db,job,deadline); }
+        catch { console.error('marketplace_immediate_stock_job_pending'); }
+      }));
+    }
+  }
   return{attempted:true};
  }finally{
   const release=await db.from('marketplace_inventory_worker').update({lease_owner:null,lease_until:null,finished_at:new Date().toISOString()}).eq('id',1).eq('lease_owner',owner);

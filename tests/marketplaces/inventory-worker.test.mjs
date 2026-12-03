@@ -253,3 +253,38 @@ test('liberação da reserva preserva pausa manual, revisão antiga e controle d
   await deliverStockJob(f.db,f.job);assert.equal(f.db.item.available_quantity,3,scenario);assert.equal(f.db.item.status,'paused',scenario);assert(!f.db.calls.some(c=>c.body?.status==='active'),scenario);
  }
 });
+
+function saldaoFixture(quantity=3){
+ const f=fixture(),warehouse=crypto.randomUUID();
+ f.db.tables.marketplace_products[0].stock_quantity=10;
+ f.db.tables.marketplace_products[0].revision=99;
+ f.db.tables.marketplace_product_links[0].stock_warehouse_id=warehouse;
+ f.db.tables.marketplace_warehouses=[{id:crypto.randomUUID(),empresa_id:company,name:'Online',is_online:true,archived_at:null},{id:warehouse,empresa_id:company,name:'Saldão',is_online:false,archived_at:null}];
+ f.db.tables.marketplace_warehouse_balances=[{warehouse_id:warehouse,empresa_id:company,product_id:productId,quantity,revision:2,confirmed_at:new Date().toISOString()}];
+ f.job.desired_quantity=quantity;f.outbox().desired_quantity=quantity;return f;
+}
+test('Saldão: worker envia origem do vínculo em todas as releituras, com Online diferente e pausa ao zerar',async()=>{
+ for(const quantity of [3,0]){const f=saldaoFixture(quantity);await deliverStockJob(f.db,f.job);assert.equal(f.outbox().state,'synced');assert.equal(f.db.item.available_quantity,quantity);assert.equal(f.db.tables.marketplace_products[0].stock_quantity,10);if(!quantity)assert.equal(f.db.item.status,'paused');}
+});
+test('Saldão: falha na leitura não usa Online como fallback; revisão concorrente não envia saldo antigo',async()=>{
+ const missing=saldaoFixture();missing.db.tables.marketplace_warehouse_balances=[];await deliverStockJob(missing.db,missing.job);assert.equal(missing.db.calls.length,0);assert.equal(missing.outbox().state,'pending');
+ const f=saldaoFixture(),original=f.db.read;
+ f.db.read=async(...args)=>{const r=await original(...args);if(args[0]==='/users/123')f.db.tables.marketplace_warehouse_balances[0].revision++;return r;};
+ await deliverStockJob(f.db,f.job);assert.equal(f.db.calls.some(c=>c.method==='PUT'),false);assert.equal(f.outbox().issue,'stock_changed');
+});
+
+test('Saldão: cancelar reserva reativa só pausa do sistema e exige recibo do mesmo estoque',async()=>{
+ for(const routed of [true,false]){
+  const f=saldaoFixture(),warehouse=f.db.tables.marketplace_product_links[0].stock_warehouse_id;
+  f.job.allow_increase=true;f.db.item.status='paused';f.db.item.sub_status=['paused_by_seller'];f.db.item.available_quantity=0;
+  f.db.tables.marketplace_listing_stock_control=[{link_id:linkId,empresa_id:company,paused_by_system:true,pause_requested_at:'2026-11-14T12:01:00Z',pause_confirmed_at:'2026-11-14T12:02:00Z'}];
+  f.db.tables[routed?'marketplace_warehouse_reservation_releases':'marketplace_reservation_releases']=[{empresa_id:company,product_id:productId,warehouse_id:warehouse,revision:2,since_at:'2026-11-14T12:00:00Z'}];
+  await deliverStockJob(f.db,f.job);assert.equal(f.db.item.available_quantity,3);assert.equal(f.db.item.status,routed?'active':'paused');assert.equal(f.db.tables.marketplace_products[0].stock_quantity,10);
+ }
+});
+
+test('Caixa aberta antiga sem vínculo nunca recebe saldo Online, inclusive quando a condição só aparece no ML',async()=>{
+ for(const remote of [false,true]){const f=fixture();if(remote)f.db.item.condition='open_box';else f.db.tables.marketplace_product_links[0].source_snapshot={condition:'open_box'};
+  await deliverStockJob(f.db,f.job);assert.equal(f.db.calls.some(call=>call.method==='PUT'),false);assert.equal(f.outbox().issue,'saldao_link_required');assert.equal(f.db.item.available_quantity,5);
+ }
+});

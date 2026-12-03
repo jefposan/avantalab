@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.51 -->
+
+> Revisão 3.3.0.51: Sem impacto operacional no AvantaVendas; este ajuste pertence a Marketplaces e ao PWA AvantaPreços. Entrega local, sem publicação.
+
 <!-- ava-version: 3.3.0.50 -->
 
 > Revisão 3.3.0.50: Ao baixar ou compartilhar pedidos, orçamentos e ordens de serviço, o PDF mostra os totais logo após os itens e os dados da empresa apenas na primeira página. Em orçamentos, o item adicionado por último fica no topo. Os cards de Recebimentos somam todos os lançamentos que correspondem à busca, à situação e à forma de pagamento, considerando todas as páginas.

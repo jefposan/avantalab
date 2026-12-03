@@ -46,6 +46,9 @@ test('edição pendente só é confirmada quando todos os campos relidos corresp
 class Query {
   constructor(db, table) { this.db=db; this.table=table; this.filters=[]; this.mode='select'; }
   select() { return this; }
+  in(key,values) { this.filters.push(row=>values.includes(row[key]));return this; }
+  range() { return this; }
+  abortSignal() { return this; }
   eq(key,value) { this.filters.push((row) => row[key]===value); return this; }
   gt(key,value) { this.filters.push(row=>row[key]>value);return this; }
   order(key) { this.orderKey=key;return this; }
@@ -272,4 +275,18 @@ test('perda de resposta do scan reinicia em vez de reutilizar cursor já consumi
   globalThis.fetch=async (url) => {assert.equal(new URL(url).searchParams.has('scroll_id'),false);return Response.json({results:[itemId],scroll_id:'fresh-cursor'});};
   await synchronizeListings(db,await loadConnection(db,company,connectionId));
   assert.equal(connection.sync_cursor,'fresh-cursor');assert.equal(connection.sync_scan_in_flight,false);
+}));
+
+test('reativar Caixa aberta usa o Saldão gravado no vínculo e bloqueia zero mesmo com Online positivo',()=>environment(async()=>{
+ for(const available of [3,0]){
+  const db=database(),connection=await loadConnection(db,company,connectionId),warehouseId=crypto.randomUUID(),writes=[];let status='paused',quantity=0;
+  db.tables.marketplace_product_links=[{empresa_id:company,connection_id:connectionId,provider_listing_id:itemId,product_id:'produto',stock_warehouse_id:warehouseId}];
+  db.tables.marketplace_products=[{empresa_id:company,id:'produto',stock_quantity:99,revision:7,archived_at:null}];
+  db.tables.marketplace_warehouses=[{id:crypto.randomUUID(),empresa_id:company,name:'Online',is_online:true,archived_at:null},{id:warehouseId,empresa_id:company,name:'Saldão',is_online:false,archived_at:null}];
+  db.tables.marketplace_warehouse_balances=[{empresa_id:company,warehouse_id:warehouseId,product_id:'produto',quantity:available,revision:2,confirmed_at:new Date().toISOString()}];
+  globalThis.fetch=async(_url,options)=>{if(options.method==='PUT'){const body=JSON.parse(options.body);writes.push(body);if('available_quantity'in body)quantity=body.available_quantity;if(body.status)status=body.status;}return Response.json({id:itemId,seller_id:123,title:'Produto',condition:'open_box',status,available_quantity:quantity,shipping:{}});};
+  const run=()=>manageListing(db,connection,'actor',{id:itemId,action:'resume',requestKey:crypto.randomUUID(),confirmation:itemId});
+  if(available){await run();assert.deepEqual(writes,[{available_quantity:3},{status:'active'}]);}else{await assert.rejects(run(),{code:'insufficient_stock'});assert.equal(writes.length,0);}
+  assert.equal(db.tables.marketplace_products[0].stock_quantity,99);
+ }
 }));

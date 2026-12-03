@@ -28,6 +28,7 @@ export function createSearchRenderFixture(overrides={}){
    if(full.endsWith('.css')){const key=styles.get(full)||'p'+styles.size;styles.set(full,key);return component(new Proxy({},{get:(_,name)=>`${key}_${String(name)}`}));}
    if(full==='app/lib/supabase')return{supabase:{auth:{getSession:()=>{throw Error('Não pode acessar rede no render');}}}};
    if(full.endsWith('usePriceLotCapture'))return component(()=>({active:null,capture:async()=>null,resolve:async()=>{},activate:()=>{}}));
+   if(full.endsWith('useLiveProductStock'))return component(()=>{});
    if(full.endsWith('usePriceSettings'))return component(()=>({settings:{profileColor:'#003e73',theme:'profile'},error:null}));
    if(full.endsWith('useTemaResolvido'))return component(()=>false);
    if(full.endsWith('useInstalacaoPwa'))return component(()=>({}));

@@ -17,8 +17,9 @@ async function syncProduct(db:SupabaseClient,company:string,id:string){
  return{...product,links:links.data||[]};
 }
 
-export async function readStockSource(db:SupabaseClient,company:string,link:{id:string;provider:string;connection_id:string;provider_listing_id:string;product_id:string},owned=false):Promise<StockSyncSource>{
+export async function readStockSource(db:SupabaseClient,company:string,link:{id:string;provider:string;connection_id:string;provider_listing_id:string;product_id:string;stock_warehouse_id?:string|null},owned=false):Promise<StockSyncSource>{
  const row:StockSyncSource={id:link.id,account:'Conta vinculada',listingId:link.provider_listing_id,connectionId:link.connection_id,provider:link.provider,quantity:null,status:'unknown',eligible:false,pausedBySystem:owned};
+ if(link.stock_warehouse_id)return{...row,issue:'Este anúncio usa o Saldão. O saldo é atualizado automaticamente pelo estoque vinculado; não importe seu saldo para o Online.'};
  try{
   if(link.provider==='magalu'){
    const {loadMagaluConnection,readMagaluListing}=await import('./magalu-listings');

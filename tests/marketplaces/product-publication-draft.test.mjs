@@ -20,14 +20,14 @@ test('preparar é compartilhado entre estoque e produtos; atalho aparece para pr
   assert.match(source, /const showPrepareAnnouncement = canManage && !hasListing && !!onPrepareAnnouncement;/);
   assert.match(source, /\{showPrepareAnnouncement && <BotaoAcaoCompacto className=\{styles\.localProductPrepareButton\} variante="primario" disabled=\{busy \|\| preparationDisabled\} onClick=\{onPrepareAnnouncement\}>Preparar anúncio<\/BotaoAcaoCompacto>\}/);
   assert.match(source, /onPrepareAnnouncement=\{\(\) => prepareFromProduct\(product\.id, publicationAccountId\)\}/);
-  assert.match(source, /canManage && !visibleLinks\.length && product\.stock_quantity != null/);
+  assert.match(source, /canManage && !visibleLinks\.length && \(product\.stock_quantity != null \|\| product\.allocations/);
   const client = readFileSync('app/marketplaces/MarketplacesClient.tsx', 'utf8');
   assert.match(client, /setSelectedAccount\(targetConnectionId\); setCopyRequest/);
   assert.match(client, /getElementById\('new-listing-title'\)/);
   assert.match(client, /scrollMarketplacePreparation\(title\)/);
 });
 
-test('produto sem anúncio e com saldo Online prepara; anúncio vinculado oculta a ação nos detalhes', () => {
+test('produto sem anúncio prepara com Online ou Saldão confirmado; anúncio vinculado oculta a ação nos detalhes', () => {
   for (const warehouse of [undefined, { id: 'offline', name: 'Saldão' }]) {
     const states = []; let cursor = 0;
     const hooks = { useState(initial) { const i=cursor++; if (!(i in states)) states[i]=typeof initial==='function'?initial():initial; return [states[i], value=>{states[i]=typeof value==='function'?value(states[i]):value;}]; }, useCallback(fn){return fn;}, useEffect(){} };
@@ -56,6 +56,7 @@ test('produto sem anúncio e com saldo Online prepara; anúncio vinculado oculta
     const button=()=>all(tree).find(node=>node.type==='button'&&node.props.children==='Preparar anúncio');
     assert.equal(button().props.disabled,false);
     button().props.onClick();assert.deepEqual(calls,[['product','account']]);
+    product.stock_quantity=null;product.allocations=[{warehouseId:'saldao',online:false,quantity:2}];tree=render();assert.equal(button().props.disabled,false,'Saldão permite preparar sem confirmação de Online');
     product.links=[{status:'active',provider:'mercado_livre',provider_listing_id:'MLB1'}];tree=render();
     assert.equal(button(),undefined);
   }
@@ -181,4 +182,14 @@ test('formulário real abre cadastro mínimo na conta escolhida e preserva ediç
   assert.equal(input('new-ean').props.value, '');
   assert.equal(input('new-search-description').props.value, '');
   assert.ok(requests.every(request => request.path !== 'publicar'), 'validar/cancelar nunca publica');
+});
+
+test('trocar condição alterna saldo Online/Saldão e Online não confirmado não conserva quantidade do Saldão',()=>{
+ const source=ts.createSourceFile('NewListing.tsx',readFileSync('app/marketplaces/NewListing.tsx','utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let effect;
+ const visit=n=>{if(ts.isCallExpression(n)&&n.expression.getText(source)==='useEffect'&&n.arguments[0]?.getText(source).includes('prepared.saldaoStock?.quantity'))effect=n.arguments[0];ts.forEachChild(n,visit)};visit(source);assert.ok(effect);
+ for(const [condition,online,saldao,expected] of [['open_box',10,2,2],['new',10,2,10],['new',null,2,0],['open_box',10,null,0]]){
+  let form={condition,stock:7,shippingQuoteToken:'antigo'},text;
+  vm.runInNewContext(ts.transpileModule(`(${effect.getText(source)})();`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,{form,prepared:{localProductId:'produto',onlineStock:online,saldaoStock:saldao===null?null:{quantity:saldao}},setForm:fn=>form=fn(form),setStockText:v=>text=v});
+  assert.equal(form.stock,expected);assert.equal(text,String(expected));assert.equal(form.shippingQuoteToken,undefined);
+ }
 });

@@ -29,13 +29,13 @@ async function freshEditor(db: SupabaseClient, connection: SellerConnection, id:
   ]);
   if (user.id != null && String(user.id) !== connection.seller_reference) throw new MarketplaceError(409, 'seller_mismatch', 'Identidade da conta divergente. Reconecte a conta.');
   const editor = mercadoLivreEditPolicy(item, category, user, description.text, automation, stockModel, titleAssociation, availableListingTypes);
-  const linked = await db.from('marketplace_product_links').select('product_id').eq('empresa_id', connection.empresa_id).eq('connection_id', connection.id).eq('provider_listing_id', id).maybeSingle();
+  const linked = await db.from('marketplace_product_links').select('product_id,stock_warehouse_id').eq('empresa_id', connection.empresa_id).eq('connection_id', connection.id).eq('provider_listing_id', id).maybeSingle();
   if (linked.error) throw new MarketplaceError(503, 'inventory_database', 'Não foi possível conferir o estoque local deste anúncio.');
   if (linked.data) {
     const local = await db.from('marketplace_products').select('stock_quantity,listing_stock_review_at').eq('empresa_id', connection.empresa_id).eq('id', linked.data.product_id).is('archived_at', null).maybeSingle();
     if (local.error) throw new MarketplaceError(503, 'inventory_database', 'Não foi possível conferir o estoque local deste anúncio.');
-    if ((local.data?.stock_quantity != null || local.data?.listing_stock_review_at) && editor.fields.stock.editable) editor.fields.stock = { ...editor.fields.stock, editable: false,
-      reason: 'Estoque unificado. Ajuste o saldo em Produtos e estoque para atualizar os anúncios vinculados.', notice: local.data.listing_stock_review_at ? 'Estoque a confirmar. Confira a quantidade física Online no cadastro local.' : `Saldo local: ${local.data.stock_quantity} unidade(s).` };
+    if ((linked.data.stock_warehouse_id || local.data?.stock_quantity != null || local.data?.listing_stock_review_at) && editor.fields.stock.editable) editor.fields.stock = { ...editor.fields.stock, editable: false,
+      reason: 'Estoque unificado. Ajuste o saldo em Produtos e estoque para atualizar os anúncios vinculados.', notice: linked.data.stock_warehouse_id ? 'Estoque Saldão vinculado. Ajuste a origem em Produtos e estoque.' : local.data!.listing_stock_review_at ? 'Estoque a confirmar. Confira a quantidade física Online no cadastro local.' : `Saldo local: ${local.data!.stock_quantity} unidade(s).` };
     if (purpose === 'individual') {
       for (const field of ['title', 'listingType', 'description'] as const) {
         if (editor.fields[field].editable) editor.fields[field] = { ...editor.fields[field], editable: false,

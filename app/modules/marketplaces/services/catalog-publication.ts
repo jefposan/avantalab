@@ -29,6 +29,8 @@ export type CatalogPreparation = {
   categoryId?: string;
   listingTypes?: Array<{ id: string; name: string }>;
   shippingModes?: Array<{ id: string; name: string }>;
+  onlineStock?:number|null;
+  saldaoStock?: {warehouseId:string;quantity:number;revision:number;name:string}|null;
   conditions?: Array<{ id: string; name: string }>;
   requiredAttributes?: Array<{ id: string; name: string; values: Array<{ id: string; name: string }> }>;
   optionalAttributes?: PublicationAttributeField[];

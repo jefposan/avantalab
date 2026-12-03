@@ -1,4 +1,5 @@
 import 'server-only';
+import {saldaoPublicationStock} from './publication-stock';
 import {mercadoLivreConditionNames as conditionNames,mercadoLivreConditionValueIds as conditionValueIds,mercadoLivreItemCondition} from '../item-condition';
 import { categoryDisplay } from '../category-display';
 import {RECOMMENDED_PRODUCT_PICTURES} from '../product-picture-policy';
@@ -459,7 +460,12 @@ export async function prepareLocalProductPublication(db: SupabaseClient, connect
   const form: PublicationForm = { ean, productId: product.id, categoryId: result.categoryId || categoryId, price: defaultOnlinePriceCents / 100,
     stock: local.stock_quantity ?? -1, listingType: '', shippingMode: '', condition: '', warrantyType: '', ...local.publication_form,
     localProductId: local.id, copySource: undefined, description: local.description, pictureUrl, attributes: { ...copiedAttributes(local.attributes.map(attribute => ({ id: attribute.id, value_id: attribute.valueId, value_name: attribute.value }))), ...local.publication_form.attributes } };
+  result.onlineStock=local.stock_quantity;
+  if(result.conditions?.some(c=>c.id==='open_box')){
+    try{const w=await saldaoPublicationStock(db,connection.empresa_id,local.id);result.saldaoStock={warehouseId:w.id,quantity:w.quantity!,revision:w.revision,name:w.name};}catch{result.saldaoStock=null;}
+  }
   form.stock = local.stock_quantity ?? 0; form.ean = ean; form.productId = product.id; form.categoryId = result.categoryId || categoryId; form.price = defaultOnlinePriceCents / 100;
+  if(form.condition==='open_box')form.stock=result.saldaoStock?.quantity??0;
   return { result, form, sourceTitle: local.name };
 }
 
@@ -508,6 +514,11 @@ export async function validateMercadoLivrePublication(db: SupabaseClient, connec
   if(form.localProductId&&form.additionalPictures?.some(url=>!prepared.product!.pictures.includes(url)))throw new MarketplaceError(409,'save_product_content','Salve a ficha no cadastro antes de publicar as novas fotos nas contas.');
   const errors = publicationErrors(form, prepared);
   if (Object.keys(errors).length) throw new MarketplaceError(400, 'invalid_fields', 'Revise os campos indicados.', errors);
+  if(form.condition==='open_box'){
+    if(!form.localProductId)throw new MarketplaceError(409,'saldao_product_required','Cadastre o produto e confirme o estoque Saldão antes de publicar Caixa aberta.',{stock:'Estoque indisponível para esse tipo de anúncio.'});
+    const w=await saldaoPublicationStock(db,connection.empresa_id,form.localProductId);
+    if(form.stock!==w.quantity)throw new MarketplaceError(409,'saldao_stock_changed','O saldo do Saldão mudou. Prepare o anúncio novamente.',{stock:'Use o saldo disponível atual do Saldão.'});
+  }
   const model = await publicationModel(db, connection);
   const body = publicationBody(form, prepared, model);
   // A validação do provedor é sem publicação e identifica requisitos condicionais da categoria.
@@ -527,9 +538,19 @@ export async function publishMercadoLivreCatalog(db: SupabaseClient, connection:
     localProductId = registered.product_id;
   }
   const local = await getLocalProduct(db, connection.empresa_id, localProductId);
+  const saldao=form.condition==='open_box'?await saldaoPublicationStock(db,connection.empresa_id,local.id):null;
+  if(saldao){
+    if(form.stock!==saldao.quantity)throw new MarketplaceError(409,'saldao_stock_changed','O saldo do Saldão mudou. Prepare o anúncio novamente.');
+    // A coluna é a guarda de capacidade da migração: sem ela, nada é publicado.
+    const sync=await db.from('marketplace_inventory_settings').select('enabled').eq('empresa_id',connection.empresa_id).maybeSingle();
+    if(sync.error||!sync.data?.enabled)throw new MarketplaceError(409,'inventory_disabled','Ative a sincronização de estoque antes de publicar o Saldão.');
+    const capability=await db.from('marketplace_product_links').select('stock_warehouse_id').eq('empresa_id',connection.empresa_id).limit(1);
+    if(capability.error)throw new MarketplaceError(503,'saldao_inventory_setup','O vínculo do Saldão aguarda atualização do banco. Nenhum anúncio foi enviado.');
+  }else{
   if (local.stock_quantity == null || local.listing_stock_review_at) throw new MarketplaceError(409, 'physical_stock_pending', 'Confirme o estoque físico Online no cadastro do produto antes de publicar.');
   if (form.stock > local.stock_quantity) throw new MarketplaceError(409, 'physical_stock_exceeded', 'A quantidade do anúncio supera o estoque físico confirmado. Confira o cadastro.');
   if (form.stock !== local.stock_quantity) throw new MarketplaceError(409, 'physical_stock_changed', 'Use o saldo local atual no anúncio. Para alterar a quantidade, ajuste Produtos e estoque e prepare novamente.');
+  }
   const { data: draft, error: insertError } = await db.from('marketplace_publications').insert({
     empresa_id: connection.empresa_id, connection_id: connection.id, provider: 'mercado_livre', ean: prepared.ean,
     price_cents: Math.round(form.price * 100), status: 'publishing', idempotency_key: requestKey, created_by: actor,
@@ -544,7 +565,7 @@ export async function publishMercadoLivreCatalog(db: SupabaseClient, connection:
     if (!listingIdIsValid(created.id) || String(created.seller_id) !== connection.seller_reference) throw new MarketplaceError(409, 'publication_uncertain', 'O Mercado Livre não confirmou a identificação do novo anúncio. Confira a conta antes de tentar novamente.');
     itemId = created.id;
     await db.from('marketplace_publications').update({ provider_listing_id: itemId }).eq('id', draft.id).eq('empresa_id', connection.empresa_id);
-    await productCommand(db, connection.empresa_id, actor, 'link', { product_id: localProductId, connection_id: connection.id, provider: 'mercado_livre', provider_listing_id: itemId, title: prepared.product.name, reported_stock: form.stock, status: safeText(created.status, 40), source_snapshot: productFromPreparation(form, prepared.product).publication_form }, crypto.randomUUID());
+    await productCommand(db, connection.empresa_id, actor, 'link', { product_id: localProductId, connection_id: connection.id, provider: 'mercado_livre', provider_listing_id: itemId, title: prepared.product.name, reported_stock: form.stock, status: safeText(created.status, 40), source_snapshot: {...productFromPreparation(form, prepared.product).publication_form,...(saldao?{stockWarehouseId:saldao.id}:{})} }, crypto.randomUUID());
     // O conteúdo de catálogo é definido pelo ML; tentar regravá-lo após criar
     // o item pode recusar a descrição e transformar sucesso em conclusão parcial.
     if (body.catalog_listing !== true && form.description?.trim()) await mlRequest(db, connection, `/items/${itemId}/description`, 'POST', { plain_text: form.description.trim() });

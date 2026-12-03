@@ -1,4 +1,5 @@
 'use client';
+import useLiveProductStock from '../useLiveProductStock';
 
 import useTemaResolvido from '@/app/hooks/useTemaResolvido';
 import Image from 'next/image';
@@ -293,6 +294,7 @@ export default function MarketplaceMobileApp() {
   const [removalNotice, setRemovalNotice] = useState('');
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scannerIssue, setScannerIssue] = useState<ScannerIssue>(null);
+  useLiveProductStock(access==='ready'?company?.id:undefined);
   const [marketPriceDraft, setMarketPriceDraft] = useState('');
   const [editingReference,setEditingReference]=useState(false);
   const referenceInput=useRef<HTMLInputElement>(null);

@@ -35,10 +35,10 @@ export default function ProductLinkedListings({product,accounts,canManage,busy,d
   catch(e){if(alive.current&&!controller.signal.aborted)setError(e instanceof Error?e.message:'Não foi possível carregar o link. Tente novamente.');}
   finally{linkLock.current=false;if(alive.current)setLoadingLink('');}
  }
- const onlineQuantity = product.listing_stock_review_at ? null : product.stock_quantity;
+ const quantityFor = (link:LocalProductLink) => link.stock_warehouse_id ? product.allocations?.find(w=>w.warehouseId===link.stock_warehouse_id)?.quantity??null : product.listing_stock_review_at ? null : product.stock_quantity;
  const targetsFor = (action: BulkAction) => product.links.filter(link =>
   accounts.some(account => account.id === link.connection_id && account.status === 'connected') &&
-  !uncertain.has(link.id) && productListingActions(link, onlineQuantity).includes(action),
+  !uncertain.has(link.id) && productListingActions(link, quantityFor(link)).includes(action),
  );
  const activateTargets = targetsFor('resume');
  const pauseTargets = targetsFor('pause');
@@ -119,7 +119,7 @@ export default function ProductLinkedListings({product,accounts,canManage,busy,d
   {product.links.length?<ul className={styles.linkedListingList}>{product.links.map(link=>{
    const account=accounts.find(a=>a.id===link.connection_id),connected=account?.status==='connected';
    const permalink=permalinks[link.id]||productListingUrl(link);
-   const actions=productListingActions(link,product.listing_stock_review_at ? null : product.stock_quantity).filter(action=>!removalReview||['close','delete'].includes(action));
+   const actions=productListingActions(link,quantityFor(link)).filter(action=>!removalReview||['close','delete'].includes(action));
    return <li key={link.id} className={styles.linkedListingRow}><div><strong>{providerName(link.provider)} · {accountDisplayName(account,link.accountName||'Conta vinculada')}</strong><small>{link.provider_listing_id} · {statusName(link.status)} · {link.reported_stock??'—'} un.</small></div>
     {product.listing_stock_review_at&&link.source_snapshot?.local_registration_preserved===true&&<small>Cadastro local preservado. Confira o produto e a quantidade física Online antes de liberar a sincronização.</small>}
     {canManage&&<div className={styles.productDetailActions}>{marketplaceCapabilities(link.provider).listingRead==='api'&&<BotaoAcaoCompacto disabled={busy||saving||!!loadingLink||!connected} onClick={()=>void execute(link)}>Conferir situação</BotaoAcaoCompacto>}{actions.map(action=><BotaoAcaoCompacto key={action} variante={action==='delete'?'destrutivo':'secundario'} disabled={busy||saving||!!loadingLink||!connected||uncertain.has(link.id)} onClick={()=>setConfirmation({link,action,key:crypto.randomUUID()})}>{productListingActionNames[action]}</BotaoAcaoCompacto>)}</div>}
@@ -135,7 +135,7 @@ export default function ProductLinkedListings({product,accounts,canManage,busy,d
   </section>}
   {bulk && <ModalConfirmacao aberto titulo={`${bulkLabel}?`}
    mensagem={bulk ? [product.name, ...bulk.links.map(targetLabel), bulk.action === 'resume'
-    ? `Saldo Online compartilhado entre as contas: ${onlineQuantity ?? 'a confirmar'} un. A ativação depende da conferência de saldo e da situação em cada marketplace.`
+    ? 'O saldo disponível do estoque vinculado a cada anúncio será conferido antes da ativação no marketplace.'
     : 'Os anúncios listados sairão de venda após a confirmação do marketplace.'].join('\n') : ''}
    textoConfirmar={bulkLabel} carregando={saving} mostrarProgresso corPrimaria={brand} darkMode={dark}
    variante={bulk?.action === 'resume' ? 'primaria' : 'alerta'}

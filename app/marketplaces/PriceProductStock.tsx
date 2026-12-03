@@ -55,7 +55,7 @@ function StockController({ companyId, historyId, productId, request, disabled, o
   useEffect(()=>{
     const changed=(event:Event)=>{
       if((event as CustomEvent).detail?.companyId!==companyId)return;
-      if(editing||confirmBalance!==null||locked.current||attempt.current){setNotice('Houve uma venda ou saída. Atualize o cadastro e saldo antes de concluir outra alteração.');return;}
+      if(editing||confirmBalance!==null||locked.current||attempt.current){if((event as CustomEvent).detail?.passive)return;setNotice('Houve uma venda ou saída. Atualize o cadastro e saldo antes de concluir outra alteração.');return;}
       // Atualização passiva: mantém o histórico/modal aberto e não provoca
       // novo evento de venda ao simplesmente reler o contexto do estoque.
       directRefresh.current=true;

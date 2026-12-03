@@ -101,7 +101,7 @@ export async function getLocalProduct(db: SupabaseClient, empresaId: string, id:
 /** Abertura exata pela pendência conserva a mesma gestão de anúncios/saldos da lista. */
 export async function getLocalProductPresentation(db:SupabaseClient,empresaId:string,id:unknown){
  const product=await getLocalProduct(db,empresaId,id);
- const links=await db.from('marketplace_product_links').select('id,connection_id,provider,provider_listing_id,title,reported_stock,status,source_snapshot,updated_at').eq('empresa_id',empresaId).eq('product_id',product.id);
+ const links=await db.from('marketplace_product_links').select('id,connection_id,provider,provider_listing_id,title,reported_stock,status,source_snapshot,updated_at,stock_warehouse_id').eq('empresa_id',empresaId).eq('product_id',product.id);
  if(links.error)throw new MarketplaceError(503,'products_database','Não foi possível consultar os anúncios vinculados.');
  // O importador conserva apenas metadados no vínculo. URL vem da projeção local do anúncio.
  const linkedRows=links.data||[];
@@ -195,7 +195,7 @@ export async function listLocalProducts(db: SupabaseClient, empresaId: string, s
   const rawRows = (data || []) as unknown as Array<Omit<LocalProduct, 'links'>>;
   const rows = orderedIds ? [...rawRows].sort((a, b) => orderedIds!.indexOf(a.id) - orderedIds!.indexOf(b.id)) : rawRows;
   const ids = rows.map(row => row.id);
-  const links = ids.length ? await db.from('marketplace_product_links').select('id,product_id,connection_id,provider,provider_listing_id,title,reported_stock,status,source_snapshot,updated_at').eq('empresa_id', empresaId).in('product_id', ids).abortSignal(searchSignal) : { data: [], error: null };
+  const links = ids.length ? await db.from('marketplace_product_links').select('id,product_id,connection_id,provider,provider_listing_id,title,reported_stock,status,source_snapshot,updated_at,stock_warehouse_id').eq('empresa_id', empresaId).in('product_id', ids).abortSignal(searchSignal) : { data: [], error: null };
   if (links.error) throw new MarketplaceError(503, 'products_database', 'Não foi possível consultar os anúncios vinculados.');
   let allocations: Awaited<ReturnType<typeof productAllocations>> | null=null;
   try { allocations=await productAllocations(db,empresaId,ids); } catch { /* Não presumir distribuição vazia em falha ou migração pendente. */ }

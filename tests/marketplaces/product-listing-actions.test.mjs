@@ -66,6 +66,7 @@ test('ações no produto exigem confirmação, isolam conta/anúncio e não repe
  props.accounts.push({id:'c',status:'connected',seller_name:'C'},{id:'d',status:'connected',seller_name:'D'},{id:'e',status:'disconnected',seller_name:'E'});
  tree=render();
  assert.equal(find(tree,n=>n.props?.children==='Ativar todos').props.disabled,true,'saldo zero bloqueia a ativação');
+ const saldaoLink=product.links.find(l=>l.connection_id==='d');saldaoLink.stock_warehouse_id='saldao';product.allocations=[{warehouseId:'saldao',quantity:2}];tree=render();assert.equal(find(tree,n=>n.props?.children==='Ativar todos').props.disabled,false,'Saldão disponível permite ativar mesmo com Online zerado');delete saldaoLink.stock_warehouse_id;product.allocations=[];tree=render();
  find(tree,n=>n.props?.children==='Pausar todos').props.onClick();tree=render();
  const bulk=find(tree,n=>n.type==='modal'&&n.props.textoConfirmar==='Pausar todos');
  assert.match(bulk.props.mensagem,/B · MLB654321\nC · MLB345678/);
@@ -86,7 +87,7 @@ test('ações no produto exigem confirmação, isolam conta/anúncio e não repe
  find(tree,n=>n.props?.children==='Ativar todos').props.onClick();tree=render();
  const activate=find(tree,n=>n.type==='modal'&&n.props.textoConfirmar==='Ativar todos');
  assert.match(activate.props.mensagem,/D · MLB123456/);
- assert.match(activate.props.mensagem,/Saldo Online compartilhado/);
+ assert.match(activate.props.mensagem,/estoque vinculado a cada anúncio/);
  const activation=activate.props.aoConfirmar();
  assert.equal(writes[3].body.action,'resume');
  assert.equal(writes[3].body.connectionId,'d');

@@ -13,7 +13,7 @@ class MarketplaceError extends Error {
 
 test('recusa e envio incerto ficam registrados por conta e uma resposta incerta impede outro envio', async () => {
   const company = 'empresa', product = 'produto', attempt = 'tentativa', batchKey = 'lote';
-  const rows = ['jeff', 'aline', 'cidy', 'adriano'].map(connection_id => ({
+  const rows = ['jeff', 'aline', 'cidy', 'adriano', 'saldao'].map(connection_id => ({
     empresa_id: company, product_id: product, connection_id, status: 'not_sent',
     form: {localProductId: product}, updated_at: 'anterior',
   }));
@@ -50,6 +50,7 @@ test('recusa e envio incerto ficam registrados por conta e uma resposta incerta 
       publishMultiDestination: async (_db,_tenant,_actor,{connectionId}) => {
         sends.push(connectionId);
         if (connectionId === 'cidy') throw new MarketplaceError(400,'invalid_fields','Valide a marca.',{},'moderations.seller.not_authorized');
+        if (connectionId === 'saldao') throw new MarketplaceError(409,'saldao_stock_changed','Saldo Saldão alterado. Prepare novamente.');
         if (connectionId === 'adriano') throw new MarketplaceError(503,'mutation_uncertain','Resposta não chegou.');
         return {listing:{id:'MLB123456',status:'active'}};
       },
@@ -61,12 +62,14 @@ test('recusa e envio incerto ficam registrados por conta e uma resposta incerta 
   await assert.rejects(publish('cidy'),/Valide a marca/);
   await assert.rejects(publish('adriano'),/Resposta não chegou/);
   await assert.rejects(publish('adriano'),/Confira o resultado/);
+  await assert.rejects(publish('saldao'),/Saldo Saldão alterado/);
   const result = (await exports.readPublicationReviews(db,company,[product],AbortSignal.timeout(1000))).get(product);
-  assert.deepEqual(Array.from(result,r => r.status),['published','not_sent','rejected','uncertain']);
+  assert.deepEqual(Array.from(result,r => r.status),['published','not_sent','rejected','uncertain','rejected']);
   assert.equal(result[2].destination,'account');
+  assert.equal(result[4].destination,'product','mudança de saldo anterior ao POST permite revisar o produto, sem travar como envio incerto');
   assert.match(result[2].details,/moderations.seller.not_authorized/);
-  assert.deepEqual(sends,['jeff','cidy','adriano']);
+  assert.deepEqual(sends,['jeff','cidy','adriano','saldao']);
   const rechecked = await exports.revalidatePublicationReview(db,company,{productId:product,connectionId:'adriano'});
   assert.equal(rechecked.status,'uncertain');
-  assert.deepEqual(sends,['jeff','cidy','adriano']);
+  assert.deepEqual(sends,['jeff','cidy','adriano','saldao']);
 });

@@ -1,4 +1,5 @@
 'use client';
+import useLiveProductStock from './useLiveProductStock';
 import SeletorModulos from '@/app/components/SeletorModulos';
 import CatalogCompletion from './CatalogCompletion';
 import { destinoInicioModulo } from '@/app/lib/retorno-modulos';
@@ -94,6 +95,7 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
   const [accessState, setAccessState] = useState<'loading' | 'ready' | 'error'>(() => context ? 'ready' : 'loading');
   const [accessError, setAccessError] = useState('');
   const [acessoConfirmado, setAcessoConfirmado] = useState(false);
+  useLiveProductStock(acessoConfirmado ? companyId : undefined);
   const podeConsultarPrimeiraTela = Boolean(companyId && accessState !== 'error');
   const voltandoDeAutorizacao = connectionStatus === 'connected';
   const [empresaComResumo, setEmpresaComResumo] = useState('');

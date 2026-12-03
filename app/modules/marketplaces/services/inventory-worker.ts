@@ -1,4 +1,5 @@
 import 'server-only';
+import {linkedStockState} from './publication-stock';
 import { randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { MarketplaceError } from './management-access';
@@ -12,6 +13,7 @@ import { salesAccountAvailable } from '../magalu-sales-model';
 import { stockIncreaseBlocker } from './inventory-product-guard';
 import { listingStockSyncTerminated } from '../stock-reconciliation';
 import { stockRetry } from '../stock-retry';
+import {mercadoLivreItemCondition} from '../item-condition';
 import {reservationRestoreAllowed} from './reservation-restore';
 
 type StockJob = { link_id: string; empresa_id: string; product_id: string; desired_quantity: number; revision: number; generation: string; allow_increase: boolean; attempts: number; issue?: string | null };
@@ -55,16 +57,33 @@ async function pauseForZeroProtection(db: SupabaseClient, connection: SellerConn
 
 /** Nunca confirma sucesso só pelo PUT: relê o anúncio e verifica o saldo. */
 export async function deliverStockJob(db: SupabaseClient, job: StockJob, deadline = Infinity) {
-  const { data: product, error: productError } = await db.from('marketplace_products').select('stock_quantity,revision,listing_stock_review_at').eq('empresa_id', job.empresa_id).eq('id', job.product_id).is('archived_at', null).maybeSingle();
+  let { data: product, error: productError } = await db.from('marketplace_products').select('stock_quantity,revision,listing_stock_review_at').eq('empresa_id', job.empresa_id).eq('id', job.product_id).is('archived_at', null).maybeSingle();
   assertDatabase(productError);
   const { data: link, error: linkError } = await db.from('marketplace_product_links').select('*').eq('empresa_id', job.empresa_id).eq('product_id', job.product_id).eq('id', job.link_id).maybeSingle();
   assertDatabase(linkError);
   if (!link) return;
   if(listingStockSyncTerminated(link.status)){await excludeStockJob(db,job);return;}
-  if (!product || product.stock_quantity !== job.desired_quantity) return;
+  if (product && link.stock_warehouse_id) {
+    try { product = await linkedStockState(db, job.empresa_id, job.product_id, link.stock_warehouse_id, product); }
+    catch (error) {
+      const issue = failureCode(error);
+      const saved = await db.from('marketplace_inventory_outbox').update({issue, ...stockRetry(job, 'pending', issue)})
+        .eq('link_id', job.link_id).eq('empresa_id', job.empresa_id).eq('revision', job.revision).eq('generation', job.generation);
+      assertDatabase(saved.error); return;
+    }
+  }
+  const readCurrentStock = async () => {
+    const result = await db.from('marketplace_products').select('stock_quantity,revision,listing_stock_review_at')
+      .eq('empresa_id', job.empresa_id).eq('id', job.product_id).is('archived_at', null).maybeSingle();
+    assertDatabase(result.error);
+    if (result.data && link.stock_warehouse_id) result.data = await linkedStockState(db, job.empresa_id, job.product_id, link.stock_warehouse_id, result.data);
+    return result;
+  };
+  if (!product || product.stock_quantity !== job.desired_quantity || link.stock_warehouse_id && product.revision !== job.revision) return;
   if(link.provider==='magalu'){const {deliverMagaluStockJob}=await import('./magalu-inventory');await deliverMagaluStockJob(db,job,link,deadline);return;}
   let outcome = 'pending', issue: string | null = null;
   try {
+    if(!link.stock_warehouse_id && mercadoLivreItemCondition(objectValue(link.source_snapshot))==='open_box')throw new MarketplaceError(409,'saldao_link_required','Confira o vínculo do Saldão antes de atualizar este anúncio Caixa aberta.');
     if(product.listing_stock_review_at)throw new MarketplaceError(409,'import_stock_review','Confirme o estoque físico do produto importado antes de enviar saldo aos anúncios.');
     if (link.provider !== 'mercado_livre') throw new MarketplaceError(409, 'provider_not_supported', 'Esta plataforma ainda precisa do conector de estoque.');
     const connection = await loadConnection(db, job.empresa_id, link.connection_id);
@@ -75,6 +94,7 @@ export async function deliverStockJob(db: SupabaseClient, job: StockJob, deadlin
       const saved=await db.from('marketplace_product_links').update({status:item.status,updated_at:new Date().toISOString()}).eq('empresa_id',job.empresa_id).eq('product_id',job.product_id).eq('id',link.id);
       assertDatabase(saved.error);await excludeStockJob(db,job);return;
     }
+    if(!link.stock_warehouse_id && mercadoLivreItemCondition(item)==='open_box')throw new MarketplaceError(409,'saldao_link_required','Anúncio Caixa aberta exige vínculo confirmado com o Saldão.');
     const seller = objectValue(await mlRequest(db, connection, `/users/${connection.seller_reference}`));
     if (String(seller.id) !== connection.seller_reference) throw new MarketplaceError(503, 'invalid_seller', 'Conta não confirmada.');
     let userProductIssue: string | null = null, relatedUserProductIds: string[] = [];
@@ -89,9 +109,9 @@ export async function deliverStockJob(db: SupabaseClient, job: StockJob, deadlin
           if (Array.isArray(associated.results) && typeof paging.total === 'number' && paging.total === associated.results.length && associated.results.includes(item.id)
             && associated.results.every(id => typeof id === 'string' && /^MLB\d{6,20}$/.test(id))) {
             relatedUserProductIds = associated.results as string[];
-            const related = await db.from('marketplace_product_links').select('provider_listing_id,product_id').eq('empresa_id', job.empresa_id).eq('connection_id', link.connection_id).in('provider_listing_id', relatedUserProductIds);
+            const related = await db.from('marketplace_product_links').select('provider_listing_id,product_id,stock_warehouse_id').eq('empresa_id', job.empresa_id).eq('connection_id', link.connection_id).in('provider_listing_id', relatedUserProductIds);
             assertDatabase(related.error);
-            if (related.data?.length !== relatedUserProductIds.length || related.data.some(row => row.product_id !== job.product_id)) userProductIssue ||= 'user_product_not_unified';
+            if (related.data?.length !== relatedUserProductIds.length || related.data.some(row => row.product_id !== job.product_id || (row.stock_warehouse_id||null)!==(link.stock_warehouse_id||null))) userProductIssue ||= 'user_product_not_unified';
           } else userProductIssue ||= 'user_product_not_unified';
         } catch (error) {
           // Para saldo zero, a leitura do modelo não pode deixar o anúncio comprável.
@@ -102,7 +122,7 @@ export async function deliverStockJob(db: SupabaseClient, job: StockJob, deadlin
       }
     }
     async function restoreReservationListing(observed:Record<string,unknown>){
-      if(observed.status!=='paused'||!await reservationRestoreAllowed(db,job,connection.id,link!.provider_listing_id))return;
+      if(observed.status!=='paused'||!await reservationRestoreAllowed(db,job,connection.id,link!.provider_listing_id,link!.stock_warehouse_id||undefined))return;
       if(Date.now()>deadline-16_000)throw new MarketplaceError(409,'worker_time_limit','Reativação continuará no próximo ciclo.');
       await mlRequest(db,connection,`/items/${link!.provider_listing_id}`,'PUT',{status:'active'});
       const fresh=objectValue(await mlRequest(db,connection,`/items/${link!.provider_listing_id}`));
@@ -124,7 +144,7 @@ export async function deliverStockJob(db: SupabaseClient, job: StockJob, deadlin
       // de enviar, relê depois e só confirma o anúncio não comprável.
       if(item.status==='active'){
         if(Date.now()>deadline-16_000)throw new MarketplaceError(409,'worker_time_limit','A pausa continuará na próxima tentativa.');
-        const latest=await db.from('marketplace_products').select('stock_quantity,revision,listing_stock_review_at').eq('empresa_id',job.empresa_id).eq('id',job.product_id).is('archived_at',null).maybeSingle();
+        const latest=await readCurrentStock();
         assertDatabase(latest.error);
         if(latest.data?.stock_quantity!==0||latest.data.listing_stock_review_at||latest.data.revision!==product.revision)throw new MarketplaceError(409,'stock_changed','O saldo mudou antes da pausa.');
         const intent=await db.from('marketplace_listing_stock_control').upsert({link_id:link.id,empresa_id:job.empresa_id,product_id:job.product_id,pause_requested_at:new Date().toISOString(),paused_by_system:false,pause_reason:'zero_stock',updated_at:new Date().toISOString()},{onConflict:'link_id'});
@@ -152,7 +172,7 @@ export async function deliverStockJob(db: SupabaseClient, job: StockJob, deadlin
         if (blocker) throw new MarketplaceError(409, blocker, 'Há venda relacionada aguardando conferência.');
       }
       // A revisão pode ter mudado durante as consultas. Jamais enviar um saldo antigo.
-      const latest = await db.from('marketplace_products').select('stock_quantity,revision,listing_stock_review_at').eq('empresa_id', job.empresa_id).eq('id', job.product_id).is('archived_at',null).maybeSingle();
+      const latest = await readCurrentStock();
       assertDatabase(latest.error);
       if (!latest.data || latest.data.listing_stock_review_at || latest.data.stock_quantity !== job.desired_quantity || latest.data.revision !== product.revision) throw new MarketplaceError(409, 'stock_changed', 'O estoque foi atualizado durante a conferência.');
       if (Date.now() > deadline - 16_000) throw new MarketplaceError(409, 'worker_time_limit', 'A atualização continuará na próxima tentativa.');

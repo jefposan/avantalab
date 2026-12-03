@@ -37,7 +37,7 @@ test('API real exige sessão e permissão Registrar vendas, escopa leitura e usa
  access.dedicated=false;await route.POST(req({action:'context',productId:product}));await route.POST(req(payload()));assert.deepEqual(scopes,[[company,'view'],[company,'manage']]);
 });
 
-const restore=load('app/modules/marketplaces/services/reservation-restore.ts',{'server-only':{},'/management-access':{MarketplaceError}});
+const restore=load('app/modules/marketplaces/services/reservation-restore.ts',{'server-only':{},'/management-access':{MarketplaceError},'/publication-stock':{linkedStockState(){throw Error('Este ensaio de importação Online não deve consultar Saldão');}}});
 test('conferência não importa saldo remoto sobre unidades Online reservadas; falha de leitura bloqueia',async()=>{
  for(const scenario of ['reserved','empty','offline','failure']){
   const filters=[];const db={from(table){assert.equal(table,'marketplace_stock_reservations');const q={select(){return q;},eq(k,v){filters.push([k,v]);return q;},async limit(){return {data:scenario==='reserved'?[{id:'reserva'}]:[],error:scenario==='failure'?{}:null};}};return q;}};

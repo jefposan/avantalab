@@ -31,6 +31,6 @@ export function shouldDismissMarketplaceDetail(event: Event, companyId: string, 
   const detail = (event as CustomEvent<MarketplaceDetailNavigation>).detail;
   return !busy && Boolean(currentDetail) && detail?.companyId === companyId && detail.keepDetail !== currentDetail;
 }
-export function notifyProductStockChanged(companyId: string) {
-  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(PRODUCT_STOCK_CHANGED, { detail: { companyId } }));
+export function notifyProductStockChanged(companyId: string, options?: {passive?:boolean}) {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(PRODUCT_STOCK_CHANGED, { detail: { companyId, ...options } }));
 }

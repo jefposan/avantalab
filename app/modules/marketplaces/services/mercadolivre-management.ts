@@ -1,4 +1,6 @@
 import 'server-only';
+import {linkedStockState} from './publication-stock';
+import {mercadoLivreItemCondition} from '../item-condition';
 import { randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { normalizarTexto } from '@/app/lib/formatters';
@@ -316,13 +318,15 @@ export async function manageListing(db: SupabaseClient, connection: SellerConnec
   try { body = actionBody(input.action as ListingAction, current.status, current.substatus); }
   catch (error) { throw new MarketplaceError(409, 'invalid_state', error instanceof Error ? error.message : 'Ação não permitida.'); }
   if(input.action==='resume'){
-    const linked=await db.from('marketplace_product_links').select('product_id').eq('empresa_id',connection.empresa_id).eq('connection_id',connection.id).eq('provider_listing_id',input.id).maybeSingle();
+    const linked=await db.from('marketplace_product_links').select('product_id,stock_warehouse_id').eq('empresa_id',connection.empresa_id).eq('connection_id',connection.id).eq('provider_listing_id',input.id).maybeSingle();
     if(linked.error)throw new MarketplaceError(503,'inventory_database','Não foi possível conferir o saldo Online.');
+    if(!linked.data?.stock_warehouse_id&&mercadoLivreItemCondition(item)==='open_box')throw new MarketplaceError(409,'saldao_link_required','Confirme o vínculo do Saldão antes de reativar Caixa aberta.');
     if(linked.data){
-      const local=await db.from('marketplace_products').select('stock_quantity,listing_stock_review_at').eq('empresa_id',connection.empresa_id).eq('id',linked.data.product_id).is('archived_at',null).maybeSingle();
+      const local=await db.from('marketplace_products').select('stock_quantity,revision,listing_stock_review_at').eq('empresa_id',connection.empresa_id).eq('id',linked.data.product_id).is('archived_at',null).maybeSingle();
       if(local.error)throw new MarketplaceError(503,'inventory_database','Não foi possível conferir o saldo Online.');
+      if(local.data&&linked.data.stock_warehouse_id)local.data=await linkedStockState(db,connection.empresa_id,linked.data.product_id,linked.data.stock_warehouse_id,local.data);
       if(local.data?.listing_stock_review_at)throw new MarketplaceError(409,'import_stock_review','Confirme a quantidade física Online antes de reativar este anúncio.');
-      if(typeof local.data?.stock_quantity!=='number'||local.data.stock_quantity<=0)throw new MarketplaceError(409,'insufficient_stock','Sem estoque Online disponível para reativar este anúncio.');
+      if(typeof local.data?.stock_quantity!=='number'||local.data.stock_quantity<=0)throw new MarketplaceError(409,'insufficient_stock',linked.data.stock_warehouse_id?'Estoque indisponível para reativar este tipo de anúncio. Confira o Saldão.':'Sem estoque Online disponível para reativar este anúncio.');
       // A reativação só pode tornar o anúncio comprável depois de o saldo atual
       // ter sido aceito e relido. Nunca reabre com a quantidade antiga remota.
       resumeQuantity=local.data.stock_quantity;

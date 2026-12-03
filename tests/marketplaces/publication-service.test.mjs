@@ -129,6 +129,8 @@ class Query {
   is(key, value) { this.filters.push((row) => (row[key] ?? null) === value); return this; }
   in(key, values) { this.filters.push((row) => values.includes(row[key])); return this; }
   order() { return this; }
+  range() { return this; }
+  abortSignal() { return this; }
   limit() { return this; }
   update(values) { this.mode = 'update'; this.values = values; return this; }
   insert(values) { this.mode = 'insert'; this.values = values; return this; }
@@ -863,7 +865,7 @@ test('EAN ausente no catálogo do ML usa o cadastro isolado da empresa e o predi
  }));
 
 for(const available of [true,false])test(`Caixa aberta: oferta por ITEM_CONDITION e envio oficial, categoria disponível=${available}`,()=>environment(async()=>{
- const base=provider(),db=database();let validated;
+ const base=provider(),localId=crypto.randomUUID(),warehouseId=crypto.randomUUID(),db=database({marketplace_products:[localFixture({id:localId,ean,catalog_product_id:productId,stock_quantity:10})],marketplace_warehouses:[{id:crypto.randomUUID(),empresa_id:company,name:'Online',is_online:true,archived_at:null},{id:warehouseId,empresa_id:company,name:'Saldão',is_online:false,archived_at:null}],marketplace_warehouse_balances:[{warehouse_id:warehouseId,product_id:localId,empresa_id:company,quantity:1,revision:1,confirmed_at:new Date().toISOString()}]});let validated;
  globalThis.fetch=async(input,options={})=>{
   const path=new URL(input).pathname;
   if(path===`/categories/${categoryId}/attributes`)return Response.json([{id:'ITEM_CONDITION',tags:{hidden:true},values:[{id:'2230284',name:'Novo'},...(available?[{id:'46759135',name:'Caixa aberta'}]:[])]}]);
@@ -874,7 +876,7 @@ for(const available of [true,false])test(`Caixa aberta: oferta por ITEM_CONDITIO
  const prepared=await prepareMercadoLivreCatalog(db,connection(),{ean,productId,categoryId});
  assert.equal(prepared.conditions.some(c=>c.id==='open_box'),available);
  if(available)assert.equal(prepared.conditions.find(c=>c.id==='open_box').name,'Caixa aberta');
- await assert.rejects(publishMercadoLivreCatalog(db,connection(),'actor',crypto.randomUUID(),{...shippingForm(),condition:'open_box'}));
+ await assert.rejects(publishMercadoLivreCatalog(db,connection(),'actor',crypto.randomUUID(),{...shippingForm(),condition:'open_box',localProductId:localId}));
  if(available){assert.deepEqual(validated.attributes.find(a=>a.id==='ITEM_CONDITION'),{id:'ITEM_CONDITION',value_id:'46759135',value_name:'Caixa aberta'});assert.equal('condition' in validated,false,'não disfarça de new no campo legado');}
  else assert.equal(validated,undefined,'bloqueia antes de validar quando categoria não oferece');
  assert.equal(base.sequence.includes('POST /items'),false);
@@ -890,4 +892,29 @@ test('cópia preserva Caixa aberta mesmo quando campo legado do anúncio diz new
  assert.equal(copied.form.condition,'open_box');
  assert.equal(copied.result.conditions.some(c=>c.id==='open_box'),false,'destino sem suporte não ganha uma opção inventada');
  assert.equal(base.sequence.some(call=>call.startsWith('POST')),false);
+}));
+
+for(const [quantity,online] of [[0,99],[null,99],[2,99],[2,null]])test(`Caixa aberta exige saldo Saldão atual; origem independente de Online (${quantity}, Online ${online})`,()=>environment(async()=>{
+ const local=localFixture({ean,catalog_product_id:productId,stock_quantity:online}),warehouseId=crypto.randomUUID();
+ const db=database({marketplace_products:[local],marketplace_inventory_settings:[{empresa_id:company,enabled:true}],marketplace_warehouses:[{id:crypto.randomUUID(),empresa_id:company,name:'Online',is_online:true,archived_at:null},{id:warehouseId,empresa_id:company,name:'Saldão',is_online:false,archived_at:null}],marketplace_warehouse_balances:[{empresa_id:company,warehouse_id:warehouseId,product_id:local.id,quantity,revision:3,confirmed_at:quantity===null?null:new Date().toISOString()}]});
+ const base=provider(),sent=[];
+ globalThis.fetch=async(input,options={})=>{
+  const path=new URL(input).pathname;
+  if(path===`/categories/${categoryId}/attributes`)return Response.json([{id:'ITEM_CONDITION',tags:{hidden:true},values:[{id:'2230284',name:'Novo'},{id:'46759135',name:'Caixa aberta'}]}]);
+  if(path==='/items'&&options.method==='POST')sent.push(JSON.parse(options.body));
+  return base.fetch(input,options);
+ };
+ const preparation=await prepareLocalProductPublication(db,connection(),local.id);
+ assert.equal(preparation.result.onlineStock,online);
+ assert.equal(preparation.result.saldaoStock?.quantity??0,quantity??0);
+ const form={...shippingForm(),localProductId:local.id,condition:'open_box',stock:quantity===2?2:1};
+ if(quantity===2){
+  await publishMercadoLivreCatalog(db,connection(),'actor',crypto.randomUUID(),form);
+  assert.equal(sent.length,1);assert.equal(sent[0].available_quantity,2);
+  assert.equal(db.tables.marketplace_product_links[0].source_snapshot.stockWarehouseId,warehouseId);
+  assert.equal(db.tables.marketplace_products[0].stock_quantity,online,'publicar não baixa físico');
+ }else{
+  await assert.rejects(publishMercadoLivreCatalog(db,connection(),'actor',crypto.randomUUID(),form),{code:'saldao_stock_unavailable'});
+  assert.equal(sent.length,0);assert.equal(db.tables.marketplace_publications.length,0);
+ }
 }));

@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.51 -->
+
+> Revisão 3.3.0.51: Caixa aberta no Mercado Livre exige produto cadastrado e saldo disponível confirmado no Saldão. Sem saldo, exibe “Estoque indisponível para esse tipo de anúncio”. O vínculo por anúncio fixa a origem; vendas, saídas, reservas e devoluções atualizam a fila de todos os anúncios desse estoque após a gravação, com disparo prioritário e confirmação por releitura. Online e Saldão não misturam saldos. Ao zerar, pausa confirmada; cancelamento de reserva só reativa pausa comprovada do sistema e do mesmo estoque. AvantaPreços e Estoques recebem atualização automática por evento, com recuperação por foco/conexão e consulta periódica. Falha externa mantém pendência e nova tentativa: não prometer latência zero nem ausência absoluta de vendas simultâneas entre plataformas. A categoria ainda precisa oferecer Caixa aberta. Migração preparada apenas localmente; sem publicação ou alteração remota.
+
 <!-- ava-version: 3.3.0.50 -->
 
 > Preparação local: Caixa aberta usa ITEM_CONDITION 46759135 somente nas categorias que o oferecem; não converter para Novo comum.

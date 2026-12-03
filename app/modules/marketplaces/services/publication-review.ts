@@ -69,7 +69,7 @@ function stateAfterError(error: unknown, listing: string | null) {
   const account = /moderations\.seller\.not_authorized/i.test(details) ||
     ['reconnect','provider_401','seller_publication_blocked'].includes(failure?.code || '') || (failure?.code==='provider_403'&&!field);
   const product = ['shipping_changed','catalog_changed','preparation_blocked','save_product_content','shared_identity',
-    'physical_stock_pending','physical_stock_exceeded','physical_stock_changed'].includes(failure?.code || '');
+    'physical_stock_pending','physical_stock_exceeded','physical_stock_changed','saldao_product_required','saldao_stock_unavailable','saldao_stock_changed','saldao_inventory_setup'].includes(failure?.code || '');
   const rejected = failure && (failure.status === 400 || failure.code==='provider_403' || account || product || failure.code==='inventory_disabled');
   const status = listing || !rejected ? 'uncertain' : 'rejected';
   return {status,listing_id:listing,message:failure?.message || 'O envio ficou sem confirmação. Confira antes de repetir.',

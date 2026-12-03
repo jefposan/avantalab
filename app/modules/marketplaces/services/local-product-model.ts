@@ -2,7 +2,7 @@ import { catalogAttributes, safeHttpsImage, safeText, validEan, type Publication
 import { objectValue, type ListingSnapshot } from './listing-model.ts';
 import { validProductPictures } from '../product-photos.ts';
 
-export type LocalProductLink = { id: string; connection_id: string; provider: string; provider_listing_id: string; title: string; reported_stock: number | null; status: string; source_snapshot: Record<string, unknown>; updated_at: string; accountName?: string };
+export type LocalProductLink = { stock_warehouse_id?:string|null; id: string; connection_id: string; provider: string; provider_listing_id: string; title: string; reported_stock: number | null; status: string; source_snapshot: Record<string, unknown>; updated_at: string; accountName?: string };
 export type LocalProduct = {
   internal_notes?: string;
   internal_notes_revision?: number;

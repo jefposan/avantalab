@@ -23,7 +23,7 @@ export async function readInventoryNotices(db: SupabaseClient, company: string):
   ]);
   const [products,links,accounts,labels] = await Promise.all([
     inventoryRows((from,to)=>read('marketplace_products','id,name,sku,ean,stock_quantity,stock_confirmed_at,stock_baseline_at,listing_stock_review_at').order('id').range(from,to)),
-    inventoryRows((from,to)=>read('marketplace_product_links','id,product_id,connection_id,provider_listing_id,provider,reported_stock,status').order('id').range(from,to)),
+    inventoryRows((from,to)=>read('marketplace_product_links','id,product_id,connection_id,provider_listing_id,provider,reported_stock,status,stock_warehouse_id').order('id').range(from,to)),
     inventoryRows((from,to)=>read('marketplace_connections','id,seller_name,provider').order('id').range(from,to)),
     inventoryRows((from,to)=>read('marketplace_connection_labels','connection_id,local_label').order('connection_id').range(from,to)),
   ]);
@@ -100,7 +100,7 @@ export async function readInventoryNotices(db: SupabaseClient, company: string):
     // Esgotamento não é pendência. Falhas reais da fila/pausa continuam acima.
     if(product.stock_quantity===0&&!product.listing_stock_review_at)continue;
     if(notices.some(n=>n.productId===product.id && !inventoryNoticeDismissAction(n)))continue;
-    const linked=links.filter(l=>l.product_id===product.id && listingStockAlertsEnabled(l.status));
+    const linked=links.filter(l=>!l.stock_warehouse_id && l.product_id===product.id && listingStockAlertsEnabled(l.status));
     const hint=stockDivergence(product.stock_quantity as number|null,linked as unknown as Array<{provider:string;reported_stock:number|null;status:string}>);
     if(hint)notices.push({id:`divergence:${product.id}`,source:'stock',code:product.stock_quantity==null?'local_stock_unset':hint==='Pausa pendente'?'pause_unconfirmed':'stock_divergence',...identity({product_id:product.id},linked.find(l=>['mercado_livre','magalu'].includes(String(l.provider))))});
   }
