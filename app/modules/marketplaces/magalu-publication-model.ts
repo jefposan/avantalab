@@ -5,7 +5,7 @@ export const MAGALU_CHANNEL_ID = '9fe0d853-732b-4e4a-a0b0-cff988ed043d';
 export type MagaluCategoryField = { name: string; label: string; required: boolean; choices: string[]; variation: boolean };
 export type MagaluPublicationForm = {
   productId: string; revision: number; categoryId: string; sku: string; title: string; brand: string;
-  description: string; ean: string; imageUrl: string; condition: 'NEW' | 'USED' | 'REMANUFACTURED';
+  description: string; ean: string; imageUrl: string; condition: '' | 'NEW' | 'USED' | 'REMANUFACTURED';
   priceCents: number; stock: number; productHeight: number; productWidth: number; productLength: number;
   productWeight: number; packageHeight: number; packageWidth: number; packageLength: number; packageWeight: number;
   attributes: Record<string, string>; datasheet: Record<string, string>;

@@ -1,4 +1,5 @@
 import 'server-only';
+import {mercadoLivreConditionNames as conditionNames,mercadoLivreConditionValueIds as conditionValueIds,mercadoLivreItemCondition} from '../item-condition';
 import { categoryDisplay } from '../category-display';
 import {RECOMMENDED_PRODUCT_PICTURES} from '../product-picture-policy';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -17,8 +18,6 @@ import { estimatePublicationShipping, reviewPublicationShipping } from './mercad
 
 const listingTypeIds = new Set(['free', 'gold_special', 'gold_pro']);
 const shippingNames: Record<string, string> = { me2: 'Mercado Envios', not_specified: 'A combinar com o comprador' };
-const conditionNames: Record<string, string> = { new: 'Novo', used: 'Usado', refurbished: 'Recondicionado' };
-const conditionValueIds: Record<string, string> = { new: '2230284', used: '2230581', refurbished: '2230582' };
 const safeArray = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 
 function preparationIssue(error: unknown, code: string, denied: string, unavailable: string) {
@@ -160,7 +159,7 @@ async function prepareCatalog(db: SupabaseClient, connection: SellerConnection, 
   const configuredConditions = new Set(safeArray(settings.item_conditions).filter((value): value is string => typeof value === 'string'));
   const itemCondition = categoryAttributes.map(objectValue).find((row) => row.id === 'ITEM_CONDITION');
   const attributeConditions = new Set(safeArray(itemCondition?.values).map((value) => safeText(objectValue(value).id, 30)));
-  const conditions = Object.entries(conditionNames).filter(([id]) => configuredConditions.has(id) || attributeConditions.has(conditionValueIds[id])).map(([id, name]) => ({ id, name }));
+  const conditions = Object.entries(conditionNames).filter(([id]) => (id!=='open_box'&&configuredConditions.has(id)) || attributeConditions.has(conditionValueIds[id])).map(([id, name]) => ({ id, name }));
   const knownAttributeIds = new Set(safeArray(categoryAttributes).map(objectValue)
     .filter(row => objectValue(row.tags).read_only !== true && objectValue(row.tags).inferred !== true)
     .map(row => safeText(row.id, 80)).filter(Boolean));
@@ -255,7 +254,7 @@ export async function prepareMercadoLivreListingCopy(db: SupabaseClient, source:
     listingType: safeText(item.listing_type_id, 40),
     shippingMode: safeText(shipping.mode, 40),
     freeShipping: shipping.free_shipping === true,
-    condition: safeText(item.condition, 20),
+    condition: mercadoLivreItemCondition(item),
     ...copiedWarranty(safeArray(item.sale_terms)),
     description: safeText(description.plain_text, 50000),
     ...(pictureUrl ? { pictureUrl } : {}),
@@ -482,7 +481,7 @@ export async function refreshLocalProductListing(db: SupabaseClient, empresaId: 
   const attributes = safeArray(item.attributes).map(objectValue);
   const pictures = safeArray(item.pictures).map(objectValue).flatMap(picture => { const url = safeHttpsImage(picture.secure_url || picture.url); return url ? [url] : []; });
   const form: PublicationForm = { ean: validEan(attributes.find(attribute => attribute.id === 'GTIN')?.value_name) || '', productId: safeText(item.catalog_product_id, 30), categoryId: safeText(item.category_id, 30), price: typeof item.price === 'number' ? item.price : 0, stock: typeof item.available_quantity === 'number' ? item.available_quantity : -1,
-    listingType: safeText(item.listing_type_id, 40), shippingMode: safeText(objectValue(item.shipping).mode, 40), condition: safeText(item.condition, 20), ...copiedWarranty(safeArray(item.sale_terms)), description: safeText(description.plain_text, 50000), pictureUrl: pictures[0] || '', attributes: copiedAttributes(attributes) };
+    listingType: safeText(item.listing_type_id, 40), shippingMode: safeText(objectValue(item.shipping).mode, 40), condition: mercadoLivreItemCondition(item), ...copiedWarranty(safeArray(item.sale_terms)), description: safeText(description.plain_text, 50000), pictureUrl: pictures[0] || '', attributes: copiedAttributes(attributes) };
   const product = { name: safeText(item.title, 220), pictures, attributes: attributes.flatMap(attribute => {
     const id = safeText(attribute.id, 80), value = safeText(attribute.value_name, 300), valueId = safeText(attribute.value_id, 80);
     return id && value ? [{ id, name: safeText(attribute.name, 120) || id, value, ...(valueId ? { valueId } : {}) }] : [];

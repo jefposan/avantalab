@@ -1,3 +1,7 @@
+## Preparação local — Marketplaces: Caixa aberta
+
+- Adiciona a condição oficial Caixa aberta quando oferecida pela categoria; ainda sem publicação.
+
 ## 3.3.0.50 — Vendas e Serviços, Saldão Aline, AvantaPreços e CRM: compactar PDFs, filtrar recebimentos e atualizar vitrine, posts e seletor de CRMs
 
 - Compacta os PDFs de pedidos, orçamentos e ordens de serviço. Os totais vêm logo após os itens e os dados da empresa aparecem somente na primeira página.

@@ -861,3 +861,33 @@ test('EAN ausente no catálogo do ML usa o cadastro isolado da empresa e o predi
  first.form.price=890;settings.ideal_percent=85;settings.revision=2;
  const next=await prepareLocalProductPublication(db,connection(),local.id);assert.equal(next.form.price,850);assert.equal(first.form.price,890);assert.equal(db.tables.marketplace_products[0].price_cents,100000);
  }));
+
+for(const available of [true,false])test(`Caixa aberta: oferta por ITEM_CONDITION e envio oficial, categoria disponível=${available}`,()=>environment(async()=>{
+ const base=provider(),db=database();let validated;
+ globalThis.fetch=async(input,options={})=>{
+  const path=new URL(input).pathname;
+  if(path===`/categories/${categoryId}/attributes`)return Response.json([{id:'ITEM_CONDITION',tags:{hidden:true},values:[{id:'2230284',name:'Novo'},...(available?[{id:'46759135',name:'Caixa aberta'}]:[])]}]);
+  if(path==='/items/validate'){validated=JSON.parse(options.body);return Response.json({message:'Recusa simulada para não publicar'},{status:400});}
+  if(path==='/items')throw Error('Não criar anúncio neste teste');
+  return base.fetch(input,options);
+ };
+ const prepared=await prepareMercadoLivreCatalog(db,connection(),{ean,productId,categoryId});
+ assert.equal(prepared.conditions.some(c=>c.id==='open_box'),available);
+ if(available)assert.equal(prepared.conditions.find(c=>c.id==='open_box').name,'Caixa aberta');
+ await assert.rejects(publishMercadoLivreCatalog(db,connection(),'actor',crypto.randomUUID(),{...shippingForm(),condition:'open_box'}));
+ if(available){assert.deepEqual(validated.attributes.find(a=>a.id==='ITEM_CONDITION'),{id:'ITEM_CONDITION',value_id:'46759135',value_name:'Caixa aberta'});assert.equal('condition' in validated,false,'não disfarça de new no campo legado');}
+ else assert.equal(validated,undefined,'bloqueia antes de validar quando categoria não oferece');
+ assert.equal(base.sequence.includes('POST /items'),false);
+}));
+
+test('cópia preserva Caixa aberta mesmo quando campo legado do anúncio diz new',()=>environment(async()=>{
+ const base=provider();globalThis.fetch=async(input,options={})=>{
+  const response=await base.fetch(input,options);
+  if(new URL(input).pathname===`/items/${itemId}`){const item=await response.json();return Response.json({...item,condition:'new',attributes:[...item.attributes,{id:'ITEM_CONDITION',value_id:'46759135',value_name:'Caixa aberta'}]});}
+  return response;
+ };
+ const copied=await prepareMercadoLivreListingCopy(database(),connection(),copyTarget(),itemId);
+ assert.equal(copied.form.condition,'open_box');
+ assert.equal(copied.result.conditions.some(c=>c.id==='open_box'),false,'destino sem suporte não ganha uma opção inventada');
+ assert.equal(base.sequence.some(call=>call.startsWith('POST')),false);
+}));

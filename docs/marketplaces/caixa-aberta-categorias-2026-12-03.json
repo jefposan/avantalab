@@ -1,0 +1,223 @@
+[
+  {
+    "category": "MLB1055",
+    "name": "Celulares e Smartphones",
+    "path": [
+      "Celulares e Telefones",
+      "Celulares e Smartphones"
+    ],
+    "item_conditions": [
+      "used",
+      "not_specified",
+      "new"
+    ],
+    "ITEM_CONDITION": [
+      {
+        "id": "ITEM_CONDITION",
+        "name": "Condição do item",
+        "tags": {
+          "hidden": true
+        },
+        "hierarchy": "ITEM",
+        "relevance": 3,
+        "value_type": "list",
+        "values": [
+          {
+            "id": "2230581",
+            "name": "Usado"
+          },
+          {
+            "id": "2230284",
+            "name": "Novo"
+          },
+          {
+            "id": "2230582",
+            "name": "Recondicionado"
+          },
+          {
+            "id": "46759135",
+            "name": "Caixa aberta"
+          }
+        ],
+        "attribute_group_id": "OTHERS",
+        "attribute_group_name": "Outros"
+      }
+    ],
+    "source": "https://api.mercadolibre.com/categories/MLB1055/attributes"
+  },
+  {
+    "category": "MLB1648",
+    "name": "Informática",
+    "path": [
+      "Informática"
+    ],
+    "item_conditions": [
+      "used",
+      "new",
+      "not_specified"
+    ],
+    "ITEM_CONDITION": [
+      {
+        "id": "ITEM_CONDITION",
+        "name": "Condição do item",
+        "tags": {
+          "hidden": true
+        },
+        "hierarchy": "ITEM",
+        "relevance": 2,
+        "value_type": "list",
+        "values": [
+          {
+            "id": "2230581",
+            "name": "Usado"
+          },
+          {
+            "id": "2230284",
+            "name": "Novo"
+          },
+          {
+            "id": "2230582",
+            "name": "Recondicionado"
+          }
+        ],
+        "attribute_group_id": "OTHERS",
+        "attribute_group_name": "Outros"
+      }
+    ],
+    "source": "https://api.mercadolibre.com/categories/MLB1648/attributes"
+  },
+  {
+    "category": "MLB456045",
+    "name": "De Ar",
+    "path": [
+      "Eletrodomésticos",
+      "Pequenos Eletrodomésticos",
+      "Para a Cozinha",
+      "Preparação de Alimentos",
+      "Fritadeiras",
+      "De Ar"
+    ],
+    "item_conditions": [
+      "not_specified",
+      "new",
+      "used"
+    ],
+    "ITEM_CONDITION": [
+      {
+        "id": "ITEM_CONDITION",
+        "name": "Condição do item",
+        "tags": {
+          "hidden": true
+        },
+        "hierarchy": "ITEM",
+        "relevance": 2,
+        "value_type": "list",
+        "values": [
+          {
+            "id": "2230284",
+            "name": "Novo"
+          },
+          {
+            "id": "2230581",
+            "name": "Usado"
+          },
+          {
+            "id": "2230582",
+            "name": "Recondicionado"
+          }
+        ],
+        "attribute_group_id": "OTHERS",
+        "attribute_group_name": "Outros"
+      }
+    ],
+    "source": "https://api.mercadolibre.com/categories/MLB456045/attributes"
+  },
+  {
+    "category": "MLB73057",
+    "name": "Micro-ondas",
+    "path": [
+      "Eletrodomésticos",
+      "Fornos e Fogões",
+      "Micro-ondas"
+    ],
+    "item_conditions": [
+      "not_specified",
+      "new",
+      "used"
+    ],
+    "ITEM_CONDITION": [
+      {
+        "id": "ITEM_CONDITION",
+        "name": "Condição do item",
+        "tags": {
+          "hidden": true
+        },
+        "hierarchy": "ITEM",
+        "relevance": 2,
+        "value_type": "list",
+        "values": [
+          {
+            "id": "2230284",
+            "name": "Novo"
+          },
+          {
+            "id": "2230581",
+            "name": "Usado"
+          },
+          {
+            "id": "2230582",
+            "name": "Recondicionado"
+          }
+        ],
+        "attribute_group_id": "OTHERS",
+        "attribute_group_name": "Outros"
+      }
+    ],
+    "source": "https://api.mercadolibre.com/categories/MLB73057/attributes"
+  },
+  {
+    "category": "MLB73055",
+    "name": "Liquidificadores",
+    "path": [
+      "Eletrodomésticos",
+      "Pequenos Eletrodomésticos",
+      "Para a Cozinha",
+      "Preparação de Bebidas",
+      "Liquidificadores"
+    ],
+    "item_conditions": [
+      "not_specified",
+      "new",
+      "used"
+    ],
+    "ITEM_CONDITION": [
+      {
+        "id": "ITEM_CONDITION",
+        "name": "Condição do item",
+        "tags": {
+          "hidden": true
+        },
+        "hierarchy": "ITEM",
+        "relevance": 2,
+        "value_type": "list",
+        "values": [
+          {
+            "id": "2230284",
+            "name": "Novo"
+          },
+          {
+            "id": "2230581",
+            "name": "Usado"
+          },
+          {
+            "id": "2230582",
+            "name": "Recondicionado"
+          }
+        ],
+        "attribute_group_id": "OTHERS",
+        "attribute_group_name": "Outros"
+      }
+    ],
+    "source": "https://api.mercadolibre.com/categories/MLB73055/attributes"
+  }
+]

@@ -1,3 +1,4 @@
+import {mercadoLivreItemCondition} from '../item-condition.ts';
 import { mercadoLivrePictures } from '../product-photos.ts';
 export type ListingAction = 'pause' | 'resume' | 'close' | 'delete';
 export type ListingSnapshot = {
@@ -44,7 +45,7 @@ export function normalizeListing(item: Record<string, unknown>, seller: string, 
     id: item.id, title: textValue(item.title), status: textValue(item.status),
     substatus: arrayValue(item.sub_status).filter((value): value is string => typeof value === 'string'), permalink,
     price: numberValue(item.price), currency: textValue(item.currency_id) || 'BRL', stock: numberValue(item.available_quantity), sold: numberValue(item.sold_quantity),
-    category: textValue(item.category_id), listingType: textValue(item.listing_type_id), condition: textValue(item.condition),
+    category: textValue(item.category_id), listingType: textValue(item.listing_type_id), condition: mercadoLivreItemCondition(item),
     ean: attribute('GTIN'), sku: textValue(item.seller_custom_field) || attribute('SELLER_SKU'),
     pictures: mercadoLivrePictures(item),
     shipping: { mode: textValue(shipping.mode), logisticType: textValue(shipping.logistic_type), free: typeof shipping.free_shipping === 'boolean' ? shipping.free_shipping : null,
