@@ -1,6 +1,9 @@
-## 3.3.0.81 — 04/12/2026
+## 3.3.0.82 — 04/12/2026
 
 - Entrega conjunta dos ajustes de Marketplaces, AvantaPreços e Saldão Aline.
+
+## 3.3.0.82-av220 - Histórico de compras no AvantaVendas
+
 - AvantaVendas exibe o histórico de compras por produto no relatório do cliente, com data, quantidade, valor unitário, última compra e intervalo médio.
 
 ## 3.3.0.80 — 04/12/2026

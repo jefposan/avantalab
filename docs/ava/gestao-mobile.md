@@ -1,6 +1,6 @@
-<!-- ava-version: 3.3.0.81 -->
+<!-- ava-version: 3.3.0.82 -->
 
-> Revisão 3.3.0.81. Histórico de compras por produto no AvantaVendas, sem impacto operacional neste ambiente.
+> Revisão 3.3.0.82. Histórico de compras por produto no AvantaVendas, sem impacto operacional neste ambiente.
 
 > Revisão 3.3.0.80. Lista de pendências em Marketplaces Web, sem impacto operacional neste ambiente.
 

@@ -1,6 +1,6 @@
-<!-- ava-version: 3.3.0.81 -->
+<!-- ava-version: 3.3.0.82 -->
 
-> Revisão 3.3.0.81. Histórico de compras por produto no AvantaVendas, sem impacto operacional neste ambiente.
+> Revisão 3.3.0.82. Histórico de compras por produto no AvantaVendas, sem impacto operacional neste ambiente.
 
 > Revisão 3.3.0.80. Em O que falta preencher, as pendências aparecem primeiro. Use a ação ao lado de cada item para ir até o campo correspondente.
 

@@ -1,6 +1,6 @@
 {
   "baseDeploymentId": "dpl_EpiVe5iLTCmjxqbmeGrXuMn3j9E1",
-  "version": "3.3.0.81",
+  "version": "3.3.0.82",
   "scope": "Marketplaces, AvantaPreços, Saldão Aline e histórico de compras por produto no AvantaVendas",
   "migrations": []
 }
