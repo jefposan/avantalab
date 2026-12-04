@@ -1,4 +1,4 @@
-## 3.3.0.87 — 04/12/2026
+## 3.3.0.88 — 04/12/2026
 
 - Vendas e Serviços permite salvar e confirmar pedidos com produtos de preço zero. O pedido sem cobrança pode baixar estoque sem gerar contas a receber.
 - Inclui os ajustes de frete multiconta e dos cards de pendências e exclusão em Marketplaces.

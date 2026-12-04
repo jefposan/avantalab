@@ -31,9 +31,9 @@ test('pesquisa uma vez, mini com limite de ferramentas, só usa fonte citada/lid
  globalThis.qualityTestPages.clear();assert.deepEqual(await researchQualityFacts('fake',identity,[field],()=>{}),[]);assert.equal(calls,2);}
  finally{globalThis.fetch=previous;delete globalThis.qualityTestPages;}
 });
-test('preenchimento complementar é definido no cadastro; contas adicionais só permitem preço',()=>{
+test('preenchimento complementar é definido no cadastro; contas adicionais permitem ajustar preço e frete',()=>{
  assert.match(readFileSync('app/marketplaces/NewListing.tsx','utf8'),/PublicationOptionalAttributes fields=/);
- const multi=readFileSync('app/marketplaces/MultiAccountPublication.tsx','utf8');assert.doesNotMatch(multi,/PublicationOptionalAttributes fields=/);assert.match(multi,/Preço nesta conta/);assert.match(multi,/somente o preço pode variar/i);
+ const multi=readFileSync('app/marketplaces/MultiAccountPublication.tsx','utf8');assert.doesNotMatch(multi,/PublicationOptionalAttributes fields=/);assert.match(multi,/Preço nesta conta/);assert.match(multi,/o preço e as opções de frete podem variar em Publicações distintas/i);
  const ui=readFileSync('app/marketplaces/QualityAIReview.tsx','utf8');assert.match(ui,/Preencher ficha técnica/);assert.match(ui,/data.suggestions.length>0/);assert.match(ui,/href=\{s.sourceUrl\}/);
  const service=readFileSync('app/modules/marketplaces/services/mercadolivre-publication.ts','utf8');assert.match(service,/prepared.optionalAttributes/);assert.match(service,/if\(!value\)continue/);
 });

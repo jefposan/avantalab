@@ -1,6 +1,6 @@
-<!-- ava-version: 3.3.0.87 -->
+<!-- ava-version: 3.3.0.88 -->
 
-> Revisão 3.3.0.87. Pedidos com produtos sem cobrança em Vendas e Serviços Web, sem impacto operacional neste ambiente.
+> Revisão 3.3.0.88. Pedidos com produtos sem cobrança em Vendas e Serviços Web, sem impacto operacional neste ambiente.
 
 > Revisão 3.3.0.86. Revisão do frete multiconta em Marketplaces Web, sem impacto operacional neste ambiente.
 
