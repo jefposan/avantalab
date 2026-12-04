@@ -1,3 +1,101 @@
+## 3.3.0.81 — 04/12/2026
+
+- Entrega conjunta dos ajustes de Marketplaces, AvantaPreços e Saldão Aline.
+- AvantaVendas exibe o histórico de compras por produto no relatório do cliente, com data, quantidade, valor unitário, última compra e intervalo médio.
+
+## 3.3.0.80 — 04/12/2026
+
+- Marketplaces Web compacta a lista de pendências e posiciona ações específicas junto de cada item.
+
+## 3.3.0.79 — 04/12/2026
+
+- Marketplaces Web esclarece o que conferir antes de marcar a confirmação e como resolver pendências de publicação.
+
+## 3.3.0.78 — 04/12/2026
+
+- Marketplaces Web reúne a orientação de publicação no card aberto pelo ícone junto à confirmação do produto.
+
+## 3.3.0.77 — 04/12/2026
+
+- Marketplaces Web aplica a cor do perfil ao cabeçalho do aviso de estoque e alinha Fechar à direita, escurece a tela e fecha o aviso ao clicar fora.
+
+## 3.3.0.76 — 04/12/2026
+
+- Marketplaces Web mostra o aviso de estoque em um card aberto pelo ícone de informação ao lado de Condição.
+
+## 3.3.0.75 — 04/12/2026
+
+- Marketplaces Web mantém as ações logo abaixo da prévia do Mercado Livre mesmo ao expandir a descrição.
+
+## 3.3.0.74 — 04/12/2026
+
+- Marketplaces Web encurta o aviso de indisponibilidade de Caixa aberta e o aproxima do campo Condição.
+
+## 3.3.0.73 — 04/12/2026
+
+- Marketplaces Web simplifica o rótulo do estoque Online na preparação para Saldo disponível.
+
+## 3.3.0.72 — 04/12/2026
+
+- Marketplaces Web centraliza a quantidade e redistribui a largura entre saldo e Forma de envio na preparação.
+
+## 3.3.0.71 — 04/12/2026
+
+- Marketplaces Web move O que falta preencher para o fim do formulário de preparação do Mercado Livre.
+
+## 3.3.0.70 — 04/12/2026
+
+- Marketplaces Web reúne os quatro campos de Venda e entrega na mesma linha quando há espaço e alinha o preço à direita.
+
+## 3.3.0.69 — 04/12/2026
+
+- Marketplaces Web amplia o campo de busca de categorias e posiciona Buscar ao lado.
+
+## 3.3.0.68 — 04/12/2026
+
+- Marketplaces Web exibe um único título Categoria e alinha o seletor com Buscar outra categoria quando há espaço.
+
+## 3.3.0.67 — 04/12/2026
+
+- Marketplaces Web mantém a prévia centralizada durante a rolagem e reúne Cancelar anúncio, Revalidar dados e Publicar logo abaixo na preparação do Mercado Livre. Em janelas estreitas, baixas ou com a descrição expandida, as ações ficam no rodapé. Condição, Garantia e Prazo da garantia compartilham a mesma linha quando há espaço.
+
+## 3.3.0.66 — 04/12/2026
+
+- Marketplaces Web busca categorias do Mercado Livre pelo nome, informa o caminho e revalida a ficha ao selecionar. A preparação agrupa categoria, ficha técnica, venda e entrega.
+
+## 3.3.0.65 — 04/12/2026
+
+- Marketplaces Web ajusta margens e largura dos campos na preparação de anúncios.
+
+## 3.3.0.64 — 04/12/2026
+
+- Gestão Web e Marketplaces usam a cor primária do perfil ativo nos indicadores compartilhados de carregamento.
+
+## 3.3.0.63 — 04/12/2026
+
+- Marketplaces Web mantém todos os campos e a prévia de Novo anúncio e Preparar anúncio na rolagem contínua da página.
+
+## 3.3.0.62 — 04/12/2026
+
+- Marketplaces Web adiciona Excluir produto ao lado de Editar cadastro em Produtos cadastrados, com confirmação e revisão dos anúncios.
+
+## 3.3.0.61 — 04/12/2026
+
+- Regra Online corrigida conforme responsável: exige saldo e anúncio ativo com link válido; não expor produtos Online sem anúncio nem oferecer link alternativo. Substitui a proposta não publicada 3.3.0.60 de exibir saldo Online sem anúncio.
+- Mantida leitura sem cache e atualização automática; Saldão separado. Nenhuma criação/reativação de anúncio, banco ou publicação.
+
+## 3.3.0.60 — 04/12/2026
+
+- Saldão Aline: vitrine mostra todos os produtos com saldo Online/Saldão independentemente de anúncio vinculado; sem anúncio válido, compra indisponível.
+- Removido cache de saldo; atualização automática a cada cinco segundos em aba visível. Anúncios ligados ao Saldão não são links de compra do Online.
+- Auditoria real: 115 produtos com saldo; projeção corrigida sem diferenças de presença ou quantidade. Sem alterar estoque, banco, anúncios ou publicar.
+
+## 3.3.0.59 — 04/12/2026
+
+- AvantaPreços e Saldão Aline: legenda compartilhada com blocos espaçados, De riscado e POR APENAS em negrito, preservando condições, descrições, links e contatos de cada destino.
+- Vitrine envia a arte 1080×1350 com legenda separada quando o navegador suporta arquivos; preparação antecipada mantém o gesto nativo. Copiar inclui link e descrição; fallback preserva texto completo sem foto.
+- Sem migração, alteração de estoque ou publicação.
+
 ## 3.3.0.58 — Vendas e Serviços: destacar ações de NF e impressão e definir o documento fiscal padrão
 
 - Inclui os destaques das ações de NF e de impressão do pedido e os padrões NF-e em Vendas e NFS-e em Serviços.

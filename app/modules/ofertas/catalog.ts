@@ -1,3 +1,4 @@
+import {formatOfferCaption} from '../marketplaces/offer-caption.ts';
 import {POST_VOLTAGES} from '../marketplaces/product-post.ts';
 import {DEFAULT_PRICE_PERCENTAGES,suggestedPriceCents,type PricePercentages} from '../marketplaces/price-settings.ts';
 /** Public DTO: deliberately excludes company, account IDs, costs and internal notes. */
@@ -37,7 +38,7 @@ export function projectOffers(rows:CatalogRows,percentages:PricePercentages=DEFA
   const reference=positiveCents(product.price_cents)||positiveCents(draft.originalPriceCents);
   const suggested=suggestedPriceCents(reference,percentages);
   const choices:OfferLink[]=[];
-  for(const link of links.filter(l=>l.product_id===id&&l.status==='active')){
+  for(const link of links.filter(l=>l.product_id===id&&l.status==='active'&&(!l.stock_warehouse_id||warehouses.some(w=>w.id===l.stock_warehouse_id&&w.is_online===true)))){
    const account=accounts.find(a=>a.id===link.connection_id&&a.provider===link.provider&&a.status==='connected');
    const listing=listings.find(l=>l.connection_id===link.connection_id&&l.provider===link.provider&&l.provider_listing_id===link.provider_listing_id&&l.status==='active');
    const snap=obj(listing?.snapshot),price=typeof snap.price==='number'?positiveCents(Math.round(snap.price*100)):null;
@@ -64,13 +65,9 @@ export function offerSharePrice(offer: Offer): number | null {
 
 export function offerShareCaption(offer: Offer) {
  const price = offerSharePrice(offer);
- return [offer.name,
-  offer.description === offer.name ? '' : offer.description,
-  offer.voltage ? `Voltagem: ${offer.voltage}` : '',
-  offer.condition ? `Condição: ${offer.condition}` : '',
-  offer.details,
-  price !== null ? `A partir de ${offerMoney(price)}` : '',
- ].filter(Boolean).join('\n');
+ const prices=[...(offer.online?.links.map(link=>link.priceCents)||[]),...(offer.clearance?.priceCents?[offer.clearance.priceCents]:[])];
+ const links=offer.clearance?[{label:'Link da oferta',url:offerPermalink(offer.id)}]:(offer.online?.links||[]).map(link=>({label:offer.online!.links.length>1?`Link de compra · ${link.marketplace} · ${offerMoney(link.priceCents)}`:'Link de compra',url:link.url}));
+ return formatOfferCaption({description:[offer.name,offer.description===offer.name?'':offer.description].filter(Boolean).join('\n\n'),voltage:offer.voltage,condition:offer.clearance?offer.condition:'Novo',details:offer.clearance?offer.details:'',priceCents:price,referenceCents:offer.referenceCents,priceRange:new Set(prices).size>1,links,contacts:[...OFFERS_CONTACTS,{label:'Entre no nosso grupo de ofertas',url:OFFERS_GROUP}]});
 }
 
 export function offerPermalink(id:string){const url=new URL('https://avantalab.com.br/ofertas/saldao-aline');url.searchParams.set('oferta',id);return url.href;}

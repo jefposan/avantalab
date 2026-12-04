@@ -1,0 +1,309 @@
+{
+  "data": "2026-12-04",
+  "modo": "somente leitura, sem publicação",
+  "comparacao": {
+    "correctedProducts": 115,
+    "stockProducts": 115,
+    "missing": 0,
+    "extra": 0,
+    "quantityDifferences": 0
+  },
+  "divergenciasOnline": [
+    {
+      "id": "1631260b-fb49-49d4-85a1-12977da94c80",
+      "name": "Panela Elétrica De Fondue Mondial - Preta / Prata",
+      "links": []
+    },
+    {
+      "id": "1e7b4d48-7e26-4c34-b7f0-eea9421f51f8",
+      "name": "Aquecedor Elétrico 1500w Aq-100 Kian Branco",
+      "links": [
+        {
+          "listingId": "MLB7875652160",
+          "linkStatus": "deleted",
+          "accountStatus": "connected",
+          "listingStatus": "deleted",
+          "snapshotStatus": "closed",
+          "snapshotId": "MLB7875652160",
+          "currency": "BRL",
+          "stock": 1,
+          "hasPrice": true,
+          "hasPermalink": true,
+          "warehouse": null
+        }
+      ]
+    },
+    {
+      "id": "389bab36-cc64-4453-9918-f71ffd99297c",
+      "name": "Kit 3 Gin Bóra London Dry 700ml Notas Cítricas",
+      "links": [
+        {
+          "listingId": "MLB7748666436",
+          "linkStatus": "under_review",
+          "accountStatus": "connected",
+          "listingStatus": "under_review",
+          "snapshotStatus": "under_review",
+          "snapshotId": "MLB7748666436",
+          "currency": "BRL",
+          "stock": 30,
+          "hasPrice": true,
+          "hasPermalink": true,
+          "warehouse": null
+        }
+      ]
+    },
+    {
+      "id": "3e7f7b06-d23a-4e7a-8ea8-6814f5da653d",
+      "name": "Fone Ouvido Sem Fio Tws Bluetooth 5.3, Fone Ouvido",
+      "links": []
+    },
+    {
+      "id": "4699ceba-dd8d-499c-863d-26a8b7f29119",
+      "name": "Gin Bóra London Dry 700ml Notas Cítricas",
+      "links": [
+        {
+          "listingId": "MLB5321867767",
+          "linkStatus": "under_review",
+          "accountStatus": "connected",
+          "listingStatus": "under_review",
+          "snapshotStatus": "under_review",
+          "snapshotId": "MLB5321867767",
+          "currency": "BRL",
+          "stock": 30,
+          "hasPrice": true,
+          "hasPermalink": true,
+          "warehouse": null
+        }
+      ]
+    },
+    {
+      "id": "6b4c8b6a-cdcb-467d-9c1c-55ed28c977a8",
+      "name": "Wap Turbo Flow Turbo Mesa e parede",
+      "links": [
+        {
+          "listingId": "MLB8009215572",
+          "linkStatus": "deleted",
+          "accountStatus": "connected",
+          "listingStatus": "deleted",
+          "snapshotStatus": "inactive",
+          "snapshotId": "MLB8009215572",
+          "currency": "BRL",
+          "stock": 3,
+          "hasPrice": true,
+          "hasPermalink": true,
+          "warehouse": null
+        },
+        {
+          "listingId": "MLB5442396961",
+          "linkStatus": "deleted",
+          "accountStatus": "connected",
+          "listingStatus": "deleted",
+          "snapshotStatus": "closed",
+          "snapshotId": "MLB5442396961",
+          "currency": "BRL",
+          "stock": 2,
+          "hasPrice": true,
+          "hasPermalink": true,
+          "warehouse": null
+        },
+        {
+          "listingId": "MLB8009215290",
+          "linkStatus": "deleted",
+          "accountStatus": "connected",
+          "listingStatus": "deleted",
+          "snapshotStatus": "inactive",
+          "snapshotId": "MLB8009215290",
+          "currency": "BRL",
+          "stock": 3,
+          "hasPrice": true,
+          "hasPermalink": true,
+          "warehouse": null
+        },
+        {
+          "listingId": "MLB5572269301",
+          "linkStatus": "deleted",
+          "accountStatus": "connected",
+          "listingStatus": "deleted",
+          "snapshotStatus": "inactive",
+          "snapshotId": "MLB5572269301",
+          "currency": "BRL",
+          "stock": 3,
+          "hasPrice": true,
+          "hasPermalink": true,
+          "warehouse": null
+        },
+        {
+          "listingId": "MLB7877171880",
+          "linkStatus": "deleted",
+          "accountStatus": "connected",
+          "listingStatus": "deleted",
+          "snapshotStatus": "closed",
+          "snapshotId": "MLB7877171880",
+          "currency": "BRL",
+          "stock": 2,
+          "hasPrice": true,
+          "hasPermalink": true,
+          "warehouse": null
+        },
+        {
+          "listingId": "MLB5572269389",
+          "linkStatus": "deleted",
+          "accountStatus": "connected",
+          "listingStatus": "deleted",
+          "snapshotStatus": "inactive",
+          "snapshotId": "MLB5572269389",
+          "currency": "BRL",
+          "stock": 3,
+          "hasPrice": true,
+          "hasPermalink": true,
+          "warehouse": null
+        }
+      ]
+    },
+    {
+      "id": "7041a434-f74f-430e-8e6d-4ed66bed3643",
+      "name": "Caixa Amplificada Cm-150 Bivolt Preto Mondial",
+      "links": []
+    },
+    {
+      "id": "776580f9-f868-4098-a15e-16e691000139",
+      "name": "Caixinha De Som Hp Speaker Usb P2 Para Pc Notebook Cor Preto",
+      "links": []
+    },
+    {
+      "id": "7d6c0e4d-4962-4521-93e7-4e0ae4edb214",
+      "name": "Kit 6 Gin Bóra London Dry 700ml Notas Cítricas",
+      "links": [
+        {
+          "listingId": "MLB7748620748",
+          "linkStatus": "under_review",
+          "accountStatus": "connected",
+          "listingStatus": "under_review",
+          "snapshotStatus": "under_review",
+          "snapshotId": "MLB7748620748",
+          "currency": "BRL",
+          "stock": 30,
+          "hasPrice": true,
+          "hasPermalink": true,
+          "warehouse": null
+        }
+      ]
+    },
+    {
+      "id": "8122ef16-042d-413e-9a0d-c88f6cc81177",
+      "name": "Frigideira Rochedo Natural Stone 24cm",
+      "links": []
+    },
+    {
+      "id": "88f5b539-3c18-4438-b091-65192c62a1ab",
+      "name": "Fone de Ouvido On-Ear JBL Tune 530BT 76h Preto",
+      "links": [
+        {
+          "listingId": "MLB5604978843",
+          "linkStatus": "under_review",
+          "accountStatus": "connected",
+          "listingStatus": "under_review",
+          "snapshotStatus": "under_review",
+          "snapshotId": "MLB5604978843",
+          "currency": "BRL",
+          "stock": 1,
+          "hasPrice": true,
+          "hasPermalink": true,
+          "warehouse": null
+        }
+      ]
+    },
+    {
+      "id": "9c450382-adba-486d-926a-7cb627031e74",
+      "name": "Jogo Rochedo Rochedo Robusta Robusta 5 Peças Grafite",
+      "links": []
+    },
+    {
+      "id": "a1db5808-78dc-421e-b36c-047e40d5b2d5",
+      "name": "Liquidificador EBS30 com Copo de Vidro 700W e 5 Velocidades Electrolux",
+      "links": [
+        {
+          "listingId": "MLB7907016154",
+          "linkStatus": "deleted",
+          "accountStatus": "connected",
+          "listingStatus": "deleted",
+          "snapshotStatus": "closed",
+          "snapshotId": "MLB7907016154",
+          "currency": "BRL",
+          "stock": 1,
+          "hasPrice": true,
+          "hasPermalink": true,
+          "warehouse": null
+        },
+        {
+          "listingId": "MLB7907016044",
+          "linkStatus": "deleted",
+          "accountStatus": "connected",
+          "listingStatus": "deleted",
+          "snapshotStatus": "closed",
+          "snapshotId": "MLB7907016044",
+          "currency": "BRL",
+          "stock": 1,
+          "hasPrice": true,
+          "hasPermalink": true,
+          "warehouse": null
+        },
+        {
+          "listingId": "MLB8023188420",
+          "linkStatus": "deleted",
+          "accountStatus": "connected",
+          "listingStatus": "deleted",
+          "snapshotStatus": "closed",
+          "snapshotId": "MLB8023188420",
+          "currency": "BRL",
+          "stock": 1,
+          "hasPrice": true,
+          "hasPermalink": true,
+          "warehouse": null
+        },
+        {
+          "listingId": "MLB8023164512",
+          "linkStatus": "deleted",
+          "accountStatus": "connected",
+          "listingStatus": "deleted",
+          "snapshotStatus": "closed",
+          "snapshotId": "MLB8023164512",
+          "currency": "BRL",
+          "stock": 1,
+          "hasPrice": true,
+          "hasPermalink": true,
+          "warehouse": null
+        }
+      ]
+    },
+    {
+      "id": "b3907aa0-a8f5-45f7-b756-95abca57cecc",
+      "name": "Escova Rotativa Agratto Della ECR-03 1200W Bivolt Seca Alisa Modela Preta",
+      "links": []
+    },
+    {
+      "id": "c5d29c20-fd28-4ae6-9d9f-309eee9325fd",
+      "name": "Jogo De Panelas 5 Peças Ceramic Rose Gold Rochedo",
+      "links": []
+    },
+    {
+      "id": "d3313645-7be7-402f-8cc2-b492c6f4ed1a",
+      "name": "Wap Turbo Flow Turbo Mesa E Parede 50 Cm Preto 127v Plástico 8",
+      "links": [
+        {
+          "listingId": "MLB8053284754",
+          "linkStatus": "deleted",
+          "accountStatus": "connected",
+          "listingStatus": "deleted",
+          "snapshotStatus": "closed",
+          "snapshotId": "MLB8053284754",
+          "currency": "BRL",
+          "stock": 10,
+          "hasPrice": true,
+          "hasPermalink": true,
+          "warehouse": null
+        }
+      ]
+    }
+  ]
+}

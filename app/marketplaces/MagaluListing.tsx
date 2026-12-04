@@ -1,6 +1,5 @@
 'use client';
 import {suggestedPriceCents,type PricePercentages} from '@/app/modules/marketplaces/price-settings';
-import usePreparationSummary from './usePreparationSummary';
 
 import { useCallback, useEffect, useState } from 'react';
 import CampoBusca from '@/app/components/CampoBusca';
@@ -46,7 +45,6 @@ export default function MagaluListing({ pricePercentages=null, multiAccountEnabl
   const [categories, setCategories] = useState<Category[]>([]);
   const [template, setTemplate] = useState<Template | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
-  const preparationLayoutRef=usePreparationSummary(!progress?product?.id||'':'');
   const [requestKey, setRequestKey] = useState(() => crypto.randomUUID());
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -212,7 +210,7 @@ export default function MagaluListing({ pricePercentages=null, multiAccountEnabl
         <button type="button" className={styles.primary} disabled={busy || !canManage} onClick={() => void searchProducts()}>Buscar cadastro</button></div>
         {products.length > 0 && <MarketplaceSelect id="magalu-product" label="Produto do cadastro local" value={product?.id || ''} options={products.map(item => ({ value: item.id, label: item.name, detail: item.sku }))}
           onChange={id => void loadProduct(id)} placeholder="Selecione o produto" disabled={busy} />}</>}
-      {product && !progress && <div ref={preparationLayoutRef} className={`${styles.catalogResult} ${styles.preparationLayout}`} data-local-draft="true">
+      {product && !progress && <div className={`${styles.catalogResult} ${styles.preparationLayout}`} data-local-draft="true">
       <section aria-label="Dados do produto para preparar anúncio" className={styles.preparationMain}>
         <div className={styles.catalogIdentity}>{form.imageUrl && <img src={form.imageUrl} alt={product.name} />}<div><strong>{product.name}</strong><small>SKU {product.sku} · Estoque físico {product.stock_quantity == null ? 'não confirmado' : `${product.stock_quantity} un.`}</small></div></div>
         <div className={styles.magaluSearchRow}><CampoBusca id="magalu-category-search" aria-label="Pesquisar categoria Magalu" value={categoryQuery} onChange={setCategoryQuery} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void searchCategories(); } }} placeholder="Pesquise a categoria mais específica" rotuloLimpar="Limpar pesquisa de categoria" />

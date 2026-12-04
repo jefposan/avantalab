@@ -1,6 +1,5 @@
 import 'server-only';
 import {createClient} from '@supabase/supabase-js';
-import {unstable_cache} from 'next/cache';
 import {readPriceSettings} from '../marketplaces/services/price-settings';
 import {OFFERS_COMPANY,projectOffers,type CatalogRows} from './catalog';
 // This is a public, read-only projection for ONE explicitly authorized storefront.
@@ -26,12 +25,12 @@ async function load(){
   read('marketplace_warehouses','id,empresa_id,is_online,archived_at'),
   read('marketplace_warehouse_balances','empresa_id,warehouse_id,product_id,quantity','product_id'),
   read('marketplace_product_posts','id,empresa_id,product_id,revision,draft'),
-  read('marketplace_product_links','id,empresa_id,product_id,connection_id,provider,provider_listing_id,status'),
+  read('marketplace_product_links','id,empresa_id,product_id,connection_id,provider,provider_listing_id,status,stock_warehouse_id'),
   read('marketplace_listings','id,empresa_id,connection_id,provider,provider_listing_id,status,snapshot'),
   read('marketplace_connections','id,empresa_id,provider,status'),
   readPriceSettings(db,OFFERS_COMPANY),
  ]);
  return {offers:projectOffers({products,warehouses,balances,posts,links,listings,accounts} satisfies CatalogRows,priceSettings.percentages),updatedAt:new Date().toISOString()};
 }
-// Shared cache avoids repeating batch DB reads for every visitor. No stale offline copy.
-export const readPublicOffers=unstable_cache(load,['saldao-aline-public-v3'],{revalidate:15,tags:['saldao-aline-offers']});
+// Saldo público sempre consultado na origem; não servir saldo antigo enquanto revalida.
+export const readPublicOffers=load;

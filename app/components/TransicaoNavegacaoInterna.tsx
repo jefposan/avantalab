@@ -24,6 +24,5 @@ export default function TransicaoNavegacaoInterna({ destino, mensagem = 'Carrega
     fundoBranco
     titulo={titulo || `Preparando ${destino}`}
     mensagem={mensagem}
-    corPrimaria="#00AAA7"
   />;
 }

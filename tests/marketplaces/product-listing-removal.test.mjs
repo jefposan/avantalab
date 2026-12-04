@@ -26,7 +26,7 @@ for(const failure of [null,'second-account','final-check'])test(`excluir somente
  vm.runInNewContext(ts.transpileModule(readFileSync('app/marketplaces/ProductRemoval.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports:exported,AbortController,setTimeout,clearTimeout,crypto:{randomUUID:()=>crypto.randomUUID()},require(name){
   if(name==='react')return {useState(initial){const i=cursor++;if(!(i in values))values[i]=initial;return [values[i],v=>values[i]=typeof v==='function'?v(values[i]):v];},useRef(initial){return refs[rc++]??={current:initial};},useEffect(){}};
   if(name==='react/jsx-runtime')return require(name);
-  if(name.includes('BotaoAcaoCompacto'))return {default:'button'};
+  if(name.includes('CardExpandidoModal'))return {default:'modal'};if(name.includes('BotaoAcaoCompacto'))return {default:'button'};
   if(name.endsWith('product-removal'))return {removalNeedsDeletion};
   if(name.endsWith('product-stock-events'))return {notifyProductStockChanged:c=>notifications.push(['stock',c]),notifyProductListingsRemoved:c=>notifications.push(['listings',c])};
   if(name.endsWith('.css'))return {default:{}};

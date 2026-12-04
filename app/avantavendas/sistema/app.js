@@ -5443,7 +5443,7 @@ function dadosRelatorioCliente(clienteId, ano) {
       }
       unidades += quantidade;
       const chave = chaveAgrupada(item,v.conta_id);
-      const produto = produtos.get(chave) || { nome: item.produto_nome || 'Produto', quantidade: 0, valor: 0 };
+      const produto = produtos.get(chave) || { chave, nome: item.produto_nome || 'Produto', quantidade: 0, valor: 0 };
       produto.quantidade += quantidade;
       produto.valor += Math.round(Number(item.total ?? quantidade * (Number.isFinite(preco) ? preco : 0)) * 100);
       produtos.set(chave, produto);
@@ -5501,6 +5501,78 @@ function abrirBonificacoesClienteRelatorio() {
   if (wrap) wrap.__recebimentosOrigem = document.activeElement;
   const fechar = card?.querySelector('.close'); fechar?.focus({ preventScroll: true });
   wrap?.addEventListener('keydown', e => { if (e.key === 'Escape') fecharSheet(e); if (e.key === 'Tab') { e.preventDefault(); fechar?.focus(); } });
+}
+
+function historicoComprasProdutoRelatorio(clienteId, chaveProduto) {
+  const compras = new Map();
+  const chaveAgrupada = criarAgrupadorProdutosRelatorio();
+  for (const venda of state.vendas || []) {
+    if (venda.cliente_id !== clienteId || venda.status === 'cancelada' || pedidoEhConsignado(venda)) continue;
+    const textoData = String(venda.criado_em || '');
+    const data = new Date(/^\d{4}-\d{2}-\d{2}$/.test(textoData) ? `${textoData}T12:00:00` : textoData);
+    if (!Number.isFinite(data.getTime())) continue;
+    const dia = isoData(data);
+    for (const item of venda.itens || []) {
+      if (itemPedidoBonificado(item) || chaveAgrupada(item, venda.conta_id) !== chaveProduto) continue;
+      const quantidade = Number(item.quantidade);
+      if (!Number.isFinite(quantidade) || quantidade <= 0) continue;
+      const bruto = item.preco ?? item.preco_unitario;
+      const preco = typeof bruto === 'number' || (typeof bruto === 'string' && bruto.trim()) ? Number(bruto) : NaN;
+      const centavos = Number.isFinite(preco) && preco >= 0 ? Math.round(preco * 100) : null;
+      const chave = JSON.stringify([dia, centavos]);
+      const compra = compras.get(chave) || { dia, quantidade: 0, centavos };
+      compra.quantidade += quantidade;
+      compras.set(chave, compra);
+    }
+  }
+  const linhas = [...compras.values()].sort((a, b) => b.dia.localeCompare(a.dia) || (b.centavos ?? -1) - (a.centavos ?? -1));
+  const dias = [...new Set(linhas.map(linha => linha.dia))];
+  const ultimaCompra = dias[0] || null;
+  // Datas civis em UTC no cálculo: dias com preço diferente contam uma vez,
+  // sem diferença causada por horário ou mudanças de fuso.
+  const intervaloMedio = dias.length < 2 ? null
+    : Math.round((Date.parse(ultimaCompra) - Date.parse(dias.at(-1))) / (86400000 * (dias.length - 1)));
+  return { linhas, ultimaCompra, intervaloMedio };
+}
+
+function abrirHistoricoComprasProdutoRelatorio(origem) {
+  if (state.aba !== 'informacoes' || !origem?.isConnected
+    || relatorioClienteUI.contexto !== `${state.usuario?.id || ''}:${state.contaVendasAtiva?.id || ''}`) return;
+  const dados = dadosRelatorioCliente(relatorioClienteUI.id, relatorioClienteUI.ano);
+  const produto = dados.produtos.find(item => item.chave === origem.dataset.chave);
+  if (!dados.cliente || !produto) return;
+  const historico = historicoComprasProdutoRelatorio(dados.cliente.id, produto.chave);
+  const rotuloData = dia => dia ? dia.split('-').reverse().join('/') : '—';
+  const intervalo = historico.intervaloMedio;
+  const textoIntervalo = intervalo === null ? 'Ainda sem intervalo para calcular' : `${intervalo} ${intervalo === 1 ? 'dia' : 'dias'}`;
+  const linhas = historico.linhas.map(linha => `<tr><td><time datetime="${linha.dia}">${rotuloData(linha.dia)}</time></td><td>${linha.quantidade.toLocaleString('pt-BR')}</td><td>${linha.centavos === null ? 'Não registrado' : moeda(linha.centavos / 100)}</td></tr>`).join('');
+  sheet(`
+    <div class="sheet-header"><div><h2 id="relatorioComprasTitulo">Histórico de compras</h2><p class="muted small">${escapeHtml(produto.nome)} · ${escapeHtml(dados.cliente.nome)}</p></div><button type="button" class="close" onclick="fecharSheet()" aria-label="Fechar histórico de compras">${svgIcon('x')}</button></div>
+    <div class="relatorio-compras-kpis">
+      <div><span>Última compra</span><b>${rotuloData(historico.ultimaCompra)}</b></div>
+      <div class="relatorio-compras-intervalo"><span>Intervalo médio</span><b${intervalo === null ? ' class="relatorio-compras-sem-intervalo"' : ''}>${textoIntervalo}</b></div>
+    </div>
+    <h3 id="relatorioComprasListaTitulo">Histórico completo</h3>
+    <div class="relatorio-compras-lista" tabindex="0" role="region" aria-labelledby="relatorioComprasListaTitulo">
+      <table aria-label="Compras do produto"><thead><tr><th scope="col">Data da compra</th><th scope="col">Qtd.</th><th scope="col">Valor unitário</th></tr></thead><tbody>${linhas || '<tr><td colspan="3">Nenhuma compra registrada.</td></tr>'}</tbody></table>
+    </div>`, 'sheet-backdrop-centered relatorio-compras-backdrop');
+  const wrap = document.getElementById('sheetBackdrop');
+  if (!wrap) return;
+  const card = wrap.querySelector('.sheet');
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.setAttribute('aria-labelledby', 'relatorioComprasTitulo');
+  wrap.__recebimentosOrigem = origem;
+  const fechar = card.querySelector('.close');
+  const lista = card.querySelector('.relatorio-compras-lista');
+  fechar.focus({ preventScroll: true });
+  wrap.addEventListener('keydown', event => {
+    if (event.key === 'Escape') { fecharSheet(event); return; }
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      (document.activeElement === fechar ? lista : fechar).focus({ preventScroll: true });
+    }
+  });
 }
 
 function abrirInformacoesDoRelatorio() {
@@ -5799,7 +5871,7 @@ function renderRelatorioCliente() {
     <section class="dashboard-sales-evolution-card"><header><h3>Evolução das compras</h3><strong>${moeda(selecionado.compras / 100)}</strong></header><div class="dashboard-sales-evolution-bars">${dados.meses.map(m => `<button type="button" class="dashboard-sales-evolution-bar ${m.mes === mes ? 'is-selected' : ''}" onclick="selecionarMesClienteRelatorio(${m.mes})" aria-pressed="${m.mes === mes}" aria-label="${nomes[m.mes]}: ${escapeAttr(moeda(m.compras / 100))}"><span><i style="height:${m.compras ? Math.max(4, Math.round(m.compras / maximo * 100)) : 0}%"></i></span><b>${nomes[m.mes]}</b></button>`).join('')}</div><p class="relatorio-mes">${nomes[mes]} · ${selecionado.pedidos} pedidos · Pagamentos: ${moeda(selecionado.pagamentos / 100)}</p></section>
     ${bloco('Resumo por ano', `<table><thead><tr><th>Ano</th><th>Compras</th><th>Pagamentos</th></tr></thead><tbody>${dados.anos.map(a => `<tr><td>${a.ano}<small>${a.pedidos} pedidos</small></td><td>${moeda(a.compras / 100)}</td><td>${moeda(a.pagamentos / 100)}</td></tr>`).join('')}</tbody></table>`)}
     ${bloco('Bonificações', `<div class="relatorio-bonus-kpis"><button type="button" onclick="abrirBonificacoesClienteRelatorio()" aria-haspopup="dialog"><span>Itens bonificados</span><b>${dados.bonificacoes.reduce((s,b) => s + b.quantidade, 0).toLocaleString('pt-BR')} un.</b></button><button type="button" onclick="abrirBonificacoesClienteRelatorio()" aria-haspopup="dialog"><span>Valor de referência</span><b>${moeda(dados.valorBonificado / 100)}</b></button></div><p class="muted small">${dados.referenciasAusentes ? 'Há itens sem valor de referência registrado. ' : ''}Bonificações não entram nas compras.</p>`)}
-    ${bloco('Produtos mais comprados', `<table><thead><tr><th>Produto</th><th>Quantidade</th></tr></thead><tbody>${dados.produtos.map(p => `<tr><td><b>${escapeHtml(p.nome)}</b><small>${moeda(p.valor / 100)} em itens, antes do desconto geral</small></td><td>${p.quantidade.toLocaleString('pt-BR')} un.</td></tr>`).join('') || '<tr><td colspan="2">Nenhum produto comprado no ano.</td></tr>'}</tbody></table>`)}<button class="primary" type="button" onclick="imprimirRelatorioCliente(this)">Gerar PDF</button><button class="ghost" type="button" onclick="abrirInformacoesDoRelatorio()">Informações do aplicativo</button></section>`;
+    ${bloco('Produtos mais comprados', `<div class="relatorio-produtos-colunas" aria-hidden="true"><b>Produto</b><b>Quantidade</b></div><ul class="relatorio-produtos-lista">${dados.produtos.map(p => `<li><button type="button" class="relatorio-produto-linha" aria-haspopup="dialog" data-chave="${escapeAttr(p.chave)}" onclick="abrirHistoricoComprasProdutoRelatorio(this)"><span><b>${escapeHtml(p.nome)}</b><small>${moeda(p.valor / 100)} em itens, antes do desconto geral</small></span><span class="relatorio-produto-qtd">${p.quantidade.toLocaleString('pt-BR')} un.</span>${svgIcon('chevron-right')}</button></li>`).join('') || '<li class="muted">Nenhum produto comprado no ano.</li>'}</ul>`)}<button class="primary" type="button" onclick="imprimirRelatorioCliente(this)">Gerar PDF</button><button class="ghost" type="button" onclick="abrirInformacoesDoRelatorio()">Informações do aplicativo</button></section>`;
 }
 
 function renderModuloEmBreve() {

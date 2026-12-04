@@ -37,7 +37,7 @@ test('compartilhar: arquivo pronto vai ao menu nativo; cancelar não baixa nem d
  try{
   Object.defineProperty(globalThis,'navigator',{configurable:true,value:{canShare:()=>true,share:async payload=>{calls.push(payload);}}});
   assert.equal(await compartilharImagem(file,'Produto'),'compartilhado');assert.equal(calls[0].files[0],file);assert.equal(calls[0].title,'Produto');
-  assert.equal(await compartilharImagem(file,'Produto','De: ~R$ 465,00~\nPor: *R$ 325,50*'),'compartilhado');assert.equal(calls[1].text,'De: ~R$ 465,00~\nPor: *R$ 325,50*');
+  assert.equal(await compartilharImagem(file,'Produto','De: ~R$ 465,00~\n\n💰 *POR APENAS R$ 325,50*'),'compartilhado');assert.equal(calls[1].text,'De: ~R$ 465,00~\n\n💰 *POR APENAS R$ 325,50*');
   navigator.share=async()=>{throw new DOMException('Cancelado','AbortError');};assert.equal(await compartilharImagem(file,'Produto'),'cancelado');
   navigator.share=async()=>{const error=new Error('Cancelado');error.name='AbortError';throw error;};assert.equal(await compartilharImagem(file,'Produto'),'cancelado');
   navigator.share=async()=>{throw new Error('Falhou');};await assert.rejects(()=>compartilharImagem(file,'Produto'),/Baixar imagem/);
@@ -112,13 +112,13 @@ test('arte usa foto ampliada, marca em caixa mista e preços, com detalhes só n
 });
 
 test('legenda usa descrição salva, De tachado e Por negrito com marcadores nativos do WhatsApp',()=>{
- assert.equal(productPostCaption(valid).replaceAll('\u00a0',' '),'Air fryer de 5 litros.\n\nVoltagem: 127 V\n\nCondição: Novo\n\nDe: ~R$ 465,00~\nPor: *R$ 325,50*');
+ assert.equal(productPostCaption(valid).replaceAll('\u00a0',' '),'Air fryer de 5 litros.\n\nVoltagem: 127 V\n\nCondição: Novo\n\nDe: ~R$ 465,00~\n\n💰 *POR APENAS R$ 325,50*');
  assert.doesNotMatch(productPostCaption(valid),/\*\*|~~/);
 });
 
 test('legenda básica traz nome, detalhe opcional e preços, sem rótulo vazio',()=>{
  const product={...valid,name:'Fogão Elétrico Mondial Fast Cook FE-04',description:'Fogão Elétrico Mondial Fast Cook FE-04',details:'Caixa danificada.'};
- assert.equal(productPostCaption(product).replaceAll('\u00a0',' '),'Fogão Elétrico Mondial Fast Cook FE-04\n\nVoltagem: 127 V\n\nCondição: Novo\n\nDetalhe: Caixa danificada.\n\nDe: ~R$ 465,00~\nPor: *R$ 325,50*');
+ assert.equal(productPostCaption(product).replaceAll('\u00a0',' '),'Fogão Elétrico Mondial Fast Cook FE-04\n\nVoltagem: 127 V\n\nCondição: Novo\n\nDetalhe: Caixa danificada.\n\nDe: ~R$ 465,00~\n\n💰 *POR APENAS R$ 325,50*');
  const simple=productPostCaption({...product,details:'  '});assert.doesNotMatch(simple,/Detalhe:/);assert.match(simple,/Condição: Novo\n\nDe:/);
  const component=readFileSync('app/marketplaces/ProductPost.tsx','utf8');assert.match(component,/useState\(\(\)=>postSummary\(product.name\)\)/);assert.doesNotMatch(component,/postSummary\(product.description/);
 });
@@ -139,15 +139,17 @@ test('legenda Saldão segue o texto aprovado com negrito e links curtos',()=>{
  const text=productPostCaption({...valid,description:'Fogão Elétrico Mondial Fast Cook',condition:'detailed',details:'Sem caixa',originalPriceCents:33030,priceCents:32900},'baa8c115-634a-41d3-9e2a-8666dce11454').replaceAll('\u00a0',' ');
  assert.equal(text,`Fogão Elétrico Mondial Fast Cook
 
-*Voltagem:* 127 V
+Voltagem: 127 V
+
+Condição: Com detalhe
+
+Detalhe: Sem caixa
 
 De: ~R$ 330,30~
+
 💰 *POR APENAS R$ 329,00*
 
-*Condição:* Com detalhe
-*Detalhe:* Sem caixa
-
-👉 *Faça sua oferta pelo WhatsApp:*
+*Atendimento pelo WhatsApp:*
 
 *Contato 1:*
 https://wa.me/5511983044391
@@ -155,6 +157,6 @@ https://wa.me/5511983044391
 *Contato 2:*
 https://wa.me/5511987885611
 
-🛍️ *Entre no nosso grupo de ofertas:*
+*Entre no nosso grupo de ofertas:*
 https://chat.whatsapp.com/HMoUgB9TLWvIm2kDWhiKjJ`);
 });

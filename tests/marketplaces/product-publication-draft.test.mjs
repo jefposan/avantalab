@@ -68,7 +68,7 @@ test('Novo anúncio recebe os dados locais e destaca pendências antes do primei
   assert.match(source, /prepared\?\.localProductId \? publicationErrors\(form,/);
   assert.match(source, /product:\{\.\.\.prepared\.product,name:nameDraft\.trim\(\)\}/);
   assert.match(source, /data-local-draft/);
-  assert.match(source, /new-local-category/);
+  assert.match(source, /Buscar outra categoria/);
   assert.match(source, /new-pictureUrl/);
   assert.match(source, /new-local-ean/);
   const magalu = readFileSync('app/marketplaces/MagaluListing.tsx', 'utf8');
@@ -79,7 +79,7 @@ test('Novo anúncio recebe os dados locais e destaca pendências antes do primei
 test('formulário real abre cadastro mínimo na conta escolhida e preserva edições ao validar categoria/foto', async () => {
   const states = [], refs = [], effects = [], requests = [];
   let cursor = 0, refCursor = 0, first = true;
-  const preparation = { status: 'found', ean: '', localProductId: 'local', notice: 'Dados do cadastro preparados para a conta selecionada. Selecione a categoria correta para consultar as condições de venda.', product: { id: 'local', name: 'Produto cadastrado', source: 'local_product', pictures: [], picture: null, attributes: [], description: '' }, categories: [] };
+  const preparation = { status: 'found', ean: '', localProductId: 'local', notice: 'Dados do cadastro preparados para a conta selecionada. Selecione a categoria correta para consultar as condições de venda.', product: { id: 'local', name: 'Ventilador WAP Turbo Flow 50 cm Mesa e Parede 127 V', source: 'local_product', pictures: [], picture: null, attributes: [], description: '' }, categories: [] };
   const form = { ean: '', productId: 'local', categoryId: '', price: 0, stock: 0, listingType: '', shippingMode: '', condition: '', warrantyType: '', localProductId: 'local', description: '', attributes: {} };
   const hooks = {
     useState(initial) { const i = cursor++; if (!(i in states)) states[i] = typeof initial === 'function' ? initial() : initial; return [states[i], next => { states[i] = typeof next === 'function' ? next(states[i]) : next; }]; },
@@ -89,7 +89,7 @@ test('formulário real abre cadastro mínimo na conta escolhida e preserva ediç
   };
   const exported = {};
   vm.runInNewContext(ts.transpileModule(readFileSync('app/marketplaces/NewListing.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, {
-    exports: exported, crypto, Object, Number, Error, requestAnimationFrame(fn) { fn(); }, document: { getElementById() { return { focus() {} }; } },
+    exports: exported, crypto, AbortController, AbortSignal, Object, Number, Error, requestAnimationFrame(fn) { fn(); }, document: { getElementById() { return { focus() {} }; } },
     require(name) {
       if (name === 'react') return hooks;
       if(name.endsWith('/listing-sale-state'))return {listingSaleState};
@@ -109,6 +109,7 @@ test('formulário real abre cadastro mínimo na conta escolhida e preserva ediç
         requests.push({ path, body });
         if (path === 'produtos/preparar') return { result: preparation, form, sourceTitle: preparation.product.name };
         assert.equal(path, 'preparar');
+        if (body.categorySearch) return { categories: [{ id: 'MLB1234', name: 'Ventiladores', path: 'Eletrodomésticos → Ventiladores' }] };
         return { result: { ...preparation, ean: body.ean, categoryId: body.categoryId, categories: [{ id: body.categoryId, name: 'Categoria confirmada' }], product: { ...preparation.product, pictures: [body.pictureUrl] }, listingTypes: [{ id: 'gold_special', name: 'Clássico' }], shippingModes: [{ id: 'me2', name: 'Mercado Envios' }], conditions: [{ id: 'new', name: 'Novo' }] } };
       } };
       if (name.includes('account-identification')) return { accountDisplayName: account => account.id, accountReferenceDetail: () => '' };
@@ -144,8 +145,10 @@ test('formulário real abre cadastro mínimo na conta escolhida e preserva ediç
   input('new-price').props.onChange({ target: { value: '12345' } });
   input('new-description').props.onChange({ target: { value: 'Descrição digitada' } });
   input('new-pictureUrl').props.onChange({ target: { value: 'https://example.com/foto.jpg' } });
-  input('new-local-category').props.onChange({ target: { value: 'MLB1234' } });
-  tree = render(); button('Validar categoria e opções').props.onClick(); await new Promise(done => setImmediate(done)); tree = render();
+  tree = render(); button('Buscar outra categoria').props.onClick(); await new Promise(setImmediate); tree = render();
+  assert.equal(requests.at(-1).body.categorySearch, preparation.product.name);
+  assert.equal(input('new-category-result').props.options[0].label, 'Ventiladores');
+  input('new-category-result').props.onChange('MLB1234'); await new Promise(setImmediate); tree = render();
   assert.equal(requests.at(-1).body.categoryId, 'MLB1234');
   assert.equal(requests.at(-1).body.pictureUrl, 'https://example.com/foto.jpg');
   assert.equal(input('new-price').props.value, '123,45');

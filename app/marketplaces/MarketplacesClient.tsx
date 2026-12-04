@@ -9,6 +9,7 @@ import Image from 'next/image';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import AberturaModulo, { useAvisarModuloPronto } from '@/app/components/AberturaModulo';
 import TransicaoNavegacaoInterna from '@/app/components/TransicaoNavegacaoInterna';
+import useCorCarregamentoPerfil from '@/app/hooks/useCorCarregamentoPerfil';
 import CarregamentoDadosModulo from '@/app/components/CarregamentoDadosModulo';
 import { watchMarketplaceNoticeOpening, cancelMarketplaceNoticeOpening } from './notice-opening';
 import ModuloHeader from '@/app/components/ModuloHeader';
@@ -18,7 +19,6 @@ import { MarketplaceLiveMonitor } from '@/app/components/MarketplaceLiveMonitor'
 import AvantaKanban from '@/app/components/AvantaKanban';
 import BotaoExpandirCard from '@/app/components/BotaoExpandirCard';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
-import DetalhesRolaveis from '@/app/components/DetalhesRolaveis';
 import Tooltip from '@/app/components/Tooltip';
 import AuthorizationRenewal from './AuthorizationRenewal';
 import usePanelOrder from './usePanelOrder';
@@ -95,6 +95,7 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
   const [accessState, setAccessState] = useState<'loading' | 'ready' | 'error'>(() => context ? 'ready' : 'loading');
   const [accessError, setAccessError] = useState('');
   const [acessoConfirmado, setAcessoConfirmado] = useState(false);
+  useCorCarregamentoPerfil(acessoConfirmado || context ? empresa.corPrimaria : undefined);
   useLiveProductStock(acessoConfirmado ? companyId : undefined);
   const podeConsultarPrimeiraTela = Boolean(companyId && accessState !== 'error');
   const voltandoDeAutorizacao = connectionStatus === 'connected';
@@ -857,13 +858,11 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
         </div>
       </article>
 
-      <article className={styles.panel}>
-        <DetalhesRolaveis cabecalhoId="new-listing-heading" cabecalhoInterno rotulo="Novo anúncio" className={styles.preparationScroll}>
+      <article className={`${styles.panel} ${styles.preparationPage}`} aria-labelledby="new-listing-title">
         <div id="new-listing-heading" className={`${styles.panelHeading} ${styles.newListingHeading}`}><div><h2 id="new-listing-title" tabIndex={-1}>Novo anúncio</h2></div>{newListingPriceReference !== undefined && <PreparationPriceReference id="new-listing-price-reference" reference={newListingPriceReference} percentages={priceSettings.settings?.percentages??null}/>}</div>
         {marketplace === 'magalu'
           ? <MagaluListing key={`${companyId}:${publicationAccountId}`} companyId={companyId} brand={empresa.corPrimaria} dark={effectiveDark} accountId={publicationAccountId} accounts={marketplaceAccounts} catalogAuthorizationEnabled={magaluCatalogAuthorizationEnabled} accountSelectionLocked={accountSelectionLocked || !!identificationAccountId || connecting} onSelectAccount={setSelectedAccount} onBusyChange={setPublicationBusy} onPriceReferenceChange={setNewListingPriceReference} pricePercentages={priceSettings.settings?.percentages??null} canManage={canManage && !connecting} multiAccountEnabled onPublished={completePublication} copyRequest={copyRequest} onCopyHandled={handleCopyPrepared} />
           : <NewListing key={companyId} companyId={companyId} brand={empresa.corPrimaria} dark={effectiveDark} marketplaceName={selectedProvider.name} accountId={publicationAccountId} marketplaceAvailable={selectedProvider.available} accounts={marketplaceAccounts} accountSelectionLocked={accountSelectionLocked || !!identificationAccountId || connecting} onSelectAccount={setSelectedAccount} onBusyChange={setPublicationBusy} onPriceReferenceChange={setNewListingPriceReference} canManage={canManage && selectedProvider.available && !connecting} multiAccountEnabled onPublished={completePublication} copyRequest={copyRequest} onCopyHandled={handleCopyPrepared} />}
-        </DetalhesRolaveis>
       </article>
     </section>
 

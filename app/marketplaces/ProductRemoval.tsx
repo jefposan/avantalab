@@ -1,18 +1,19 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
+import CardExpandidoModal from '@/app/components/CardExpandidoModal';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import {removalNeedsDeletion,type ProductRemovalReview} from '@/app/modules/marketplaces/product-removal';
 import type {LotsRequest} from './usePriceLotCapture';
 import {notifyProductStockChanged,notifyProductListingsRemoved} from './product-stock-events';
 import styles from './ProductRemoval.module.css';
 type Outcome={productId:string;mode:'deleted'|'archived'};
-type Props={companyId:string;productId:string;request:LotsRequest;endpoint?:string;disabled?:boolean;dark?:boolean;brand?:string;onBusyChange?:(busy:boolean)=>void;onRemoved:(result:Outcome)=>void;preserveProduct?:boolean;onListingsRemoved?:()=>void};
+type Props={companyId:string;productId:string;request:LotsRequest;endpoint?:string;disabled?:boolean;dark?:boolean;brand?:string;onBusyChange?:(busy:boolean)=>void;onRemoved:(result:Outcome)=>void;preserveProduct?:boolean;confirmationModal?:boolean;onListingsRemoved?:()=>void};
 async function removalRequest<T>(request:LotsRequest,endpoint:string,body:Record<string,unknown>,timeout:number):Promise<{result:T}>{
  const controller=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined;
  try{return await Promise.race([request(endpoint,{method:'POST',signal:controller.signal,body:JSON.stringify(body)}) as Promise<{result:T}>,new Promise<never>((_,reject)=>{timer=setTimeout(()=>{reject(new Error('A operação demorou. Confira o cadastro antes de tentar novamente.'));controller.abort();},timeout);})]);}
  finally{clearTimeout(timer);}
 }
-export default function ProductRemoval({companyId,productId,request,endpoint='/api/modulos/marketplaces/produtos/excluir',disabled,dark,brand,onBusyChange,onRemoved,preserveProduct=false,onListingsRemoved}:Props){
+export default function ProductRemoval({companyId,productId,request,endpoint='/api/modulos/marketplaces/produtos/excluir',disabled,dark,brand,onBusyChange,onRemoved,preserveProduct=false,confirmationModal=false,onListingsRemoved}:Props){
  const [open,setOpen]=useState(false),[review,setReview]=useState<ProductRemovalReview|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [linkedBusy,setLinkedBusy]=useState(false),[deleteAds,setDeleteAds]=useState(false),[progress,setProgress]=useState('');
  const [success,setSuccess]=useState('');
@@ -66,11 +67,12 @@ export default function ProductRemoval({companyId,productId,request,endpoint='/a
  }
  const needsAds=!!review?.proofs.some(p=>!p.error&&removalNeedsDeletion(p.status));
  const blocked=!!review&&(review.targets?review.workBlocked||!!review.discoveryBlockers?.length||review.proofs.some(p=>!!p.error):!!review.blockers.length);
- return <div className={`${styles.root} ${dark?styles.dark:''}`}>
-  <BotaoAcaoCompacto variante="destrutivo" disabled={disabled||working} onClick={()=>void inspect()}>{preserveProduct?'Excluir anúncios':'Excluir produto'}</BotaoAcaoCompacto>
-  {success&&<p role="status">{success}</p>}
-  {open&&<section className={styles.review} aria-label={preserveProduct?'Confirmar exclusão dos anúncios':'Confirmar exclusão do produto'} aria-busy={working}>
-   <h4>{preserveProduct?'Excluir anúncios?':'Excluir produto?'}</h4>
+ const closeReview = () => { if (!locked.current) { setOpen(false); setReview(null); setError(''); } };
+ const reviewCard = open && <section className={styles.review} aria-label={preserveProduct?'Confirmar exclusão dos anúncios':'Confirmar exclusão do produto'} aria-busy={working}>
+   <h4 className={confirmationModal ? styles.modalTitle : undefined}>
+    {preserveProduct?'Excluir anúncios?':'Excluir produto?'}
+    {confirmationModal && <button type="button" aria-label="Fechar confirmação" disabled={working} onClick={closeReview}>×</button>}
+   </h4>
    {working&&<p role="status">{progress||'Conferindo o produto e os anúncios…'}</p>}
    {review&&<><strong>{review.product.name}</strong><p>{preserveProduct?'Os anúncios abaixo serão excluídos dos marketplaces e de Anunciados após a confirmação de cada conta. O cadastro, seus saldos e históricos serão preservados.':'Ao confirmar, o cadastro e seus saldos serão excluídos definitivamente. Vendas e registros financeiros existentes serão preservados.'}</p>
     <p>A conferência considera os vínculos e o mesmo EAN nos anúncios sincronizados de todas as contas, com confirmação da situação no marketplace.{!review.product.ean&&' Sem EAN, não é possível identificar anúncios sem vínculo com segurança.'}</p>
@@ -80,11 +82,17 @@ export default function ProductRemoval({companyId,productId,request,endpoint='/a
    </>}
    {error&&<p role="alert">{error}</p>}
    <div className={styles.actions}>
-    <BotaoAcaoCompacto disabled={working} onClick={()=>{setOpen(false);setReview(null);setError('');}}>Cancelar</BotaoAcaoCompacto>
+    <BotaoAcaoCompacto disabled={working} onClick={closeReview}>Cancelar</BotaoAcaoCompacto>
     {(!review||blocked)&&<BotaoAcaoCompacto disabled={working||!!disabled} onClick={()=>void inspect()}>Conferir novamente</BotaoAcaoCompacto>}
     <BotaoAcaoCompacto variante="destrutivo" disabled={working||!!disabled||!review||blocked||needsAds&&!deleteAds} onClick={()=>void remove()}>{preserveProduct?'Confirmar exclusão dos anúncios':needsAds?'Excluir anúncios e produto':'Confirmar exclusão'}</BotaoAcaoCompacto>
    </div>
    {review&&blocked&&<p>Resolva a pendência e confira novamente. Nenhum anúncio será excluído sem sua confirmação. Em caso de falha, o cadastro local é preservado; anúncios já excluídos não são recriados.</p>}
-  </section>}
+  </section>;
+ return <div className={`${confirmationModal?styles.modalTrigger:styles.root} ${dark?styles.dark:''}`}>
+  <BotaoAcaoCompacto variante="destrutivo" disabled={disabled||working} onClick={()=>void inspect()}>{preserveProduct?'Excluir anúncios':'Excluir produto'}</BotaoAcaoCompacto>
+  {success&&<p role="status">{success}</p>}
+  {confirmationModal ? <CardExpandidoModal aberto={open} rotulo="Excluir produto?" onFechar={closeReview} variante="compacto" darkMode={dark}>
+   <div className={`${styles.modalReview} ${dark?styles.dark:''}`}>{reviewCard}</div>
+  </CardExpandidoModal> : reviewCard}
  </div>;
 }

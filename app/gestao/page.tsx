@@ -87,6 +87,7 @@ import {
 import { modulosPaginaTotalAtivos, obterRegistroModulo } from '@/app/lib/modulos-registro';
 import { consumirNavegacaoModulo, criarHrefModuloEmbutido, criarRotaTrocaModulo, limparNavegacaoModulos, MENSAGEM_MODULO_PRONTO, MENSAGEM_RETORNO_MODULO_EMBUTIDO, MENSAGEM_TROCA_MODULO, prepararNavegacaoModulo, solicitarRetornoAoModuloHospedeiro, type TrocaModulo } from '@/app/lib/navegacao-modulos';
 import { apagarMarcadoresDePreparacao, PARAMETRO_PREPARACAO_ACESSO, prepararDestinoAposLogin } from '@/app/lib/origem-preparacao';
+import useCorCarregamentoPerfil from '@/app/hooks/useCorCarregamentoPerfil';
 import TransicaoNavegacaoInterna from '@/app/components/TransicaoNavegacaoInterna';
 import AberturaModulo, { useAvisarModuloPronto } from '@/app/components/AberturaModulo';
 import { resolverAcessoComercialModulo } from '@/app/lib/modulos-acesso-comercial';
@@ -1053,6 +1054,7 @@ const [codigoVinculoEmpresa, setCodigoVinculoEmpresa] = useState<string | null>(
 const [codigoVinculoCarregando, setCodigoVinculoCarregando] = useState(false);
   const [ultimoBackupEm, setUltimoBackupEm] = useState<string | null>(null);
   const [corPrimaria, setCorPrimaria] = useState('#003E73');
+  useCorCarregamentoPerfil(empresaId ? corPrimaria : undefined);
   const [corTemporaria, setCorTemporaria] = useState('#003E73');
   const [statusConfig, setStatusConfig] = useState<'idle' | 'error'>('idle');
   const [configuracoesCarregadas, setConfiguracoesCarregadas] = useState(false);

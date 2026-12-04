@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 const source=readFileSync(new URL('../../app/avantavendas/sistema/app.js',import.meta.url),'utf8');
 const ast=ts.createSourceFile('app.js',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);
-const names=['criarAgrupadorProdutosRelatorio','normalizar','itemPedidoBonificado','pedidoSomenteBonificado','periodoRegistroRelatorio','dadosRelatorioCliente','renderRelatorioCliente','limparClienteRelatorio','escapeHtml','escapeAttr'];
+const names=['criarAgrupadorProdutosRelatorio','normalizar','itemPedidoBonificado','pedidoSomenteBonificado','periodoRegistroRelatorio','dadosRelatorioCliente','renderRelatorioCliente','limparClienteRelatorio','escapeHtml','escapeAttr','isoData','historicoComprasProdutoRelatorio','abrirHistoricoComprasProdutoRelatorio'];
 const code=ast.statements.filter(n=>ts.isFunctionDeclaration(n)&&names.includes(n.name?.text)).map(n=>n.getText(ast)).join('\n');
 function contexto(){
  const ctx=vm.createContext({state:{usuario:{id:'u'},contaVendasAtiva:{id:'p'},clientes:[{id:'a',nome:'<Ana>'},{id:'b',nome:'Bia'}],vendas:[
@@ -42,4 +42,66 @@ test('X limpa seleção/pesquisa e oculta relatório sem excluir dados nem alter
  assert.equal(c.relatorioClienteUI.id,null);assert.equal(c.relatorioClienteUI.mes,null);assert.equal(c.relatorioClienteUI.ano,2026);assert.equal(c.state.busca,'');assert.equal(c.buscaAplicada,'');assert.equal(renders,1);
  const html=c.renderRelatorioCliente();assert.match(html,/Selecione um cliente/);assert.doesNotMatch(html,/dashboard-sales-evolution-bars/);assert.doesNotMatch(html,/details class="relatorio-seletor" open/);assert.doesNotMatch(html,/class="relatorio-limpar-cliente"/);
  assert.equal(JSON.stringify(c.state.clientes),antes);assert.equal(JSON.stringify(c.state.vendas),vendas);
+});
+
+test('histórico cruza anos e cadastros antigos, mas isola cliente, conta e compras efetivas', () => {
+ const c = contexto();
+ const item = (preco, extra = {}) => ({ produto_id:'antigo', produto_nome:'PRODUTO', quantidade:1, preco, ...extra });
+ const venda = (criado_em, itens, extra = {}) => ({ cliente_id:'a', criado_em, itens, ...extra });
+ c.state.vendas.push(
+   venda('2025-12-14', [item(60), item(60,{quantidade:2}), item(65)]),
+   venda('2026-05-14', [item(50), item(47), item(null,{preco_unitario:45}), item(null)]),
+   venda('2026-05-13', [item(20,{bonificado:true})]),
+   venda('2026-09-14', [item(35)], {consignado:true}),
+   venda('2026-09-14', [item(35)], {status:'cancelada'}),
+   venda('2026-09-14', [item(35)], {cliente_id:'b'}),
+   venda('2026-09-14', [item(35)], {conta_id:'outra'}),
+   venda('data inválida', [item(35)]),
+ );
+ const antes = JSON.stringify(c.state);
+ const chave = c.dadosRelatorioCliente('a',2026).produtos.find(p=>p.nome==='Produto').chave;
+ const historico = c.historicoComprasProdutoRelatorio('a',chave);
+ assert.equal(historico.ultimaCompra,'2026-05-14');
+ assert.equal(historico.intervaloMedio,151);
+ assert.deepEqual(JSON.parse(JSON.stringify(historico.linhas)), [
+   {dia:'2026-05-14',quantidade:3,centavos:5000},
+   {dia:'2026-05-14',quantidade:1,centavos:4700},
+   {dia:'2026-05-14',quantidade:1,centavos:4500},
+   {dia:'2026-05-14',quantidade:1,centavos:null},
+   {dia:'2025-12-14',quantidade:1,centavos:6500},
+   {dia:'2025-12-14',quantidade:3,centavos:6000},
+ ]);
+ assert.equal(JSON.stringify(c.state),antes);
+});
+
+test('abre pop-up somente para o contexto selecionado, exibe unitário e guarda a linha de retorno', () => {
+ const c = contexto();
+ c.state.aba = 'informacoes';
+ const html = c.renderRelatorioCliente();
+ assert.match(html,/class="relatorio-produto-linha" aria-haspopup="dialog" data-chave="p"/);
+ const focos = [];
+ const fechar = { focus: () => focos.push('fechar') };
+ const lista = { focus: () => focos.push('lista') };
+ const card = { setAttribute(){}, querySelector:s=>s==='.close' ? fechar : lista };
+ const wrap = { querySelector: () => card, addEventListener:(tipo,acao)=>{ wrap.tecla=acao; } };
+ c.document = { getElementById:()=>wrap, activeElement:fechar };
+ c.sheet = (conteudo,classes) => { c.conteudo = conteudo; c.classes = classes; };
+ let fechou = false;
+ c.fecharSheet = () => { fechou = true; };
+ const origem = { isConnected:true, dataset:{chave:'p'} };
+ c.abrirHistoricoComprasProdutoRelatorio(origem);
+ assert.match(c.conteudo, /20\d\d|Valor unitário/);
+ assert.match(c.conteudo, /R\$ 50\.00/);
+ assert.doesNotMatch(c.conteudo, /R\$ 100\.00/);
+ assert.match(c.conteudo, /Ainda sem intervalo para calcular/);
+ assert.equal(wrap.__recebimentosOrigem,origem);
+ assert.equal(c.relatorioClienteUI.ano,2026);
+ wrap.tecla({key:'Tab',preventDefault(){}});
+ assert.deepEqual(focos,['fechar','lista']);
+ wrap.tecla({key:'Escape'});
+ assert.equal(fechou,true);
+ c.conteudo = '';
+ c.state.contaVendasAtiva.id = 'outra';
+ c.abrirHistoricoComprasProdutoRelatorio(origem);
+ assert.equal(c.conteudo,'');
 });

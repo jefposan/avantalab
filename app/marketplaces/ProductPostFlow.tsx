@@ -75,7 +75,7 @@ export default function ProductPostFlow({product,companyName,storageScope,reques
    }
    if (!alive.current || controller.signal.aborted) return;
    setArt(image);
-   setCaption(productShoppingCaption({description,details,condition,voltage:suggestedPostVoltage(product.name,product.attributes),priceCents:chosen.priceCents,referencePriceCents:referencePriceCents,url:chosen.url}));
+   setCaption(productShoppingCaption({description,details,condition,voltage:suggestedPostVoltage(product.name,product.attributes),priceCents:chosen.priceCents,referencePriceCents:referencePriceCents,url:chosen.url},storageScope?.companyId));
   }catch(reason){if(alive.current&&!controller.signal.aborted)setError(reason instanceof Error?reason.message:'Não foi possível gerar o link.');}
   finally{locked.current=false;if(alive.current)setBusy(false);}
  }

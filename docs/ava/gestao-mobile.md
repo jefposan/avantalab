@@ -1,3 +1,65 @@
+<!-- ava-version: 3.3.0.81 -->
+
+> Revisão 3.3.0.81. Histórico de compras por produto no AvantaVendas, sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.80. Lista de pendências em Marketplaces Web, sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.79. Revisão do texto de ajuda da confirmação do produto em Marketplaces Web, sem impacto operacional.
+
+> Revisão 3.3.0.78. Orientação de confirmação em Marketplaces Web, sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.77. Ajuste visual no card de informações de estoque em Marketplaces Web, sem impacto operacional.
+
+> Revisão 3.3.0.76. Aviso contextual de estoque em Marketplaces Web, sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.75. Posição das ações abaixo da prévia em Marketplaces Web, sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.74. Ajuste de texto e posição do aviso de Caixa aberta em Marketplaces Web, sem impacto operacional.
+
+> Revisão 3.3.0.73. Ajuste de rótulo na preparação do Marketplaces Web, sem impacto operacional.
+
+> Revisão 3.3.0.72. Ajuste visual no saldo e na forma de envio em Marketplaces Web, sem impacto operacional.
+
+> Revisão 3.3.0.71. Posição da lista de pendências em Marketplaces Web, sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.70. Ajuste visual nos campos de Venda e entrega do Marketplaces Web, sem impacto operacional.
+
+> Revisão 3.3.0.69. Ajuste visual no campo de busca de categorias, sem impacto operacional.
+
+> Revisão 3.3.0.68. Ajuste visual na seleção de categoria no Marketplaces Web, sem impacto operacional.
+
+> Revisão 3.3.0.67. Posição da prévia e dos botões em Marketplaces Web, sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.66. Busca de categorias em Marketplaces Web, sem impacto operacional neste ambiente.
+
+<!-- ava-version: 3.3.0.65 -->
+
+> Revisão 3.3.0.65. Ajuste de margem na preparação de anúncios Web, sem impacto operacional.
+
+<!-- ava-version: 3.3.0.64 -->
+
+> Revisão 3.3.0.64. Ajuste de cor dos carregamentos na Gestão Web, sem impacto operacional neste ambiente.
+
+<!-- ava-version: 3.3.0.63 -->
+
+> Revisão 3.3.0.63. Ajuste de rolagem em Marketplaces Web, sem impacto operacional neste ambiente.
+
+<!-- ava-version: 3.3.0.62 -->
+
+> Revisão 3.3.0.62. Exclusão pelo cadastro em Marketplaces Web, sem impacto operacional neste ambiente.
+
+<!-- ava-version: 3.3.0.61 -->
+
+> Revisão 3.3.0.61: Regra do Online da vitrine corrigida: exige anúncio válido e link de compra; sem impacto operacional neste ambiente.
+
+<!-- ava-version: 3.3.0.60 -->
+
+> Revisão 3.3.0.60: Correção da projeção de estoque na vitrine pública Saldão Aline; sem impacto operacional neste ambiente.
+
+<!-- ava-version: 3.3.0.59 -->
+
+> Revisão 3.3.0.59: Padronização do compartilhamento de ofertas na vitrine e no AvantaPreços; sem impacto operacional neste ambiente.
+
 <!-- ava-version: 3.3.0.58 -->
 
 > Revisão 3.3.0.58. Sem impacto operacional em relação à 3.3.0.57.

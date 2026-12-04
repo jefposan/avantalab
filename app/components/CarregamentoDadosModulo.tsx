@@ -19,7 +19,7 @@ type Props = {
 };
 
 /** Indicador padrão para preparação do módulo ou espera localizada em um card. */
-export default function CarregamentoDadosModulo({ ativo, titulo, mensagem, corPrimaria = '#003e73', temaEscuro = false, variante = 'modulo', esqueletos = false, escurecerFundo = false, fundoBranco = false, onCancelar, compacto = variante === 'indicador', mostrarMensagem = false }: Props) {
+export default function CarregamentoDadosModulo({ ativo, titulo, mensagem, corPrimaria = 'var(--av-loading-profile-color, #003e73)', temaEscuro = false, variante = 'modulo', esqueletos = false, escurecerFundo = false, fundoBranco = false, onCancelar, compacto = variante === 'indicador', mostrarMensagem = false }: Props) {
   const [demorado, setDemorado] = useState(false);
   useEffect(() => {
     setDemorado(false);

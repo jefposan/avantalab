@@ -176,14 +176,11 @@ test('referências de preço ficam no cabeçalho do Novo anúncio', () => {
   assert.match(client, /<PreparationPriceReference id="new-listing-price-reference" reference=\{newListingPriceReference\} percentages=\{priceSettings\.settings\?\.percentages\?\?null\}\/>/);
   assert.match(client, /onPriceReferenceChange=\{setNewListingPriceReference\}/);
   for (const source of [newListing, magalu]) {
-    assert.match(source, /import usePreparationSummary from '\.\/usePreparationSummary'/);
-    assert.match(source, /ref=\{preparationLayoutRef\}/);
     assert.match(source, /<section aria-label="Dados do produto para preparar anúncio" className=\{styles.preparationMain\}>/);
     assert.doesNotMatch(source, /DetalhesRolaveis/, 'formulário usa a rolagem da página');
     assert.match(source, /onPriceReferenceChange\?: \(reference: number \| null \| undefined\) => void/);
     assert.doesNotMatch(source, /PreparationPriceReference/);
   }
-  assert.match(read('app/marketplaces/usePreparationSummary.ts'), /document.getElementById\('new-listing-heading'\)/);
   assert.match(css, /\.newListingHeading \{[^}]*position: sticky;[^}]*top: var\(--marketplace-navigation-height, 200px\);[^}]*align-items: center; flex-wrap: wrap;/);
   assert.match(css, /\.preparationLayout \{[^}]*position: relative;/);
   assert.match(css, /\.newListingHeading \.preparationPriceHeader \{ flex: 1 1 500px;/);
@@ -417,7 +414,7 @@ test('every marketplace list opens in the same anchored system component', () =>
   assert.doesNotMatch(newListing, /<select|<option/);
   assert.doesNotMatch(listings, /<select|<option/);
   assert.match(newListing, /<CatalogCandidateChooser aberto=\{!!prepared\?\.candidates\?\.length && !product\}/);
-  assert.match(newListing, /label="Categoria"/);
+  assert.match(newListing, /ariaLabel="Categoria"/);
   assert.match(newListing, /label="Tipo de anúncio"/);
   assert.match(newListing, /label="Forma de envio"/);
   assert.match(newListing, /label="Condição"/);

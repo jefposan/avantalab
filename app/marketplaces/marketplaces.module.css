@@ -59,6 +59,8 @@
 .labelPreview > p,.labelPreview > ol { margin:0;font-size:13px;line-height:1.6;overflow-wrap:anywhere; }
 .labelPreview > ol { padding-inline-start:24px;list-style:decimal; }
 .catalogMatchArea { margin-block:12px;border:2px solid transparent;border-radius:12px;padding:12px; }
+.catalogMatchRow { display: flex; align-items: flex-start; gap: 6px; }
+.catalogMatchRow > button { flex-shrink: 0; }
 .catalogMatchArea[data-invalid] { border-color:#b42318;background:#fff1f0; }
 .catalogMatchError { margin:8px 0 0;padding-left:24px;color:#b42318;font-size:13px;font-weight:500;line-height:1.5; }
 .dark .catalogMatchArea[data-invalid] { border-color:#fda4af;background:#3b1923; }
@@ -1146,7 +1148,6 @@
 
 @media (max-height: 500px) { .newListingHeading { position: static; }.preparationSummaryFloat { position: static; height: auto; }.preparationSummary { max-height: none; overflow: visible; } }
 
-@media (min-width: 1001px) and (min-height: 501px) { .preparationLayout[data-summary-floating] .preparationSummaryFloat { position: fixed; left: var(--preparation-summary-left); width: var(--preparation-summary-width); z-index: 2; } }
 
 @media (min-width: 1001px) and (max-height: 760px) {
  .preparationSummary { padding: 14px; }
@@ -1159,28 +1160,16 @@
  .preparationPreviewDetails { margin-top: 8px; padding-top: 6px; }
 }
 
-.preparationContentCheck { margin-block: 6px; padding: 24px; border-radius: 12px; background: color-mix(in srgb, var(--brand) 4%, #f6f8fb); }
-.preparationContentCheck > h4 { margin: 0 0 16px; font-size: 16px; font-weight: 600; line-height: 1.35; }
-.preparationContentCheck > ul { display: grid; gap: 12px; list-style: none; margin: 0; padding: 0; }
-.preparationContentCheck li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
-.preparationContentCheck li > span { flex: 1 1 200px; min-width: 0; font-size: 14px; line-height: 1.5; }
-.preparationContentCheck li > button { flex: 0 0 auto; margin-left: auto; }
+.preparationContentCheck { padding: 14px 16px; border-radius: 12px; background: color-mix(in srgb, var(--brand) 4%, #f6f8fb); }
+.preparationContentCheck > h4 { margin: 0 0 8px; font-size: 16px; font-weight: 600; line-height: 1.35; }
+.preparationContentCheck > ul { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.preparationContentCheck li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; min-height: 28px; }
+.preparationContentCheck li > span { min-width: 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.preparationContentCheck li small { font-size: 12px; color: #475569; }
+.preparationContentCheckmark { color: #047857; }
 .dark .preparationContentCheck { background: color-mix(in srgb, var(--brand) 9%, #182235); }
-@media (max-width: 760px) { .preparationContentCheck { padding: 20px; } }
-
-.preparationScroll { scroll-padding-block-start: calc(var(--preparation-heading-height, 80px) + 12px); }
-.preparationScroll .newListingHeading { top: 0; }
-@media (min-width: 1001px) and (min-height: 501px) { .preparationLayout[data-summary-contained] .preparationSummaryFloat { position: sticky; } }
-@media (max-height: 500px) { .preparationScroll .newListingHeading { position: static; } }
-@media print { .preparationScroll .newListingHeading, .preparationLayout[data-summary-contained] .preparationSummaryFloat { position: static; } }
-
-/* Pesquisa acompanha o título dentro da rolagem única do Novo anúncio. */
-.preparationScroll .preparationSearch { position: sticky; top: var(--preparation-heading-height, 80px); z-index: 3; padding-block: 12px; background: #fff; }
-.dark .preparationScroll .preparationSearch { background: #182235; }
-.preparationScroll { scroll-padding-block-start: calc(var(--preparation-heading-height, 80px) + var(--preparation-search-height, 0px) + 12px); }
-/* Ao chegar ao limite do formulário, a rolagem segue para a página. */
-.preparationScroll[data-product-scroll] { overscroll-behavior-y: auto; }
-@media (max-height: 500px), print { .preparationScroll .preparationSearch { position: static; } }
+.dark .preparationContentCheck li small { color: #cbd5e1; }
+.dark .preparationContentCheckmark { color: #6ee7b7; }
 
 /* Vendas: ao atingir a borda dos detalhes, continuar a rolagem na página. */
 .saleDetailsScroll[data-product-scroll] { overscroll-behavior-y: auto; }
@@ -1256,3 +1245,139 @@
 .publicationReviewReason { border:1px solid #ce925a;border-radius:10px;padding:10px;background:color-mix(in srgb,#e89b3e 14%,transparent); }
 .publicationReviewReason p { margin-top:5px !important; }
 .publicationReviewPanel a { text-decoration:underline; }
+
+/* A prévia acompanha a rolagem do documento sem criar uma área rolável. */
+.preparationPage .newListingHeading { position: static; }
+.preparationPage .preparationMain::after { content: none; }
+.preparationPage .preparationSummaryFloat { position: static; height: auto; justify-items: center; gap: 10px; }
+.preparationPage .preparationSummary { max-height: none; overflow: visible; }
+
+@media screen and (min-width: 1001px) and (min-height: 680px) {
+  .preparationPage .preparationSummaryFloat {
+    --preview-top: calc(var(--marketplace-navigation-height, 200px) + 12px);
+    position: sticky;
+    inset-block-start: var(--preview-top);
+    min-block-size: calc(100dvh - var(--preview-top) - 12px);
+    align-content: center;
+  }
+
+  .preparationPage .preparationSummaryFloat:not(:has(details[open])) .preparationActions {
+    position: sticky;
+    inset-block-end: 8px;
+    border-radius: 10px;
+    background: var(--preparation-surface);
+  }
+}
+
+
+.preparationPage { box-sizing: border-box; padding-inline: clamp(16px, 3vw, 24px); }
+.preparationPage :is(.newListing, .form, .preparationLayout, .preparationMain) > * { min-inline-size: 0; }
+.preparationPage :is(.catalogField, .catalogFields, .selectField) { min-inline-size: 0; overflow-wrap: anywhere; }
+.preparationPage :is(.catalogField, .selectField) :is(input, textarea, select, button) { max-inline-size: 100%; }
+.preparationPage .catalogIdentity > div { min-inline-size: 0; overflow-wrap: anywhere; }
+.preparationPage .newListingTopActions { flex-wrap: wrap; }
+
+.preparationGroup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  justify-items: start;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--brand) 20%, transparent);
+  border-radius: 12px;
+}
+.preparationGroup > :is(.catalogField, .catalogPictures, .preparationCategorySearch) { width: 100%; }
+.preparationCategorySearch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+}
+.preparationCategorySearch > :is(p, div) { grid-column: 1 / -1; }
+.preparationCategorySearch > button { min-height: 44px; }
+.preparationCategorySearch input { padding-inline-end: 44px; }
+
+.preparationInlineFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.preparationConditionField {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.preparationConditionField > p { margin: 0; }
+.selectLabelWithAction { display: flex; align-items: center; gap: 4px; }
+.conditionInfoButton {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  margin-block: -5px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--brand);
+  font-size: 17px;
+  cursor: pointer;
+}
+.conditionInfoButton:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
+.dark .conditionInfoButton { color: #bfdbfe; }
+.conditionInfoCard {
+  inline-size: min(360px, calc(100% - 32px));
+  margin: auto;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--brand) 25%, #dbe3ee);
+  border-radius: 12px;
+  background: #fff;
+  color: #1f2937;
+  box-shadow: 0 8px 32px #0003;
+  font-size: 14px;
+}
+.conditionInfoCard::backdrop {
+  background: rgb(15 23 42 / 48%);
+  pointer-events: none;
+}
+.conditionInfoHeading {
+  margin: 0;
+  padding: 12px 16px;
+  border-start-start-radius: 11px;
+  border-start-end-radius: 11px;
+  background: var(--brand);
+  color: #fff;
+  font-weight: 700;
+}
+.conditionInfoCard > p { margin: 0; padding: 16px 16px 0; }
+.conditionInfoActions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 16px 12px;
+}
+.dark .conditionInfoCard { background: #182235; color: #edf3f9; }
+
+.preparationPriceInput { text-align: right; }
+.preparationStockInput { text-align: center; }
+
+.preparationSaleFields { container: preparation-sale / inline-size; }
+
+@container preparation-sale (min-width: 642px) {
+  .preparationSaleGrid {
+    grid-template-columns: minmax(0, 1fr) minmax(140px, .88fr) minmax(0, 1fr) minmax(0, 1.12fr);
+  }
+}
+
+
+.preparationCategoryActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  width: 100%;
+  gap: 10px;
+}
+.preparationCategoryActions .catalogField { flex: 1 1 230px; }
+.preparationCategoryActions > button { min-height: 44px; }

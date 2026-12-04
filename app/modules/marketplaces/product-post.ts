@@ -1,3 +1,4 @@
+import {formatOfferCaption} from './offer-caption.ts';
 export const POST_CONDITIONS = {new:'Novo',used:'Usado',refurbished:'Recondicionado',damaged:'Avaria',detailed:'Com detalhe'} as const;
 export function productPostConditionLabel(value:unknown):string|null{
  return typeof value==='string'&&Object.hasOwn(POST_CONDITIONS,value)?POST_CONDITIONS[value as keyof typeof POST_CONDITIONS]:null;
@@ -50,16 +51,5 @@ export function productPostOfferContacts(companyId:string|undefined){
  ];
 }
 export function productPostCaption(d:ProductPostDraft,companyId?:string){
- const money=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
- const details=productPostDetails(d);
- const contacts=productPostOfferContacts(companyId);
- if(contacts.length)return [
-  d.description.trim(),
-  `*Voltagem:* ${d.voltage}`,
-  `De: ~${money.format(d.originalPriceCents/100)}~\n💰 *POR APENAS ${money.format(d.priceCents/100)}*`,
-  [productPostConditionLabel(d.condition)?`*Condição:* ${productPostConditionLabel(d.condition)}`:'',details?`*Detalhe:* ${details}`:''].filter(Boolean).join('\n'),
-  '👉 *Faça sua oferta pelo WhatsApp:*',
-  ...contacts.map((contact,index)=>`${index===2?'🛍️ ':''}*${contact.label}:*\n${contact.url}`),
- ].filter(Boolean).join('\n\n');
- return [d.description.trim(),`Voltagem: ${d.voltage}`,...(productPostConditionLabel(d.condition)?[`Condição: ${productPostConditionLabel(d.condition)}`]:[]),...(details?[`Detalhe: ${details}`]:[]),`De: ~${money.format(d.originalPriceCents/100)}~\nPor: *${money.format(d.priceCents/100)}*`,...contacts.map(contact=>`${contact.label}:\n${contact.url}`)].join('\n\n');
+ return formatOfferCaption({description:d.description,voltage:d.voltage,condition:productPostConditionLabel(d.condition)||undefined,details:productPostDetails(d),priceCents:d.priceCents,referenceCents:d.originalPriceCents,contacts:productPostOfferContacts(companyId)});
 }

@@ -187,7 +187,8 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
 test('ações usam componente oficial, alinhamento central e estados de interação acessíveis',()=>{
  const source=readFileSync('app/marketplaces/NewListing.tsx','utf8');
  const css=readFileSync('app/marketplaces/marketplaces.module.css','utf8');
- const actions=source.slice(source.indexOf('<div className={styles.preparationActions}'),source.indexOf('{publishedId && connectedAccounts.filter'));
+ const start=source.indexOf('<div className={styles.preparationActions}');
+ const actions=source.slice(start,source.indexOf('</div>',start));
  assert.equal((actions.match(/<BotaoAcaoCompacto\b/g)||[]).length,3);
  assert.doesNotMatch(actions,/<button\b/);
  assert.match(css,/\.preparationActions \{[^}]*flex-wrap: wrap;[^}]*justify-content: center/);

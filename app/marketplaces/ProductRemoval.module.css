@@ -8,3 +8,19 @@
 .ack input { width:20px; height:20px; flex-shrink:0; }
 .dark .review { color:#e2e8f0; background:#182235; }
 @media(max-width:760px){ .review{padding:12px;} .actions{justify-content:flex-start;} }
+
+.modalTrigger { display: inline-flex; align-items: center; }
+.modalReview .review { margin: 0; border: 0; border-radius: 0; background: #fff; }
+.modalReview.dark .review { background: #182235; }
+.modalReview .modalTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -16px -16px 16px;
+  padding: 0 16px;
+  background: #b91c1c;
+  color: #fff;
+}
+.modalTitle button { min-width: 44px; min-height: 44px; font-size: 22px; }
+.modalReview .actions { justify-content: flex-end; }
+@media(max-width:760px){ .modalReview .modalTitle{margin: -12px -12px 12px;} }

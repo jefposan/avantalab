@@ -3339,3 +3339,28 @@ for (const ambiente of ['gestao-web', 'vendas'] as const) {
 for (const ambiente of ['gestao-web', 'vendas'] as const) {
   GUIAS[ambiente] += ' Use Preparar NF na primeira abertura, Editar rascunho da NF para retomar a preparação e Corrigir NF após uma rejeição. Em Vendas e em Notas Fiscais, as três ações abrem o formulário completo da NF-e, incluindo notas avulsas. O envio começa ao clicar em Salvar e emitir dentro do formulário. Acompanhar envio da NF consulta a tentativa existente. Imprimir pedido aparece com contorno azul nas ações do pedido. Para preparar ou editar uma NF-e avulsa, o perfil precisa da permissão fiscal de preparação. Novos pedidos, inclusive os convertidos de orçamento, começam com NF-e quando habilitada. Em Documento fiscal previsto é possível escolher NFC-e ou NFS-e se o perfil permitir. NFS-e em Vendas exige somente serviços no pedido. Novas ordens de serviço começam com NFS-e quando habilitada. Rascunhos salvos preservam a seleção. Em um pedido já faturado sem documento fiscal definido, use Ações → Preparar NF quando o perfil tiver NF-e habilitada. O formulário mantém o vínculo com o pedido e preserva as contas a receber e a baixa de estoque. Revise o documento e use Salvar e emitir apenas quando estiver pronto para transmitir.';
 }
+
+// Revisão 3.3.0.59: compartilhamento unificado de ofertas.
+GUIAS['gestao-web'] += " Na vitrine Saldão Aline, Compartilhar esta oferta prepara imagem e legenda separadas com preço em destaque, condição e contatos configurados. Copiar link e descrição copia todo o texto. Online conserva os links de compra e Saldão o link da oferta. Sem suporte a arquivos ou sem foto, o texto e os links permanecem disponíveis. Mensagens antigas e prévias de links colados isoladamente dependem do aplicativo de destino.";
+
+GUIAS['gestao-web'] += ' Revisão 3.3.0.61: Online da vitrine Saldão Aline exige saldo local e anúncio ativo válido, com link de compra do anúncio. Sem anúncio válido, não aparece no Online nem recebe link alternativo de WhatsApp/Pix ou da vitrine. Saldão mantém seu fluxo separado. Leitura sem cache, atualização periódica e foco preservados; disponibilidade externa depende da sincronização dos anúncios.';
+
+GUIAS['gestao-web'] += ' Em Anúncios Marketplaces, expanda o produto em Produtos cadastrados e escolha Excluir produto ao lado de Editar cadastro. Revise o cadastro e confirme os anúncios a remover quando houver.';
+
+GUIAS['gestao-web'] += ' Em Novo anúncio e Preparar anúncio, role a página para acessar todos os campos e a prévia.';
+
+// Revisão 3.3.0.64: cor do perfil nos indicadores de espera da Gestão Web, sem impacto operacional.
+
+// Revisão 3.3.0.65: margem da preparação de anúncios Web, sem impacto operacional.
+
+GUIAS['gestao-web'] += ' Em Preparar anúncio do Mercado Livre, escolha Categoria pelo nome ou use Buscar outra categoria. A seleção atualiza a ficha técnica e as opções de venda e entrega.';
+
+GUIAS['gestao-web'] += ' Na preparação do Mercado Livre, Cancelar anúncio, Revalidar dados e Publicar ficam logo abaixo da prévia, inclusive quando a descrição está expandida.';
+
+GUIAS['gestao-web'] += ' Ao fim do formulário de preparação do Mercado Livre, confira O que falta preencher e use a ação ao lado do item pendente para ir direto ao campo.';
+
+GUIAS['gestao-web'] += ' Na preparação do Mercado Livre, o ícone de informação ao lado de Condição abre o aviso sobre estoque.';
+
+GUIAS['gestao-web'] += ' O ícone de informação ao lado da confirmação do produto abre a orientação de publicação.';
+
+GUIAS['vendas'] += " Em Relatórios, selecione o cliente, expanda Produtos mais comprados e toque no produto para ver data, quantidade, preço unitário, última compra e intervalo médio. Preços diferentes no mesmo dia aparecem em linhas separadas. Fechar mantém o ano e a posição do relatório.";

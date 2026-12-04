@@ -1,3 +1,65 @@
+<!-- ava-version: 3.3.0.81 -->
+
+> Revisão 3.3.0.81. Histórico de compras por produto no AvantaVendas, sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.80. Em O que falta preencher, as pendências aparecem primeiro. Use a ação ao lado de cada item para ir até o campo correspondente.
+
+> Revisão 3.3.0.79. Revisão do texto de ajuda da confirmação do produto em Marketplaces Web, sem impacto operacional.
+
+> Revisão 3.3.0.78. O ícone de informação ao lado da confirmação do produto abre a orientação de publicação.
+
+> Revisão 3.3.0.77. Ajuste visual no card de informações de estoque em Marketplaces Web, sem impacto operacional.
+
+> Revisão 3.3.0.76. Na preparação do Mercado Livre, clique no ícone de informação ao lado de Condição para consultar o aviso sobre estoque.
+
+> Revisão 3.3.0.75. As ações de preparação do Mercado Livre acompanham a prévia e ficam logo abaixo dela ao expandir a descrição.
+
+> Revisão 3.3.0.74. Ajuste de texto e posição do aviso de Caixa aberta em Marketplaces Web, sem impacto operacional.
+
+> Revisão 3.3.0.73. Ajuste de rótulo na preparação do Marketplaces Web, sem impacto operacional.
+
+> Revisão 3.3.0.72. Ajuste visual no saldo e na forma de envio em Marketplaces Web, sem impacto operacional.
+
+> Revisão 3.3.0.71. Ao fim do formulário de preparação do Mercado Livre, confira O que falta preencher e use Completar para ir ao campo pendente.
+
+> Revisão 3.3.0.70. Ajuste visual nos campos de Venda e entrega do Marketplaces Web, sem impacto operacional.
+
+> Revisão 3.3.0.69. Ajuste visual no campo de busca de categorias, sem impacto operacional.
+
+> Revisão 3.3.0.68. Ajuste visual na seleção de categoria no Marketplaces Web, sem impacto operacional.
+
+> Revisão 3.3.0.67. Na preparação do Mercado Livre, Cancelar anúncio, Revalidar dados e Publicar ficam abaixo da prévia ou no rodapé quando o conjunto não acompanha a rolagem.
+
+> Revisão 3.3.0.66. Na preparação de anúncios do Mercado Livre, escolha Categoria pelo nome ou clique em Buscar outra categoria. A busca começa com o título do produto. Ao escolher uma categoria, confira a ficha técnica e as opções de venda atualizadas.
+
+<!-- ava-version: 3.3.0.65 -->
+
+> Revisão 3.3.0.65. Ajuste de margem na preparação de anúncios Web, sem impacto operacional.
+
+<!-- ava-version: 3.3.0.64 -->
+
+> Revisão 3.3.0.64. Os indicadores compartilhados de espera na Gestão Web e em Marketplaces adotam a cor primária do perfil ativo.
+
+<!-- ava-version: 3.3.0.63 -->
+
+> Revisão 3.3.0.63. Novo anúncio e Preparar anúncio usam a rolagem da página. Todos os campos e a prévia ficam no mesmo fluxo de leitura.
+
+<!-- ava-version: 3.3.0.62 -->
+
+> Revisão 3.3.0.62. Em Anúncios Marketplaces → Produtos cadastrados, expanda o produto e use Excluir produto ao lado de Editar cadastro. Confira os saldos e os anúncios na confirmação antes de excluir.
+
+<!-- ava-version: 3.3.0.61 -->
+
+> Revisão 3.3.0.61: Regra corrigida pelo responsável: Online da vitrine exige saldo local e anúncio ativo válido com link de compra. Sem anúncio válido, não mostrar no Online nem substituir o link por WhatsApp/Pix ou pelo link genérico da vitrine. Saldão mantém seu fluxo e saldo separado. A revisão 3.3.0.60 sobre mostrar Online sem anúncio está substituída por esta regra. Consultas sem cache e atualização periódica permanecem; a disponibilidade externa depende da sincronização dos anúncios.
+
+<!-- ava-version: 3.3.0.60 -->
+
+> Revisão 3.3.0.60: A vitrine Saldão Aline mostra todo produto com saldo confirmado Online ou Saldão, mesmo sem anúncio ativo. Sem link válido, exibe Compra online indisponível; não confundir saldo local com anúncio publicado. As consultas de saldo não usam cache compartilhado, e a vitrine atualiza automaticamente a cada cinco segundos enquanto visível, além de atualizar ao receber foco. Não prometer latência zero ou reserva de estoque ao visualizar a oferta.
+
+<!-- ava-version: 3.3.0.59 -->
+
+> Revisão 3.3.0.59: Compartilhar uma oferta na vitrine Saldão Aline prepara a imagem com marca e preços e a legenda separada no padrão do AvantaPreços. Online mantém links de compra; Saldão mantém o link específico da oferta, os contatos e o grupo configurados. Copiar link e descrição copia o texto completo. Sem suporte a arquivos ou sem foto disponível, o compartilhamento mantém texto e links. Prévia de um link colado isoladamente e mensagens já enviadas dependem do aplicativo de destino.
+
 <!-- ava-version: 3.3.0.58 -->
 
 > Revisão 3.3.0.58. Sem impacto operacional em relação à 3.3.0.57.

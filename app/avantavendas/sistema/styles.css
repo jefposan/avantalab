@@ -3577,6 +3577,35 @@ html.dark-theme:has(.login-screen) body {
 .relatorio-produtos > summary { flex: 0 0 auto; }
 .relatorio-produtos > .relatorio-conteudo { min-height: 0; max-height: calc(var(--relatorio-produtos-altura,calc(100dvh - 180px)) - var(--relatorio-produtos-header,48px) - 2px); overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
 .relatorio-produtos > .relatorio-conteudo:focus-visible { outline: 2px solid #1687d9; outline-offset: -2px; }
+.relatorio-produtos-colunas, .relatorio-produto-linha { display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; align-items: center; gap: 8px; }
+.relatorio-produtos-colunas { border-bottom: 1px solid var(--borda); padding: 6px 8px; font-size: 12px; }
+.relatorio-produtos-lista { margin: 0; padding: 0; list-style: none; }
+.relatorio-produto-linha { width: 100%; min-height: 48px; padding: 8px; border: 0; border-bottom: 1px solid var(--borda); border-radius: 0; color: inherit; background: transparent; text-align: left; font-size: 12px; }
+.relatorio-produto-linha > span:first-child { overflow-wrap: anywhere; }
+.relatorio-produto-linha .relatorio-produto-qtd { justify-self: end; font-variant-numeric: tabular-nums; }
+.relatorio-produto-linha > .svg-icon { width: 16px; height: 16px; color: var(--vendas-pedido); }
+.relatorio-produto-linha:hover { background: color-mix(in srgb, var(--vendas-pedido) 8%, transparent); }
+.relatorio-produto-linha:focus-visible, .relatorio-compras-lista:focus-visible { outline: 2px solid var(--vendas-pedido); outline-offset: -2px; }
+.relatorio-compras-backdrop { --compras-tinte: color-mix(in srgb, var(--vendas-pedido) 12%, transparent); }
+.relatorio-compras-backdrop .sheet { display: flex; flex-direction: column; width: min(100%, 480px); max-height: calc(100dvh - max(12px, var(--vendas-safe-top)) - var(--vendas-safe-bottom) - 12px); overflow: hidden; }
+.relatorio-compras-backdrop .sheet-header { flex: 0 0 auto; align-items: center; }
+.relatorio-compras-backdrop .sheet-header > div { min-width: 0; overflow-wrap: anywhere; }
+.relatorio-compras-backdrop .close { display: grid; place-items: center; min-width: 44px; min-height: 44px; flex: 0 0 44px; }
+.relatorio-compras-kpis { display: grid; flex: 0 0 auto; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.relatorio-compras-kpis > div { display: grid; gap: 4px; align-content: center; min-height: 64px; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 12px; background: var(--compras-tinte); }
+.relatorio-compras-kpis span { font-size: 12px; }
+.relatorio-compras-kpis b { font-size: clamp(14px, 4vw, 20px); font-variant-numeric: tabular-nums; }
+.relatorio-compras-kpis .relatorio-compras-intervalo { text-align: center; }
+.relatorio-compras-kpis .relatorio-compras-sem-intervalo { font-size: 12px; }
+.relatorio-compras-backdrop h3 { flex: 0 0 auto; margin: 12px 0 8px; font-size: 14px; }
+.relatorio-compras-lista { min-height: 0; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--borda); border-radius: 12px; }
+.relatorio-compras-lista table { width: 100%; border-spacing: 0; font-size: clamp(11px, 3.5vw, 14px); font-variant-numeric: tabular-nums; }
+.relatorio-compras-lista th, .relatorio-compras-lista td { padding: 10px 8px; text-align: center; border-bottom: 1px solid var(--borda); }
+.relatorio-compras-lista th { position: sticky; top: 0; background: color-mix(in srgb, var(--vendas-pedido) 13%, #fff); }
+.relatorio-compras-lista :is(th, td):first-child { text-align: left; }
+.relatorio-compras-lista :is(th, td):last-child { text-align: right; }
+.relatorio-compras-lista tbody tr:last-child td { border-bottom: 0; }
+.dark-theme .relatorio-compras-lista th { background: color-mix(in srgb, var(--vendas-pedido) 18%, #172033); }
 .order-editing-backdrop .sheet-header:has(.consignment-price-refresh) { align-items: center; gap: 8px; }
 .order-editing-backdrop .sheet-header:has(.consignment-price-refresh) > div { flex: 1; min-width: 0; }
 .order-editing-backdrop .sheet-header .consignment-price-refresh { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 6px 10px; border: 1px solid rgba(255,255,255,.55); border-radius: 12px; background: rgba(255,255,255,.16); color: #fff; font-size: 12px; font-weight: 600; line-height: 1.2; white-space: nowrap; }

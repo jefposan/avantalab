@@ -26,6 +26,27 @@ function preparationIssue(error: unknown, code: string, denied: string, unavaila
 }
 
 type PreparationInput = { ean?: unknown; query?: unknown; productId?: unknown; categoryId?: unknown };
+/** Sugestões oficiais pelo nome, com caminho completo para escolha humana. */
+export async function searchPublicationCategories(db: SupabaseClient, connection: SellerConnection, input: unknown) {
+  const query = safeText(input, 220);
+  if (query.length < 3) throw new MarketplaceError(400, 'category_query_short', 'Digite pelo menos três caracteres.');
+  const response = await mlRequest(db, connection, `/sites/MLB/domain_discovery/search?${new URLSearchParams({ q: query, limit: '8', target: 'core' })}`);
+  if (!Array.isArray(response)) throw new MarketplaceError(503, 'category_search_unavailable', 'Não foi possível consultar as categorias.');
+  const candidates = new Map<string, string>();
+  for (const entry of response.slice(0, 8)) {
+    const row = objectValue(entry);
+    const id = safeText(row.category_id, 30);
+    const name = safeText(row.category_name, 120);
+    if (/^MLB\d+$/.test(id) && name) candidates.set(id, name);
+  }
+  return Promise.all([...candidates].map(async ([id, name]) => {
+    try {
+      const detail = objectValue(await mlRequest(db, connection, `/categories/${id}`));
+      return objectValue(detail.settings).listing_allowed === false ? null : categoryDisplay(id, name, detail);
+    } catch { return categoryDisplay(id, name, null); }
+  })).then(results => results.filter(option => option !== null));
+}
+
 type CopySeed = { product: NonNullable<CatalogPreparation['product']>; categoryId: string; source?: NonNullable<PublicationForm['copySource']>; localProductId?: string };
 
 export async function prepareMercadoLivreCatalog(db: SupabaseClient, connection: SellerConnection, input: PreparationInput): Promise<CatalogPreparation> {
@@ -100,6 +121,10 @@ async function prepareCatalog(db: SupabaseClient, connection: SellerConnection, 
       if (/^MLB\d+$/.test(id)) categoryCandidates.set(id, { id, name: safeText(row.name, 120) || id, domainId: product.domainId, attributes: [] });
     }
   }
+  const requestedCategory = safeText(input.categoryId, 30);
+  if (/^MLB\d+$/.test(requestedCategory) && !categoryCandidates.has(requestedCategory)) {
+    categoryCandidates.set(requestedCategory, { id: requestedCategory, name: requestedCategory, domainId: product.domainId, attributes: [] });
+  }
   const candidatesToDescribe = [...categoryCandidates.values()];
   const categoryDetails = new Map<string, PromiseSettledResult<Record<string, unknown>>>();
   // Duas consultas simultâneas; reutilizar o detalhe selecionado na validação.
@@ -112,7 +137,6 @@ async function prepareCatalog(db: SupabaseClient, connection: SellerConnection, 
     const detail = categoryDetails.get(id);
     return categoryDisplay(id, name, detail?.status === 'fulfilled' ? detail.value : null);
   });
-  const requestedCategory = safeText(input.categoryId, 30);
   const categoryId = requestedCategory && categoryCandidates.has(requestedCategory) ? requestedCategory : categories.length === 1 ? categories[0].id : '';
   if (!categoryId) return { status: 'found', ean, product, candidates, categories, notice: categories.length ? `${sourceNotice ? `${sourceNotice} ` : ''}Selecione a categoria correta para consultar as condições de venda.` : 'Não foi possível confirmar a categoria do produto. Não publique sem revisar a ficha no Mercado Livre.' };
   const selectedCategory = categoryCandidates.get(categoryId)!;
@@ -164,8 +188,16 @@ async function prepareCatalog(db: SupabaseClient, connection: SellerConnection, 
   const knownAttributeIds = new Set(safeArray(categoryAttributes).map(objectValue)
     .filter(row => objectValue(row.tags).read_only !== true && objectValue(row.tags).inferred !== true)
     .map(row => safeText(row.id, 80)).filter(Boolean));
+  const brand = categoryAttributes.map(objectValue).find(row => row.id === 'BRAND');
+  const editableBrand = brand?.value_type === 'string' && objectValue(brand.tags).fixed !== true;
+  const suggestedBrands = safeArray(brand?.values).map(objectValue);
   const presetAttributes = [...product.attributes, ...selectedCategory.attributes]
-    .filter((attribute, index, all) => !['GTIN', 'ITEM_CONDITION'].includes(attribute.id) && knownAttributeIds.has(attribute.id) && all.findIndex((candidate) => candidate.id === attribute.id) === index);
+    .filter((attribute, index, all) => !['GTIN', 'ITEM_CONDITION'].includes(attribute.id) && knownAttributeIds.has(attribute.id) && all.findIndex((candidate) => candidate.id === attribute.id) === index)
+    .map(attribute => {
+      if (attribute.id !== 'BRAND' || !editableBrand) return attribute;
+      const suggestion = suggestedBrands.find(value => safeText(value.name).toLowerCase() === attribute.value.trim().toLowerCase());
+      return { ...attribute, valueId: safeText(suggestion?.id, 80) || undefined };
+    });
   const present = new Set(presetAttributes.map((attribute) => attribute.id));
   const requiredAttributes = safeArray(categoryAttributes).map(objectValue).filter((row) => {
     const tags = objectValue(row.tags), id = safeText(row.id, 80);
@@ -174,7 +206,7 @@ async function prepareCatalog(db: SupabaseClient, connection: SellerConnection, 
         || (seed && !ean && ['marketplace_listing', 'local_product'].includes(product.source || '') && id === 'EMPTY_GTIN_REASON' && objectValue(categoryAttributes.map(objectValue).find((attr) => attr.id === 'GTIN')?.tags).conditional_required === true));
   }).map((row) => ({
     id: safeText(row.id, 80), name: safeText(row.name, 120) || safeText(row.id, 80),
-    values: safeArray(row.values).slice(0, 50).map(objectValue).flatMap((value) => {
+    values: row.id === 'BRAND' && editableBrand ? [] : safeArray(row.values).slice(0, 50).map(objectValue).flatMap((value) => {
       const id = safeText(value.id, 80), name = safeText(value.name, 120);
       return id && name ? [{ id, name }] : [];
     }),

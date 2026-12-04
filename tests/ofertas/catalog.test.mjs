@@ -15,13 +15,13 @@ test('mobile prioriza menu nativo com URL da oferta; cancelamento não abre fall
  const {default:vm}=await import('node:vm'),{default:ts}=await import('typescript');
  const source=readFileSync('app/ofertas/saldao-aline/Catalog.tsx','utf8'),start=source.indexOf('async function share('),end=source.indexOf('\n function clearFocus',start),body=source.slice(start,end);
  const calls=[],fallback=[];
- const sandbox={navigator:{share:async payload=>calls.push(payload),clipboard:{writeText:async()=>{throw Error('Native share must be first');}}},offerPermalink,offerShareCaption,setShareMessage:()=>{},setShareFallback:v=>fallback.push(v),Error};
+ const sandbox={navigator:{share:async payload=>calls.push(payload),clipboard:{writeText:async()=>{throw Error('Native share must be first');}}},offerPermalink,offerShareCaption,shareLock:{current:false},preparedArt:{current:null},artKey:'',setShareMessage:()=>{},setShareFallback:v=>fallback.push(v),Error};
  vm.createContext(sandbox);vm.runInContext(ts.transpileModule(body,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,sandbox);
- await sandbox.share({id:'p',name:'Produto',description:'Produto',voltage:'220 V',condition:'Novo',details:'Com acessórios'});assert.equal(calls.length,1);assert.equal(calls[0].text,'Produto\nVoltagem: 220 V\nCondição: Novo\nCom acessórios');assert.equal(calls[0].url,offerPermalink('p'));assert.equal(calls[0].title,'Produto');assert.equal(fallback.length,0);
+ await sandbox.share({id:'p',name:'Produto',description:'Produto',voltage:'220 V',condition:'Novo',details:'Com acessórios'});assert.equal(calls.length,1);assert.equal(calls[0].text,offerShareCaption({id:'p',name:'Produto',description:'Produto',voltage:'220 V',condition:'Novo',details:'Com acessórios'}));assert.equal(calls[0].url,undefined);assert.equal(calls[0].title,'Produto');assert.equal(fallback.length,0);
  sandbox.navigator.share=async()=>{const error=new Error('Cancelado');error.name='AbortError';throw error;};await sandbox.share({id:'p',name:'Produto'});assert.equal(fallback.length,0);
 });
 
-test('web possui ação direta Copiar link e confirma no botão sem abrir compartilhamento',()=>{const ui=readFileSync('app/ofertas/saldao-aline/Catalog.tsx','utf8');assert.match(ui,/Copiar link da oferta/);assert.match(ui,/Link copiado ✓/);assert.match(ui,/onClick=\{\(\)=>void copy\(o\)\}/);const copy=ui.slice(ui.indexOf('async function copy('),ui.indexOf('function clearFocus'));assert.match(copy,/navigator.clipboard.writeText\(url\)/);assert.doesNotMatch(copy,/navigator.share/);});
+test('web possui ação direta Copiar link e confirma no botão sem abrir compartilhamento',()=>{const ui=readFileSync('app/ofertas/saldao-aline/Catalog.tsx','utf8');assert.match(ui,/Copiar link e descrição/);assert.match(ui,/Link copiado ✓/);assert.match(ui,/onClick=\{\(\)=>void copy\(o\)\}/);const copy=ui.slice(ui.indexOf('async function copy('),ui.indexOf('function clearFocus'));assert.match(copy,/navigator.clipboard.writeText\(url\)/);assert.doesNotMatch(copy,/navigator.share/);});
 
 test('link geral possui imagem social pública JPEG 1200x630 e ofertas usam a arte com foto própria',async()=>{const {default:sharp}=await import('sharp');const path='public/ofertas/ofertas-saldao-aline-compartilhar-v1.jpg',bytes=readFileSync(path),meta=await sharp(bytes).metadata();assert.equal(meta.width,1200);assert.equal(meta.height,630);assert.equal(meta.format,'jpeg');assert.ok(bytes.length<300000);const page=readFileSync('app/ofertas/saldao-aline/page.tsx','utf8');assert.match(page,/images:\[shareImage\]/);assert.match(page,/summary_large_image/);assert.match(page,/ofertas\/saldao-aline\/imagem/);assert.match(page,/const images=offer.image && value !== null/);assert.match(page,/https:\/\/avantalab.com.br\/ofertas\/ofertas-saldao-aline-compartilhar-v1.jpg/);});
 
@@ -32,3 +32,44 @@ test('contatos gerais identificam a origem sem herdar produto e rejeitam destino
  test('sem referência nem post não cria preço de venda',()=>{const f=fixture();f.posts=[];f.products[0].price_cents=null;assert.equal(projectOffers(f)[0].clearance.priceCents,null);});
 
 test('post substitui somente Saldão; Online mantém preço próprio de cada anúncio',()=>{const f=fixture();const original=JSON.stringify(f.listings);f.posts[f.posts.length-1].draft.priceCents=12345;const offer=projectOffers(f,{minimum:50,medium:70,ideal:90})[0];assert.equal(offer.clearance.priceCents,12345);assert.deepEqual(offer.online.links.map(l=>l.priceCents),[49500,49600]);assert.equal(JSON.stringify(f.listings),original);});
+
+test('padrão unificado preserva preço, links completos, condição e contatos sem misturar Novo com detalhe',()=>{
+ const [offer]=projectOffers(fixture());
+ const sale=offerShareCaption({...offer,online:null,voltage:'127 V'}).replaceAll('\u00a0',' ');
+ assert.match(sale,/Voltagem: 127 V\n\nCondição: Com detalhe\n\nDetalhe: Sem caixa/);
+ assert.match(sale,/De: ~R\$ 550,90~\n\n💰 \*POR APENAS R\$ 495,00\*/);
+ assert.ok(sale.includes(`*Link da oferta:*\n${offerPermalink(offer.id)}`));
+ for(const contact of OFFERS_CONTACTS)assert.ok(sale.includes(contact.url));
+ const online=offerShareCaption({...offer,clearance:null});
+ assert.match(online,/Condição: Novo/);assert.doesNotMatch(online,/Sem caixa|Condição: Com detalhe/);
+ for(const link of offer.online.links)assert.ok(online.includes(link.url));
+ assert.match(online,/A PARTIR DE/);
+ const unknown=offerShareCaption({...offer,online:null,referenceCents:null,clearance:{quantity:1,priceCents:null},condition:'Consulte a condição'});
+ assert.match(unknown,/Consulte o valor/);assert.doesNotMatch(unknown,/De:|POR APENAS|Condição: Novo/);
+});
+
+test('compartilhamento entrega arquivo pronto com legenda e conserva fallback e cancelamento',async()=>{
+ const {default:vm}=await import('node:vm'),{default:ts}=await import('typescript');
+ const source=readFileSync('app/ofertas/saldao-aline/Catalog.tsx','utf8');
+ const body=source.slice(source.indexOf('async function share('),source.indexOf('\n async function copy'));
+ const calls=[],fallback=[],file={name:'oferta.png'};
+ const sandbox={navigator:{canShare:p=>Boolean(p.files),share:async p=>calls.push(p)},shareLock:{current:false},preparedArt:{current:{key:'current',file}},artKey:'current',offerShareCaption,setShareMessage:()=>{},setShareFallback:v=>fallback.push(v),Error};
+ vm.createContext(sandbox);vm.runInContext(ts.transpileModule(body,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,sandbox);
+ const [offer]=projectOffers(fixture());await sandbox.share(offer);
+ assert.equal(calls[0].files[0],file);assert.equal(calls[0].text,offerShareCaption(offer));assert.equal(calls[0].url,undefined);
+ sandbox.preparedArt.current={key:'old',file};await sandbox.share(offer);assert.equal(calls[1].files,undefined);
+ sandbox.navigator.share=async()=>{throw Error('Indisponível');};await sandbox.share(offer);assert.equal(fallback[0],offerShareCaption(offer));
+ sandbox.navigator.share=async()=>{const e=Error();e.name='AbortError';throw e;};await sandbox.share(offer);assert.equal(fallback.length,1);assert.equal(sandbox.shareLock.current,false);
+});
+
+
+test('Online sem anúncio válido não aparece nem ganha link alternativo; Saldão continua independente',()=>{
+ const f=fixture();f.links=[];f.listings=[];
+ const [offer]=projectOffers(f);assert.equal(offer.online,null);assert.equal(offer.clearance.quantity,2);
+ f.balances=f.balances.filter(b=>b.warehouse_id==='online');assert.equal(projectOffers(f).length,0);
+});
+
+test('anúncio ligado ao Saldão nunca é link de compra do estoque Online',()=>{
+ const f=fixture();f.links.forEach(l=>l.stock_warehouse_id='sale');
+ const [offer]=projectOffers(f);assert.equal(offer.online,null);assert.equal(offer.clearance.quantity,2);
+});
