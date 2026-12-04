@@ -1,4 +1,12 @@
-<!-- ava-version: 3.3.0.82 -->
+<!-- ava-version: 3.3.0.86 -->
+
+> Revisão 3.3.0.86. Em Publicações iguais, configure frete grátis e medidas uma vez e confira as regras e os custos de cada conta. Se uma regra divergir, revise a configuração compartilhada ou use Publicações distintas para ajustar cada destino.
+
+> Revisão 3.3.0.85. Ajuste nas cores do card de frete em Marketplaces Web, sem impacto operacional.
+
+> Revisão 3.3.0.84. Ajuste visual no card O que falta preencher em Marketplaces Web, sem impacto operacional.
+
+> Revisão 3.3.0.83. No card de confirmação em Marketplaces Web, use Excluir produto ou Excluir anúncios e produto, conforme os anúncios a remover.
 
 > Revisão 3.3.0.82. Histórico de compras por produto no AvantaVendas, sem impacto operacional neste ambiente.
 

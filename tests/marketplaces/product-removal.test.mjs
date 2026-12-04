@@ -98,11 +98,12 @@ for(const stale of [false,true])test(`sem anúncio e saldo desconhecido: uma con
  let tree=render();await all(tree).find(n=>n.props?.children==='Excluir produto').props.onClick();await new Promise(r=>setImmediate(r));tree=render();
  if(stale)assert.equal(all(tree).find(n=>n.type==='modal').props.aberto,true);
  const button=label=>all(tree).find(n=>n.type==='button'&&n.props.children===label);
- assert.equal(all(tree).some(n=>n.type==='input'),false);assert.equal(button('Confirmar exclusão').props.disabled,false);
+ const confirmButton=()=>all(all(tree).find(n=>n.type==='section')).find(n=>n.type==='button'&&n.props.children==='Excluir produto');
+ assert.equal(all(tree).some(n=>n.type==='input'),false);assert.equal(confirmButton().props.disabled,false);
  button('Cancelar').props.onClick();tree=render();assert.equal(calls.filter(c=>c.action==='remove').length,0);
- await button('Excluir produto').props.onClick();await new Promise(r=>setImmediate(r));tree=render();await button('Confirmar exclusão').props.onClick();await new Promise(r=>setImmediate(r));tree=render();assert.equal(notified.length,0);assert.ok(all(tree).some(n=>n.props?.role==='alert'));
- fail=false;if(stale){assert.equal(button('Confirmar exclusão').props.disabled,true);await button('Conferir novamente').props.onClick();await new Promise(r=>setImmediate(r));tree=render();}
- await button('Confirmar exclusão').props.onClick();await new Promise(r=>setImmediate(r));tree=render();
+ await button('Excluir produto').props.onClick();await new Promise(r=>setImmediate(r));tree=render();await confirmButton().props.onClick();await new Promise(r=>setImmediate(r));tree=render();assert.equal(notified.length,0);assert.ok(all(tree).some(n=>n.props?.role==='alert'));
+ fail=false;if(stale){assert.equal(confirmButton().props.disabled,true);await button('Conferir novamente').props.onClick();await new Promise(r=>setImmediate(r));tree=render();}
+ await confirmButton().props.onClick();await new Promise(r=>setImmediate(r));tree=render();
  assert.equal(calls.filter(c=>c.action==='review').length,stale?3:2);
  assert.equal(notified.length,1);assert.equal(calls.filter(c=>c.action==='remove').length,2);assert.equal(new Set(calls.filter(c=>c.action==='remove').map(c=>c.requestKey)).size,1);
  assert.equal(all(tree).some(n=>n.type==='section'),false);

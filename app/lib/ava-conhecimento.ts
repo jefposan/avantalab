@@ -3345,7 +3345,7 @@ GUIAS['gestao-web'] += " Na vitrine Saldão Aline, Compartilhar esta oferta prep
 
 GUIAS['gestao-web'] += ' Revisão 3.3.0.61: Online da vitrine Saldão Aline exige saldo local e anúncio ativo válido, com link de compra do anúncio. Sem anúncio válido, não aparece no Online nem recebe link alternativo de WhatsApp/Pix ou da vitrine. Saldão mantém seu fluxo separado. Leitura sem cache, atualização periódica e foco preservados; disponibilidade externa depende da sincronização dos anúncios.';
 
-GUIAS['gestao-web'] += ' Em Anúncios Marketplaces, expanda o produto em Produtos cadastrados e escolha Excluir produto ao lado de Editar cadastro. Revise o cadastro e confirme os anúncios a remover quando houver.';
+GUIAS['gestao-web'] += ' Em Anúncios Marketplaces, expanda o produto em Produtos cadastrados e escolha Excluir produto ao lado de Editar cadastro. Revise o cadastro e confirme no card pelo botão Excluir produto ou, quando houver anúncios a remover, pelo botão Excluir anúncios e produto.';
 
 GUIAS['gestao-web'] += ' Em Novo anúncio e Preparar anúncio, role a página para acessar todos os campos e a prévia.';
 
@@ -3364,3 +3364,5 @@ GUIAS['gestao-web'] += ' Na preparação do Mercado Livre, o ícone de informaç
 GUIAS['gestao-web'] += ' O ícone de informação ao lado da confirmação do produto abre a orientação de publicação.';
 
 GUIAS['vendas'] += " Em Relatórios, selecione o cliente, expanda Produtos mais comprados e toque no produto para ver data, quantidade, preço unitário, última compra e intervalo médio. Preços diferentes no mesmo dia aparecem em linhas separadas. Fechar mantém o ano e a posição do relatório.";
+
+GUIAS['gestao-web'] += ' Em Publicações iguais, configure frete grátis e medidas uma vez e confira as regras e os custos de cada conta. Se uma regra divergir, revise a configuração compartilhada ou use Publicações distintas para ajustar cada destino.';

@@ -67,6 +67,8 @@ export default function ProductRemoval({companyId,productId,request,endpoint='/a
  }
  const needsAds=!!review?.proofs.some(p=>!p.error&&removalNeedsDeletion(p.status));
  const blocked=!!review&&(review.targets?review.workBlocked||!!review.discoveryBlockers?.length||review.proofs.some(p=>!!p.error):!!review.blockers.length);
+ const targets = review?.targets ?? [];
+ const showAccount = preserveProduct || needsAds || targets.length > 1;
  const closeReview = () => { if (!locked.current) { setOpen(false); setReview(null); setError(''); } };
  const reviewCard = open && <section className={styles.review} aria-label={preserveProduct?'Confirmar exclusão dos anúncios':'Confirmar exclusão do produto'} aria-busy={working}>
    <h4 className={confirmationModal ? styles.modalTitle : undefined}>
@@ -74,17 +76,29 @@ export default function ProductRemoval({companyId,productId,request,endpoint='/a
     {confirmationModal && <button type="button" aria-label="Fechar confirmação" disabled={working} onClick={closeReview}>×</button>}
    </h4>
    {working&&<p role="status">{progress||'Conferindo o produto e os anúncios…'}</p>}
-   {review&&<><strong>{review.product.name}</strong><p>{preserveProduct?'Os anúncios abaixo serão excluídos dos marketplaces e de Anunciados após a confirmação de cada conta. O cadastro, seus saldos e históricos serão preservados.':'Ao confirmar, o cadastro e seus saldos serão excluídos definitivamente. Vendas e registros financeiros existentes serão preservados.'}</p>
-    <p>A conferência considera os vínculos e o mesmo EAN nos anúncios sincronizados de todas as contas, com confirmação da situação no marketplace.{!review.product.ean&&' Sem EAN, não é possível identificar anúncios sem vínculo com segurança.'}</p>
+   {review&&<><strong>{review.product.name}</strong><p>{preserveProduct?'Os anúncios abaixo serão excluídos dos marketplaces e de Anunciados após a confirmação de cada conta. O cadastro, seus saldos e históricos serão preservados.':'O cadastro e os saldos serão excluídos definitivamente. O histórico de vendas e os registros financeiros serão mantidos.'}</p>
+    {preserveProduct ? <p>A conferência considera os vínculos e o mesmo EAN nos anúncios sincronizados de todas as contas, com confirmação da situação no marketplace.{!review.product.ean&&' Sem EAN, não é possível identificar anúncios sem vínculo com segurança.'}</p>
+      : !review.product.ean && <p>Sem EAN, anúncios sem vínculo podem ficar fora da conferência.</p>}
     {blocked&&<ul role="alert">{review.blockers.map(message=><li key={message}>{message}</li>)}</ul>}
-    {!!review.targets?.length&&<><h4>Anúncios encontrados em todas as contas</h4><ul>{review.targets.map(target=>{const proof=review.proofs.find(p=>p.linkId===target.id);return <li key={target.id}><strong>{target.accountName||target.provider} · {target.provider_listing_id}</strong> — {target.unlinked?'Mesmo EAN, sem vínculo local. ':''}{proof?.error||(!proof?'Não conferido':removalNeedsDeletion(proof.status)?'Será excluído no marketplace.':'Exclusão já confirmada.')}</li>;})}</ul></>}
+    {targets.length > 0 && <div className={styles.foundListings}>
+      <h4>{preserveProduct ? 'Anúncios encontrados em todas as contas' : 'Anúncios encontrados'}</h4>
+      <ul>{targets.map(target => {
+        const proof = review.proofs.find(item => item.linkId === target.id);
+        return <li key={target.id}>
+          <strong>{showAccount && `${target.accountName || target.provider} · `}{target.provider_listing_id}</strong>
+          {preserveProduct ? ' — ' : ' · '}
+          {target.unlinked ? 'Mesmo EAN, sem vínculo local. ' : ''}
+          {proof?.error || (!proof ? 'Não conferido' : removalNeedsDeletion(proof.status) ? 'Será excluído no marketplace.' : 'Exclusão já confirmada.')}
+        </li>;
+      })}</ul>
+    </div>}
     {needsAds&&!blocked&&<label className={styles.ack}><input type="checkbox" checked={deleteAds} disabled={working} onChange={e=>setDeleteAds(e.target.checked)}/>{preserveProduct?'Confirmo excluir os anúncios de todas as contas indicadas, mantendo o cadastro do produto.':'Confirmo encerrar e excluir os anúncios acima no marketplace, em todas as contas indicadas, e depois excluir definitivamente o produto.'}</label>}
    </>}
    {error&&<p role="alert">{error}</p>}
    <div className={styles.actions}>
     <BotaoAcaoCompacto disabled={working} onClick={closeReview}>Cancelar</BotaoAcaoCompacto>
     {(!review||blocked)&&<BotaoAcaoCompacto disabled={working||!!disabled} onClick={()=>void inspect()}>Conferir novamente</BotaoAcaoCompacto>}
-    <BotaoAcaoCompacto variante="destrutivo" disabled={working||!!disabled||!review||blocked||needsAds&&!deleteAds} onClick={()=>void remove()}>{preserveProduct?'Confirmar exclusão dos anúncios':needsAds?'Excluir anúncios e produto':'Confirmar exclusão'}</BotaoAcaoCompacto>
+    <BotaoAcaoCompacto variante="destrutivo" disabled={working||!!disabled||!review||blocked||needsAds&&!deleteAds} onClick={()=>void remove()}>{preserveProduct?'Confirmar exclusão dos anúncios':needsAds?'Excluir anúncios e produto':'Excluir produto'}</BotaoAcaoCompacto>
    </div>
    {review&&blocked&&<p>Resolva a pendência e confira novamente. Nenhum anúncio será excluído sem sua confirmação. Em caso de falha, o cadastro local é preservado; anúncios já excluídos não são recriados.</p>}
   </section>;

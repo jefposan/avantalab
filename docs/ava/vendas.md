@@ -1,4 +1,12 @@
-<!-- ava-version: 3.3.0.82 -->
+<!-- ava-version: 3.3.0.86 -->
+
+> Revisão 3.3.0.86. Revisão do frete multiconta em Marketplaces Web, sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.85. Ajuste nas cores do card de frete em Marketplaces Web, sem impacto operacional.
+
+> Revisão 3.3.0.84. Ajuste visual no card O que falta preencher em Marketplaces Web, sem impacto operacional.
+
+> Revisão 3.3.0.83. Revisão de texto no card Excluir produto em Marketplaces Web, sem impacto operacional.
 
 > Revisão 3.3.0.82-av220: Em Relatórios, selecione o cliente, expanda Produtos mais comprados e toque no produto para ver data, quantidade, preço unitário, última compra e intervalo médio. Preços diferentes no mesmo dia aparecem em linhas separadas. Fechar mantém o ano e a posição do relatório.
 

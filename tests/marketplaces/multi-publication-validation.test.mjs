@@ -22,7 +22,7 @@ function harness({defer=false}={}){
   if(name==='react')return {forwardRef:fn=>p=>fn(p,{}),useImperativeHandle(_ref,create){handle=create()},useRef(value){const i=cursor++;return states[i]??={current:value}},useState(initial){const i=cursor++;if(!(i in states))states[i]=typeof initial==='function'?initial():initial;return [states[i],v=>states[i]=typeof v==='function'?v(states[i]):v]},useEffect(fn,deps){const i=ec++,old=effects[i];if(!old||deps.some((d,n)=>!Object.is(d,old.deps[n])))pending.push(()=>{old?.cleanup?.();effects[i]={deps,cleanup:fn()}})}};
   if(name.endsWith('multi-publication-validation'))return helpers;if(name.endsWith('/catalog-publication'))return catalog;if(name.endsWith('/multi-publication'))return multi;
   if(name.endsWith('/listing-sale-state'))return {listingSaleState};
-  if(name==='./PublicationShipping')return {default:'shipping'};
+  if(name==='./PublicationShipping')return {default:'shipping',ShippingDimensions:'shipping-dimensions'};
   if(name.includes('BotaoAcaoCompacto'))return {default:'button'};if(name.includes('CampoMoeda'))return {default:'money'};if(name.includes('formatters'))return {moedaDigitadaParaNumero:s=>Number(s.replace(',','.'))};
   if(name==='./account-identification')return {accountDisplayName:a=>a?.seller_name||'Conta'};if(name.endsWith('.module.css'))return {default:{}};if(name==='./Anunciados')return {};return require(name);
  }});
@@ -81,5 +81,29 @@ for(const partial of [false,true])test(`publicações iguais ${partial?'expõem 
  assert.deepEqual(Array.from(h.calls[journal].body.targets,target=>target.connectionId),['a','b']);
  assert.equal(completed.length,partial?0:1);if(!partial)assert.match(completed[0],/JEFF.*Anúncio pausado pelo vendedor\.\nCIDY.*Anúncio pausado pelo vendedor/);assert.deepEqual(h.busy,[true,false]);
  if(partial){assert.equal(h.nodes().filter(node=>node.type==='input'&&node.props.type==='radio')[1].props.checked,true);assert.ok(h.nodes().some(node=>node.type==='p'&&String(node.props.children).includes('O anúncio foi criado')));}
+ h.unmount();
+});
+
+
+test('frete compartilhado revalida todas as contas e bloqueia regra conflitante sem mudar o modo',async()=>{
+ const h=harness();await h.mount();await h.select(0);await h.select(1);await h.run();
+ const same=()=>h.nodes().find(node=>node.type==='input'&&node.props.type==='radio');
+ same().props.onChange();h.render();h.render();await h.run();
+ h.nodes().find(node=>node.type==='select').props.onChange({target:{value:'false'}});
+ h.nodes().find(node=>node.type==='shipping-dimensions').props.onChange({height:12,width:20,length:30,weightKg:2});
+ h.render();h.render();await h.run();
+ for(const call of h.calls.filter(call=>call.body.action==='review').slice(-2)){
+  assert.equal(call.body.form.freeShipping,false);
+  assert.equal(call.body.form.packageDimensions.weightKg,2);
+ }
+ const estimates=h.nodes().filter(node=>node.type==='shipping');
+ assert.equal(estimates.length,2);
+ assert.ok(estimates.every(node=>node.props.shared));
+ estimates[0].props.onReview({shippingQuoteToken:'a',freeShipping:false},false);
+ estimates[1].props.onReview({shippingQuoteToken:'b',freeShipping:true},false);
+ h.render();await h.publish();h.render();
+ assert.ok(same().props.checked);
+ assert.ok(h.nodes().some(node=>node.props?.role==='alert'&&String(node.props.children).includes('CIDY: Esta conta exige frete grátis')));
+ assert.ok(!h.calls.some(call=>call.body.action==='begin_review'||call.body.action==='publish'));
  h.unmount();
 });

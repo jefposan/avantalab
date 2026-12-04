@@ -4,6 +4,7 @@ import type { marketplaceClientRequest } from '../Anunciados';
 export type SimulationScenario = 'success' | 'rejected' | 'uncertain';
 export const SIMULATION_COMPANY = 'simulacao-empresa';
 export const SIMULATION_ACCOUNT = 'simulacao-conta';
+export const SIMULATION_SECOND_ACCOUNT = 'simulacao-conta-frete-obrigatorio';
 
 export function preparationFixture(): { result: CatalogPreparation; form: PublicationForm; sourceTitle: string } {
   const name = 'Ventilador Avanta Teste 40 cm — produto fictício';
@@ -29,35 +30,52 @@ export function preparationFixture(): { result: CatalogPreparation; form: Public
 }
 
 /** Adaptador fechado: não importa fetch, sessão, banco ou cliente real em runtime. */
-export function createSimulationRequest(scenario: SimulationScenario): typeof marketplaceClientRequest {
+export function createSimulationRequest(scenario: SimulationScenario, multiAccount = false): typeof marketplaceClientRequest {
   const completed = new Map<string, object>();
   return async (path, body, signal, method) => {
     if (process.env.NODE_ENV === 'production') throw new Error('Simulação indisponível em produção.');
     signal?.throwIfAborted();
-    const input = body as { empresaId?: string; connectionId?: string; targetConnectionId?: string; requestKey?: string; form?: PublicationForm } | undefined;
-    if (input?.empresaId !== SIMULATION_COMPANY || (input?.connectionId || input?.targetConnectionId) !== SIMULATION_ACCOUNT || (method && method !== 'POST')) {
+    const input = body as { action?: string; batchKey?: string; productId?: string; empresaId?: string; connectionId?: string; targetConnectionId?: string; requestKey?: string; form?: PublicationForm } | undefined;
+    const destination = input?.connectionId || input?.targetConnectionId;
+    const batchAction = path === 'publicacao-multiconta' && (input?.action === 'context' || input?.action === 'begin_review');
+    const allowedAccount = destination === SIMULATION_ACCOUNT || (multiAccount && destination === SIMULATION_SECOND_ACCOUNT)
+      || (multiAccount && batchAction && input?.productId === 'simulacao-produto');
+    if (input?.empresaId !== SIMULATION_COMPANY || !allowedAccount || (method && method !== 'POST')) {
       throw new Error('Simulação bloqueada: somente a empresa e a conta fictícias são permitidas.');
     }
-    if (!['preparar', 'produtos/preparar', 'preparar-copia', 'publicar/frete', 'publicar'].includes(path)) {
+    if (!(multiAccount && path === 'publicacao-multiconta') && !['preparar', 'produtos/preparar', 'preparar-copia', 'publicar/frete', 'publicar'].includes(path)) {
       throw new Error('Operação não prevista na simulação. Nenhuma chamada real foi feita.');
     }
     await new Promise(resolve => setTimeout(resolve, 350));
     signal?.throwIfAborted();
-    if (['preparar', 'produtos/preparar', 'preparar-copia'].includes(path)) return preparationFixture();
+    const example = preparationFixture();
+    if (multiAccount) {
+      example.result.localProductId = 'simulacao-produto';
+      example.form.localProductId = 'simulacao-produto';
+    }
+    if (['preparar', 'produtos/preparar', 'preparar-copia'].includes(path)) return example;
+    const mandatory = destination === SIMULATION_SECOND_ACCOUNT;
+    if (path === 'publicacao-multiconta') {
+      if (input.action === 'context') return { links: [] };
+      if (input.action === 'review') return { form: input.form, prepared: example.result, errors: {} };
+      if (input.action === 'begin_review') return { status: 'reviewed' };
+      if (input.action !== 'publish') throw new Error('Ação multiconta indisponível na simulação.');
+    }
     if (path === 'publicar/frete') return { quote: {
-      policy: 'optional', freeShipping: input.form?.freeShipping === true,
-      sellerCost: input.form?.freeShipping ? 24.90 : 0, dimensionsSource: 'category',
+      policy: mandatory ? 'mandatory' : 'optional', freeShipping: mandatory || input.form?.freeShipping === true,
+      sellerCost: mandatory ? 31.70 : input.form?.freeShipping ? 24.90 : 0, dimensionsSource: input.form?.packageDimensions?.weightKg ? 'manual' : 'category',
       notice: 'Estimativa fictícia para teste; não representa preço ou regra do Mercado Livre.',
       checkedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(), token: 'simulacao-frete-sem-validade-real',
     } };
-    if (!input.requestKey) throw new Error('A simulação precisa de uma chave de tentativa.');
+    const attempt = input.requestKey || (multiAccount && path === 'publicacao-multiconta' && input.batchKey ? `${input.batchKey}:${destination}` : '');
+    if (!attempt) throw new Error('A simulação precisa de uma chave de tentativa.');
     if (scenario === 'rejected') throw Object.assign(new Error('Recusa simulada: revise o prazo da garantia. Seus dados foram mantidos.'), {
       code: 'invalid_fields', fields: { warrantyTime: 'Erro fictício da garantia para testar destaque e foco no campo.' },
     });
     if (scenario === 'uncertain') throw Object.assign(new Error('Resposta incerta simulada. Seus dados e a chave da tentativa foram mantidos. Nenhum anúncio real foi enviado.'), { code: 'publication_uncertain' });
-    if (!completed.has(input.requestKey)) completed.set(input.requestKey, {
-      status: 'published', listing: { id: 'MLB9999999999999', title: preparationFixture().sourceTitle }, localProductId: 'simulacao-produto',
+    if (!completed.has(attempt)) completed.set(attempt, {
+      status: 'published', listing: { id: mandatory ? 'MLB9999999999998' : 'MLB9999999999999', title: preparationFixture().sourceTitle }, localProductId: 'simulacao-produto',
     });
-    return completed.get(input.requestKey);
+    return completed.get(attempt);
   };
 }

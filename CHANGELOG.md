@@ -1,3 +1,19 @@
+## 3.3.0.86 — 04/12/2026
+
+- Marketplaces Web permite configurar o frete uma vez em Publicações iguais e consultar regras e custos por conta. Publicações distintas mantém o ajuste individual.
+
+## 3.3.0.85 — 04/12/2026
+
+- Marketplaces Web usa azul-claro no card de frete e destaca em âmbar quando a estimativa está indisponível.
+
+## 3.3.0.84 — 04/12/2026
+
+- Marketplaces Web mantém o botão junto da pendência quando a descrição ocupa várias linhas.
+
+## 3.3.0.83 — 04/12/2026
+
+- Marketplaces Web simplifica a confirmação de exclusão de produto e exibe o aviso sobre EAN quando o código estiver ausente.
+
 ## 3.3.0.82 — 04/12/2026
 
 - Entrega conjunta dos ajustes de Marketplaces, AvantaPreços e Saldão Aline.

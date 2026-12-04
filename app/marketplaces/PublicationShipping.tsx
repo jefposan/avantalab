@@ -8,8 +8,16 @@ import { publicationShippingKey, type PublicationShippingQuote } from '@/app/mod
 import { marketplaceClientRequest } from './Anunciados';
 import styles from './marketplaces.module.css';
 
-type Props = { idPrefix?: string; companyId: string; accountId: string; reviewId?: string; form: PublicationForm; disabled: boolean; onReview: (patch: Partial<PublicationForm>, costUnavailable?: boolean) => void; error?: string; request?: typeof marketplaceClientRequest };
-export default function PublicationShipping({ idPrefix = 'new', companyId, accountId, reviewId = '', form, disabled, onReview, error, request = marketplaceClientRequest }: Props) {
+export function ShippingDimensions({ dimensions, disabled, onChange }: {
+  dimensions: PublicationForm['packageDimensions'];
+  disabled: boolean;
+  onChange: (dimensions: PublicationForm['packageDimensions']) => void;
+}) {
+  return <details><summary>Medidas da embalagem para estimar</summary><p className={styles.help}>Use as medidas da embalagem pronta para envio.</p><div className={styles.shippingDimensions}>{([{ key: 'height', label: 'Altura (cm)' }, { key: 'width', label: 'Largura (cm)' }, { key: 'length', label: 'Comprimento (cm)' }, { key: 'weightKg', label: 'Peso (kg)' }] as const).map(field => <label className={styles.catalogField} key={field.key}>{field.label}<input type="number" min="0.001" step="any" inputMode="decimal" value={dimensions?.[field.key] ?? ''} disabled={disabled} onChange={event => onChange({ ...dimensions, [field.key]: event.target.value === '' ? undefined : Number(event.target.value) })} /></label>)}</div></details>;
+}
+
+type Props = { shared?: boolean; accountName?: string; idPrefix?: string; companyId: string; accountId: string; reviewId?: string; form: PublicationForm; disabled: boolean; onReview: (patch: Partial<PublicationForm>, costUnavailable?: boolean) => void; error?: string; request?: typeof marketplaceClientRequest };
+export default function PublicationShipping({ shared = false, accountName, idPrefix = 'new', companyId, accountId, reviewId = '', form, disabled, onReview, error, request = marketplaceClientRequest }: Props) {
   const [result, setResult] = useState<{ key: string; quote?: PublicationShippingQuote; error?: string } | null>(null);
   const [retry, setRetry] = useState(0);
   const onReviewRef=useRef(onReview);onReviewRef.current=onReview;
@@ -42,18 +50,19 @@ export default function PublicationShipping({ idPrefix = 'new', companyId, accou
     return () => clearTimeout(timer);
   }, [quote]);
   const change = (patch: Partial<PublicationForm>) => onReview({ ...patch, shippingQuoteToken: undefined, acknowledgeUnavailableShippingCost: false });
-  return <section className={`${styles.catalogWide} ${styles.publicationShipping}`} aria-label="Frete do anúncio" id={`${idPrefix}-freeShipping`} tabIndex={-1}>
-    <div className={styles.shippingHeading}><strong>Frete do anúncio</strong><BotaoAcaoCompacto disabled={disabled || !eligible} onClick={() => { setResult(null); onReview({ shippingQuoteToken: undefined }); setRetry(n => n + 1); }}>Atualizar estimativa</BotaoAcaoCompacto></div>
+  const title = accountName ? `Frete · ${accountName}` : 'Frete do anúncio';
+  return <section className={`${styles.catalogWide} ${styles.publicationShipping}`} aria-label={title} id={`${idPrefix}-freeShipping`} tabIndex={-1}>
+    <div className={styles.shippingHeading}><strong>{title}</strong>{!shared && <BotaoAcaoCompacto disabled={disabled || !eligible} onClick={() => { setResult(null); onReview({ shippingQuoteToken: undefined }); setRetry(n => n + 1); }}>Atualizar estimativa</BotaoAcaoCompacto>}</div>
     {form.shippingMode !== 'me2' ? <p className={styles.help}>Selecione Mercado Envios para consultar as regras e o custo de envio. Nas demais modalidades, o frete é combinado à parte.</p> : <>
       <div className={styles.shippingSummary}>
-        <div><label className={styles.catalogMatch}><input type="checkbox" checked={mandatory || form.freeShipping === true} disabled={disabled || !quote || mandatory || quote.policy !== 'optional'} onChange={event => change({ freeShipping: event.target.checked })} />Frete grátis para o comprador</label>
+        <div>{shared ? <span>{quote ? (quote.freeShipping ? 'Frete grátis para o comprador' : 'Sem frete grátis') : 'Frete para o comprador'}</span> : <label className={styles.catalogMatch}><input type="checkbox" checked={mandatory || form.freeShipping === true} disabled={disabled || !quote || mandatory || quote.policy !== 'optional'} onChange={event => change({ freeShipping: event.target.checked })} />Frete grátis para o comprador</label>}
           <small>{mandatory ? 'Obrigatório pelo Mercado Livre' : quote?.policy === 'not_allowed' ? 'Não disponível nesta modalidade' : quote?.policy === 'optional' ? 'Opcional nesta conta e categoria' : 'Aguardando confirmação do Mercado Livre'}</small></div>
-        <div><small>Custo estimado para você · por unidade</small><strong aria-live="polite">{quote ? quote.sellerCost == null ? 'Indisponível' : formatarMoeda(quote.sellerCost) : eligible && !current?.error ? 'Consultando…' : 'A consultar'}</strong></div>
+        <div><small>Custo estimado para você · por unidade</small><strong className={quote && quote.sellerCost == null ? styles.shippingWarning : undefined} aria-live="polite">{quote ? quote.sellerCost == null ? 'Indisponível' : formatarMoeda(quote.sellerCost) : eligible && !current?.error ? 'Consultando…' : 'A consultar'}</strong></div>
       </div>
       {!eligible && <p className={styles.help}>Preencha preço, tipo de anúncio e condição para consultar o frete.</p>}
-      {(current?.error || quote?.notice || error) && <p role="status">{current?.error || quote?.notice || error}</p>}
+      {(current?.error || quote?.notice || error) && <p className={current?.error || error ? styles.shippingWarning : undefined} role="status">{current?.error || quote?.notice || error}</p>}
       {quote?.dimensionsSource && <p className={styles.help}>{quote.dimensionsSource === 'category' ? 'Estimativa com medidas padrão da categoria. Informe a embalagem para aproximar o custo.' : quote.dimensionsSource === 'product' ? 'Estimativa com as medidas da embalagem cadastradas.' : 'Estimativa com as medidas informadas abaixo.'} O valor final pode variar conforme o envio.</p>}
-      <details><summary>Medidas da embalagem para estimar</summary><p className={styles.help}>Informe a caixa pronta para envio. Estas medidas são usadas nesta simulação; confira também as características do anúncio.</p><div className={styles.shippingDimensions}>{([{ key: 'height', label: 'Altura (cm)' }, { key: 'width', label: 'Largura (cm)' }, { key: 'length', label: 'Comprimento (cm)' }, { key: 'weightKg', label: 'Peso (kg)' }] as const).map(field => <label className={styles.catalogField} key={field.key}>{field.label}<input type="number" min="0.001" step="any" inputMode="decimal" value={form.packageDimensions?.[field.key] ?? ''} disabled={disabled} onChange={event => change({ packageDimensions: { ...form.packageDimensions, [field.key]: event.target.value === '' ? undefined : Number(event.target.value) } })} /></label>)}</div></details>
+      {!shared && <ShippingDimensions dimensions={form.packageDimensions} disabled={disabled} onChange={packageDimensions => change({ packageDimensions })} />}
       {quote?.token && quote.sellerCost == null && <label className={styles.catalogMatch}><input id={`${idPrefix}-shipping-acknowledgement`} type="checkbox" checked={form.acknowledgeUnavailableShippingCost === true} disabled={disabled} onChange={event => onReview({ acknowledgeUnavailableShippingCost: event.target.checked })} />Estou ciente de que o custo de envio não foi estimado.</label>}
     </>}
   </section>;

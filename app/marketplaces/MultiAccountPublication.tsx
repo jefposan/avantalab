@@ -3,7 +3,7 @@ import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react';
 import {listingSaleState} from '@/app/modules/marketplaces/listing-sale-state';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import CampoMoeda from '@/app/components/CampoMoeda';
-import PublicationShipping from './PublicationShipping';
+import PublicationShipping,{ShippingDimensions} from './PublicationShipping';
 import {moedaDigitadaParaNumero} from '@/app/lib/formatters';
 import {publicationErrors,type PublicationForm} from '@/app/modules/marketplaces/services/catalog-publication';
 import {existingDestination,commercialPublicationKey,type PublicationDestination} from '@/app/modules/marketplaces/multi-publication';
@@ -17,7 +17,11 @@ type Review=DestinationReview;
 type Props={onlyConnectionId?:string;companyId:string;form:PublicationForm;productRevision?:number;accounts:MarketplaceAccount[];confirmed:boolean;disabled:boolean;onBusyChange:(busy:boolean)=>void;onCompleted:(summary:string)=>void;sourceConnectionId?:string;sourceListingId?:string;request?:typeof marketplaceClientRequest};
 export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAccountPublication({onlyConnectionId,companyId,form,productRevision,accounts,confirmed,disabled,onBusyChange,onCompleted,sourceConnectionId,sourceListingId,request=marketplaceClientRequest},ref){
  const [links,setLinks]=useState<PublicationDestination[]>([]),[loaded,setLoaded]=useState(false),[error,setError]=useState(''),[selected,setSelected]=useState<string[]>(()=>onlyConnectionId?[onlyConnectionId]:[]),[reviews,setReviews]=useState<Record<string,Review>>({}),[publicationMode,setPublicationMode]=useState<'same'|'different'|''>(''),[updateChoice,setUpdateChoice]=useState(''),[busy,setBusy]=useState(false),[results,setResults]=useState<Record<string,string>>({}),[refresh,setRefresh]=useState(0);
- const batch=useRef(crypto.randomUUID()),lock=useRef(false),signature=JSON.stringify([form,productRevision]),baseline=useRef(commercialPublicationKey(form));
+ const [sharedShipping,setSharedShipping]=useState<Pick<PublicationForm,'freeShipping'|'packageDimensions'>>({});
+ const sharedForm={...form,freeShipping:sharedShipping.freeShipping,packageDimensions:sharedShipping.packageDimensions??form.packageDimensions};
+ const draftForm=publicationMode==='same'?sharedForm:form;
+ const signature=JSON.stringify([draftForm,productRevision]);
+ const batch=useRef(crypto.randomUUID()),lock=useRef(false),baseline=useRef(commercialPublicationKey(form));
  const [technical,setTechnical]=useState<Record<string,string>>({});
  const root=useRef<HTMLElement>(null),reviewsRef=useRef(reviews),[validating,setValidating]=useState(false),[validationRetry,setValidationRetry]=useState(0);
  reviewsRef.current=reviews;
@@ -36,8 +40,8 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
   if(next!=='same')return;
   setReviews(current=>Object.fromEntries(Object.entries(current).map(([id,row])=>{
    if(!selected.includes(id)||row.status==='published'||row.status==='pending')return[id,row];
-   const sharedForm={...form,shippingQuoteToken:undefined,acknowledgeUnavailableShippingCost:false};
-   return[id,{...row,form:sharedForm,errors:publicationErrors(sharedForm,row.prepared),costUnavailable:undefined,sourceKey:undefined,draftKey:undefined,reviewKey:crypto.randomUUID(),status:undefined,message:undefined}];
+   const resetForm={...sharedForm,shippingQuoteToken:undefined,acknowledgeUnavailableShippingCost:false};
+   return[id,{...row,form:resetForm,errors:publicationErrors(resetForm,row.prepared),costUnavailable:undefined,sourceKey:undefined,draftKey:undefined,reviewKey:crypto.randomUUID(),status:undefined,message:undefined}];
   })));
   setValidationRetry(value=>value+1);
  }
@@ -47,7 +51,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
   const controller=new AbortController();
   const targets=selected.filter(id=>eligible.some(a=>a.id===id)&&!existingDestination(lockedLinks,id)&&!['published','pending'].includes(reviewsRef.current[id]?.status||'')&&(reviewsRef.current[id]?.sourceKey!==signature||validationRetry>0));
   if(!targets.length){setValidating(false);return;}
-  const drafts=Object.fromEntries(targets.map(id=>[id,reviewsRef.current[id]?.draftKey===signature?reviewsRef.current[id].form:form]));
+  const drafts=Object.fromEntries(targets.map(id=>[id,publicationMode!=='same'&&reviewsRef.current[id]?.draftKey===signature?reviewsRef.current[id].form:draftForm]));
   setReviews(current=>Object.fromEntries(Object.entries(current).map(([id,row])=>[id,targets.includes(id)?{...row,sourceKey:undefined}:row])));
   setValidating(true);setError('');
   const timer=setTimeout(()=>void validateDestinations<Review>(targets,controller.signal,async(id,signal)=>{
@@ -60,6 +64,14 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
   return()=>{clearTimeout(timer);controller.abort();};
   // Somente mudança de rascunho/seleção ou tentativa explícita: nunca polling ou token de frete.
  },[companyId,signature,selectionKey,linksKey,eligibleKey,loaded,disabled,validationRetry,request]);
+ const accountsToReview=selected.filter(id=>!existingDestination(lockedLinks,id)&&!['published','pending'].includes(reviews[id]?.status||''));
+ const errorsFor=(row:Review)=>{
+  const pending=destinationErrors(row);
+  if(publicationMode==='same'&&row.form.shippingMode==='me2'&&row.form.shippingQuoteToken&&sharedShipping.freeShipping!==undefined&&row.form.freeShipping!==sharedShipping.freeShipping){
+   pending.freeShipping=row.form.freeShipping?'Esta conta exige frete grátis. Revise a configuração compartilhada ou ajuste esta conta separadamente.':'Esta conta não permite frete grátis. Revise a configuração compartilhada ou ajuste esta conta separadamente.';
+  }
+  return pending;
+ };
  function focusField(id:string,field:string){requestAnimationFrame(()=>{const target=destinationFieldId(id,field);focusPublicationField(root.current?.ownerDocument.getElementById(target)?target:`destination-${id}-review`,root.current);});}
  async function publish(){
   if(lock.current||disabled||!loaded)return;
@@ -69,7 +81,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
   const targets=selected.filter(id=>(!onlyConnectionId||id===onlyConnectionId)&&!existingDestination(lockedLinks,id)&&reviews[id]?.status!=='published'&&reviews[id]?.status!=='pending');
   const retryUpdates=!onlyConnectionId&&updateChoice==='yes'&&selected.some(id=>reviews[id]?.status==='published')&&lockedLinks.some(link=>!results[`${link.connectionId}:${link.listingId}`]?.startsWith('Atualizado'));
   if(!targets.length&&!retryUpdates){setError('Selecione novas contas e valide suas condições antes de publicar.');return;}
-  for(const id of targets){const row=reviews[id],name=accountDisplayName(eligible.find(account=>account.id===id));if(!row||row.sourceKey!==signature){if(publicationMode==='same')setPublicationMode('different');setError(`${name}: ${results[id]||'a validação ainda não foi concluída. Clique em Revalidar contas.'}`);focusField(id,'form');return;}const pending=destinationErrors(row),first=Object.keys(pending)[0];if(first){if(publicationMode==='same')setPublicationMode('different');setError(`${name}: ${pending[first]}`);focusField(id,first);return;}}
+  for(const id of targets){const row=reviews[id],name=accountDisplayName(eligible.find(account=>account.id===id));if(!row||row.sourceKey!==signature){setError(`${name}: ${results[id]||'a validação ainda não foi concluída. Clique em Revalidar contas.'}`);focusField(id,'form');return;}const pending=errorsFor(row),first=Object.keys(pending)[0];if(first){setError(`${name}: ${pending[first]}`);focusField(id,first);return;}}
   if(!onlyConnectionId&&lockedLinks.length&&!updateChoice){setError('Informe se os anúncios existentes devem receber o novo preço.');return;}
   lock.current=true;setBusy(true);onBusyChange(true);setError('');let failed=false,failedField:{id:string;field:string}|undefined;
   const accountName = (id: string) => accountDisplayName(eligible.find(account=>account.id===id));
@@ -109,7 +121,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
  }
  useImperativeHandle(ref,()=>({publish}));
  return <section ref={root} className={styles.multiPublication} aria-label="Contas de destino da publicação" aria-busy={busy||validating}>
-  <h3>Onde anunciar</h3><p className={styles.help}>Escolha as novas contas. O conteúdo, as fotos, a ficha, o EAN e o saldo Online vêm do mesmo cadastro; somente o preço pode variar por anúncio.</p>
+  <h3>Onde anunciar</h3><p className={styles.help}>Escolha as novas contas. O conteúdo, as fotos, a ficha, o EAN e o saldo Online vêm do mesmo cadastro; o preço e as opções de frete podem variar em Publicações distintas.</p>
   {!loaded&&<p role="status">Conferindo anúncios vinculados…</p>}
   <div className={styles.multiAccountGrid} role="group" aria-label="Contas disponíveis">
   <label className={styles.multiAccountOption}><input ref={selectAllRef} type="checkbox" checked={allSelectableAccountsSelected} aria-checked={someSelectableAccountsSelected&&!allSelectableAccountsSelected?'mixed':allSelectableAccountsSelected} disabled={disabled||busy||!loaded||!selectableAccounts.length} onChange={event=>setSelected(current=>event.target.checked?[...new Set([...current,...selectableAccounts.map(account=>account.id)])]:current.filter(id=>!selectableAccounts.some(account=>account.id===id)))}/><span>Todos<small>Selecionar todas as novas contas</small></span></label>
@@ -122,12 +134,43 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
    <label className={styles.multiAccountOption}><input type="radio" name={`publication-mode-${form.localProductId}`} checked={publicationMode==='same'} disabled={busy||disabled} onChange={()=>choosePublicationMode('same')}/><span>Publicações iguais<small>Usar o preço e as condições do formulário principal em todas as contas.</small></span></label>
    <label className={styles.multiAccountOption}><input type="radio" name={`publication-mode-${form.localProductId}`} checked={publicationMode==='different'} disabled={busy||disabled} onChange={()=>choosePublicationMode('different')}/><span>Publicações distintas<small>Exibir um card para ajustar o preço e conferir o frete de cada conta.</small></span></label>
   </fieldset>}
-  {publicationMode==='same'&&<><section className={styles.multiPublicationSharedReview} aria-label="Revisão coletiva das contas"><h4>Publicações iguais</h4><p role="status">{validating?'Validando as condições de cada conta…':`O preço e os dados do formulário principal serão usados nas ${selected.length} conta${selected.length===1?'':'s'} selecionada${selected.length===1?'':'s'}.`}</p>{selected.flatMap(id=>{const row=reviews[id];return row&&row.sourceKey===signature?Object.entries(destinationErrors(row)).map(([field,message])=>({id,field,message})):[];}).length>0&&<ul className={styles.catalogErrors}>{selected.flatMap(id=>{const row=reviews[id];return row&&row.sourceKey===signature?Object.entries(destinationErrors(row)).map(([field,message])=><li key={`${id}:${field}`}>{accountDisplayName(eligible.find(account=>account.id===id))}: {message}</li>):[];})}</ul>}<BotaoAcaoCompacto variante="discreto" disabled={busy||disabled} onClick={()=>choosePublicationMode('different')}>Ajustar condições por conta</BotaoAcaoCompacto></section><div hidden>{selected.filter(id=>!existingDestination(lockedLinks,id)).map(id=>{const row=reviews[id];return row&&!row.status?.match(/published|pending/)?<PublicationShipping key={id} idPrefix={`destination-${id}`} companyId={companyId} accountId={id} reviewId={`${batch.current}:${row.reviewKey||''}`} form={row.form} disabled={busy||disabled||validating} onReview={(change,costUnavailable)=>patch(id,change,costUnavailable)} request={request}/>:null;})}</div></>}
+  {publicationMode==='same'&&<>
+    <section className={styles.publicationShipping} aria-label="Configuração de frete compartilhada">
+      <div className={styles.shippingHeading}>
+        <strong>Frete compartilhado</strong>
+        {form.shippingMode==='me2' && <BotaoAcaoCompacto disabled={disabled||busy||validating||!accountsToReview.length} onClick={()=>setValidationRetry(n=>n+1)}>Atualizar estimativas</BotaoAcaoCompacto>}
+      </div>
+      {form.shippingMode==='me2' ? <>
+        <p className={styles.help}>Configure uma vez e confira a regra e o custo de cada conta abaixo.</p>
+        <label className={styles.catalogField}>Frete grátis para o comprador
+          <select value={sharedShipping.freeShipping===undefined?'automatic':String(sharedShipping.freeShipping)} disabled={disabled||busy}
+            onChange={event=>{const choice=event.target.value;setSharedShipping(current=>({...current,freeShipping:choice==='automatic'?undefined:choice==='true'}));}}>
+            <option value="automatic">Seguir a regra de cada conta</option><option value="true">Oferecer frete grátis</option><option value="false">Não oferecer frete grátis</option>
+          </select>
+        </label>
+        <ShippingDimensions dimensions={sharedShipping.packageDimensions??form.packageDimensions} disabled={disabled||busy} onChange={packageDimensions=>setSharedShipping(current=>({...current,packageDimensions}))} />
+      </> : <p className={styles.help}>Selecione Mercado Envios em Venda e entrega para consultar o frete por conta.</p>}
+    </section>
+    {accountsToReview.map(id=>{
+      const row=reviews[id];
+      const accountName=accountDisplayName(eligible.find(account=>account.id===id));
+      const current=row?.sourceKey===signature?row:undefined;
+      const errors=current?Object.entries(errorsFor(current)):[];
+      return <section key={id} id={`destination-${id}-review`} tabIndex={-1} className={styles.multiAccountReview} aria-label={`Revisão de ${accountName}`}>
+        {current ? <>
+          <PublicationShipping shared accountName={accountName} idPrefix={`destination-${id}`} companyId={companyId} accountId={id}
+            reviewId={`${batch.current}:${current.reviewKey||''}`} form={current.form} disabled={busy||disabled||validating}
+            onReview={(change,costUnavailable)=>patch(id,change,costUnavailable)} request={request}/>
+          {!!errors.length && <ul className={styles.catalogErrors}>{errors.map(([field,message])=><li key={field}>{message}</li>)}</ul>}
+        </> : <p role="status">{accountName}: {results[id]||'Aguardando validação automática…'}</p>}
+      </section>;
+    })}
+  </>}
   {publicationMode==='different'&&selected.filter(id=>!existingDestination(lockedLinks,id)).map(id=>{const row=reviews[id],account=eligible.find(account=>account.id===id);if(!row)return <section key={id} id={`destination-${id}-review`} tabIndex={-1} className={styles.multiAccountReview} aria-label={`Preparação de ${accountDisplayName(account)}`}><h4>{accountDisplayName(account)}</h4><p role="status">{results[id]||'Aguardando validação automática…'}</p></section>;return <section key={id} id={`destination-${id}-review`} tabIndex={-1} className={styles.multiAccountReview} aria-label={`Preparação de ${accountDisplayName(account)}`}><h4>{accountDisplayName(account)}</h4>
    {(results[id]||row?.message)&&<p role="status">{results[id]||row?.message}</p>}
    {row&&!row.status?.match(/published|pending/)&&<><div className={styles.catalogFields}>
     <label className={styles.catalogField}>Preço nesta conta<CampoMoeda id={`destination-${id}-price`} value={row.form.price>0?row.form.price.toFixed(2).replace('.',','):''} aria-invalid={!!row.errors.price} aria-describedby={row.errors.price?`destination-${id}-error-price`:undefined} disabled={busy||disabled||validating} onChange={value=>patch(id,{price:moedaDigitadaParaNumero(value)??0,shippingQuoteToken:undefined,acknowledgeUnavailableShippingCost:false})}/></label>
-   </div><p className={styles.help}>Fotos, descrição, ficha, garantia, tipo, envio e condição seguem o cadastro principal e não podem variar por conta.</p>{Object.keys(destinationErrors(row)).length>0&&<ul className={styles.catalogErrors} aria-label={`Pendências de ${accountDisplayName(account)}`}>{Object.entries(destinationErrors(row)).map(([key,message])=><li key={key}><span id={`destination-${id}-error-${key}`}>{message}</span> <BotaoAcaoCompacto variante="discreto" disabled={busy||disabled||validating} onClick={()=>focusField(id,key)}>Conferir cadastro</BotaoAcaoCompacto></li>)}</ul>}</>}
+   </div><p className={styles.help}>Fotos, descrição, ficha, garantia, tipo, modalidade de envio e condição seguem o formulário principal.</p>{Object.keys(destinationErrors(row)).length>0&&<ul className={styles.catalogErrors} aria-label={`Pendências de ${accountDisplayName(account)}`}>{Object.entries(destinationErrors(row)).map(([key,message])=><li key={key}><span id={`destination-${id}-error-${key}`}>{message}</span> <BotaoAcaoCompacto variante="discreto" disabled={busy||disabled||validating} onClick={()=>focusField(id,key)}>Conferir cadastro</BotaoAcaoCompacto></li>)}</ul>}</>}
    {technical[id]&&<details><summary>Detalhes técnicos (última tentativa)</summary><p className={styles.publicationDiagnostic}>{technical[id]}</p></details>}
    {!row.status?.match(/published|pending/)&&<PublicationShipping idPrefix={`destination-${id}`} companyId={companyId} accountId={id} reviewId={`${batch.current}:${row.reviewKey||''}`} form={row.form} disabled={busy||disabled||validating} onReview={(change,costUnavailable)=>patch(id,change,costUnavailable)} request={request}/>}
   </section>;})}

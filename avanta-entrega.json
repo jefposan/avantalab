@@ -1,6 +1,6 @@
 {
-  "baseDeploymentId": "dpl_EpiVe5iLTCmjxqbmeGrXuMn3j9E1",
-  "version": "3.3.0.82",
-  "scope": "Marketplaces, AvantaPreços, Saldão Aline e histórico de compras por produto no AvantaVendas",
+  "baseDeploymentId": "dpl_2yNHekRZhAF2Xi4AdPnbw4rpWRTN",
+  "version": "3.3.0.86",
+  "scope": "Marketplaces: frete compartilhado e individual por conta, confirmação de exclusão e ações das pendências longas",
   "migrations": []
 }

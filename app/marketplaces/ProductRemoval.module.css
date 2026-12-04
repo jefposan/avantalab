@@ -22,5 +22,9 @@
   color: #fff;
 }
 .modalTitle button { min-width: 44px; min-height: 44px; font-size: 22px; }
-.modalReview .actions { justify-content: flex-end; }
+.modalReview .actions { justify-content: flex-end; margin: 16px 0 4px; }
+.modalReview .foundListings { margin-top: 12px; }
+.modalReview .foundListings h4 { margin-bottom: 6px; }
+.modalReview .foundListings ul { margin: 0; padding: 0; list-style: none; }
+.modalReview .foundListings li + li { margin-top: 4px; }
 @media(max-width:760px){ .modalReview .modalTitle{margin: -12px -12px 12px;} }
