@@ -50,9 +50,9 @@ test('ícones elegíveis abrem suas confirmações; bloqueios têm tooltip ofici
   const render = patch => jsxSandbox.exports.render({record:{...record,...patch},onStock:()=>calls.push('estoque'),onBilling:()=>calls.push('faturamento'),onFiscal:()=>calls.push('fiscal')});
   const tree=render({});
   assert.equal(tree.props.role,'group');
-  assert.equal(tree.props.children[2].props.texto,'Preparar nota fiscal');
-  assert.equal(render({fiscalDraft:{emissionId:'e1',remoteState:'draft'}}).props.children[2].props.texto,'Editar rascunho');
-  assert.equal(render({fiscalDraft:{emissionId:'e1',remoteState:'rejected'}}).props.children[2].props.texto,'Corrigir');
+  assert.equal(tree.props.children[2].props.texto,'Preparar NF');
+  assert.equal(render({fiscalDraft:{emissionId:'e1',remoteState:'draft'}}).props.children[2].props.texto,'Editar rascunho da NF');
+  assert.equal(render({fiscalDraft:{emissionId:'e1',remoteState:'rejected'}}).props.children[2].props.texto,'Corrigir NF');
   assert.equal(calls.length,0,'renderizar não lança nem fatura');
   for(const tooltip of tree.props.children){
     assert.equal(tooltip.type,'tooltip');assert.equal(tooltip.props.posicao,'bottom');
@@ -71,7 +71,7 @@ test('ícones elegíveis abrem suas confirmações; bloqueios têm tooltip ofici
     status: 'Faturado', nfeAfterBilling: true,
     localRecord: { ...local, status: 'Faturado', order: { ...local.order, fiscalDocument: 'nenhum', stockState: 'Baixado' } },
   }).props.children[2];
-  assert.equal(afterBilling.props.texto, 'Preparar nota fiscal');
+  assert.equal(afterBilling.props.texto, 'Preparar NF');
   afterBilling.props.children.props.onClick();
   assert.equal(calls.at(-1), 'fiscal');
   const services=render({localRecord:{...local,order:{...local.order,lines:[{kind:'servico'}]}}});

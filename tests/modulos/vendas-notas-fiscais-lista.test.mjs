@@ -50,7 +50,7 @@ test('filtros e contadores usam a situação fiscal atual sem contar autorizada 
 
 
 test('a ação principal abre pelo mesmo caminho, inclusive para o rascunho sem emissão',()=>{
- for (const [state, label] of [['','Preparar nota fiscal'],['draft','Editar rascunho'],['prepared','Editar rascunho'],['rejected','Corrigir'],['signed','Acompanhar envio'],['submitted','Acompanhar envio'],['processing','Acompanhar envio'],['authorized','Ver nota autorizada'],['canceled','Ver nota cancelada']]) {
+ for (const [state, label] of [['','Preparar NF'],['draft','Editar rascunho da NF'],['prepared','Editar rascunho da NF'],['rejected','Corrigir NF'],['signed','Acompanhar envio da NF'],['submitted','Acompanhar envio da NF'],['processing','Acompanhar envio da NF'],['authorized','Ver NF autorizada'],['canceled','Ver NF cancelada']]) {
   let opened=0;
   const result=sandbox.exports.actions({draft:{...draft,emissionId:state ? draft.emissionId : undefined,remoteState:state},canEdit:true,onOpen:()=>opened++,onCancel(){}});
   const action = result.actions[0];
@@ -64,18 +64,18 @@ test('a ação principal abre pelo mesmo caminho, inclusive para o rascunho sem 
 
 test('falta de permissão mantém a consulta e o carregamento impede novo clique',()=>{
  const result=sandbox.exports.actions({draft:{...draft,remoteState:'draft'},canEdit:false,onOpen(){},onCancel(){}});
- assert.equal(result.actions[0].label,'Consultar nota fiscal');
+ assert.equal(result.actions[0].label,'Consultar NF');
  const loading=sandbox.exports.actions({draft:{...draft,emissionId:undefined},canEdit:true,prepareLoading:true,onOpen(){},onCancel(){}});
- assert.equal(loading.actions[0].label,'Preparar nota fiscal');
+ assert.equal(loading.actions[0].label,'Preparar NF');
  assert.equal(loading.actions[0].disabled,true);
 });
 
 test('avulsa salva retoma a edição e tentativa sem recebimento volta ao rascunho', () => {
   const props = { canEdit: true, onOpen() {}, onCancel() {} };
   const standalone = sandbox.exports.actions({ ...props, draft: { ...draft, sourceLabel: 'Nota avulsa', emissionId: undefined, pendingVersion: 1 } });
-  assert.equal(standalone.actions[0].label, 'Editar rascunho');
+  assert.equal(standalone.actions[0].label, 'Editar rascunho da NF');
   const retry = sandbox.exports.actions({ ...props, draft: { ...draft, remoteState: 'signed', remoteStatusCode: '217' } });
-  assert.equal(retry.actions[0].label, 'Editar rascunho');
+  assert.equal(retry.actions[0].label, 'Editar rascunho da NF');
 });
 
 test('a NF-e avulsa usa a permissão fiscal, enquanto o pedido exige permissão de vendas', () => {

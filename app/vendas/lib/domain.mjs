@@ -113,6 +113,9 @@ export function validateOrder(order) {
   const items = Array.isArray(order?.items) ? order.items : [];
   if (!order?.client?.trim()) errors.push('Selecione o cliente do pedido.');
   if (!items.length) errors.push('Adicione ao menos um produto ou serviço.');
+  if (order?.fiscalDocument === 'nfse' && items.some(item => item.kind !== 'servico')) {
+    errors.push('A NFS-e exige um pedido composto somente por serviços.');
+  }
   if (!order?.paymentMethod?.trim()) errors.push('Defina a condição de pagamento.');
   if (order?.orderDate && !isValidIsoDate(order.orderDate)) errors.push('Informe uma data válida para o pedido.');
   if (order?.deliveryDate && !isValidIsoDate(order.deliveryDate)) errors.push('Informe uma data válida para a entrega.');

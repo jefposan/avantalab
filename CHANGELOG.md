@@ -1,3 +1,17 @@
+## 3.3.0.57 — Vendas e Serviços: definir o documento fiscal inicial por operação
+
+- Novos pedidos abrem com NF-e quando habilitada. NFC-e e NFS-e podem ser escolhidas entre os documentos do perfil. A NFS-e em Vendas exige somente itens de serviço.
+- Novas ordens de serviço abrem com NFS-e quando habilitada. Pedidos e rascunhos já salvos mantêm o documento escolhido.
+
+## 3.3.0.56 — Vendas e Serviços: destacar ações de NF e impressão do pedido
+
+- Destaca as ações de NF em Vendas, Serviços e Notas Fiscais. Padroniza os rótulos com NF e mantém o tipo do documento na tela fiscal.
+- Usa contorno azul para Imprimir pedido e preserva as permissões e o visual das ações destrutivas.
+
+## 3.3.0.55 — Vendas e Serviços: identificar a NF-e na edição do rascunho
+
+- Mostra Editar rascunho da NF-e em Vendas e em Notas Fiscais.
+
 ## 3.3.0.54 — Vendas e Serviços, Marketplaces e AvantaPreços: preparar NF-e de pedidos e integrar Caixa aberta ao Saldão
 
 - Em Vendas, orçamentos salvos podem ser editados e a conversão para pedido sugere o documento fiscal padrão da empresa.

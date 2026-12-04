@@ -254,8 +254,11 @@ export async function prepareOperation({ input, context, customerResolver, catal
   const totalCents = subtotalCents - itemDiscountCents - generalDiscountCents + freightCents + insuranceCents + otherExpensesCents;
   if (totalCents < 0 || totalCents > MAX_CENTS) return { errors: [error('AV-COMMERCIAL-TOTAL', 'total', 'O total precisa ficar entre R$ 0,00 e R$ 9.999.999,99.')], warnings };
   const fiscalDocument = text(input.fiscalDocument || 'nenhum', 10).toLowerCase();
-  const allowedFiscal = channel === 'servicos' ? ['nenhum', 'nfse'] : ['nenhum', 'nfe', 'nfce'];
+  const allowedFiscal = channel === 'servicos' ? ['nenhum', 'nfse'] : ['nenhum', 'nfe', 'nfce', ...(type === 'pedido' ? ['nfse'] : [])];
   if (!allowedFiscal.includes(fiscalDocument)) return { errors: [error('AV-COMMERCIAL-FISCAL-DOCUMENT', 'fiscalDocument', 'Selecione um documento fiscal compatível com esta operação.')], warnings };
+  if (channel === 'vendas' && fiscalDocument === 'nfse' && lines.some(line => line.itemType !== 'servico')) {
+    return { errors: [error('AV-COMMERCIAL-FISCAL-DOCUMENT', 'fiscalDocument', 'A NFS-e exige um pedido composto somente por serviços.')], warnings };
+  }
   const customerFiscalReady = customer.status !== 'revisar_cadastro';
   const itemsFiscalReady = lines.every((item) => item.fiscalReady);
   if (fiscalDocument !== 'nenhum' && !customerFiscalReady) warnings.push(error('AV-COMMERCIAL-CUSTOMER-FISCAL-REVIEW', 'customerId', 'O cliente precisa concluir o cadastro antes da emissão da nota.'));

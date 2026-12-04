@@ -1,3 +1,15 @@
+<!-- ava-version: 3.3.0.57 -->
+
+> Revisão 3.3.0.57. Sem impacto operacional na Gestão mobile.
+
+<!-- ava-version: 3.3.0.56 -->
+
+> Revisão 3.3.0.56. Sem impacto operacional na Gestão mobile.
+
+<!-- ava-version: 3.3.0.55 -->
+
+> Revisão 3.3.0.55. Sem impacto operacional na Gestão mobile.
+
 <!-- ava-version: 3.3.0.54 -->
 
 > Revisão 3.3.0.54. No PWA AvantaPreços, o saldo disponível se atualiza após eventos de estoque e ao recuperar a conexão. A edição aberta é preservada. Caixa aberta usa o estoque Saldão. Sem impacto operacional na Gestão nativa.

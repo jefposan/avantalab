@@ -27,10 +27,10 @@ test('menu aprovado preserva todas as ações e separa recurso previsto de condi
   assert.equal(props.compactOrder, true);
   const calls = [];
   const snapshots = [
-    [undefined, 'Preparar nota fiscal', 'open'],
-    [{documentType:'nfe', persistenceSource:'server'}, 'Preparar nota fiscal', 'prepare'],
-    [{documentType:'nfe', emissionId:'e1', remoteState:'draft'}, 'Editar rascunho', 'open'],
-    [{documentType:'nfe', emissionId:'e1', remoteState:'rejected'}, 'Corrigir', 'open'],
+    [undefined, 'Preparar NF', 'open'],
+    [{documentType:'nfe', persistenceSource:'server'}, 'Preparar NF', 'prepare'],
+    [{documentType:'nfe', emissionId:'e1', remoteState:'draft'}, 'Editar rascunho da NF', 'open'],
+    [{documentType:'nfe', emissionId:'e1', remoteState:'rejected'}, 'Corrigir NF', 'open'],
   ];
   for (const [fiscalDraft, label, expected] of snapshots) {
     const record = {id:'2026/1',type:'Pedido',fiscal:'NF-e prevista',localRecord:{type:'pedido', status:'Faturado',order:{fiscalDocument:'nfe'}},fiscalDraft};
@@ -38,6 +38,7 @@ test('menu aprovado preserva todas as ações e separa recurso previsto de condi
     const options = menuProps.actions.filter(action=>action.icon==='fiscal');
     assert.equal(options.length,1);
     assert.equal(options[0].label,label);
+    assert.equal(options[0].emphasis,'fiscal');
     options[0].onSelect();
     assert.equal(calls.pop(),expected);
   }
@@ -49,7 +50,7 @@ test('menu aprovado preserva todas as ações e separa recurso previsto de condi
     });
     const fiscal = menuProps.actions.find(action=>action.icon==='fiscal');
     if (nfeAfterBilling) {
-      assert.equal(fiscal.label,'Preparar nota fiscal');
+      assert.equal(fiscal.label,'Preparar NF');
       fiscal.onSelect();
       assert.equal(calls.pop(),'nfe');
     } else {
@@ -64,6 +65,8 @@ test('menu aprovado preserva todas as ações e separa recurso previsto de condi
   const active=sandbox.exports.groups(activeProps.actions,()=>true);
   assert.deepEqual(Array.from(active.planned,action=>action.label),['Etiquetas']);
   for(const label of ['Copiar pedido','Imprimir pedido','Enviar por e-mail','Enviar pelo WhatsApp','Alterar status'])assert.ok(active.available.some(action=>action.label===label&&typeof action.onSelect==='function'),label);
+  assert.equal(active.available.find(action => action.label === 'Imprimir pedido').emphasis, 'print');
+  assert.equal(active.available.find(action => action.label === 'Enviar por e-mail').emphasis, undefined);
   assert.equal(all.unavailable.length, 1);
   assert.equal(all.unavailable[0].label, 'Contas a receber');
   assert.equal(all.unavailable[0].reason, 'Disponíveis após o faturamento');

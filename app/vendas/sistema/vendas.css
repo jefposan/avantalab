@@ -2830,3 +2830,86 @@ button.commercial-indicator-target[aria-disabled="true"] { cursor: default; }
   background-color: var(--av-surface-soft);
 }
 .vendas-appearance { display: grid; gap: 12px; }
+
+/* Destaques das ações de nota e de impressão do pedido. */
+[data-action-emphasis="fiscal"] {
+  --action-accent: var(--av-profile-primary, var(--brand, #003e73));
+  --action-fill: color-mix(in srgb, var(--action-accent) 22%, var(--av-surface));
+  --action-border: color-mix(in srgb, var(--action-accent) 65%, #002a4f);
+  --action-ink: color-mix(in srgb, var(--action-accent) 24%, var(--av-text-strong));
+  --action-icon-fill: var(--action-border);
+  --action-icon-ink: #fff;
+}
+
+[data-action-emphasis="print"] {
+  --action-fill: var(--av-surface);
+  --action-border: color-mix(in srgb, #003e73 76%, var(--av-surface));
+  --action-ink: color-mix(in srgb, #003e73 55%, var(--av-text-strong));
+  --action-icon-fill: color-mix(in srgb, #1687d9 26%, var(--av-surface));
+  --action-icon-ink: var(--action-ink);
+}
+
+.commercial-app-dark [data-action-emphasis="fiscal"],
+.theme-dark [data-action-emphasis="fiscal"],
+.commercial-app-dark [data-action-emphasis="print"] {
+  --action-border: color-mix(in srgb, var(--action-accent, #1687d9) 60%, #fff);
+  --action-ink: var(--av-text-strong);
+}
+
+.commercial-app-dark [data-action-emphasis="fiscal"],
+.theme-dark [data-action-emphasis="fiscal"] {
+  --action-icon-fill: color-mix(in srgb, var(--action-accent) 68%, #002a4f);
+}
+
+.commercial-action-menu .commercial-action-available button[data-action-emphasis]:not(:disabled, [aria-disabled="true"]),
+:is(.quick-actions, .new-menu) > button[data-action-emphasis],
+.button.primary[data-action-emphasis]:not(:disabled),
+[data-av-action="compact"][data-action-emphasis] > span:not(.badge) {
+  color: var(--action-ink);
+  background: var(--action-fill);
+  border: 1px solid var(--action-border);
+  box-shadow: inset 0 0 0 1px var(--action-border);
+}
+
+.commercial-action-menu .commercial-action-available button[data-action-emphasis]:hover:not(:disabled, [aria-disabled="true"]),
+:is(.quick-actions, .new-menu) > button[data-action-emphasis]:hover,
+.button.primary[data-action-emphasis]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--action-border) 9%, var(--action-fill));
+}
+
+button[data-action-emphasis]:not(:disabled, [aria-disabled="true"]) strong {
+  color: var(--action-ink);
+  font-weight: 700;
+}
+
+.commercial-action-menu .commercial-action-available button[data-action-emphasis]:not(:disabled, [aria-disabled="true"]) .record-action-icon,
+:is(.quick-actions, .new-menu) > button[data-action-emphasis] > span:not(.badge) {
+  color: var(--action-icon-ink);
+  background: var(--action-icon-fill);
+}
+
+.commercial-action-menu .commercial-action-available button[data-action-emphasis]:not(:disabled, [aria-disabled="true"]) > .icon,
+.quick-actions > button[data-action-emphasis] > .icon {
+  color: var(--action-ink);
+}
+
+button.commercial-indicator-target[data-action-emphasis] .commercial-indicator {
+  box-sizing: content-box;
+  padding: 3px;
+  border: 1px solid var(--action-border);
+  border-radius: 5px;
+  color: var(--action-ink);
+  background: var(--action-fill);
+}
+
+button.row-link[data-action-emphasis] {
+  color: var(--action-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--action-border);
+  text-underline-offset: 3px;
+}
+
+button[data-action-emphasis]:focus-visible {
+  outline: 2px solid var(--av-text-strong);
+  outline-offset: 2px;
+}

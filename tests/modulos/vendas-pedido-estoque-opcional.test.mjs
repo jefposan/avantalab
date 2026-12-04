@@ -27,6 +27,30 @@ test('saldo zero só bloqueia a confirmação quando o usuário escolhe reservar
   assert.equal(validateOrder({ ...order, reserveStock: true }).ready, false);
 });
 
+test('NFS-e em Vendas aceita serviços e recusa mercadorias na interface e no servidor', async () => {
+  const base = { client: 'Cliente', paymentMethod: 'pix', installments: 1, firstDueDate: '2026-11-05', fiscalDocument: 'nfse' };
+  const line = { name: 'Item', quantity: 1, unitPrice: 99 };
+  assert.equal(validateOrder({ ...base, items: [{ ...line, kind: 'servico' }] }).ready, true);
+  assert.match(validateOrder({ ...base, items: [{ ...line, kind: 'produto' }] }).errors[0], /somente por serviços/);
+
+  for (const type of ['produto', 'servico']) {
+    const service = createCommercialOperationService({
+      repository: { create: async operation => ({ operation }), update() {}, convertQuoteToOrder() {} },
+      customerResolver: async () => customer,
+      catalogResolver: async () => ({ items: [{ ...product, type }] }),
+    });
+    const result = await service.create({ context, input: { ...input, fiscalDocument: 'nfse' } });
+    if (type === 'servico') {
+      assert.equal(result.ok, true, JSON.stringify(result.errors));
+      assert.equal(result.operation.fiscalDocument, 'nfse');
+      assert.equal(result.operation.items[0].controlsStock, false);
+    } else {
+      assert.equal(result.ok, false);
+      assert.equal(result.errors[0].field, 'fiscalDocument');
+    }
+  }
+});
+
 test('somente false booleano no pedido desliga o retrato de estoque; mantém fiscal, preço e acesso', async () => {
   const captured = [];
   const service = createCommercialOperationService({
@@ -171,6 +195,36 @@ test('PostgreSQL: pedido sem controle confirma, separa e fatura com saldo zero, 
     const reportInput = { total: 198, order: { lines: [{ kind: 'produto', name: 'Escova', quantity: 2, unitPrice: 99, cost: 30 }] } };
     assert.equal(calculateCommercialReport({ operations: [{ ...reportInput, status: 'Faturado' }] }).revenue, 198);
     assert.equal(calculateCommercialReport({ operations: [{ ...reportInput, status: 'Cancelado' }] }).revenue, 0);
+
+    const serviceItemId = '77777777-7777-4777-8777-777777777777';
+    await db.query('insert into vendas_mobile_catalogo_produtos values($1,$2)', [serviceItemId, catalogId]);
+    const serviceOrders = createCommercialOperationService({
+      repository,
+      customerResolver: async () => customer,
+      catalogResolver: async () => ({ items: [{ ...product, id: serviceItemId, name: 'Consultoria', type: 'servico' }] }),
+    });
+    const serviceOrder = await serviceOrders.create({
+      context,
+      input: {
+        ...input, fiscalDocument: 'nfse', idempotencyKey: 'teste:pedido:nfse',
+        items: [{ ...input.items[0], catalogItemId: serviceItemId }],
+      },
+    });
+    assert.equal(serviceOrder.ok, true, JSON.stringify(serviceOrder.errors));
+    const serviceOrderId = serviceOrder.operation.id;
+    const serviceCommand = async idempotencyKey => ({
+      companyId, actorId, orderId: serviceOrderId, idempotencyKey,
+      expectedVersion: (await db.query('select versao from vendas_operacoes where id=$1', [serviceOrderId])).rows[0].versao,
+    });
+    await lifecycle.confirm(await serviceCommand('nfse:confirmar'));
+    await lifecycle.startSeparation(await serviceCommand('nfse:separar'));
+    const serviceInvoice = await billing.invoice({ ...await serviceCommand('nfse:faturar'), issuerSnapshot });
+    assert.equal(serviceInvoice.stockConsumed, 0);
+    assert.equal(serviceInvoice.receivableCount, 1);
+    assert.equal(serviceInvoice.fiscalDraftStatus, 'pendencia_cadastral', 'o emitente do teste não tem inscrição municipal');
+    const serviceDraft = (await db.query('select documento_tipo,itens_retrato from vendas_fiscal_rascunhos where id=$1', [serviceInvoice.fiscalDraftId])).rows[0];
+    assert.equal(serviceDraft.documento_tipo, 'nfse');
+    assert.equal(serviceDraft.itens_retrato[0].itemType, 'servico');
 
     const createConsigned = async (idempotencyKey) => {
       const result = await service.create({context, input: {

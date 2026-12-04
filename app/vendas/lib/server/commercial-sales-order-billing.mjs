@@ -305,7 +305,8 @@ export function createPostgresCommercialSalesOrderBillingRepository({ pool } = {
             insurance: Number(order.seguro), otherExpenses: Number(order.outras_despesas),
             total: Number(order.total), currency: order.moeda,
           };
-          fiscalDraftStatus = order.situacao_fiscal === 'pronto' && issuer.ready
+          const issuerReady = issuer.ready && (requestedDocument !== 'nfse' || Boolean(issuer.municipalRegistration));
+          fiscalDraftStatus = order.situacao_fiscal === 'pronto' && issuerReady
             && items.every((item) => item.fiscal_pronto) ? 'pronto' : 'pendencia_cadastral';
           const content = stable({
             companyId, orderId, documentType: requestedDocument, issuer,

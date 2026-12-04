@@ -167,7 +167,7 @@ test('o orçamento envia a lista ao persistir e preserva a lista e os preços na
   assert.equal(messages[0].operation.items[0].unitPrice, 80);
   let order;
   const start = source.indexOf('  const openQuoteAsOrder =');
-  const fiscalSettings = { commercial: { defaultFiscalDocument: 'nfe' }, fiscal: { documentScope: ['nfe'] } };
+  const fiscalSettings = { commercial: { defaultFiscalDocument: 'nenhum' }, fiscal: { documentScope: ['nfe'] } };
   const fiscalDefault = source.slice(source.indexOf('function defaultOrderFiscalDocument('), source.indexOf('function NewOrderView('));
   const savedOrders = [];
   const convert = load(fiscalDefault + source.slice(start, source.indexOf('  const continueOrder =', start)), 'openQuoteAsOrder', {
@@ -182,15 +182,19 @@ test('o orçamento envia a lista ao persistir e preserva a lista e os preços na
   assert.equal(order.order.fiscalDocument, 'nfe');
 
   fiscalSettings.commercial.defaultFiscalDocument = 'nfce';
+  fiscalSettings.fiscal.documentScope = ['nfce', 'nfe', 'nfse'];
+  convert(record);
+  assert.equal(order.order.fiscalDocument, 'nfe', 'NF-e tem prioridade mesmo com outro padrão anterior');
+
   fiscalSettings.fiscal.documentScope = ['nfce'];
   convert({ ...record, quoteOrder: undefined });
   assert.equal(order.order.fiscalDocument, 'nfce');
-  fiscalSettings.fiscal.documentScope = ['nfe'];
+  fiscalSettings.fiscal.documentScope = ['nfse'];
   convert(record);
   assert.equal(order.order.fiscalDocument, 'nenhum', 'documento desabilitado não entra como padrão');
 
   savedOrders.push({ ...order, persistence: { operationId: 'pedido-salvo' }, order: { ...order.order, fiscalDocument: 'nenhum' } });
-  fiscalSettings.commercial.defaultFiscalDocument = 'nfe';
+  fiscalSettings.fiscal.documentScope = ['nfe'];
   convert(record);
   assert.equal(order, savedOrders[0], 'retomar conversão preserva a seleção fiscal já salva');
 });

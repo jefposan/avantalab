@@ -1,3 +1,15 @@
+<!-- ava-version: 3.3.0.57 -->
+
+> Revisão 3.3.0.57. O documento fiscal previsto começa com NF-e nos novos pedidos e NFS-e nas novas ordens de serviço quando o tipo está habilitado no perfil. A seleção é feita no formulário.
+
+<!-- ava-version: 3.3.0.56 -->
+
+> Revisão 3.3.0.56. As ações de NF em Vendas e Serviços usam destaque na cor do perfil. Imprimir pedido aparece com contorno azul.
+
+<!-- ava-version: 3.3.0.55 -->
+
+> Revisão 3.3.0.55. Em Vendas e em Notas Fiscais, use **Editar rascunho da NF-e** para reabrir o formulário da nota já preparada.
+
 <!-- ava-version: 3.3.0.54 -->
 
 > Revisão 3.3.0.54. Em Vendas, edite propostas salvas e confira o documento fiscal sugerido ao converter um orçamento. Prepare, edite e corrija a NF-e pelo formulário completo. Pedidos faturados podem preparar NF-e vinculada com contas e estoque preservados. Em Marketplaces, Caixa aberta usa o estoque Saldão, com sincronização de saldos dos anúncios vinculados.

@@ -1,19 +1,6 @@
 {
-  "baseDeploymentId": "dpl_BfCiKRqJNDmEigdn2aFZyVEhfKMJ",
-  "version": "3.3.0.54",
-  "scope": "Vendas e Serviços, Marketplaces e AvantaPreços: editor de NF-e, padrão fiscal na conversão, Caixa aberta com Saldão e saldo automático",
-  "migrations": [
-    {
-      "path": "supabase/migrations/20261203190000_marketplace_listing_warehouse.sql",
-      "sha256": "3cd9c5aac18e41d414798b01f7d4fb98f3947aa80db2e8a2a92a7f4f8ac0494f",
-      "state": "applied",
-      "verifiedAt": "2026-12-03T20:26:46.88307+00:00",
-      "projectRef": "qzewxhdkwettnlmkjoqd",
-      "executionRecord": "docs/marketplaces/migracao-saldao-execucao-2026-12-03.json"
-    }
-  ],
-  "stockReconciliation": {
-    "state": "completed",
-    "record": "docs/marketplaces/migracao-saldao-execucao-2026-12-03.json"
-  }
+  "baseDeploymentId": "dpl_6hZx9BxGd5fQivRCSYgeQoy3d6vH",
+  "version": "3.3.0.57",
+  "scope": "Vendas e Serviços: destacar ações de nota e impressão e definir NF-e para pedidos e NFS-e para serviços",
+  "migrations": []
 }

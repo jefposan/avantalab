@@ -1,3 +1,15 @@
+<!-- ava-version: 3.3.0.57 -->
+
+> Revisão 3.3.0.57. Novos pedidos, inclusive os abertos a partir de orçamento, começam com NF-e quando habilitada. Em Documento fiscal previsto, escolha NFC-e ou NFS-e se o perfil permitir. NFS-e em Vendas exige um pedido só de serviços. Em Serviços, a ordem começa com NFS-e quando habilitada.
+
+<!-- ava-version: 3.3.0.56 -->
+
+> Revisão 3.3.0.56. As ações **Preparar NF**, **Editar rascunho da NF** e **Corrigir NF** abrem o formulário fiscal. As ações de consulta usam o mesmo destaque. **Imprimir pedido** tem contorno azul no menu Ações.
+
+<!-- ava-version: 3.3.0.55 -->
+
+> Revisão 3.3.0.55. Em Vendas e em Notas Fiscais, use **Editar rascunho da NF-e** para reabrir o formulário da nota já preparada.
+
 <!-- ava-version: 3.3.0.54 -->
 
 > Revisão 3.3.0.54. Use Editar orçamento para alterar uma proposta salva. Ao convertê-la em pedido, confira o documento fiscal padrão sugerido. Preparar nota fiscal, Editar rascunho e Corrigir abrem o formulário completo da NF-e. Em pedido faturado sem documento previsto, Preparar nota fiscal vincula a NF-e e preserva contas e estoque. O envio ocorre em Salvar e emitir.
