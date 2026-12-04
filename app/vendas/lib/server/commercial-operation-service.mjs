@@ -207,9 +207,15 @@ export async function prepareOperation({ input, context, customerResolver, catal
     const discountUnitCents = requested.discountUnit === undefined || requested.discountUnit === ''
       ? 0 : parseScaled(requested.discountUnit, 2);
     if (!quantityMilli || quantityMilli > MAX_QUANTITY_MILLI) errors.push(error('AV-COMMERCIAL-QUANTITY', `items.${index}.quantity`, 'Informe uma quantidade válida, maior que zero.'));
-    if (!unitPriceCents || unitPriceCents > MAX_CENTS) errors.push(error('AV-COMMERCIAL-UNIT-PRICE', `items.${index}.unitPrice`, 'Informe um preço entre R$ 0,01 e R$ 9.999.999,99.'));
+    const allowsZeroPrice = type === 'pedido' && source.type === 'produto';
+    const minUnitPrice = allowsZeroPrice ? 0 : 1;
+    if (unitPriceCents === null || unitPriceCents < minUnitPrice || unitPriceCents > MAX_CENTS) {
+      errors.push(error('AV-COMMERCIAL-UNIT-PRICE', `items.${index}.unitPrice`, `Informe um preço entre R$ ${allowsZeroPrice ? '0,00' : '0,01'} e R$ 9.999.999,99.`));
+    } else if (unitPriceCents === 0) {
+      warnings.push(error('AV-COMMERCIAL-ZERO-PRICE', `items.${index}.unitPrice`, `${text(source.name, 180)}: produto com preço unitário de R$ 0,00.`));
+    }
     if (discountUnitCents === null || discountUnitCents < 0 || discountUnitCents > (unitPriceCents || 0)) errors.push(error('AV-COMMERCIAL-DISCOUNT', `items.${index}.discountUnit`, 'O desconto unitário não pode ultrapassar o preço.'));
-    if (!quantityMilli || !unitPriceCents || discountUnitCents === null || errors.some((item) => item.field.startsWith(`items.${index}`))) continue;
+    if (!quantityMilli || unitPriceCents === null || discountUnitCents === null || errors.some((item) => item.field.startsWith(`items.${index}`))) continue;
     const grossCents = lineCents(quantityMilli, unitPriceCents);
     const discountCents = lineCents(quantityMilli, discountUnitCents);
     const netCents = grossCents - discountCents;
@@ -217,7 +223,7 @@ export async function prepareOperation({ input, context, customerResolver, catal
       errors.push(error('AV-COMMERCIAL-LINE-TOTAL', `items.${index}`, 'O total deste item ultrapassa R$ 9.999.999,99.'));
       continue;
     }
-    const referenceCents=Math.max(unitPriceCents,defaultPriceCents||0);
+    const referenceCents=unitPriceCents===0?0:Math.max(unitPriceCents,defaultPriceCents||0);
     const policyLineGross=lineCents(quantityMilli,referenceCents);
     policyGrossCents+=policyLineGross;
     policyMaximumItemPercent=Math.max(policyMaximumItemPercent,policyLineGross>0?(policyLineGross-netCents)*100/policyLineGross:0);

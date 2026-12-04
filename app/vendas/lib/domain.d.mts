@@ -48,6 +48,7 @@ export function calculateOrder(
 export function validateOrder(order: {
   client: string;
   allowNegativeStock?: boolean;
+  allowZeroPriceProducts?: boolean;
   paymentMethod: string;
   reserveStock: boolean;
   fiscalDocument: 'nenhum' | 'nfe' | 'nfce' | 'nfse';

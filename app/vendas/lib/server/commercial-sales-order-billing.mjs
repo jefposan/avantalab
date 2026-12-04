@@ -241,15 +241,16 @@ export function createPostgresCommercialSalesOrderBillingRepository({ pool } = {
         const payment = order.pagamento_retrato && typeof order.pagamento_retrato === 'object'
           ? order.pagamento_retrato : {};
         const consigned = clean(payment.method, 40).toLowerCase() === 'consignado';
-        const installmentCount = consigned ? 1 : Number.parseInt(payment.installments, 10);
-        const firstDueDate = clean(payment.firstDueDate, 10);
         const totalCents = cents(order.total);
-        if (!clean(payment.method, 40) || !Number.isInteger(installmentCount)
+        const withoutCharge = totalCents === 0 && items.some(item => item.tipo_item === 'produto' && Number(item.preco_unitario) === 0);
+        const installmentCount = withoutCharge ? 0 : consigned ? 1 : Number.parseInt(payment.installments, 10);
+        const firstDueDate = clean(payment.firstDueDate, 10);
+        if (!withoutCharge && (!clean(payment.method, 40) || !Number.isInteger(installmentCount)
           || (!consigned && (installmentCount < 1 || installmentCount > 120 || !validDate(firstDueDate)))
-          || !totalCents || totalCents < installmentCount) {
+          || !totalCents || totalCents < installmentCount)) {
           throw coded('AV-SALES-BILLING-PAYMENT');
         }
-        const baseCents = Math.floor(totalCents / installmentCount);
+        const baseCents = installmentCount ? Math.floor(totalCents / installmentCount) : 0;
         const receivableIds = [];
         for (let index = 0; index < installmentCount; index += 1) {
           const amountCents = index === installmentCount - 1
@@ -347,7 +348,7 @@ export function createPostgresCommercialSalesOrderBillingRepository({ pool } = {
           insert into public.vendas_eventos(
             empresa_id,recurso_tipo,recurso_id,evento,resumo,metadados,chave_idempotencia,criado_por
           ) values ($1,'operacao',$2,'pedido_faturado',$3,$4::jsonb,$5,$6)
-        `, [companyId, orderId, 'Pedido faturado com recebimentos registrados.',
+        `, [companyId, orderId, withoutCharge ? 'Pedido sem cobrança faturado sem contas a receber.' : 'Pedido faturado com recebimentos registrados.',
           JSON.stringify(metadata), idempotencyKey, actorId]);
         return { reused: false, event: 'pedido_faturado', ...metadata };
       });

@@ -3366,3 +3366,5 @@ GUIAS['gestao-web'] += ' O ícone de informação ao lado da confirmação do pr
 GUIAS['vendas'] += " Em Relatórios, selecione o cliente, expanda Produtos mais comprados e toque no produto para ver data, quantidade, preço unitário, última compra e intervalo médio. Preços diferentes no mesmo dia aparecem em linhas separadas. Fechar mantém o ano e a posição do relatório.";
 
 GUIAS['gestao-web'] += ' Em Publicações iguais, configure frete grátis e medidas uma vez e confira as regras e os custos de cada conta. Se uma regra divergir, revise a configuração compartilhada ou use Publicações distintas para ajustar cada destino.';
+
+GUIAS['gestao-web'] += ' Em Vendas e Serviços Web, produtos podem ter preço de R$ 0,00 em pedidos de doação ou outras saídas sem cobrança. O formulário avisa e permite salvar como rascunho ou confirmar. Com controle de estoque, o fluxo de conclusão baixa o saldo. Pedidos com total zero não geram contas a receber.';

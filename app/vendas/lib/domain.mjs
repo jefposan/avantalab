@@ -126,7 +126,10 @@ export function validateOrder(order) {
   items.forEach((item, index) => {
     const label = item.name?.trim() || `Item ${index + 1}`;
     if (!(Number(item.quantity) > 0)) errors.push(`${label}: informe uma quantidade maior que zero.`);
-    if (!(Number(item.unitPrice) > 0)) errors.push(`${label}: informe um preço unitário maior que zero.`);
+    const unitPrice = Number(item.unitPrice);
+    const zeroPriceProduct = order.allowZeroPriceProducts !== false && item.kind === 'produto' && item.unitPrice != null && String(item.unitPrice).trim() !== '' && unitPrice === 0;
+    if (zeroPriceProduct) warnings.push(`${label}: produto com preço unitário de R$ 0,00.`);
+    else if (!Number.isFinite(unitPrice) || unitPrice <= 0) errors.push(`${label}: informe um preço unitário válido.`);
     if (order.reserveStock && item.kind !== 'servico' && Number(item.quantity) > Number(item.available)) {
       if(order.allowNegativeStock===true)warnings.push(`${label}: o disponível ficará negativo até registrar a entrada.`);
       else errors.push(`${label}: estoque disponível insuficiente para a reserva.`);

@@ -1,3 +1,8 @@
+## 3.3.0.87 — 04/12/2026
+
+- Vendas e Serviços permite salvar e confirmar pedidos com produtos de preço zero. O pedido sem cobrança pode baixar estoque sem gerar contas a receber.
+- Inclui os ajustes de frete multiconta e dos cards de pendências e exclusão em Marketplaces.
+
 ## 3.3.0.86 — 04/12/2026
 
 - Marketplaces Web permite configurar o frete uma vez em Publicações iguais e consultar regras e custos por conta. Publicações distintas mantém o ajuste individual.

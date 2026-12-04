@@ -1,6 +1,6 @@
 {
   "baseDeploymentId": "dpl_2yNHekRZhAF2Xi4AdPnbw4rpWRTN",
-  "version": "3.3.0.86",
-  "scope": "Marketplaces: frete compartilhado e individual por conta, confirmação de exclusão e ações das pendências longas",
+  "version": "3.3.0.87",
+  "scope": "Marketplaces: frete multiconta e cards de pendências e exclusão. Vendas e Serviços: pedidos com produtos sem cobrança.",
   "migrations": []
 }

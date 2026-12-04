@@ -27,6 +27,17 @@ test('saldo zero só bloqueia a confirmação quando o usuário escolhe reservar
   assert.equal(validateOrder({ ...order, reserveStock: true }).ready, false);
 });
 
+test('pedido alerta sobre produto zerado e continua válido; preço negativo e serviço zerado são recusados', () => {
+  const line = { name: 'Escova', kind: 'produto', quantity: 2, unitPrice: 0, available: 10, fiscalStatus: 'Completo' };
+  const order = { client: 'Cliente', paymentMethod: 'pix', installments: 1, firstDueDate: '2026-11-05', reserveStock: true, items: [line] };
+  const validation = validateOrder(order);
+  assert.equal(validation.ready, true);
+  assert.ok(validation.warnings.some(message => /Escova.*R\$ 0,00/.test(message)));
+  assert.equal(validateOrder({ ...order, items: [{ ...line, unitPrice: -1 }] }).ready, false);
+  assert.equal(validateOrder({ ...order, items: [{ ...line, kind: 'servico' }] }).ready, false);
+  assert.equal(validateOrder({ ...order, allowZeroPriceProducts: false }).ready, false);
+});
+
 test('NFS-e em Vendas aceita serviços e recusa mercadorias na interface e no servidor', async () => {
   const base = { client: 'Cliente', paymentMethod: 'pix', installments: 1, firstDueDate: '2026-11-05', fiscalDocument: 'nfse' };
   const line = { name: 'Item', quantity: 1, unitPrice: 99 };
@@ -289,6 +300,27 @@ test('PostgreSQL: pedido sem controle confirma, separa e fatura com saldo zero, 
     assert.equal((await listByOrder(consignedId)).find(entry => entry.id === partial.id).balance, 153);
     assert.equal((await move(partial, 'consignado:receber:integral', 153)).receivable.balance, 0);
     assert.equal((await listByOrder(consignedId)).find(entry => entry.id === partial.id).status, 'recebido');
+    const stockBeforeDonation = Number((await db.query('select saldo_fisico from vendas_estoque_saldos')).rows[0].saldo_fisico);
+    const zeroOrder = await service.create({ context, input: {
+      ...input, fiscalDocument: 'nenhum', reserveStock: true, idempotencyKey: 'doacao:pedido:novo',
+      items: [{ catalogItemId: productId, quantity: 2, unitPrice: 0 }],
+    } });
+    assert.equal(zeroOrder.ok, true, JSON.stringify(zeroOrder.errors));
+    assert.equal(zeroOrder.operation.status, 'salvo');
+    assert.equal(zeroOrder.operation.total, 0);
+    assert.equal(zeroOrder.operation.items[0].unitPrice, 0);
+    assert.equal(zeroOrder.warnings[0].code, 'AV-COMMERCIAL-ZERO-PRICE');
+    const donationId = zeroOrder.operation.id;
+    const donationCommand = async key => ({ companyId, actorId, orderId: donationId, localId,
+      expectedVersion: (await db.query('select versao from vendas_operacoes where id=$1', [donationId])).rows[0].versao, idempotencyKey: key });
+    await lifecycle.confirm(await donationCommand('doacao:confirmar'));
+    assert.equal((await db.query('select situacao from vendas_operacoes where id=$1', [donationId])).rows[0].situacao, 'confirmado');
+    await lifecycle.startSeparation(await donationCommand('doacao:separar'));
+    const donationInvoice = await billing.invoice(await donationCommand('doacao:concluir'));
+    assert.equal(donationInvoice.stockConsumed, 2);
+    assert.equal(donationInvoice.receivableCount, 0);
+    assert.equal(Number((await db.query('select saldo_fisico from vendas_estoque_saldos')).rows[0].saldo_fisico), stockBeforeDonation - 2);
+    assert.equal(Number((await db.query('select count(*) n from vendas_contas_receber where operacao_id=$1', [donationId])).rows[0].n), 0);
   } finally { await db.close(); }
 });
 

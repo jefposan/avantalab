@@ -1556,6 +1556,7 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
   const validation = validateOrder({
     client: clientName,
     allowNegativeStock:true,
+    allowZeroPriceProducts: !fiscalOnly && !correction && !fiscalEditor,
     paymentMethod,
     orderDate,
     deliveryDate,
@@ -1852,7 +1853,7 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
           <header><span>{fiscalOnly ? 'Resumo da nota' : 'Resumo do pedido'}</span><Badge tone={orderReady ? 'success' : 'warning'}>{orderReady ? 'Pronto para confirmar' : fiscalOnly ? 'Revisar nota' : 'Revisar pedido'}</Badge></header>
           <dl><div><dt>Itens</dt><dd>{money(fiscalEditor?productsTotal:totals.subtotal)}</dd></div><div><dt>Desconto</dt><dd>− {money(fiscalEditor?lineDiscountTotal+totals.discount:totals.discount)}</dd></div><div><dt>Frete</dt><dd>{money(commercialNumber(freight))}</dd></div>{fiscalEditor&&<><div><dt>Seguro</dt><dd>{money(commercialNumber(insurance))}</dd></div><div><dt>Outras despesas</dt><dd>{money(commercialNumber(otherExpenses))}</dd></div></>}<div className="order-total"><dt>Total</dt><dd>{money(totals.total)}</dd></div></dl>
           {!fiscalOnly && <div className="order-margin"><span>Margem bruta estimada</span><strong>{percent(estimatedMargin)}</strong><small>Custo publicado: {money(totalCost)}</small></div>}
-          <div className="order-effects"><div><Icon name="stock" size={16}/><span><strong>{reserveStock ? 'Reserva prevista' : 'Sem reserva'}</strong><small>{physicalProductCount} {physicalProductCount === 1 ? 'produto físico' : 'produtos físicos'}</small></span></div><div><Icon name="money" size={16}/><span><strong>{consigned ? 'Sem parcelas' : `${installments} ${installments === '1' ? 'parcela' : 'parcelas'}`}</strong><small>{paymentMethod.toLocaleUpperCase('pt-BR')}</small></span></div><div><Icon name="fiscal" size={16}/><span><strong>{fiscalDocument === 'nenhum' ? 'Fiscal não definido' : fiscalDocument.toLocaleUpperCase('pt-BR')}</strong><small>{fiscalDocument === 'nenhum' ? operationNature : issuerError || 'Empresa ativa aplicada automaticamente'}</small></span></div></div>
+          <div className="order-effects"><div><Icon name="stock" size={16}/><span><strong>{reserveStock ? 'Reserva prevista' : 'Sem reserva'}</strong><small>{physicalProductCount} {physicalProductCount === 1 ? 'produto físico' : 'produtos físicos'}</small></span></div><div><Icon name="money" size={16}/><span><strong>{consigned || totals.total === 0 ? 'Sem parcelas' : `${installments} ${installments === '1' ? 'parcela' : 'parcelas'}`}</strong><small>{paymentMethod.toLocaleUpperCase('pt-BR')}</small></span></div><div><Icon name="fiscal" size={16}/><span><strong>{fiscalDocument === 'nenhum' ? 'Fiscal não definido' : fiscalDocument.toLocaleUpperCase('pt-BR')}</strong><small>{fiscalDocument === 'nenhum' ? operationNature : issuerError || 'Empresa ativa aplicada automaticamente'}</small></span></div></div>
         </section>
         {submitted&&!fiscalSaveError&&previewIssues.length>0&&<section role="alert" className="order-validation">{previewIssues.map(issue=><p className="error" key={issue}>{issue}</p>)}</section>}
         {((submitted&&!fiscalSaveError) || validation.warnings.length > 0) && <section className="order-validation" aria-live="polite"><h3>Validação</h3>{submitted && !fiscalSaveError && [...validation.errors, ...(issuerError ? [issuerError] : [])].map((message) => <p className="error" key={message}><Icon name="warning" size={15}/>{message}</p>)}{validation.warnings.map((message) => <p className="warning" key={message}><Icon name="warning" size={15}/>{message}</p>)}</section>}
@@ -9020,7 +9021,8 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     if (!authorize(reversesInvoice ? 'stock.adjust' : 'stock.exit', 'executar o efeito de estoque do pedido')) return failed;
     if (action === 'devolver' && (!authorize('receivables.refund', 'estornar as parcelas') || !authorize('fiscal.cancel', 'encerrar o vínculo fiscal'))) return failed;
     if (action === 'faturar' && record.order.fiscalDocument !== 'nenhum' && !authorize('fiscal.prepare', 'preparar o documento fiscal do faturamento')) return failed;
-    if (action === 'faturar' && !(record.total > 0)) {
+    const withoutCharge = record.total === 0 && record.order.lines.some(line => line.kind === 'produto' && line.unitPrice === 0);
+    if (action === 'faturar' && !(record.total > 0) && !withoutCharge) {
       setToast('O pedido precisa ter valor total maior que zero antes do faturamento.');
       return failed;
     }
@@ -9057,7 +9059,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
           ? 'devolver'
           : null;
     if (transition && !applyOrderStockEffect(record, transition)) return failed;
-    const generatedInstallments = action === 'faturar' ? createOperationReceivables(record) : 0;
+    const generatedInstallments = action === 'faturar' && !withoutCharge ? createOperationReceivables(record) : 0;
     if (generatedInstallments < 0) return failed;
     const reversedInstallments = action === 'cancelar' || action === 'devolver'
       ? reverseOperationReceivables(record, action === 'devolver' ? `Parcelas e recebimentos estornados pela devolução total de ${record.id}.` : `Parcelas estornadas pelo cancelamento de ${record.id}.`)
@@ -9072,7 +9074,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     const now = new Date().toISOString();
     const lifecycle = {
       separar: { status: 'Em separação' as const, stockState: record.order.stockState === 'Reservado' ? 'Em separação' as const : record.order.stockState, label: 'Separação iniciada', description: record.order.stockState === 'Reservado' ? 'A reserva foi preservada durante a preparação do pedido.' : 'Separação iniciada sem reserva de estoque.' },
-      faturar: { status: 'Faturado' as const, stockState: hasProducts ? 'Baixado' as const : 'Sem movimentação' as const, label: 'Pedido faturado', description: `${hasProducts ? transition === 'baixar' ? 'A reserva foi convertida em saída física.' : 'O saldo disponível foi baixado diretamente.' : 'Pedido sem produto físico faturado.'} ${generatedInstallments ? `${generatedInstallments} ${generatedInstallments === 1 ? 'conta a receber gerada' : 'contas a receber geradas'} em Recebimentos.` : 'As contas a receber já estavam vinculadas.'}${fiscalDraftCreated ? ' Rascunho fiscal local criado sem transmissão.' : ''}` },
+      faturar: { status: 'Faturado' as const, stockState: hasProducts ? 'Baixado' as const : 'Sem movimentação' as const, label: 'Pedido faturado', description: `${hasProducts ? transition === 'baixar' ? 'A reserva foi convertida em saída física.' : 'O saldo disponível foi baixado diretamente.' : 'Pedido sem produto físico faturado.'} ${generatedInstallments ? `${generatedInstallments} ${generatedInstallments === 1 ? 'conta a receber gerada' : 'contas a receber geradas'} em Recebimentos.` : withoutCharge ? 'Pedido sem cobrança e sem parcelas.' : 'As contas a receber já estavam vinculadas.'}${fiscalDraftCreated ? ' Rascunho fiscal local criado sem transmissão.' : ''}` },
       cancelar: { status: 'Cancelado' as const, stockState: transition === 'devolver' ? 'Devolvido' as const : transition === 'liberar' ? 'Liberado' as const : record.order.stockState, label: 'Pedido cancelado', description: `${transition === 'devolver' ? 'A saída de estoque foi estornada.' : transition === 'liberar' ? 'A reserva foi liberada e retornou ao disponível.' : 'Cancelamento sem efeito de estoque.'}${reversedInstallments ? ` ${reversedInstallments} ${reversedInstallments === 1 ? 'parcela estornada' : 'parcelas estornadas'}.` : ''}${fiscalDraftCanceled ? ' Rascunho fiscal cancelado.' : ''}` },
       devolver: { status: 'Devolvido' as const, stockState: hasProducts ? 'Devolvido' as const : record.order.stockState, label: 'Devolução registrada', description: `${hasProducts ? 'Os produtos retornaram ao saldo físico e disponível.' : 'Pedido sem produto físico.'}${reversedInstallments ? ` ${reversedInstallments} ${reversedInstallments === 1 ? 'parcela e seu recebimento foram estornados' : 'parcelas e seus recebimentos foram estornados'}.` : ''}${fiscalDraftCanceled ? ' Rascunho fiscal cancelado sem transmissão.' : ''}` },
     }[action];
