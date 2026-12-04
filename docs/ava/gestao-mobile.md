@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.58 -->
+
+> Revisão 3.3.0.58. Sem impacto operacional em relação à 3.3.0.57.
+
 <!-- ava-version: 3.3.0.57 -->
 
 > Revisão 3.3.0.57. Sem impacto operacional na Gestão mobile.

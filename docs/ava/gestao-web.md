@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.58 -->
+
+> Revisão 3.3.0.58. Sem impacto operacional em relação à 3.3.0.57.
+
 <!-- ava-version: 3.3.0.57 -->
 
 > Revisão 3.3.0.57. O documento fiscal previsto começa com NF-e nos novos pedidos e NFS-e nas novas ordens de serviço quando o tipo está habilitado no perfil. A seleção é feita no formulário.

@@ -64,7 +64,8 @@ test('Saldão: baixa local e venda ML atualizam todos os vínculos, sem tocar On
   await routed(f.conn,'MLB123456');await routed(f.conn2,'MLB654321');await f.link(p,f.conn,'MLB999999');
   const qty=async()=>(await f.db.query('select quantity from marketplace_warehouse_balances where warehouse_id=$1 and product_id=$2',[warehouse,p])).rows[0].quantity;
   const jobs=async()=>(await f.db.query('select l.provider_listing_id as id,o.desired_quantity as qty from marketplace_inventory_outbox o join marketplace_product_links l on l.id=o.link_id order by id')).rows;
-  const direct={productId:p,warehouseId:warehouse,revision:1,quantity:3,unitPriceCents:10000,soldOn:new Date().toISOString().slice(0,10)},key=crypto.randomUUID();
+  const {sold_on: soldOn}=(await f.db.query("select to_char(now() at time zone 'America/Sao_Paulo', 'YYYY-MM-DD') as sold_on")).rows[0];
+  const direct={productId:p,warehouseId:warehouse,revision:1,quantity:3,unitPriceCents:10000,soldOn},key=crypto.randomUUID();
   for(let i=0;i<2;i++)await f.db.query('select marketplace_direct_sale_command($1,$2,$3,$4,$5)',[f.company,f.actor,'sell',JSON.stringify(direct),key]);
   assert.equal(await qty(),5);assert.equal(await f.stock(p),10);
   assert.deepEqual(await jobs(),[{id:'MLB123456',qty:5},{id:'MLB654321',qty:5},{id:'MLB999999',qty:10}]);

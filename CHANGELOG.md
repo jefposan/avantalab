@@ -1,3 +1,8 @@
+## 3.3.0.58 — Vendas e Serviços: destacar ações de NF e impressão e definir o documento fiscal padrão
+
+- Inclui os destaques das ações de NF e de impressão do pedido e os padrões NF-e em Vendas e NFS-e em Serviços.
+- Corrige a data da venda usada no teste de integração do Saldão para respeitar o fuso de São Paulo durante o build.
+
 ## 3.3.0.57 — Vendas e Serviços: definir o documento fiscal inicial por operação
 
 - Novos pedidos abrem com NF-e quando habilitada. NFC-e e NFS-e podem ser escolhidas entre os documentos do perfil. A NFS-e em Vendas exige somente itens de serviço.

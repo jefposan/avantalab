@@ -1,3 +1,7 @@
+<!-- ava-version: 3.3.0.58 -->
+
+> Revisão 3.3.0.58. Sem impacto operacional em relação à 3.3.0.57.
+
 <!-- ava-version: 3.3.0.57 -->
 
 > Revisão 3.3.0.57. Novos pedidos, inclusive os abertos a partir de orçamento, começam com NF-e quando habilitada. Em Documento fiscal previsto, escolha NFC-e ou NFS-e se o perfil permitir. NFS-e em Vendas exige um pedido só de serviços. Em Serviços, a ordem começa com NFS-e quando habilitada.

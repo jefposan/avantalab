@@ -1,6 +1,6 @@
 {
   "baseDeploymentId": "dpl_6hZx9BxGd5fQivRCSYgeQoy3d6vH",
-  "version": "3.3.0.57",
-  "scope": "Vendas e Serviços: destacar ações de nota e impressão e definir NF-e para pedidos e NFS-e para serviços",
+  "version": "3.3.0.58",
+  "scope": "Vendas e Serviços: destaque das ações de NF e impressão e padrão fiscal por operação; teste do Saldão alinhado ao fuso de São Paulo",
   "migrations": []
 }
