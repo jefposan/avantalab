@@ -3,6 +3,8 @@ import { createClient } from '@supabase/supabase-js';
 import { processPendingRevenueFinancial } from '@/app/modules/marketplaces/services/sales-financial';
 import { runMarketplaceWorker } from '@/app/modules/marketplaces/services/inventory-worker';
 
+import { clearDeletedProductPostFiles } from '@/app/modules/marketplaces/services/product-post-cleanup';
+
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 export async function POST(request: Request) {
@@ -26,5 +28,6 @@ export async function POST(request: Request) {
     try { await processPendingRevenueFinancial(db); }
     catch { console.error('marketplace_financial_pending'); }
   });
+  after(() => clearDeletedProductPostFiles(db));
   return NextResponse.json({ accepted: true }, { status: 202, headers: { 'Cache-Control': 'no-store' } });
 }

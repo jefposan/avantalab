@@ -17,7 +17,7 @@ const prepared={status:'found',ean:form.ean,localProductId:'local',product:{id:f
 const all=n=>Array.isArray(n)?n.flatMap(all):n&&typeof n==='object'?[n,...all(n.props?.children)]:[];
 function harness({defer=false}={}){
  const states=[],effects=[],pending=[],timers=new Map(),calls=[],focused=[],busy=[],deferred=[];let cursor=0,ec=0,tid=0,tree,handle;
- const props={companyId:'company',form:{...form},confirmed:true,disabled:false,accounts:[{id:'a',seller_name:'JEFF',provider:'mercado_livre',status:'connected'},{id:'b',seller_name:'CIDY',provider:'mercado_livre',status:'connected'}],onBusyChange:v=>busy.push(v),onCompleted(){throw Error('Não deve publicar neste teste')},request:async(path,body,signal)=>{calls.push({path,body,signal});assert.equal(path,'publicacao-multiconta');if(body.action==='context')return {links:[]};if(body.action==='begin_review')return {status:'registered'};assert.equal(body.action,'review','nenhuma publicação automática');if(defer)return await new Promise(r=>deferred.push({resolve:r,body,signal}));return {form:{...body.form},prepared,errors:catalog.publicationErrors(body.form,prepared)};}};
+ const props={companyId:'company',form:{...form},confirmed:true,disabled:false,accounts:[{id:'a',seller_name:'JEFF',provider:'mercado_livre',status:'connected'},{id:'b',seller_name:'CIDY',provider:'mercado_livre',status:'connected'}],onBusyChange:v=>busy.push(v),onReviewResult(){},onCompleted(){throw Error('Não deve publicar neste teste')},request:async(path,body,signal)=>{calls.push({path,body,signal});assert.equal(path,'publicacao-multiconta');if(body.action==='context')return {links:[]};if(body.action==='preflight')return {status:'validated'};if(body.action==='begin_review')return {status:'registered'};assert.equal(body.action,'review','nenhuma publicação automática');if(defer)return await new Promise(r=>deferred.push({resolve:r,body,signal}));return {form:{...body.form},prepared,errors:catalog.publicationErrors(body.form,prepared)};}};
  const exported={};vm.runInNewContext(ts.transpileModule(readFileSync(resolve(root,'app/marketplaces/MultiAccountPublication.tsx'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports:exported,crypto,AbortController,AbortSignal,Error,Object,JSON,window:{dispatchEvent(){}},CustomEvent,requestAnimationFrame:fn=>fn(),setTimeout(fn){const id=++tid;timers.set(id,fn);return id},clearTimeout:id=>timers.delete(id),require(name){
   if(name==='react')return {forwardRef:fn=>p=>fn(p,{}),useImperativeHandle(_ref,create){handle=create()},useRef(value){const i=cursor++;return states[i]??={current:value}},useState(initial){const i=cursor++;if(!(i in states))states[i]=typeof initial==='function'?initial():initial;return [states[i],v=>states[i]=typeof v==='function'?v(states[i]):v]},useEffect(fn,deps){const i=ec++,old=effects[i];if(!old||deps.some((d,n)=>!Object.is(d,old.deps[n])))pending.push(()=>{old?.cleanup?.();effects[i]={deps,cleanup:fn()}})}};
   if(name.endsWith('multi-publication-validation'))return helpers;if(name.endsWith('/catalog-publication'))return catalog;if(name.endsWith('/multi-publication'))return multi;
@@ -105,5 +105,25 @@ test('frete compartilhado revalida todas as contas e bloqueia regra conflitante 
  assert.ok(same().props.checked);
  assert.ok(h.nodes().some(node=>node.props?.role==='alert'&&String(node.props.children).includes('CIDY: Esta conta exige frete grátis')));
  assert.ok(!h.calls.some(call=>call.body.action==='begin_review'||call.body.action==='publish'));
+ h.unmount();
+});
+
+test('exigência de embalagem na validação de uma conta impede todos os envios e mostra o resultado',async()=>{
+ const h=harness(),read=h.props.request, summaries=[];
+ h.props.onReviewResult=summary=>summaries.push(summary);
+ h.props.request=async(path,body,signal)=>{
+  if(body.action==='preflight'&&body.connectionId==='b'){
+   h.calls.push({path,body});
+   throw Object.assign(Error('Informe altura, largura, comprimento e peso da embalagem.'),{fields:{packageDimensions:'Preencha as medidas.'}});
+  }
+  return read(path,body,signal);
+ };
+ await h.mount();await h.select(0);await h.select(1);await h.run();
+ h.nodes().filter(node=>node.type==='shipping').forEach(node=>node.props.onReview({shippingQuoteToken:'proof'},false));h.render();
+ await h.publish();
+ assert.ok(!h.calls.some(call=>['begin_review','publish'].includes(call.body.action)));
+ assert.match(summaries[0],/JEFF · Validado/);
+ assert.match(summaries[0],/CIDY · Não publicado · Informe altura/);
+ assert.equal(h.focused.at(-1),'destination-b-packageDimensions');
  h.unmount();
 });

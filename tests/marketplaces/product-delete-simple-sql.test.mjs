@@ -42,6 +42,18 @@ test('exclusão simplificada: saldo desconhecido/positivo não bloqueia; apaga c
   assert.equal((await db.query('select count(*)::int n from marketplace_price_consultations where local_product_id=$1',[id])).rows[0].n,0);
   await assert.rejects(db.query("insert into marketplace_direct_sales(empresa_id,product_id)values($1,$2)",[company,id]),/Produto excluído/);
  }
+ const wad=await product();
+ await db.exec(`create table marketplace_product_posts(
+   empresa_id uuid not null, product_id uuid not null, revision integer not null, image_path text not null, source_path text not null,
+   foreign key(empresa_id,product_id) references marketplace_products(empresa_id,id)
+ );`);
+ await db.query("insert into marketplace_product_posts select $1,$2,revision,revision || '/post.png', revision || '/source.jpg' from generate_series(1,3) revision",[company,wad]);
+ await assert.rejects(remove(wad),error=>error.code==='23503','posts salvos travavam a exclusão do cadastro');
+ await db.exec(sql('20261205120000_marketplace_product_post_removal_history.sql'));
+ assert.equal((await remove(wad)).mode,'deleted');
+ assert.equal((await db.query('select count(*)::int n from marketplace_products where id=$1',[wad])).rows[0].n,0);
+ assert.equal((await db.query('select count(*)::int n from marketplace_product_posts where product_id=$1',[wad])).rows[0].n,0);
+ assert.equal((await db.query('select count(*)::int n from marketplace_deleted_product_post_files where product_id=$1',[wad])).rows[0].n,6);
  const linked=await product();await db.query("insert into marketplace_connections(id,empresa_id,provider,status)values($1,$2,'mercado_livre','connected')",[account,company]);
  const link=crypto.randomUUID();await db.query("insert into marketplace_product_links(id,empresa_id,product_id,connection_id,provider,provider_listing_id,title,status)values($1,$2,$3,$4,'mercado_livre','MLB1','Máquina','paused')",[link,company,linked,account]);
  const proof={linkId:link,connectionId:account,listingId:'MLB1',status:'paused',checkedAt:new Date().toISOString()};await assert.rejects(remove(linked,[proof]),/Encerre ou exclua/);

@@ -10,7 +10,7 @@ const names: Record<string, string> = {
 const special: Record<string, string> = { GTIN: 'ean', EAN: 'ean', ITEM_CONDITION: 'condition', WARRANTY_TYPE: 'warrantyType', WARRANTY_TIME: 'warrantyTime' };
 export const validationFieldLabels: Record<string, string> = { title: 'Título', price: 'Preço de venda', stock: 'Saldo online disponível', description: 'Descrição', categoryId: 'Categoria', listingType: 'Tipo de anúncio', shippingMode: 'Forma de envio', condition: 'Condição', warrantyType: 'Garantia', warrantyTime: 'Prazo da garantia', pictureUrl: 'Imagem', productId: 'Produto', attributes: 'Características', ean: 'EAN / GTIN' };
 const attributeLabels: Record<string, string> = { BRAND: 'Marca', MODEL: 'Modelo', VOLTAGE: 'Voltagem', COLOR: 'Cor', EMPTY_GTIN_REASON: 'Motivo da ausência de EAN', SELLER_PACKAGE_HEIGHT: 'Altura da embalagem', SELLER_PACKAGE_WIDTH: 'Largura da embalagem', SELLER_PACKAGE_LENGTH: 'Comprimento da embalagem', SELLER_PACKAGE_WEIGHT: 'Peso da embalagem' };
-const fieldLabel = (field: string) => validationFieldLabels[field] || attributeLabels[field.slice(10)] || `Característica ${field.slice(10)}`;
+const fieldLabel = (field: string) => field === 'packageDimensions' ? 'Embalagem' : validationFieldLabels[field] || attributeLabels[field.slice(10)] || `Característica ${field.slice(10)}`;
 const safeCode = (value: unknown): string => typeof value === 'string' && /^[a-z][a-z0-9_.-]{0,119}$/i.test(value) && !/app_usr|^test-|token|secret|password|^eyJ/i.test(value) ? value : '';
 
 /** Só o pré-validador: warnings documentados não impedem POST /items.
@@ -40,6 +40,7 @@ function safeDiagnostic(value: unknown): string {
 }
 
 function fieldsFor(cause: Record<string, unknown>, submitted: Record<string, unknown>): string[] {
+  if (cause.code === 'item.attribute.missing.seller.package.dimensions') return ['packageDimensions'];
   const references = Array.isArray(cause.references) ? cause.references.filter((ref): ref is string => typeof ref === 'string').slice(0, 20) : [];
   const context = [...references, typeof cause.code === 'string' ? cause.code : ''].join(' ');
   // Capturar IDs antes de remover os colchetes: sale_terms[WARRANTY_TIME],
@@ -72,6 +73,7 @@ function fieldsFor(cause: Record<string, unknown>, submitted: Record<string, unk
 }
 
 function clearReason(code: string, reason: string, targets: string[]) {
+  if (targets.includes('packageDimensions')) return 'Informe altura, largura, comprimento e peso da embalagem pronta para envio.';
   if (targets.includes('warrantyTime') && /sale_term|warranty|unit|duration/i.test(`${code} ${reason}`)) {
     return /invalid_value|unit|format/i.test(`${code} ${reason}`) ? WARRANTY_TIME_HELP : 'Revise o prazo da garantia informado. Ele não foi aceito pelo Mercado Livre para este produto.';
   }

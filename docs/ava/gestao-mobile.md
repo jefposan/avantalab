@@ -1,4 +1,8 @@
-<!-- ava-version: 3.3.0.88 -->
+<!-- ava-version: 3.3.0.93 -->
+
+> Revisão 3.3.0.93. Exclusão de produto em Marketplaces Web, sem impacto operacional neste ambiente.
+
+> Revisão 3.3.0.89. Ajuste em Anúncios Marketplace Web, sem impacto operacional neste ambiente.
 
 > Revisão 3.3.0.88. Pedidos com produtos sem cobrança em Vendas e Serviços Web, sem impacto operacional neste ambiente.
 

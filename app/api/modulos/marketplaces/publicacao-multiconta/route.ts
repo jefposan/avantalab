@@ -1,3 +1,6 @@
+import {reviewPublicationShipping} from '@/app/modules/marketplaces/services/mercadolivre-publication-shipping';
+import {validateMercadoLivrePublication} from '@/app/modules/marketplaces/services/mercadolivre-publication';
+import {loadConnection} from '@/app/modules/marketplaces/services/mercadolivre-management';
 import {beginPublicationReview,submitReviewedPublication,revalidatePublicationReview} from '@/app/modules/marketplaces/services/publication-review';
 import {NextResponse} from 'next/server';
 import {authorizeMarketplace,managementFailure,MarketplaceError} from '@/app/modules/marketplaces/services/management-access';
@@ -20,6 +23,13 @@ export async function POST(request:Request){
   if(['review_magalu','publish_magalu','advance_magalu','update_magalu'].includes(body.action)){
    const {magaluMultiPublication}=await import('@/app/modules/marketplaces/services/magalu-multi-publication');
    return NextResponse.json(await magaluMultiPublication(db,empresaId,usuario.id,body),{headers:{'Cache-Control':'no-store'}});
+  }
+  if(body.action==='preflight'){
+   const review=await reviewMultiDestination(db,empresaId,body.connectionId,body.form);
+   const connection=await loadConnection(db,empresaId,body.connectionId);
+   const validated=await validateMercadoLivrePublication(db,connection,review.form);
+   reviewPublicationShipping(connection,validated.form,validated.prepared);
+   return NextResponse.json({status:'validated'},{headers:{'Cache-Control':'no-store'}});
   }
   const result=body.action==='begin_review'?await beginPublicationReview(db,empresaId,body)
    :body.action==='revalidate_review'?await revalidatePublicationReview(db,empresaId,body)

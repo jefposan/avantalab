@@ -1,6 +1,11 @@
 {
-  "baseDeploymentId": "dpl_2yNHekRZhAF2Xi4AdPnbw4rpWRTN",
-  "version": "3.3.0.88",
-  "scope": "Marketplaces: frete multiconta e cards de pendências e exclusão. Vendas e Serviços: pedidos com produtos sem cobrança.",
-  "migrations": []
+  "baseDeploymentId": "dpl_Fq1UBHAtSikmsEiyKYLxUU8H29n1",
+  "version": "3.3.0.93",
+  "scope": "Anúncios Marketplace: preenchimento das medidas da embalagem, resultado por conta e exclusão de produtos com posts.",
+  "migrations": [
+    {
+      "path": "supabase/migrations/20261205120000_marketplace_product_post_removal_history.sql",
+      "sha256": "3b38b88f6d6145ba1b4141d25807afe22558c1eeb96bfa8baea92376b439e3ce"
+    }
+  ]
 }

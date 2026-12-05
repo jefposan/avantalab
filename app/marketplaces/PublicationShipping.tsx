@@ -8,12 +8,13 @@ import { publicationShippingKey, type PublicationShippingQuote } from '@/app/mod
 import { marketplaceClientRequest } from './Anunciados';
 import styles from './marketplaces.module.css';
 
-export function ShippingDimensions({ dimensions, disabled, onChange }: {
+export function ShippingDimensions({ id, dimensions, disabled, onChange }: {
+  id?: string;
   dimensions: PublicationForm['packageDimensions'];
   disabled: boolean;
   onChange: (dimensions: PublicationForm['packageDimensions']) => void;
 }) {
-  return <details><summary>Medidas da embalagem para estimar</summary><p className={styles.help}>Use as medidas da embalagem pronta para envio.</p><div className={styles.shippingDimensions}>{([{ key: 'height', label: 'Altura (cm)' }, { key: 'width', label: 'Largura (cm)' }, { key: 'length', label: 'Comprimento (cm)' }, { key: 'weightKg', label: 'Peso (kg)' }] as const).map(field => <label className={styles.catalogField} key={field.key}>{field.label}<input type="number" min="0.001" step="any" inputMode="decimal" value={dimensions?.[field.key] ?? ''} disabled={disabled} onChange={event => onChange({ ...dimensions, [field.key]: event.target.value === '' ? undefined : Number(event.target.value) })} /></label>)}</div></details>;
+  return <details><summary id={id}>Medidas da embalagem</summary><p className={styles.help}>Use as medidas da embalagem pronta para envio.</p><div className={styles.shippingDimensions}>{([{ key: 'height', label: 'Altura (cm)' }, { key: 'width', label: 'Largura (cm)' }, { key: 'length', label: 'Comprimento (cm)' }, { key: 'weightKg', label: 'Peso (kg)' }] as const).map(field => <label className={styles.catalogField} key={field.key}>{field.label}<input type="number" min="0.001" step="any" inputMode="decimal" value={dimensions?.[field.key] ?? ''} disabled={disabled} onChange={event => onChange({ ...dimensions, [field.key]: event.target.value === '' ? undefined : Number(event.target.value) })} /></label>)}</div></details>;
 }
 
 type Props = { shared?: boolean; accountName?: string; idPrefix?: string; companyId: string; accountId: string; reviewId?: string; form: PublicationForm; disabled: boolean; onReview: (patch: Partial<PublicationForm>, costUnavailable?: boolean) => void; error?: string; request?: typeof marketplaceClientRequest };
@@ -61,8 +62,9 @@ export default function PublicationShipping({ shared = false, accountName, idPre
       </div>
       {!eligible && <p className={styles.help}>Preencha preço, tipo de anúncio e condição para consultar o frete.</p>}
       {(current?.error || quote?.notice || error) && <p className={current?.error || error ? styles.shippingWarning : undefined} role="status">{current?.error || quote?.notice || error}</p>}
+      {quote?.packageDimensionsRequired && (quote.dimensionsSource === 'category' || !quote.dimensionsSource) && <p className={styles.shippingWarning} role="status">O Mercado Livre exige altura, largura, comprimento e peso da embalagem antes de publicar nesta conta.</p>}
       {quote?.dimensionsSource && <p className={styles.help}>{quote.dimensionsSource === 'category' ? 'Estimativa com medidas padrão da categoria. Informe a embalagem para aproximar o custo.' : quote.dimensionsSource === 'product' ? 'Estimativa com as medidas da embalagem cadastradas.' : 'Estimativa com as medidas informadas abaixo.'} O valor final pode variar conforme o envio.</p>}
-      {!shared && <ShippingDimensions dimensions={form.packageDimensions} disabled={disabled} onChange={packageDimensions => change({ packageDimensions })} />}
+      {!shared && <ShippingDimensions id={`${idPrefix}-packageDimensions`} dimensions={form.packageDimensions} disabled={disabled} onChange={packageDimensions => change({ packageDimensions })} />}
       {quote?.token && quote.sellerCost == null && <label className={styles.catalogMatch}><input id={`${idPrefix}-shipping-acknowledgement`} type="checkbox" checked={form.acknowledgeUnavailableShippingCost === true} disabled={disabled} onChange={event => onReview({ acknowledgeUnavailableShippingCost: event.target.checked })} />Estou ciente de que o custo de envio não foi estimado.</label>}
     </>}
   </section>;

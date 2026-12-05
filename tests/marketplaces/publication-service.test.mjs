@@ -15,7 +15,7 @@ const hooks = registerHooks({ resolve(specifier, context, next) {
   if (candidate && existsSync(`${candidate}.ts`)) return next(pathToFileURL(`${candidate}.ts`).href, context);
   return next(specifier, context);
 } });
-const { prepareMercadoLivreCatalog, prepareMercadoLivreListingCopy, prepareMercadoLivrePublication, prepareLocalProductPublication, refreshLocalProductListing, publishMercadoLivreCatalog: publishWithoutShippingReview, quoteMercadoLivrePublicationShipping } = await import('../../app/modules/marketplaces/services/mercadolivre-publication.ts');
+const { prepareMercadoLivreCatalog, prepareMercadoLivreListingCopy, prepareMercadoLivrePublication, prepareLocalProductPublication, refreshLocalProductListing, validateMercadoLivrePublication, publishMercadoLivreCatalog: publishWithoutShippingReview, quoteMercadoLivrePublicationShipping } = await import('../../app/modules/marketplaces/services/mercadolivre-publication.ts');
 // Simula a conferência de frete feita pelo formulário; todas as requisições são mocks locais.
 async function publishMercadoLivreCatalog(db, account, actor, requestKey, form) {
   let reviewed = form;
@@ -917,4 +917,55 @@ for(const [quantity,online] of [[0,99],[null,99],[2,99],[2,null]])test(`Caixa ab
   await assert.rejects(publishMercadoLivreCatalog(db,connection(),'actor',crypto.randomUUID(),form),{code:'saldao_stock_unavailable'});
   assert.equal(sent.length,0);assert.equal(db.tables.marketplace_publications.length,0);
  }
+}));
+
+test('validação envia as quatro medidas manuais como atributos do Mercado Livre', () => environment(async () => {
+  const mock = shippingProvider(), db = database();
+  globalThis.fetch = mock.fetch;
+  const form = { ...shippingForm(), packageDimensions: { height: 19.5, width: 30, length: 40, weightKg: 2.125 } };
+  await validateMercadoLivrePublication(db, connection(), form);
+  const request = mock.calls.find(call => call.path === '/items/validate');
+  assert.deepEqual(request.body.attributes.filter(attribute => attribute.id.startsWith('SELLER_PACKAGE_')), [
+    { id: 'SELLER_PACKAGE_HEIGHT', value_name: '20 cm' },
+    { id: 'SELLER_PACKAGE_WIDTH', value_name: '30 cm' },
+    { id: 'SELLER_PACKAGE_LENGTH', value_name: '40 cm' },
+    { id: 'SELLER_PACKAGE_WEIGHT', value_name: '2125 g' },
+  ]);
+  await assert.rejects(validateMercadoLivrePublication(db, connection(), { ...form, packageDimensions: { height: 20 } }),
+    error => !!error.fields?.packageDimensions);
+  assert.equal(mock.calls.filter(call => call.path === '/items/validate').length, 1);
+}));
+
+test('preparação por EAN reaproveita caixa C x L x A do cadastro e valida os quatro campos', () => environment(async () => {
+  const attributes = [
+    { id: 'HEIGHT', name: 'Altura', value: '65 cm' },
+    { id: 'WEIGHT', name: 'Peso', value: '3,2 kg' },
+    { id: 'PACKAGE_DIMENSIONS', name: 'Dimensões da caixa (C x L x A)', value: '50,8 x 13,8 x 66,0 cm' },
+    { id: 'GROSS_WEIGHT', name: 'Peso bruto', value: '3,6 kg' },
+  ];
+  const db = database({ marketplace_products: [{ empresa_id: company, ean, attributes }] });
+  const mock = shippingProvider();
+  globalThis.fetch = mock.fetch;
+  const form = { ...shippingForm(), packageDimensions: undefined };
+  const prepared = await prepareMercadoLivrePublication(db, connection(), form);
+  assert.deepEqual(productPackageDimensions(prepared), { length: 50.8, width: 13.8, height: 66, weightKg: 3.6 });
+  await validateMercadoLivrePublication(db, connection(), form);
+  const sent = mock.calls.find(call => call.path === '/items/validate').body.attributes;
+  assert.deepEqual(sent.filter(attribute => attribute.id.startsWith('SELLER_PACKAGE_')).map(attribute => attribute.value_name),
+    ['66 cm', '14 cm', '51 cm', '3600 g']);
+  assert.equal(mock.calls.some(call => call.path === '/items'), false);
+  attributes[2].name = 'Dimensões da caixa';
+  assert.equal(productPackageDimensions({ product: { attributes } }), undefined);
+}));
+
+test('medidas padrão da categoria calculam frete, mas não satisfazem a exigência do cross docking', () => environment(async () => {
+  const mock = shippingProvider({ categoryDimensions: true }), db = database(), account = connection();
+  globalThis.fetch = mock.fetch;
+  const form = { ...shippingForm(), packageDimensions: undefined };
+  const quote = await quoteMercadoLivrePublicationShipping(db, account, form);
+  assert.equal(quote.dimensionsSource, 'category');
+  assert.equal(quote.packageDimensionsRequired, true);
+  const prepared = await prepareMercadoLivrePublication(db, account, form);
+  assert.throws(() => reviewPublicationShipping(account, { ...form, freeShipping: quote.freeShipping, shippingQuoteToken: quote.token }, prepared),
+    error => !!error.fields?.packageDimensions);
 }));

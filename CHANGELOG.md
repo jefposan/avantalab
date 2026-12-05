@@ -1,3 +1,19 @@
+## 3.3.0.93 — 05/12/2026
+
+- Anúncios Marketplace: preenche as dimensões e o peso da embalagem na leitura do EAN, reaproveitando os dados explícitos da ficha ou do cadastro correspondente.
+
+## 3.3.0.92 — 05/12/2026
+
+- Anúncios Marketplace: retira a lista de contas da confirmação de exclusão do produto. Quando houver anúncios a excluir, mostra um aviso e pede confirmação adicional.
+
+## 3.3.0.91 — 05/12/2026
+
+- Anúncios Marketplace: exclui os posts salvos junto com o cadastro, destaca falhas e simplifica a confirmação e o andamento da exclusão.
+
+## 3.3.0.89 — 05/12/2026
+
+- Anúncios Marketplace: valida e envia as medidas da embalagem no Mercado Envios e mostra o resultado de publicação ou pendência por conta.
+
 ## 3.3.0.88 — 04/12/2026
 
 - Vendas e Serviços permite salvar e confirmar pedidos com produtos de preço zero. O pedido sem cobrança pode baixar estoque sem gerar contas a receber.

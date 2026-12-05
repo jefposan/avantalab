@@ -1,4 +1,8 @@
-<!-- ava-version: 3.3.0.88 -->
+<!-- ava-version: 3.3.0.93 -->
+
+> Revisão 3.3.0.93. Para excluir um produto com anúncios em Marketplaces Web, marque a confirmação adicional de que os anúncios vinculados também serão excluídos. Os posts salvos são excluídos com o cadastro. Se houver falha, o aviso aparece em destaque. Ao bipar um EAN em Novo anúncio, confira os campos de embalagem preenchidos pela ficha ou pelo cadastro correspondente.
+
+> Revisão 3.3.0.89. Em Anúncios Marketplace, informe altura, largura, comprimento e peso da embalagem quando exigidos para Mercado Envios. Confira o resultado por conta e corrija as pendências no formulário preservado.
 
 > Revisão 3.3.0.88. Em Vendas e Serviços Web, produtos podem ter preço de R$ 0,00 em pedidos de doação ou outras saídas sem cobrança. O formulário avisa e permite salvar como rascunho ou confirmar. Com controle de estoque, o fluxo de conclusão baixa o saldo. Pedidos com total zero não geram contas a receber.
 

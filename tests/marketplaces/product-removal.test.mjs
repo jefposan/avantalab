@@ -122,6 +122,9 @@ test('confirmação fica antes das opções vinculadas e bloqueios continuam pro
  assert.match(source,/disabled=\{working\|\|!!disabled\|\|!review\|\|blocked\|\|needsAds&&!deleteAds\}/);
  assert.match(source,/if\(locked.current\|\|linkedBusy\|\|disabled\|\|!review\|\|blocked\|\|needsAds&&!deleteAds\)return/);
  assert.match(source,/Nenhum anúncio será excluído sem sua confirmação/);
+ assert.match(source,/preserveProduct && targets.length > 0 &&/,'a lista é exclusiva da ação de excluir somente anúncios');
+ assert.match(source,/needsAds&&!blocked&&!preserveProduct&&<div className=\{styles.confirmationNotice\}/);
+ assert.match(source,/Os anúncios vinculados também serão excluídos dos marketplaces/);
  assert.doesNotMatch(source,/setConfirm\(true\)/,'conferir novamente nunca confirma a exclusão pelo usuário');
 });
 

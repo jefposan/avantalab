@@ -15,6 +15,7 @@ import { lookupProfileCatalogByEan } from './profile-catalog';
 import { listingIdIsValid, objectValue, uuidIsValid } from './listing-model';
 import { getLocalProduct, importLocalListing, productCommand } from './local-products';
 import { productFromPreparation } from './local-product-model';
+import { packageDimensionsText, publicationPackageDimensions, productPackageDimensions, packageDimensionFields } from '../publication-shipping';
 import { estimatePublicationShipping, reviewPublicationShipping } from './mercadolivre-publication-shipping';
 
 const listingTypeIds = new Set(['free', 'gold_special', 'gold_pro']);
@@ -324,6 +325,7 @@ export async function prepareMercadoLivreListingCopy(db: SupabaseClient, source:
     seed = { product, categoryId: sourceForm.categoryId, source: sourceForm.copySource! };
   }
 
+  sourceForm.packageDimensions = productPackageDimensions(seed!);
   let result: CatalogPreparation;
   try {
     result = await prepareCatalog(db, target, { ...sourceForm, categoryId: options?.categoryId ?? sourceForm.categoryId }, seed);
@@ -358,6 +360,16 @@ function publicationBody(form: PublicationForm, prepared: CatalogPreparation, mo
     if(!value)continue;
     const option = field.values.find((choice) => choice.id === value);
     attrs.push(option ? { id: field.id, value_id: option.id } : { id: field.id, value_name: value });
+  }
+  const dimensions = publicationPackageDimensions(form, prepared);
+  if (form.shippingMode === 'me2' && packageDimensionsText(dimensions)) {
+    for (const [key, id, unit] of packageDimensionFields) {
+      const previous = attrs.findIndex(attribute => attribute.id === id);
+      const value = Math.ceil(dimensions![key]! * (unit === 'g' ? 1000 : 1));
+      const attribute = { id, value_name: `${value} ${unit}` };
+      if (previous < 0) attrs.push(attribute);
+      else attrs[previous] = attribute;
+    }
   }
   const warranty = form.warrantyType === 'none' ? 'Sem garantia' : form.warrantyType === 'seller' ? 'Garantia do vendedor' : 'Garantia de fábrica';
   return {
@@ -413,7 +425,14 @@ export async function prepareMercadoLivrePublication(db: SupabaseClient, connect
     }
     return {...(await prepareMercadoLivreListingCopy(db, source, connection, sourceRef.listingId, { categoryId: form.categoryId,allowSameAccount:form.localProductId!=null })).result,...(form.localProductId!=null?{localProductId:String(form.localProductId),referencePriceCents}:{})};
   }
-  return prepareMercadoLivreCatalog(db, connection, form);
+  const result = await prepareMercadoLivreCatalog(db, connection, form);
+  if (!result.ean || !result.product || productPackageDimensions(result)) return result;
+  const variants = [...new Set([result.ean, result.ean.padStart(14, '0'), result.ean.replace(/^0+/, '')])];
+  const { data, error } = await db.from('marketplace_products').select('attributes')
+    .eq('empresa_id', connection.empresa_id).is('archived_at', null).in('ean', variants).limit(2);
+  if (error || data?.length !== 1 || !Array.isArray(data[0].attributes)) return result;
+  const savedPackageDimensions = productPackageDimensions({ product: { ...result.product, attributes: data[0].attributes } });
+  return { ...result, savedPackageDimensions };
 }
 
 /** Cadastro relido no servidor e condições confirmadas na conta de destino. Não publica. */
@@ -487,7 +506,7 @@ export async function prepareLocalProductPublication(db: SupabaseClient, connect
     result = { status: 'found', ean, product, localProductId: local.id, categories: categoryId ? [categoryDisplay(categoryId, '', null)] : [],
       blockingIssues: [{ code: error.code, message: error.message }], notice: 'Dados locais carregados. Tente validar novamente as opções da conta antes de publicar.' };
   }
-  result = { ...result, localProductId: local.id,localProductRevision:local.revision,referencePriceCents:local.price_cents };
+  result = { ...result, localProductId: local.id,localProductRevision:local.revision,referencePriceCents:local.price_cents, savedPackageDimensions: productPackageDimensions({ product: { ...product, attributes: local.attributes } }) };
   const defaultOnlinePriceCents=suggestedPriceCents(local.price_cents,(await readPriceSettings(db,connection.empresa_id)).percentages)?.ideal || 0;
   const form: PublicationForm = { ean, productId: product.id, categoryId: result.categoryId || categoryId, price: defaultOnlinePriceCents / 100,
     stock: local.stock_quantity ?? -1, listingType: '', shippingMode: '', condition: '', warrantyType: '', ...local.publication_form,

@@ -5,7 +5,8 @@ import { mlRequest, type SellerConnection } from './mercadolivre-management';
 import { MarketplaceError } from './management-access';
 import { objectValue } from './listing-model';
 import type { CatalogPreparation, PublicationForm } from './catalog-publication';
-import { packageDimensionsText, publicationShippingKey, type PackageDimensions, type PublicationShippingQuote } from '../publication-shipping';
+export { productPackageDimensions } from '../publication-shipping';
+import { packageDimensionsText, productPackageDimensions, publicationPackageDimensions, publicationShippingKey, type PublicationShippingQuote } from '../publication-shipping';
 
 const lifetime = 10 * 60_000;
 function secret() {
@@ -22,6 +23,7 @@ function sign(value: unknown) {
 }
 export function reviewPublicationShipping(connection: SellerConnection, form: PublicationForm, prepared: CatalogPreparation) {
   if (form.shippingMode !== 'me2') return;
+  let packageDimensionsRequired = false;
   try {
     const [encoded, supplied, extra] = (form.shippingQuoteToken || '').split('.');
     if (!encoded || !supplied || extra || encoded.length > 12000) throw new Error('missing');
@@ -32,27 +34,18 @@ export function reviewPublicationShipping(connection: SellerConnection, form: Pu
     if (JSON.stringify(value.scope) !== JSON.stringify(scope(connection)) || value.key !== digest(publicationShippingKey(form))
       || value.context !== context(prepared) || typeof value.expires !== 'number' || value.expires <= Date.now()) throw new Error('stale');
     if (!['mandatory', 'optional', 'not_allowed'].includes(value.policy) || (value.policy === 'mandatory' && !form.freeShipping) || (value.policy === 'not_allowed' && form.freeShipping)) throw new Error('policy');
+    packageDimensionsRequired = value.packageDimensionsRequired === true;
     if (value.cost == null && form.acknowledgeUnavailableShippingCost !== true) throw new Error('cost');
   } catch {
     throw new MarketplaceError(400, 'shipping_review_required', 'Confira as condições e o custo estimado do frete antes de publicar. Se alterou os dados ou a estimativa venceu, atualize a consulta.', { freeShipping: 'Atualize a estimativa e confirme as condições do frete.' });
   }
+  if (packageDimensionsRequired && !packageDimensionsText(publicationPackageDimensions(form, prepared))) {
+    const message = 'Informe altura, largura, comprimento e peso da embalagem pronta para envio.';
+    throw new MarketplaceError(400, 'invalid_fields', message, { packageDimensions: message });
+  }
 }
 
 /** Somente medidas da EMBALAGEM; nunca inferir a caixa a partir do tamanho do produto. */
-export function productPackageDimensions(prepared: CatalogPreparation): PackageDimensions | undefined {
-  const attributes = prepared.product?.attributes || [];
-  const read = (id: string, mass = false) => {
-    const text = attributes.find(a => a.id === id)?.value || '';
-    const match = text.trim().match(/^(\d+(?:[.,]\d+)?)\s*(cm|mm|m|kg|g)$/i);
-    if (!match) return undefined;
-    const n = Number(match[1].replace(',', '.')), unit = match[2].toLowerCase();
-    if (mass) return unit === 'kg' ? n : unit === 'g' ? n / 1000 : undefined;
-    return unit === 'cm' ? n : unit === 'mm' ? n / 10 : unit === 'm' ? n * 100 : undefined;
-  };
-  const result = { height: read('SELLER_PACKAGE_HEIGHT'), width: read('SELLER_PACKAGE_WIDTH'), length: read('SELLER_PACKAGE_LENGTH'), weightKg: read('SELLER_PACKAGE_WEIGHT', true) };
-  return packageDimensionsText(result) ? result : undefined;
-}
-
 export async function estimatePublicationShipping(db: SupabaseClient, connection: SellerConnection, form: PublicationForm, prepared: CatalogPreparation, body: Record<string, unknown>): Promise<PublicationShippingQuote> {
   const now = Date.now();
   const quote: PublicationShippingQuote = { policy: 'unknown', freeShipping: form.freeShipping === true, sellerCost: null, dimensionsSource: null, notice: '', checkedAt: new Date(now).toISOString(), expiresAt: new Date(now + lifetime).toISOString() };
@@ -75,6 +68,7 @@ export async function estimatePublicationShipping(db: SupabaseClient, connection
     quote.freeShipping = policy === 'mandatory' || (policy === 'optional' && form.freeShipping === true);
     const defaults = (Array.isArray(modes[0].logistic_types) ? modes[0].logistic_types.map(objectValue) : []).filter(row => row.default === true && typeof row.type === 'string');
     const logisticType = defaults.length === 1 ? String(defaults[0].type) : '';
+    quote.packageDimensionsRequired = ['cross_docking', 'xd_drop_off'].includes(logisticType);
     const manual = form.packageDimensions && Object.values(form.packageDimensions).some(value => value != null);
     let dimensions = manual ? packageDimensionsText(form.packageDimensions) : packageDimensionsText(productPackageDimensions(prepared));
     if (dimensions) quote.dimensionsSource = manual ? 'manual' : 'product';
@@ -96,7 +90,7 @@ export async function estimatePublicationShipping(db: SupabaseClient, connection
   }
   if (quote.policy !== 'unknown') {
     const reviewed = { ...form, freeShipping: quote.freeShipping };
-    quote.token = sign({ scope: scope(connection), key: digest(publicationShippingKey(reviewed)), context: context(prepared), policy: quote.policy, cost: quote.sellerCost, expires: now + lifetime });
+    quote.token = sign({ scope: scope(connection), key: digest(publicationShippingKey(reviewed)), context: context(prepared), policy: quote.policy, cost: quote.sellerCost, packageDimensionsRequired: quote.packageDimensionsRequired, expires: now + lifetime });
   }
   return quote;
 }

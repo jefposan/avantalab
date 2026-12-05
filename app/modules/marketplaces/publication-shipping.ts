@@ -1,10 +1,11 @@
-import type { PublicationForm } from './services/catalog-publication.ts';
+import type { CatalogPreparation, PublicationForm } from './services/catalog-publication.ts';
 
 export type PackageDimensions = { height?: number; width?: number; length?: number; weightKg?: number };
 export type PublicationShippingQuote = {
   policy: 'mandatory' | 'optional' | 'not_allowed' | 'unknown';
   freeShipping: boolean; sellerCost: number | null;
   dimensionsSource: 'manual' | 'product' | 'category' | null;
+  packageDimensionsRequired?: boolean;
   notice: string; checkedAt: string; expiresAt: string; token?: string;
 };
 
@@ -20,3 +21,40 @@ export function packageDimensionsText(value: PackageDimensions | undefined): str
   if (!value || ![value.height, value.width, value.length, value.weightKg].every(n => typeof n === 'number' && Number.isFinite(n) && n > 0 && n <= 10000)) return null;
   return `${value.height}x${value.width}x${value.length},${Math.ceil(value.weightKg! * 1000)}`;
 }
+
+export function productPackageDimensions(prepared: Pick<CatalogPreparation, 'product' | 'savedPackageDimensions'>): PackageDimensions | undefined {
+  const attributes = prepared.product?.attributes || [];
+  const find = (id: string) => attributes.find(attribute => attribute.id === id);
+  const read = (id: string, mass = false) => {
+    const text = find(id)?.value || '';
+    const match = text.trim().match(/^(\d+(?:[.,]\d+)?)\s*(cm|mm|m|kg|g)$/i);
+    if (!match) return undefined;
+    const n = Number(match[1].replace(',', '.')), unit = match[2].toLowerCase();
+    if (mass) return unit === 'kg' ? n : unit === 'g' ? n / 1000 : undefined;
+    return unit === 'cm' ? n : unit === 'mm' ? n / 10 : unit === 'm' ? n * 100 : undefined;
+  };
+  const result = { height: read('SELLER_PACKAGE_HEIGHT'), width: read('SELLER_PACKAGE_WIDTH'), length: read('SELLER_PACKAGE_LENGTH'), weightKg: read('SELLER_PACKAGE_WEIGHT', true) };
+  if (packageDimensionsText(result)) return result;
+  const box = find('PACKAGE_DIMENSIONS');
+  if (!/\(\s*C\s*[x×]\s*L\s*[x×]\s*A\s*\)/i.test(box?.name || '')) return prepared.savedPackageDimensions;
+  const match = box?.value.trim().match(/^(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(cm|mm|m)$/i);
+  if (!match) return prepared.savedPackageDimensions;
+  const scale = { mm: 0.1, cm: 1, m: 100 }[match[4].toLowerCase()]!;
+  const [length, width, height] = match.slice(1, 4).map(value => Number(value.replace(',', '.')) * scale);
+  const boxDimensions = { length, width, height, weightKg: read('GROSS_WEIGHT', true) };
+  return packageDimensionsText(boxDimensions) ? boxDimensions : prepared.savedPackageDimensions;
+}
+
+export function publicationPackageDimensions(form: PublicationForm, prepared: CatalogPreparation) {
+  const manual = form.packageDimensions;
+  return manual && Object.values(manual).some(value => value != null)
+    ? manual
+    : productPackageDimensions(prepared);
+}
+
+export const packageDimensionFields = [
+  ['height', 'SELLER_PACKAGE_HEIGHT', 'cm'],
+  ['width', 'SELLER_PACKAGE_WIDTH', 'cm'],
+  ['length', 'SELLER_PACKAGE_LENGTH', 'cm'],
+  ['weightKg', 'SELLER_PACKAGE_WEIGHT', 'g'],
+] as const;

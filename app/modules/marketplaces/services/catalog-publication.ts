@@ -1,3 +1,4 @@
+import { packageDimensionsText, publicationPackageDimensions, packageDimensionFields } from '../publication-shipping.ts';
 import { isValidEan, normalizeEan } from './ean.ts';
 
 export type CatalogAttribute = { id: string; name: string; value: string; valueId?: string };
@@ -15,6 +16,7 @@ export type CatalogCandidate = {
 export type CatalogPreparationIssue = { code: string; message: string };
 export type PublicationAttributeField={id:string;name:string;values:Array<{id:string;name:string}>;units?:string[];maxLength?:number};
 export type CatalogPreparation = {
+  savedPackageDimensions?: import('../publication-shipping').PackageDimensions;
   status: 'found' | 'not_found';
   ean: string;
   copySource?: { connectionId: string; listingId: string };
@@ -158,11 +160,20 @@ export function publicationErrors(form: PublicationForm, preparation: CatalogPre
   if (preparation.product?.source === 'profile_catalog' || preparation.product?.source === 'local_product') {
     if (!form.pictureUrl || !safeHttpsImage(form.pictureUrl) || !preparation.product.pictures.includes(form.pictureUrl)) errors.pictureUrl = 'Selecione a imagem cadastrada para este produto no perfil.';
   } else if (form.pictureUrl && !safeCatalogImage(form.pictureUrl)) errors.pictureUrl = 'Use uma imagem HTTPS hospedada no Mercado Livre.';
+  const dimensions = publicationPackageDimensions(form, preparation);
+  const packageFields = new Set<string>(packageDimensionFields.map(([, id]) => id));
+  const needsPackageDimensions = preparation.requiredAttributes?.some(attribute => packageFields.has(attribute.id))
+    || Object.values(form.packageDimensions || {}).some(value => value != null);
+  if (form.shippingMode === 'me2' && needsPackageDimensions && !packageDimensionsText(dimensions)) {
+    errors.packageDimensions = 'Informe altura, largura, comprimento e peso da embalagem pronta para envio.';
+  }
   for (const attribute of preparation.requiredAttributes || []) {
+    if (packageFields.has(attribute.id) && form.shippingMode === 'me2') continue;
     const value = form.attributes?.[attribute.id]?.trim();
     if (!value || (attribute.values.length > 0 && !attribute.values.some((option) => option.id === value))) errors[`attribute:${attribute.id}`] = `Informe ${attribute.name}.`;
   }
   for(const attribute of preparation.optionalAttributes||[]){
+    if (packageFields.has(attribute.id) && form.shippingMode === 'me2') continue;
     const value=form.attributes?.[attribute.id]?.trim();if(!value)continue;
     if(value.length>(attribute.maxLength||1000))errors[`attribute:${attribute.id}`]=`${attribute.name}: reduza para até ${attribute.maxLength||1000} caracteres.`;
     else if(attribute.values.length&&!attribute.values.some(option=>option.id===value))errors[`attribute:${attribute.id}`]=`${attribute.name}: selecione uma opção válida.`;

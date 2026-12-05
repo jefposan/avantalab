@@ -28,3 +28,17 @@
 .modalReview .foundListings ul { margin: 0; padding: 0; list-style: none; }
 .modalReview .foundListings li + li { margin-top: 4px; }
 @media(max-width:760px){ .modalReview .modalTitle{margin: -12px -12px 12px;} }
+
+.errorNotice, .confirmationNotice {
+  margin-block: 16px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, currentColor 36%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.errorNotice { color: #991b1b; }
+.confirmationNotice { color: #854d0e; }
+.dark .errorNotice { color: #fca5a5; }
+.dark .confirmationNotice { color: #fde68a; }
+.errorNotice p, .confirmationNotice p { margin: 4px 0 0; }
+.progress { margin: 16px 0; }
