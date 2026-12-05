@@ -28,7 +28,7 @@ export default function Preview() {
   return <main className={styles.page} style={{ '--brand': '#003E73', '--marketplace-header-height': '80px', '--marketplace-navigation-height': '104px' } as CSSProperties}>
     <ModuloHeader className={styles.salesHeader} empresa={{ nome: 'Simulação local · Preparar anúncio', corPrimaria: '#003E73', temaEscuro: false }} onBack={() => window.history.back()} />
     <div className={styles.content}>
-      <section className={styles.panel} aria-labelledby="simulation-title">
+      <section className={`${styles.panel} ${styles.preparationPage}`} aria-labelledby="simulation-title">
         <h1 id="simulation-title">Preparar anúncio — simulação</h1>
         <p className={styles.catalogNotice} role="status"><strong>Somente teste · dados fictícios.</strong> Nada é enviado ao ML, salvo no banco ou publicado. Esta página existe somente no servidor de desenvolvimento.</p>
         <div className={styles.panelHeading}>

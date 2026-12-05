@@ -31,7 +31,7 @@ function harness({defer=false}={}){
  async function mount(){render();await settle();}
  async function select(index){all(render()).filter(n=>n.type==='input'&&n.props.type==='checkbox')[index+1].props.onChange({target:{checked:true}});render();render();const mode=all(tree).filter(n=>n.type==='input'&&n.props.type==='radio'&&n.props.name?.startsWith('publication-mode-'))[1];mode.props.onChange();render();render();}
  async function run(){const tasks=[...timers.values()];timers.clear();tasks.forEach(fn=>fn());await settle();}
- return {props,calls,focused,busy,deferred,mount,select,run,render,settle,timers,nodes:()=>all(tree),publish:()=>handle.publish(),unmount:()=>effects.forEach(e=>e?.cleanup?.())};
+ return {props,calls,focused,busy,deferred,mount,select,run,render,settle,timers,nodes:()=>all(tree),publish:()=>handle.publish(),focusPackaging:id=>handle.focusPackaging(id),unmount:()=>effects.forEach(e=>e?.cleanup?.())};
 }
 test('selecionar contas valida automaticamente com debounce, sem publicar, e oferece somente preço por conta',async()=>{
  const h=harness();await h.mount();await h.select(0);await h.select(1);assert.equal(h.calls.length,1);await h.run();assert.equal(h.calls.filter(c=>c.body.action==='review').length,2);assert.equal(h.nodes().filter(n=>n.type==='money').length,2);assert.deepEqual(h.busy,[]);h.render();h.render();assert.equal(h.timers.size,0);h.unmount();
@@ -109,8 +109,8 @@ test('frete compartilhado revalida todas as contas e bloqueia regra conflitante 
 });
 
 test('exigência de embalagem na validação de uma conta impede todos os envios e mostra o resultado',async()=>{
- const h=harness(),read=h.props.request, summaries=[];
- h.props.onReviewResult=summary=>summaries.push(summary);
+ const h=harness(),read=h.props.request, summaries=[], outcomes=[];
+ h.props.onReviewResult=(summary,rows)=>{summaries.push(summary);outcomes.push(...rows);};
  h.props.request=async(path,body,signal)=>{
   if(body.action==='preflight'&&body.connectionId==='b'){
    h.calls.push({path,body});
@@ -124,6 +124,23 @@ test('exigência de embalagem na validação de uma conta impede todos os envios
  assert.ok(!h.calls.some(call=>['begin_review','publish'].includes(call.body.action)));
  assert.match(summaries[0],/JEFF · Validado/);
  assert.match(summaries[0],/CIDY · Não publicado · Informe altura/);
+ assert.equal(outcomes.find(row=>row.fields?.packageDimensions).accountId,'b');
  assert.equal(h.focused.at(-1),'destination-b-packageDimensions');
+ h.focusPackaging('b');
+ assert.equal(h.focused.at(-1),'destination-b-packageDimensions');
+ h.nodes().find(node=>node.type==='input'&&node.props.type==='radio').props.onChange();
+ h.render();
+ h.focusPackaging('b');
+ assert.equal(h.focused.at(-1),'shared-packageDimensions');
  h.unmount();
+});
+
+test('conferir embalagem abre as medidas e foca o primeiro campo faltante',()=>{
+ const actions=[];
+ const valid={value:'20',validity:{valid:true}};
+ const missing={value:'',validity:{valid:true},scrollIntoView(){actions.push('scroll')},focus(){actions.push('width')}};
+ const details={setAttribute(name){actions.push(name)},querySelectorAll(){return [valid,missing]}};
+ const root={ownerDocument:{getElementById(id){assert.equal(id,'shared-packageDimensions');return {closest:()=>details};}}};
+ helpers.focusPublicationField('shared-packageDimensions',root,true);
+ assert.deepEqual(actions,['open','scroll','width']);
 });

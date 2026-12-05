@@ -230,6 +230,11 @@ test('cópia sem EAN preenche valores visíveis e mantém origem, descrição e 
   assert.equal(state.form.listingType, 'gold_pro'); assert.equal(state.preserve, true);
   assert.equal(state.prepared, result);
   assert.equal(state.name, product.name);
+  state.form = { productId: 'MLB456', attributes: { BRAND: 'Electrolux', MODEL: 'EBS30' } };
+  runInNewContext(`(${source})`, context)({ ...result, ean: '7899710028120',
+    product: { ...product, id: 'MLB72181624', name: 'Aquecedor Kian AQ-100' } });
+  assert.equal(Object.keys(state.form.attributes).length, 0);
+
 });
 
 test('Envio uses human-readable labels rather than raw provider codes', () => {

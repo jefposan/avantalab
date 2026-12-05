@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import DraggableModalCard from './DraggableModalCard';
 import LoadingPontos from './LoadingPontos';
 import { corTextoSobreFundo } from '@/app/lib/cores-avanta';
@@ -10,6 +10,7 @@ type ModalConfirmacaoProps = {
   titulo: string;
   rotuloCabecalho?: string;
   mensagem: string;
+  conteudo?: ReactNode;
   textoCancelar?: string;
   textoConfirmar?: string;
   carregando?: boolean;
@@ -31,6 +32,7 @@ export default function ModalConfirmacao({
   titulo,
   rotuloCabecalho,
   mensagem,
+  conteudo,
   textoCancelar = "Cancelar",
   textoConfirmar = "Confirmar",
   carregando = false,
@@ -73,8 +75,11 @@ export default function ModalConfirmacao({
     const elementoAnterior = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
+    // Na web, WebPopupScrollLock controla todos os modais juntos.
+    // O aplicativo mobile tem sua própria política de rolagem.
+    const controleMobile = Boolean(document.getElementById('mobile-root'));
     const overflowAnterior = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    if (controleMobile) document.body.style.overflow = 'hidden';
 
     const foco = window.requestAnimationFrame(() => (cancelarRef.current || confirmarRef.current)?.focus({preventScroll:true}));
     const aoPressionarTecla = (evento: KeyboardEvent) => {
@@ -105,7 +110,7 @@ export default function ModalConfirmacao({
     return () => {
       window.cancelAnimationFrame(foco);
       document.removeEventListener('keydown', aoPressionarTecla);
-      document.body.style.overflow = overflowAnterior;
+      if (controleMobile) document.body.style.overflow = overflowAnterior;
       elementoAnterior?.focus();
     };
   }, [aberto]);
@@ -162,10 +167,10 @@ export default function ModalConfirmacao({
         </div>
 
         <div className="min-h-0 overflow-y-auto p-5 overscroll-contain">
-          <p ref={mensagemRef} tabIndex={mostrarProgresso&&carregando?-1:undefined} role={mostrarProgresso&&carregando?'status':undefined} aria-label={!mensagem ? titulo : undefined} aria-live={mostrarProgresso?'polite':undefined} id={mensagemId} className={`mb-6 whitespace-pre-line rounded-2xl border px-4 py-3 text-sm font-semibold leading-relaxed${centralizarTexto ? ' text-center' : ''} ${mensagemTema}`}>
+          {conteudo ? <div id={mensagemId} className="mb-6">{conteudo}</div> : <p ref={mensagemRef} tabIndex={mostrarProgresso&&carregando?-1:undefined} role={mostrarProgresso&&carregando?'status':undefined} aria-label={!mensagem ? titulo : undefined} aria-live={mostrarProgresso?'polite':undefined} id={mensagemId} className={`mb-6 whitespace-pre-line rounded-2xl border px-4 py-3 text-sm font-semibold leading-relaxed${centralizarTexto ? ' text-center' : ''} ${mensagemTema}`}>
             {mostrarProgresso&&carregando&&<LoadingPontos cor={corPrimaria}/>}
             {mensagem}
-          </p>
+          </p>}
 
           <div className={`grid ${ocultarCancelar?'grid-cols-1':'grid-cols-2'} gap-3`}>
           {!ocultarCancelar&&<button

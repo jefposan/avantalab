@@ -1,11 +1,6 @@
 {
-  "baseDeploymentId": "dpl_Fq1UBHAtSikmsEiyKYLxUU8H29n1",
-  "version": "3.3.0.93",
-  "scope": "Anúncios Marketplace: preenchimento das medidas da embalagem, resultado por conta e exclusão de produtos com posts.",
-  "migrations": [
-    {
-      "path": "supabase/migrations/20261205120000_marketplace_product_post_removal_history.sql",
-      "sha256": "3b38b88f6d6145ba1b4141d25807afe22558c1eeb96bfa8baea92376b439e3ce"
-    }
-  ]
+  "baseDeploymentId": "dpl_4wsaLDJ8dY6paCnujVVa7DvAwRoc",
+  "version": "3.3.0.98",
+  "scope": "Anúncios Marketplace: corrigir preparação e rolagem da prévia, destacar contas e organizar resultados com acesso às medidas da embalagem.",
+  "migrations": []
 }

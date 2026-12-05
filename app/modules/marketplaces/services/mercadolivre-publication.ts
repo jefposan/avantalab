@@ -508,9 +508,19 @@ export async function prepareLocalProductPublication(db: SupabaseClient, connect
   }
   result = { ...result, localProductId: local.id,localProductRevision:local.revision,referencePriceCents:local.price_cents, savedPackageDimensions: productPackageDimensions({ product: { ...product, attributes: local.attributes } }) };
   const defaultOnlinePriceCents=suggestedPriceCents(local.price_cents,(await readPriceSettings(db,connection.empresa_id)).percentages)?.ideal || 0;
+  const savedAttributes = local.publication_form.attributes || {};
+  const otherProductDraft = local.attributes.some(attribute => {
+    if (attribute.id !== 'BRAND' && attribute.id !== 'MODEL') return false;
+    const savedValue = savedAttributes[attribute.id];
+    return !!savedValue && savedValue !== attribute.valueId
+      && normalizarTexto(savedValue) !== normalizarTexto(attribute.value);
+  });
+  const catalogValues = copiedAttributes(local.attributes.map(attribute => ({
+    id: attribute.id, value_id: attribute.valueId, value_name: attribute.value,
+  })));
   const form: PublicationForm = { ean, productId: product.id, categoryId: result.categoryId || categoryId, price: defaultOnlinePriceCents / 100,
     stock: local.stock_quantity ?? -1, listingType: '', shippingMode: '', condition: '', warrantyType: '', ...local.publication_form,
-    localProductId: local.id, copySource: undefined, description: local.description, pictureUrl, attributes: { ...copiedAttributes(local.attributes.map(attribute => ({ id: attribute.id, value_id: attribute.valueId, value_name: attribute.value }))), ...local.publication_form.attributes } };
+    localProductId: local.id, copySource: undefined, description: local.description, pictureUrl, attributes: { ...catalogValues, ...(otherProductDraft ? {} : savedAttributes) } };
   result.onlineStock=local.stock_quantity;
   if(result.conditions?.some(c=>c.id==='open_box')){
     try{const w=await saldaoPublicationStock(db,connection.empresa_id,local.id);result.saldaoStock={warehouseId:w.id,quantity:w.quantity!,revision:w.revision,name:w.name};}catch{result.saldaoStock=null;}

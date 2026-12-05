@@ -12,9 +12,16 @@ import {accountDisplayName} from './account-identification';
 import {destinationErrors,destinationFieldId,focusPublicationField,validateDestinations,type DestinationReview} from './multi-publication-validation';
 import styles from './marketplaces.module.css';
 
-export type MultiAccountPublicationHandle={publish:()=>Promise<void>};
+export type AccountPublicationOutcome = {
+  accountId: string;
+  account: string;
+  status: 'Publicado' | 'Não publicado' | 'Validado' | 'Aguardando confirmação' | 'Já anunciado' | 'Atualizado' | 'Atualização não confirmada';
+  message?: string;
+  fields?: Record<string, string>;
+};
+export type MultiAccountPublicationHandle={publish:()=>Promise<void>; focusPackaging:(id:string)=>void};
 type Review=DestinationReview;
-type Props={onlyConnectionId?:string;companyId:string;form:PublicationForm;productRevision?:number;accounts:MarketplaceAccount[];confirmed:boolean;disabled:boolean;onBusyChange:(busy:boolean)=>void;onCompleted:(summary:string)=>void;onReviewResult:(summary:string)=>void;sourceConnectionId?:string;sourceListingId?:string;request?:typeof marketplaceClientRequest};
+type Props={onlyConnectionId?:string;companyId:string;form:PublicationForm;productRevision?:number;accounts:MarketplaceAccount[];confirmed:boolean;disabled:boolean;onBusyChange:(busy:boolean)=>void;onCompleted:(summary:string)=>void;onReviewResult:(summary:string, outcomes:AccountPublicationOutcome[])=>void;sourceConnectionId?:string;sourceListingId?:string;request?:typeof marketplaceClientRequest};
 export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAccountPublication({onlyConnectionId,companyId,form,productRevision,accounts,confirmed,disabled,onBusyChange,onCompleted,onReviewResult,sourceConnectionId,sourceListingId,request=marketplaceClientRequest},ref){
  const [links,setLinks]=useState<PublicationDestination[]>([]),[loaded,setLoaded]=useState(false),[error,setError]=useState(''),[selected,setSelected]=useState<string[]>(()=>onlyConnectionId?[onlyConnectionId]:[]),[reviews,setReviews]=useState<Record<string,Review>>({}),[publicationMode,setPublicationMode]=useState<'same'|'different'|''>(''),[updateChoice,setUpdateChoice]=useState(''),[busy,setBusy]=useState(false),[results,setResults]=useState<Record<string,string>>({}),[refresh,setRefresh]=useState(0);
  const [sharedShipping,setSharedShipping]=useState<Pick<PublicationForm,'freeShipping'|'packageDimensions'>>({});
@@ -72,7 +79,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
   }
   return pending;
  };
- function focusField(id:string,field:string){requestAnimationFrame(()=>{const target=field==='packageDimensions'&&publicationMode==='same'?'shared-packageDimensions':destinationFieldId(id,field);focusPublicationField(root.current?.ownerDocument.getElementById(target)?target:`destination-${id}-review`,root.current);});}
+ function focusField(id:string,field:string,focusInput=false){requestAnimationFrame(()=>{const target=field==='packageDimensions'&&publicationMode==='same'?'shared-packageDimensions':destinationFieldId(id,field);focusPublicationField(root.current?.ownerDocument.getElementById(target)?target:`destination-${id}-review`,root.current,focusInput);});}
  async function publish(){
   if(lock.current||disabled||!loaded)return;
   if(validating){setError('Aguarde a validação automática das contas selecionadas. Nenhum anúncio foi enviado.');return;}
@@ -85,9 +92,11 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
   if(!onlyConnectionId&&lockedLinks.length&&!updateChoice){setError('Informe se os anúncios existentes devem receber o novo preço.');return;}
   lock.current=true;setBusy(true);onBusyChange(true);setError('');let failed=false,failedField:{id:string;field:string}|undefined;
   const accountName = (id: string) => accountDisplayName(eligible.find(account=>account.id===id));
-  const completed = selected.filter(id=>reviews[id]?.status==='published'&&results[id])
-   .map(id=>`${accountName(id)} · ${results[id]}.`);
-  const outcomes = [...completed];
+  const outcomes:AccountPublicationOutcome[] = [];
+  const addOutcome = (accountId:string,status:AccountPublicationOutcome['status'],message?:string,fields?:Record<string,string>) =>
+   outcomes.push({accountId,account:accountName(accountId),status,message,fields});
+  const summary = () => outcomes.map(row=>[row.account,row.status,row.message].filter(Boolean).join(' · ')).join('\n');
+  for(const id of selected)if(reviews[id]?.status==='published'&&results[id])addOutcome(id,'Publicado',results[id]);
   const priceAttempts = new Set<string>();
   try{
    if (targets.length) {
@@ -101,18 +110,18 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
      for(const id of targets){
       const detail=preflightFailures.get(id);
       if(!detail){
-       outcomes.push(`${accountName(id)} · Validado · envio aguardando correção das pendências.`);
+       addOutcome(id,'Validado','Envio aguardando correção das pendências.');
        continue;
       }
       const fields=detail.fields||{};
-      outcomes.push(`${accountName(id)} · Não publicado · ${detail.message}`);
+      addOutcome(id,'Não publicado',detail.message,fields);
       if(!failedField)failedField={id,field:Object.keys(fields)[0]||'form'};
       setReviews(current=>({...current,[id]:{...current[id],status:'failed',message:detail.message,errors:{...current[id].errors,...fields}}}));
       setResults(current=>({...current,[id]:detail.message}));
       setTechnical(current=>({...current,[id]:detail.details||''}));
      }
-     for(const link of lockedLinks)outcomes.push(`${accountName(link.connectionId)} · Já anunciado · ${link.listingId} · sem alteração.`);
-     onReviewResult(outcomes.join('\n'));
+     for(const link of lockedLinks)addOutcome(link.connectionId,'Já anunciado',`${link.listingId} · sem alteração.`);
+     onReviewResult(summary(),outcomes);
      return;
     }
     try {
@@ -124,38 +133,36 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
     }
    }
    for(const id of targets){try{const row=reviews[id];const response=await request('publicacao-multiconta',{action:'publish',empresaId:companyId,connectionId:id,batchKey:batch.current,form:row.form});if(response.status!=='published')throw Error('A publicação não foi confirmada.');const message = `${response.listing.id} · ${listingSaleState(response.listing)}`;
-    completed.push(`${accountName(id)} · Publicado · ${message}.`);
-    outcomes.push(completed[completed.length-1]);
+    addOutcome(id,'Publicado',`${message}.`);
     setReviews(current=>({...current,[id]:{...current[id],status:'published',message}}));
     setResults(current=>({...current,[id]:message}));}
-    catch(reason){failed=true;const detail=reason as Error&{code?:string;fields?:Record<string,string>;details?:string};setTechnical(current=>({...current,[id]:detail.details||''}));const uncertain=['publication_uncertain','publication_partial','duplicate_publish'].includes(detail.code||'');const fields=Object.fromEntries(Object.entries(detail.fields||{}).filter(([,value])=>typeof value==='string'&&value));outcomes.push(`${accountName(id)} · ${uncertain?'Aguardando confirmação':'Não publicado'} · ${detail.message||'O Mercado Livre não confirmou o envio.'}`);if(!failedField)failedField={id,field:uncertain?'form':Object.keys(fields)[0]||'form'};setReviews(current=>({...current,[id]:{...current[id],status:uncertain?'pending':'failed',message:detail.message,errors:{...current[id].errors,...fields}}}));setResults(current=>({...current,[id]:detail.message||'Falha nesta conta; as outras continuam.'}));}}
+    catch(reason){failed=true;const detail=reason as Error&{code?:string;fields?:Record<string,string>;details?:string};setTechnical(current=>({...current,[id]:detail.details||''}));const uncertain=['publication_uncertain','publication_partial','duplicate_publish'].includes(detail.code||'');const fields=Object.fromEntries(Object.entries(detail.fields||{}).filter(([,value])=>typeof value==='string'&&value));addOutcome(id,uncertain?'Aguardando confirmação':'Não publicado',detail.message||'O Mercado Livre não confirmou o envio.',uncertain?undefined:fields);if(!failedField)failedField={id,field:uncertain?'form':Object.keys(fields)[0]||'form'};setReviews(current=>({...current,[id]:{...current[id],status:uncertain?'pending':'failed',message:detail.message,errors:{...current[id].errors,...fields}}}));setResults(current=>({...current,[id]:detail.message||'Falha nesta conta; as outras continuam.'}));}}
    if(!onlyConnectionId&&updateChoice==='yes')for(const link of lockedLinks){const key=`${link.connectionId}:${link.listingId}`;priceAttempts.add(key);if(results[key]?.startsWith('Atualizado')){
-    outcomes.push(`${accountName(link.connectionId)} · ${link.listingId} · ${results[key]}`);
+    addOutcome(link.connectionId,'Atualizado',`${link.listingId} · ${results[key]}`);
     continue;
    }
     try{const response=await request('publicacao-multiconta',{action:'update',empresaId:companyId,connectionId:link.connectionId,listingId:link.listingId,form,fields:['price'],confirmUpdate:true,batchKey:batch.current});if(response.status!=='updated')throw Error('Atualização pendente de confirmação.');const message = `Atualizado. ${listingSaleState(response.listing)}.`;
-    outcomes.push(`${accountName(link.connectionId)} · ${link.listingId} · ${message}`);
+    addOutcome(link.connectionId,'Atualizado',`${link.listingId} · ${message}`);
     setResults(current=>({...current,[key]:message}));
     if(response.availabilityChanged === true){
      failed=true;
-     outcomes.push(`${accountName(link.connectionId)} · Situação de venda mudou. Confira o anúncio.`);
+     outcomes[outcomes.length-1].message += ' Situação de venda mudou. Confira o anúncio.';
      setError(`O preço foi confirmado, mas a situação de venda mudou em ${accountName(link.connectionId)}. Confira o resultado antes de continuar.`);
      break;
     }}
-    catch(reason){failed=true;outcomes.push(`${accountName(link.connectionId)} · Atualização não confirmada · ${reason instanceof Error?reason.message:'Confira o anúncio.'}`);setResults(current=>({...current,[key]:reason instanceof Error?reason.message:'Atualização não confirmada.'}));}}
+    catch(reason){failed=true;addOutcome(link.connectionId,'Atualização não confirmada',reason instanceof Error?reason.message:'Confira o anúncio.');setResults(current=>({...current,[key]:reason instanceof Error?reason.message:'Atualização não confirmada.'}));}}
    for (const link of lockedLinks) {
-    if (!priceAttempts.has(`${link.connectionId}:${link.listingId}`)) outcomes.push(`${accountName(link.connectionId)} · Já anunciado · ${link.listingId} · sem alteração.`);
+    if (!priceAttempts.has(`${link.connectionId}:${link.listingId}`)) addOutcome(link.connectionId,'Já anunciado',`${link.listingId} · sem alteração.`);
    }
-   for (const id of selected.filter(id=>reviews[id]?.status==='pending')) outcomes.push(`${accountName(id)} · Aguardando confirmação.`);
-   const summary = outcomes.join('\n');
-   if(!failed&&!selected.some(id=>reviews[id]?.status==='pending'))onCompleted(summary);
+   for (const id of selected.filter(id=>reviews[id]?.status==='pending')) addOutcome(id,'Aguardando confirmação');
+   if(!failed&&!selected.some(id=>reviews[id]?.status==='pending'))onCompleted(summary());
    else {
-    onReviewResult(summary);
+    onReviewResult(summary(),outcomes);
     window.dispatchEvent(new CustomEvent('avanta:publication-review-changed',{detail:{companyId}}));
    }
   }finally{lock.current=false;setBusy(false);onBusyChange(false);if(failedField){const target=failedField;if(target.field!=='packageDimensions')setPublicationMode('different');requestAnimationFrame(()=>focusField(target.id,target.field));}}
  }
- useImperativeHandle(ref,()=>({publish}));
+ useImperativeHandle(ref,()=>({publish,focusPackaging:id=>focusField(id,'packageDimensions',true)}));
  return <section ref={root} className={styles.multiPublication} aria-label="Contas de destino da publicação" aria-busy={busy||validating}>
   <h3>Onde anunciar</h3><p className={styles.help}>Escolha as novas contas. O conteúdo, as fotos, a ficha, o EAN e o saldo Online vêm do mesmo cadastro; o preço e as opções de frete podem variar em Publicações distintas.</p>
   {!loaded&&<p role="status">Conferindo anúncios vinculados…</p>}
@@ -193,16 +200,17 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
       const current=row?.sourceKey===signature?row:undefined;
       const errors=current?Object.entries(errorsFor(current)):[];
       return <section key={id} id={`destination-${id}-review`} tabIndex={-1} className={styles.multiAccountReview} aria-label={`Revisão de ${accountName}`}>
+        <h4 className={styles.multiAccountReviewHeading}>{accountName}</h4>
         {current ? <>
-          <PublicationShipping shared accountName={accountName} idPrefix={`destination-${id}`} companyId={companyId} accountId={id}
+          <PublicationShipping shared idPrefix={`destination-${id}`} companyId={companyId} accountId={id}
             reviewId={`${batch.current}:${current.reviewKey||''}`} form={current.form} disabled={busy||disabled||validating}
             onReview={(change,costUnavailable)=>patch(id,change,costUnavailable)} request={request}/>
           {!!errors.length && <ul className={styles.catalogErrors}>{errors.map(([field,message])=><li key={field}>{message}</li>)}</ul>}
-        </> : <p role="status">{accountName}: {results[id]||'Aguardando validação automática…'}</p>}
+        </> : <p role="status">{results[id]||'Aguardando validação automática…'}</p>}
       </section>;
     })}
   </>}
-  {publicationMode==='different'&&selected.filter(id=>!existingDestination(lockedLinks,id)).map(id=>{const row=reviews[id],account=eligible.find(account=>account.id===id);if(!row)return <section key={id} id={`destination-${id}-review`} tabIndex={-1} className={styles.multiAccountReview} aria-label={`Preparação de ${accountDisplayName(account)}`}><h4>{accountDisplayName(account)}</h4><p role="status">{results[id]||'Aguardando validação automática…'}</p></section>;return <section key={id} id={`destination-${id}-review`} tabIndex={-1} className={styles.multiAccountReview} aria-label={`Preparação de ${accountDisplayName(account)}`}><h4>{accountDisplayName(account)}</h4>
+  {publicationMode==='different'&&selected.filter(id=>!existingDestination(lockedLinks,id)).map(id=>{const row=reviews[id],account=eligible.find(account=>account.id===id);if(!row)return <section key={id} id={`destination-${id}-review`} tabIndex={-1} className={styles.multiAccountReview} aria-label={`Preparação de ${accountDisplayName(account)}`}><h4 className={styles.multiAccountReviewHeading}>{accountDisplayName(account)}</h4><p role="status">{results[id]||'Aguardando validação automática…'}</p></section>;return <section key={id} id={`destination-${id}-review`} tabIndex={-1} className={styles.multiAccountReview} aria-label={`Preparação de ${accountDisplayName(account)}`}><h4 className={styles.multiAccountReviewHeading}>{accountDisplayName(account)}</h4>
    {(results[id]||row?.message)&&<p role="status">{results[id]||row?.message}</p>}
    {row&&!row.status?.match(/published|pending/)&&<><div className={styles.catalogFields}>
     <label className={styles.catalogField}>Preço nesta conta<CampoMoeda id={`destination-${id}-price`} value={row.form.price>0?row.form.price.toFixed(2).replace('.',','):''} aria-invalid={!!row.errors.price} aria-describedby={row.errors.price?`destination-${id}-error-price`:undefined} disabled={busy||disabled||validating} onChange={value=>patch(id,{price:moedaDigitadaParaNumero(value)??0,shippingQuoteToken:undefined,acknowledgeUnavailableShippingCost:false})}/></label>

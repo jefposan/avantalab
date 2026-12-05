@@ -26,7 +26,9 @@ export function sharedPublicationContent(form:Pick<PublicationForm,'description'
  }
  for(const attribute of product.attributes||[]){
   const expected=attribute.valueId||attribute.value;
-  if(expected&&form.attributes?.[attribute.id]&&form.attributes[attribute.id]!==expected)throw Error(`A característica “${attribute.id}” deve ser a mesma do cadastro.`);
+  if(expected&&form.attributes?.[attribute.id]&&form.attributes[attribute.id]!==expected)throw Error(attribute.id === 'BRAND'
+   ? 'A marca deve ser a mesma do cadastro.'
+   : `A característica “${attribute.id}” deve ser a mesma do cadastro.`);
  }
 }
 export const commercialPublicationKey=(form:PublicationForm)=>JSON.stringify([form.price]);

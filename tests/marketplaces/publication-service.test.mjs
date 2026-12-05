@@ -667,6 +667,38 @@ test('preparar cadastro local relê ficha e quantidade física, sem publicar ou 
   await assert.rejects(() => prepareLocalProductPublication(database({ marketplace_products: [{...local, empresa_id:'other'}] }), connection(), local.id), { code:'product_missing' });
 }));
 
+test('ficha Kian por EAN prevalece sobre rascunho salvo de liquidificador', () => environment(async () => {
+  const heaterEan = '7899710028120', heaterCatalog = 'MLB72181624';
+  const attributes = [{ id: 'BRAND', name: 'Marca', value: 'Kian' }, { id: 'MODEL', name: 'Modelo', value: 'AQ-100' }];
+  const local = localFixture({ ean: heaterEan, catalog_product_id: heaterCatalog, attributes,
+    publication_form: { ...localFixture().publication_form, attributes: { BRAND: 'Electrolux', MODEL: 'EBS30', TOTAL_CAPACITY: '1.95 L' } } });
+  const db = database({ marketplace_products: [local] }), mock = provider();
+  let validated;
+  globalThis.fetch = async (input, options) => {
+    const path = new URL(input).pathname;
+    if (path === '/products/' + heaterCatalog) return Response.json({
+      id: heaterCatalog, name: 'Aquecedor Kian AQ-100', domain_id: 'MLB-REFRIGERATORS', status: 'active',
+      attributes: [{ id: 'GTIN', value_name: heaterEan }, ...attributes.map(attribute=>({...attribute,value_name:attribute.value}))],
+    });
+    if (path === `/categories/${categoryId}/attributes`) return Response.json(attributes);
+    if (path === '/items/validate') validated = JSON.parse(options.body);
+    return mock.fetch(input, options);
+  };
+  const prepared = await prepareLocalProductPublication(db, connection(), local.id);
+  assert.equal(prepared.result.product.id, heaterCatalog);
+  assert.deepEqual(prepared.form.attributes, { BRAND: 'Kian', MODEL: 'AQ-100' });
+  assert.equal(prepared.form.ean, heaterEan);
+  assert.equal(prepared.form.stock, local.stock_quantity);
+  assert.deepEqual(db.tables.marketplace_products[0], local);
+  assert.equal(mock.sequence.some(call => call.startsWith('POST')), false);
+  await validateMercadoLivrePublication(db, connection(), prepared.form);
+  assert.equal(validated.catalog_product_id, heaterCatalog);
+  assert.equal(validated.attributes.find(attribute=>attribute.id==='BRAND').value_name,'Kian');
+  assert.equal(validated.attributes.find(attribute=>attribute.id==='MODEL').value_name,'AQ-100');
+  assert.equal(validated.attributes.some(attribute=>attribute.id==='TOTAL_CAPACITY'),false);
+  assert.equal(mock.sequence.includes('POST /items'),false);
+}));
+
 test('publicar cadastro local vincula o anúncio e mantém o saldo físico, sem criar outro cadastro', () => environment(async () => {
   const local = localFixture(), db = database({ marketplace_products: [local] });
   const mock = noEanProvider(); globalThis.fetch = mock.fetch;

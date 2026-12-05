@@ -1,4 +1,6 @@
-<!-- ava-version: 3.3.0.93 -->
+<!-- ava-version: 3.3.0.98 -->
+
+> Revisão 3.3.0.98. Resultado por conta e cabeçalho em Anúncios Marketplace Web, sem impacto operacional.
 
 > Revisão 3.3.0.93. Exclusão de produto em Marketplaces Web, sem impacto operacional neste ambiente.
 

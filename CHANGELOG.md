@@ -1,3 +1,23 @@
+## 3.3.0.98 — 05/12/2026
+
+- Anúncios Marketplace: protege a preparação contra características de outro produto, inclusive rascunhos antigos com marca ou modelo incompatíveis com o cadastro.
+
+## 3.3.0.97 — 05/12/2026
+
+- Anúncios Marketplace: indica divergência de marca em português na validação multiconta.
+
+## 3.3.0.96 — 05/12/2026
+
+- Anúncios Marketplace: restaura a rolagem ao fechar avisos e mantém a prévia centralizada em telas amplas, com rolagem interna quando os detalhes ocupam mais espaço.
+
+## 3.3.0.95 — 05/12/2026
+
+- Anúncios Marketplace: organiza o aviso de publicação por conta, agrupa a pendência comum de embalagem e abre o primeiro campo a corrigir.
+
+## 3.3.0.94 — 05/12/2026
+
+- Anúncios Marketplace: destaca o cabeçalho de cada conta com uma faixa azul-marinho nas publicações iguais e distintas.
+
 ## 3.3.0.93 — 05/12/2026
 
 - Anúncios Marketplace: preenche as dimensões e o peso da embalagem na leitura do EAN, reaproveitando os dados explícitos da ficha ou do cadastro correspondente.

@@ -1,4 +1,4 @@
-// Revisão 3.3.0.93: Em Marketplaces Web, excluir produto com anúncios exige marcar a confirmação adicional da exclusão conjunta; posts salvos também são excluídos. Ao bipar o EAN em Novo anúncio, confira as medidas da embalagem preenchidas pela ficha ou pelo cadastro correspondente.
+// Revisão 3.3.0.98: Ao reabrir a preparação, características de um rascunho com marca ou modelo incompatíveis cedem aos dados do cadastro. No resultado por conta, Conferir embalagem abre as medidas pendentes. Em tela ampla, a prévia acompanha a rolagem com a ficha recolhida ou expandida. Em Marketplaces Web, excluir produto com anúncios exige marcar a confirmação adicional da exclusão conjunta; posts salvos também são excluídos. Ao bipar o EAN em Novo anúncio, confira as medidas da embalagem preenchidas pela ficha ou pelo cadastro correspondente.
 // Revisão 3.3.0.89: Em Marketplaces Web, confira as quatro medidas da embalagem e o resultado por conta após publicar.
 // Revisão 3.3.0.41: campos de Operações de Campo acompanham o teclado virtual, sem impacto operacional.
 // Revisão 3.3.0.30: contorno mais claro e fino de Trocar sistema no Controle de ponto, sem impacto operacional.

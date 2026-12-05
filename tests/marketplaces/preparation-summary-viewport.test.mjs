@@ -18,7 +18,8 @@ test('Novo anúncio usa a rolagem da página com prévia centralizada e sem cort
  assert.match(css, /\.preparationSummary \{[^}]*justify-self: center;/);
  const listing = read('NewListing.tsx');
  assert.match(listing, /<aside className=\{styles\.preparationSummary\}[\s\S]*?<\/aside>\s*<div className=\{styles\.preparationActions\}[^>]*>[\s\S]*?Cancelar anúncio[\s\S]*?Revalidar dados[\s\S]*?Publicar/);
- assert.match(css, /\.preparationSummaryFloat \{[^}]*position: sticky;[^}]*align-content: center;/);
- assert.match(css, /\.preparationActions \{[^}]*position: sticky;[^}]*inset-block-end: 8px;/);
+ assert.match(css, /\.preparationSummaryFloat \{[^}]*position: sticky;[^}]*block-size: calc\(100dvh[^}]*justify-content: center;/);
+ assert.match(css, /\.preparationSummary \{[^}]*min-block-size: 0;[^}]*overflow-y: auto;/);
+ assert.match(css, /\.preparationActions \{ flex: 0 0 auto; \}/);
  assert.doesNotMatch(css, /\.preparationActions \{[^}]*position: fixed;/);
 });

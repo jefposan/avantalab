@@ -17,12 +17,15 @@ export function destinationFieldId(accountId:string,field:string){
  if(['stock','categoryId','description','listingType','shippingMode','condition','warrantyType','warrantyTime','attributes'].includes(field)||field.startsWith('attribute:'))return `new-${field}`;
  return `destination-${accountId}-${field==='shippingAcknowledgement'?'shipping-acknowledgement':field}`;
 }
-export function focusPublicationField(id:string,root:HTMLElement|null){
+export function focusPublicationField(id:string,root:HTMLElement|null,focusInput=false){
  const element=root?.ownerDocument.getElementById(id);
  if(!element)return;
- element.closest('details')?.setAttribute('open','');
- element.scrollIntoView({block:'center',behavior:'auto'});
- element.focus({preventScroll:true});
+ const details=element.closest('details');
+ details?.setAttribute('open','');
+ const fields=focusInput&&details?Array.from(details.querySelectorAll<HTMLInputElement>('input[type="number"]:enabled')):[];
+ const target=fields.find(input=>!input.value||!input.validity.valid)||fields[0]||element;
+ target.scrollIntoView({block:'center',behavior:'auto'});
+ target.focus({preventScroll:true});
 }
 /** Leitura somente; respostas de seleção/rascunho antigos nunca são aplicadas. */
 export async function validateDestinations<T>(ids:string[],signal:AbortSignal,read:(id:string,signal:AbortSignal)=>Promise<T>,result:(id:string,value:T|undefined,error?:unknown)=>void){

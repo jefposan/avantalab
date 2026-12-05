@@ -18,7 +18,7 @@ import PublicationShipping from './PublicationShipping';
 import { productPackageDimensions } from '@/app/modules/marketplaces/publication-shipping';
 import PublicationOptionalAttributes from './PublicationOptionalAttributes';
 import ProductThumbnail from './ProductThumbnail';
-import MultiAccountPublication,{type MultiAccountPublicationHandle} from './MultiAccountPublication';
+import MultiAccountPublication,{type AccountPublicationOutcome,type MultiAccountPublicationHandle} from './MultiAccountPublication';
 import {copiedSelectionOptions,copiedSelectionValue,copiedAttributeValues} from '@/app/modules/marketplaces/publication-prefill';
 import { publicationRequest } from './publication-request';
 import styles from './marketplaces.module.css';
@@ -74,6 +74,7 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
   const [publicationSucceeded, setPublicationSucceeded] = useState(false);
   const [publicationNeedsReview, setPublicationNeedsReview] = useState(false);
   const [publicationSummary, setPublicationSummary] = useState('');
+  const [publicationOutcomes, setPublicationOutcomes] = useState<AccountPublicationOutcome[]>([]);
   useEffect(() => {
     if (!publicationSucceeded || publicationSummary) return;
     const timer = setTimeout(() => setPublicationSucceeded(false), 2500);
@@ -147,7 +148,7 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
         packageDimensions: ((preferred || sameProduct) ? base.packageDimensions : undefined) ?? productPackageDimensions(result), categoryId: result.categoryId || (copied?base.categoryId:''),
         listingType: allowed(result.listingTypes, base.listingType), shippingMode: allowed(result.shippingModes, base.shippingMode), condition: allowed(result.conditions, base.condition),
         description: result.product && !sameProduct && !preserve ? result.product.description || '' : base.description || result.product?.description || '', pictureUrl: profilePicture,additionalPictures:sameProduct?base.additionalPictures||[]:[],
-        attributes: copied?copiedAttributeValues(result,base):base.attributes || {}, shippingQuoteToken: undefined, acknowledgeUnavailableShippingCost: false };
+        attributes: copied ? copiedAttributeValues(result,base) : (preferred || sameProduct ? base.attributes || {} : {}), shippingQuoteToken: undefined, acknowledgeUnavailableShippingCost: false };
     });
     setPreserveCopiedFields(preserve || !!preferred);
     if (preferred) {
@@ -387,8 +388,50 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
     } finally { setPreparing(false); }
   }
 
+  const showOutcomes = !publishing && !simulation && publicationNeedsReview && publicationOutcomes.length > 0;
+  const packagingOutcome = publicationOutcomes.find(row => row.fields?.packageDimensions);
+  const publicationTargets = new Set(publicationOutcomes.filter(row =>
+    ['Publicado', 'Não publicado', 'Validado', 'Aguardando confirmação'].includes(row.status)).map(row => row.accountId));
+  const publishedAccounts = new Set(publicationOutcomes.filter(row => row.status === 'Publicado').map(row => row.accountId));
+  function closePublicationResult() {
+    if (publishing) return;
+    setPublicationSummary('');
+    setPublicationOutcomes([]);
+    setPublicationSucceeded(false);
+    setPublicationNeedsReview(false);
+  }
+
   return <>
-    <ModalConfirmacao aberto={publishing || publicationSucceeded} titulo={publishing ? (simulation ? 'Simulando publicação…' : 'Publicando…') : (simulation ? 'Simulação concluída' : publicationNeedsReview ? 'Resultado por conta · confira as pendências' : 'Publicação concluída')} rotuloCabecalho="Publicação" centralizarTexto={!publishing} mensagem={publishing ? '' : simulation ? 'Nenhum anúncio foi enviado ao marketplace.' : (publicationSummary || 'Publicação confirmada pelo marketplace.')} carregando={publishing} mostrarProgresso ocultarCancelar textoConfirmar="Fechar" variante="primaria" corPrimaria={brand} darkMode={dark} aoCancelar={() => { if (!publishing) { setPublicationSummary(''); setPublicationSucceeded(false); setPublicationNeedsReview(false); } }} aoConfirmar={() => { if (!publishing) { setPublicationSummary(''); setPublicationSucceeded(false); setPublicationNeedsReview(false); } }} />
+    <ModalConfirmacao aberto={publishing || publicationSucceeded}
+      titulo={publishing ? (simulation ? 'Simulando publicação…' : 'Publicando…') : (simulation ? 'Simulação concluída' : publicationNeedsReview ? 'Resultado da publicação' : 'Publicação concluída')}
+      rotuloCabecalho="Publicação" centralizarTexto={!publishing && !showOutcomes}
+      mensagem={publishing ? '' : simulation ? 'Nenhum anúncio foi enviado ao marketplace.' : (publicationSummary || 'Publicação confirmada pelo marketplace.')}
+      conteudo={showOutcomes ? <div className={styles.publicationOutcome} aria-live="polite">
+        {publicationTargets.size > 0 && <strong>{publishedAccounts.size} de {publicationTargets.size} contas publicadas</strong>}
+        {packagingOutcome && <div className={styles.publicationOutcomeWarning}>
+          <strong>Medidas da embalagem pendentes</strong>
+          <p>Informe altura, largura, comprimento e peso da caixa pronta para envio.</p>
+        </div>}
+        <ul className={styles.publicationOutcomeList}>
+          {publicationOutcomes.map((row, index) => {
+            const otherIssues = Object.entries(row.fields || {}).filter(([field]) => field !== 'packageDimensions').map(([, message]) => message);
+            const messages = row.fields?.packageDimensions ? otherIssues : [row.message, ...otherIssues];
+            const details = [...new Set(messages.filter(Boolean))];
+            return <li key={`${row.accountId}-${index}`}>
+              <strong>{row.account}</strong>
+              <span className={styles.publicationOutcomeStatus} data-status={row.status}>{row.status}</span>
+              {details.map(message => <p key={message}>{message}</p>)}
+            </li>;
+          })}
+        </ul>
+      </div> : undefined}
+      carregando={publishing} mostrarProgresso ocultarCancelar={!packagingOutcome || !showOutcomes}
+      textoCancelar="Fechar" textoConfirmar={showOutcomes && packagingOutcome ? 'Conferir embalagem' : 'Fechar'}
+      variante="primaria" corPrimaria={brand} darkMode={dark} aoCancelar={closePublicationResult}
+      aoConfirmar={() => {
+        closePublicationResult();
+        if (showOutcomes && packagingOutcome) multiRef.current?.focusPackaging(packagingOutcome.accountId);
+      }} />
     <CarregamentoDadosModulo ativo={preparing&&!photoUploading} titulo="Preparando anúncio…" mensagem="Carregando os dados do produto e as opções da conta. Aguarde um instante." corPrimaria={brand} temaEscuro={dark} />
     <div className={styles.newListing} inert={preparing&&!photoUploading || publishing} aria-busy={preparing&&!photoUploading || publishing}>
     <div className={`${styles.form} ${styles.preparationSearch}`} data-preparation-search data-multi-account={multiAccount || undefined}>
@@ -503,7 +546,7 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
         </div>
         {errors.match && <p id="catalog-match-error" className={styles.catalogMatchError} role="alert">{errors.match}</p>}
       </div>
-      {multiAccount&&<MultiAccountPublication key={reviewDestination?.accountId ?? 'multiconta'} ref={multiRef} onlyConnectionId={reviewDestination?.productId===form.localProductId?reviewDestination?.accountId:undefined} companyId={companyId} form={form} productRevision={prepared.localProductRevision} accounts={accounts} confirmed={matched} disabled={preparing} onBusyChange={setPublishing} onReviewResult={summary=>{setPublicationSummary(summary);setPublicationNeedsReview(true);setPublicationSucceeded(true);}} onCompleted={summary=>{clearPreparation();setPublicationSummary(summary);setPublicationSucceeded(true);onPublished();}} sourceConnectionId={form.copySource?.connectionId} sourceListingId={form.copySource?.listingId} request={request}/>}
+      {multiAccount&&<MultiAccountPublication key={reviewDestination?.accountId ?? 'multiconta'} ref={multiRef} onlyConnectionId={reviewDestination?.productId===form.localProductId?reviewDestination?.accountId:undefined} companyId={companyId} form={form} productRevision={prepared.localProductRevision} accounts={accounts} confirmed={matched} disabled={preparing} onBusyChange={setPublishing} onReviewResult={(summary,outcomes)=>{setPublicationSummary(summary);setPublicationOutcomes(outcomes);setPublicationNeedsReview(true);setPublicationSucceeded(true);}} onCompleted={summary=>{clearPreparation();setPublicationSummary(summary);setPublicationSucceeded(true);onPublished();}} sourceConnectionId={form.copySource?.connectionId} sourceListingId={form.copySource?.listingId} request={request}/>}
       {publishedId && connectedAccounts.filter((account) => account.id !== accountId).length > 0 && <div className={styles.publishAnotherAccount}>
         <MarketplaceAccountPicker label="Publicar esta ficha em outra conta" value={copyTargetId} options={connectedAccounts.filter((account) => account.id !== accountId).map((account) => ({ id: account.id, name: accountDisplayName(account), detail: accountReferenceDetail(account) }))} placeholder="Selecione a conta de destino" disabled={preparing || publishing} onChange={setCopyTargetId} />
         <button type="button" disabled={!copyTargetId || preparing || publishing} onClick={() => void prepareForAnotherAccount()}>Preparar em outra conta</button>

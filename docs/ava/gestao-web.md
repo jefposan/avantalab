@@ -1,4 +1,6 @@
-<!-- ava-version: 3.3.0.93 -->
+<!-- ava-version: 3.3.0.98 -->
+
+> Revisão 3.3.0.94. No resultado da publicação em Anúncios Marketplace, confira a situação por conta. Se houver pendência de medidas, escolha **Conferir embalagem** para abrir os campos e corrigir o primeiro valor que falta. Em tela ampla, a prévia acompanha a página e a ficha longa pode ser rolada dentro da prévia. Se o aviso indicar divergência de marca, confira a marca no cadastro e reabra a preparação. Um rascunho com marca ou modelo incompatíveis deixa de substituir as características do cadastro.
 
 > Revisão 3.3.0.93. Para excluir um produto com anúncios em Marketplaces Web, marque a confirmação adicional de que os anúncios vinculados também serão excluídos. Os posts salvos são excluídos com o cadastro. Se houver falha, o aviso aparece em destaque. Ao bipar um EAN em Novo anúncio, confira os campos de embalagem preenchidos pela ficha ou pelo cadastro correspondente.
 
