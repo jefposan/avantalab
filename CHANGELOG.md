@@ -1,4 +1,4 @@
-## 3.3.0.103 — 05/12/2026
+## 3.3.0.103-av221 - 05/12/2026
 
 - Anúncios Marketplace: publica os ajustes de gravação das medidas, do painel de pendências e do botão Salvar ficha no cadastro.
 - AvantaVendas: protege pedidos e consignados em edição, destaca descontos nos comprovantes e mantém aberto o ranking do relatório do cliente.
