@@ -1,3 +1,4 @@
+import { productPackageDimensions } from '../../app/modules/marketplaces/publication-shipping.ts';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -215,7 +216,7 @@ test('cópia sem EAN preenche valores visíveis e mantém origem, descrição e 
   const result = { ean: '', product, categoryId: 'MLB1', listingTypes: [{ id: 'gold_pro' }], shippingModes: [{ id: 'me2' }], conditions: [{ id: 'new' }], copySource };
   const state = { form: {}, priceText: '', stockText: '', preserve: false };
   const context = {
-    preserveCopiedFields: false, crypto: { randomUUID: () => 'request-key' }, formatarMoedaDigitada,copiedSelectionValue,copiedAttributeValues,
+    preserveCopiedFields: false, crypto: { randomUUID: () => 'request-key' }, formatarMoedaDigitada,copiedSelectionValue,copiedAttributeValues,productPackageDimensions,
     setPrepared(value) { state.prepared = value; }, setNameDraft(value) { state.name = value; }, setSearchDescription() {}, setRequestKey() {},
     setForm(update) { state.form = update(state.form); },
     setPreserveCopiedFields(value) { state.preserve = value; },

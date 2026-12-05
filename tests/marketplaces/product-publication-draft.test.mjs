@@ -1,3 +1,4 @@
+import { productPackageDimensions } from '../../app/modules/marketplaces/publication-shipping.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -98,6 +99,7 @@ test('formulário real abre cadastro mínimo na conta escolhida e preserva ediç
       if(name==='./usePreparationSummary')return {default:()=>({current:null})};
       if(name==='./LocalProductPricing')return {PreparationPriceReference:'price-reference'};
       if(name.includes('publication-content-readiness'))return {publicationContentReadiness:()=>[]};
+      if (name.endsWith('/publication-shipping')) return { productPackageDimensions };
       if (name === './PublicationShipping') return { default: 'shipping' };
       if (name === './ProductThumbnail') return { default: 'product-thumbnail' };
       if (name === './publication-request') return { publicationRequest: action => action(undefined) };
