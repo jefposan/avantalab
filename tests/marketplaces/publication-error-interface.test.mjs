@@ -170,6 +170,45 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
   assert.notEqual(focused.at(-1),'new-ean');
   assert.equal(byId('new-local-ean-error').props.children,'EAN / GTIN obrigatório nesta categoria.');
   assert.equal(published,0,'recusas e respostas desconhecidas não encerram a preparação');
+  if (!simulated) {
+    props.multiAccountEnabled=true;
+    render();
+    const multi=all(tree).find(node=>node.type==='multi-account-publication');
+    const rows = ['JEFF','ADRIANO','ALINE','CIDY'].map((account,index)=>({
+      accountId:String(index),account,status:index===3?'Validado':'Não publicado',
+      fields:index===3?{}:{packageDimensions:'Confira as medidas da caixa.'},
+      packageDimensions:{height:10,width:20,length:30},
+    }));
+    const chosen=[];
+    multi.props.ref.current={
+      publish:async()=>multi.props.onReviewResult('Embalagem pendente',rows),
+      focusIssue:(...args)=>chosen.push(args),
+    };
+    const panel=()=>all(tree).find(node=>node.type==='publication-popup');
+    await button('Publicar').props.onClick();render();
+    assert.equal(panel().props.titulo,'Pendências da publicação');
+    const content=all(panel().props.conteudo);
+    assert.equal(content.filter(node=>node.type==='section').length,1);
+    for(const label of ['JEFF','ADRIANO','ALINE','CIDY','Pronta'])assert.ok(content.some(node=>node.props?.children===label));
+    panel().props.aoConfirmar();render();assert.equal(panel().props.aberto,false);
+    await button('Publicar').props.onClick();render();assert.equal(panel().props.aberto,true);
+    all(panel().props.conteudo).find(node=>node.type==='button'&&node.props.children==='Preencher peso').props.onClick();
+    render();assert.equal(panel().props.aberto,false);
+    assert.deepEqual(chosen,[['0','packageDimensions']]);
+    const countBefore = requests.length;
+    multi.props.onPendingChange(rows);
+    render();
+    button('Pendências (1)').props.onClick();render();
+    assert.equal(panel().props.aberto,true);
+    assert.equal(requests.length,countBefore);
+    multi.props.onPendingChange(rows.map(row=>({...row,status:'Validado',fields:{}})));
+    render();
+    assert.ok(button('Pendências (0)'));
+    assert.ok(all(panel().props.conteudo).some(node=>node.props?.children==='Nenhuma pendência identificada nas contas selecionadas.'));
+    panel().props.aoConfirmar();render();
+
+    props.multiAccountEnabled=false;render();
+  }
   successResponse={status:'publishing',listing:{id:'MLB123'},localProductId:'local'};
   await button('Publicar').props.onClick();await new Promise(setImmediate);render();
   assert.equal(published,0);assert.ok(byId('new-price'),'resultado não concluído conserva dados');
@@ -191,7 +230,7 @@ test('ações usam componente oficial, alinhamento central e estados de interaç
  const css=readFileSync('app/marketplaces/marketplaces.module.css','utf8');
  const start=source.indexOf('<div className={styles.preparationActions}');
  const actions=source.slice(start,source.indexOf('</div>',start));
- assert.equal((actions.match(/<BotaoAcaoCompacto\b/g)||[]).length,3);
+ assert.equal((actions.match(/<BotaoAcaoCompacto\b/g)||[]).length,4);
  assert.doesNotMatch(actions,/<button\b/);
  assert.match(css,/\.preparationActions \{[^}]*flex-wrap: wrap;[^}]*justify-content: center/);
  for(const [name,color] of [['Cancel','#b42318'],['Review','#003e73'],['Publish','#047857']]){

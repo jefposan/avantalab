@@ -1,6 +1,6 @@
 {
-  "baseDeploymentId": "dpl_4wsaLDJ8dY6paCnujVVa7DvAwRoc",
-  "version": "3.3.0.98",
-  "scope": "Anúncios Marketplace: corrigir preparação e rolagem da prévia, destacar contas e organizar resultados com acesso às medidas da embalagem.",
+  "baseDeploymentId": "dpl_9WgcMV3CBpbfbBDSCSShk6R1Aiqk",
+  "version": "3.3.0.103",
+  "scope": "Marketplaces: medidas e painel de pendências. AvantaVendas: pedidos, consignados, comprovantes e relatório do cliente.",
   "migrations": []
 }

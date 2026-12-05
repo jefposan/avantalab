@@ -7,6 +7,7 @@
   const COR_BORDA_CARD = '#C7D8E8';
   const PALETA_PEDIDO = Object.freeze({ borda: COR_BORDA_CARD, fundo: '#F4F8FC', cabecalho: '#063B72', circulo: '#0B5EAA', icone: '#3FE3E8', forte: '#0A2F6B', principal: '#1674D1', suave: '#F3F7FC', detalhe: '#126ED1', apoio: '#46B7FF', divisor: '#DCE6F0', legenda: '#D9F0FF', sucessoFundo: '#F1FBF5', sucessoBorda: '#BDEBD3', sucesso: '#16773F', sucessoIcone: '#168448' });
   const PALETA_CONSIGNADO = Object.freeze({ borda: '#DCCFEA', fundo: '#F8F5FC', cabecalho: '#48206D', circulo: '#653292', icone: '#E2C7FF', forte: '#48206D', principal: '#8550B5', suave: '#F3EDF9', detalhe: '#74409F', apoio: '#CFACF2', divisor: '#E6DBEF', legenda: '#EFE2FB', sucessoFundo: '#F4EDFB', sucessoBorda: '#DAC4EF', sucesso: '#683893', sucessoIcone: '#75449F' });
+  const DESCONTO_PEDIDO = Object.freeze({ fundo: '#DDF6E8', texto: '#125B3D' });
   const FONTE = 'Inter, Arial, sans-serif';
   const FUNDO_URL = './assets/receipts/avantalab-receipt-bg.webp';
   let carregamentoFundo;
@@ -168,7 +169,17 @@
     }
 
     card(ctx, yPedido, alturaCardPedido, '', consignado ? 'CONSIGNADO REGISTRADO' : 'PEDIDO REGISTRADO', paleta); fundoDeValor(ctx, yPedido + 72, temDesconto ? 174 : 112, paleta.principal); icone(ctx, 'confirmado', 208, yPedido + 128, 58, '#FFFFFF'); texto(ctx, consignado ? 'Valor do consignado' : 'Valor do pedido', 276, yPedido + 137, { tamanho: 26, peso: 700, cor: '#FFFFFF', largura: 370 }); texto(ctx, valorPedido, 922, yPedido + 141, { tamanho: 43, peso: 800, cor: '#FFFFFF', alinhamento: 'right', largura: 355 });
-    if (temDesconto) { linha(ctx, 180, yPedido + 154, 922, yPedido + 154, 'rgba(255,255,255,.42)', 2); texto(ctx, 'Desconto concedido', 276, yPedido + 208, { tamanho: 24, peso: 600, cor: paleta.legenda, largura: 390 }); texto(ctx, desconto, 922, yPedido + 208, { tamanho: 31, peso: 800, cor: '#FFFFFF', alinhamento: 'right', largura: 330 }); }
+    if (temDesconto) {
+      if (consignado) {
+        linha(ctx, 180, yPedido + 154, 922, yPedido + 154, 'rgba(255,255,255,.42)', 2);
+        texto(ctx, 'Desconto concedido', 276, yPedido + 208, { tamanho: 24, peso: 600, cor: paleta.legenda, largura: 390 });
+        texto(ctx, desconto, 922, yPedido + 208, { tamanho: 31, peso: 800, cor: '#FFFFFF', alinhamento: 'right', largura: 330 });
+      } else {
+        retangulo(ctx, 162, yPedido + 176, 778, 52, 26, DESCONTO_PEDIDO.fundo);
+        texto(ctx, 'Desconto concedido', 186, yPedido + 202, { tamanho: 24, peso: 700, cor: DESCONTO_PEDIDO.texto, largura: 390, linhaBase: 'middle' });
+        texto(ctx, desconto, 922, yPedido + 202, { tamanho: 31, peso: 800, cor: DESCONTO_PEDIDO.texto, alinhamento: 'right', largura: 330, linhaBase: 'middle' });
+      }
+    }
 
     if (!consignado) {
       card(ctx, ySaldo, alturaCardValor, '', 'SITUAÇÃO APÓS O LANÇAMENTO', paleta); fundoDeValor(ctx, ySaldo + 72, 112, paleta.forte); icone(ctx, 'grafico', 208, ySaldo + 128, 56, paleta.apoio); texto(ctx, 'Saldo atual', 276, ySaldo + 137, { tamanho: 26, peso: 700, cor: '#FFFFFF', largura: 370 }); texto(ctx, saldoAtual, 922, ySaldo + 141, { tamanho: 43, peso: 800, cor: '#FFFFFF', alinhamento: 'right', largura: 355 });

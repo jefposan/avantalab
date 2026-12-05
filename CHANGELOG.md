@@ -1,3 +1,24 @@
+## 3.3.0.103 — 05/12/2026
+
+- Anúncios Marketplace: publica os ajustes de gravação das medidas, do painel de pendências e do botão Salvar ficha no cadastro.
+- AvantaVendas: protege pedidos e consignados em edição, destaca descontos nos comprovantes e mantém aberto o ranking do relatório do cliente.
+
+## 3.3.0.102 — 05/12/2026
+
+- Anúncios Marketplace: adiciona Pendências ao lado de Publicar, com abertura sem envio e contador atualizado durante a revisão dos campos.
+
+## 3.3.0.101 — 05/12/2026
+
+- Anúncios Marketplace: agrupa pendências de publicação por campo, identifica as contas afetadas e abre o campo de ajuste.
+
+## 3.3.0.100 — 05/12/2026
+
+- Anúncios Marketplace: salva as quatro medidas da embalagem com a ficha do produto e as recupera ao reabrir a preparação.
+
+## 3.3.0.99 — 05/12/2026
+
+- Anúncios Marketplace: destaca Salvar ficha no cadastro na cor principal e alinha o botão à direita, abaixo da descrição.
+
 ## 3.3.0.98 — 05/12/2026
 
 - Anúncios Marketplace: protege a preparação contra características de outro produto, inclusive rascunhos antigos com marca ou modelo incompatíveis com o cadastro.

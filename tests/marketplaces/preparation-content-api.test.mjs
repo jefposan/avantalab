@@ -1,3 +1,4 @@
+import {productPackageDimensions} from '../../app/modules/marketplaces/publication-shipping.ts';
 import sharp from 'sharp';
 import test from 'node:test';import assert from 'node:assert/strict';import {registerHooks} from 'node:module';import {existsSync} from 'node:fs';import {resolve,dirname} from 'node:path';import {pathToFileURL} from 'node:url';
 const root=resolve(import.meta.dirname,'../..'),data=code=>({url:'data:text/javascript,'+encodeURIComponent(code),shortCircuit:true});
@@ -31,4 +32,21 @@ test('salvar conteúdo de catálogo sem editar nome preserva o nome local mesmo 
  const db=fixture();db.product.catalog_product_id='MLB123';db.product.name='Nome local preservado '.repeat(4);
  const body={productId:'product',revision:7,requestKey:crypto.randomUUID(),form:{description:'Descrição',attributes:{},additionalPictures:[]}};
  assert.equal((await content.POST(req(body))).status,200);assert.equal(db.calls[0].name,'marketplace_product_content_save');assert.equal('name'in db.calls[0].args.p_data,false);
+});
+
+
+test('salvar embalagem grava os quatro atributos com precisão e rejeita medidas incompletas',async()=>{
+ const db=fixture();
+ const dimensions={height:66,width:13.8,length:50.8,weightKg:3.625};
+ const body={productId:'product',revision:7,requestKey:crypto.randomUUID(),form:{description:'Descrição',attributes:{},additionalPictures:[],packageDimensions:dimensions}};
+ for(const incomplete of [{height:66},{...dimensions,weightKg:0},{...dimensions,width:'13.8'}]){
+  const response=await content.POST(req({...body,form:{...body.form,packageDimensions:incomplete}}));
+  assert.equal(response.status,400);
+ }
+ assert.equal(db.calls.length,0);
+ assert.equal((await content.POST(req(body))).status,200);
+ const {attributes}=db.calls[0].args.p_data;
+ assert.deepEqual(productPackageDimensions({product:{attributes}}),dimensions);
+ assert.equal(attributes.find(a=>a.id==='BRAND').value,'Marca real');
+ assert.equal(attributes.find(a=>a.id==='SELLER_PACKAGE_WIDTH').value,'13.8 cm');
 });

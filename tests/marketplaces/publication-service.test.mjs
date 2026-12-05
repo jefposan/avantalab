@@ -990,6 +990,26 @@ test('preparação por EAN reaproveita caixa C x L x A do cadastro e valida os q
   assert.equal(productPackageDimensions({ product: { attributes } }), undefined);
 }));
 
+test('reabrir cadastro usa medidas salvas mesmo quando a ficha do Mercado Livre informa outras',()=>environment(async()=>{
+ const attrs=(h,w,l,kg)=>[
+  {id:'SELLER_PACKAGE_HEIGHT',name:'Altura da embalagem',value:`${h} cm`},
+  {id:'SELLER_PACKAGE_WIDTH',name:'Largura da embalagem',value:`${w} cm`},
+  {id:'SELLER_PACKAGE_LENGTH',name:'Comprimento da embalagem',value:`${l} cm`},
+  {id:'SELLER_PACKAGE_WEIGHT',name:'Peso da embalagem',value:`${kg} kg`},
+ ];
+ const local=localFixture({ean,catalog_product_id:productId,attributes:attrs(66,13.8,50.8,3.625)});
+ const db=database({marketplace_products:[local]}),mock=provider();
+ globalThis.fetch=async(input,options)=>{
+  const response=await mock.fetch(input,options);
+  if(new URL(input).pathname!==`/products/${productId}`) return response;
+  return Response.json({...await response.json(),attributes:attrs(60,12,50,3).map(a=>({...a,value_name:a.value}))});
+ };
+ const reopened=await prepareLocalProductPublication(db,connection(),local.id);
+ assert.deepEqual(reopened.form.packageDimensions,{height:66,width:13.8,length:50.8,weightKg:3.625});
+ assert.deepEqual(productPackageDimensions(reopened.result),reopened.form.packageDimensions);
+ assert.deepEqual(db.tables.marketplace_products[0],local);
+}));
+
 test('medidas padrão da categoria calculam frete, mas não satisfazem a exigência do cross docking', () => environment(async () => {
   const mock = shippingProvider({ categoryDimensions: true }), db = database(), account = connection();
   globalThis.fetch = mock.fetch;

@@ -5,6 +5,7 @@ import {getLocalProduct} from './local-products';
 import {prepareLocalProductPublication} from './mercadolivre-publication';
 import {objectValue} from './listing-model';
 import {safeHttpsImage,safeText} from './catalog-publication';
+import {packageDimensionFields,packageDimensionsText,type PackageDimensions} from '../publication-shipping';
 import {MarketplaceError} from './management-access';
 export async function savePreparationContent(db:SupabaseClient,connection:SellerConnection,actor:string,input:Record<string,unknown>){
  const product=await getLocalProduct(db,connection.empresa_id,input.productId);
@@ -22,6 +23,20 @@ export async function savePreparationContent(db:SupabaseClient,connection:Seller
   const field=fields.find(f=>f.id===id);if(!field)throw new MarketplaceError(400,'protected_field','Um campo não está liberado nesta categoria. Recarregue a ficha.');
   const option=field.values.find(o=>o.id===value);if(field.values.length&&!option)throw new MarketplaceError(400,'invalid_fields',`${field.name}: selecione uma opção válida.`);
   const attribute={id,name:field.name,value:option?.name||value,...(option?{valueId:option.id}:{})};const at=attributes.findIndex(a=>a.id===id);if(at<0)attributes.push(attribute);else attributes[at]=attribute;
+ }
+ if (form.packageDimensions !== undefined) {
+  const dimensions = objectValue(form.packageDimensions) as PackageDimensions;
+  if (!packageDimensionsText(dimensions)) {
+   const message = 'Informe altura, largura, comprimento e peso da embalagem antes de salvar a ficha.';
+   throw new MarketplaceError(400, 'invalid_fields', message, {packageDimensions:message});
+  }
+  const labels = {height:'Altura da embalagem',width:'Largura da embalagem',length:'Comprimento da embalagem',weightKg:'Peso da embalagem'};
+  for (const [key,id] of packageDimensionFields) {
+   const value = dimensions[key]!.toLocaleString('en-US',{useGrouping:false,maximumFractionDigits:20});
+   const attribute = {id,name:labels[key],value:`${value} ${key === 'weightKg' ? 'kg' : 'cm'}`};
+   const index = attributes.findIndex(entry=>entry.id===id);
+   if(index < 0)attributes.push(attribute);else attributes[index]=attribute;
+  }
  }
  if(!Array.isArray(form.additionalPictures)||form.additionalPictures.some(url=>!safeHttpsImage(url)))throw new MarketplaceError(400,'invalid_picture','Confira as novas fotos da preparação.');
  const pictures=[...new Set([...product.pictures,...form.additionalPictures as string[]])];if(pictures.length>12)throw new MarketplaceError(400,'picture_limit','Use até 12 fotos no cadastro.');

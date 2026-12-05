@@ -2428,6 +2428,22 @@ body.settings-kanban-arrastando { cursor: grabbing; user-select: none; -webkit-u
 .payment-transaction-backdrop .client-transaction-footer { bottom: 18px; }
 .order-transaction-backdrop .client-transaction-footer button, .payment-transaction-backdrop .client-transaction-footer button { min-height: 30px; font-size: 11px; box-shadow: 0 8px 18px rgba(15,42,80,.22); pointer-events: auto; }
 .order-transaction-backdrop .order-edit-footer { bottom: 18px; display: grid; grid-template-columns: auto auto minmax(0,1fr); gap: 6px; }.order-transaction-backdrop .order-edit-footer button { width: auto; min-width: 0; padding: 0 10px; }
+.order-new-backdrop { --order-total-accent: var(--consignment-accent, var(--vendas-pedido)); --order-total-ink: var(--consignment-strong, #085584); }
+.dark-theme .order-new-backdrop { --order-total-ink: var(--consignment-readable, #b9e5ff); }
+.order-new-backdrop .order-transaction-layout { padding-bottom: 70px; }
+.order-new-backdrop .order-transaction-layout > .transaction-totals .total {
+  margin-top: 2px;
+  border: 0;
+  border-radius: 9px;
+  padding: 6px 9px;
+  color: var(--order-total-ink);
+  background: color-mix(in srgb, var(--order-total-accent) 13%, transparent);
+  font-size: 12px;
+}
+.order-new-backdrop .order-transaction-layout > .transaction-totals .total b { color: inherit; font-size: 18px; }
+.order-transaction-backdrop .order-new-footer { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 8px; }
+.order-transaction-backdrop .order-new-footer button { min-width: 0; min-height: 48px; padding: 6px 12px; line-height: 1.2; letter-spacing: normal; }
+.order-transaction-backdrop .order-new-footer .ghost { box-shadow: none; }
 .client-transaction-footer button b { margin-left: 4px; }
 .calendar-picker-backdrop { position: fixed; z-index: 180; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(2,8,23,.88); backdrop-filter: blur(2px); }
 .calendar-picker-card { width: min(100%,360px); border: 1px solid #cfe1ed; border-radius: 20px; padding: 14px; color: #0A1F44; background: #fff; box-shadow: 0 24px 58px rgba(2,19,35,.34); }
@@ -3545,6 +3561,7 @@ html.dark-theme:has(.login-screen) body {
 }
 
 .relatorio-cliente-page { display: grid; gap: 14px; }
+.relatorio-cliente-page:has(.relatorio-produtos[open]) { padding-bottom: var(--relatorio-produtos-folga, 0px); }
 .relatorio-cliente-page .dashboard-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .relatorio-seletor { border: 1px solid var(--borda); border-radius: 12px; padding: 10px 12px; background: var(--card,#fff); }
 .relatorio-seletor summary { cursor: pointer; font-size: 13px; font-weight: 700; min-height: 32px; }
@@ -3616,6 +3633,14 @@ html.dark-theme:has(.login-screen) body {
 .consignment-price-confirmation .sheet { max-height: calc(100dvh - 36px - var(--vendas-safe-top, 0px) - var(--vendas-safe-bottom, 0px)); overflow-y: auto; }
 .consignment-price-confirmation .access-validation-icon { color: #65318a; background: #f1e8f8; }
 .consignment-price-confirmation .access-validation-dialog { gap: 12px; }
+.order-exit-confirmation { --order-exit-accent: #0b6cad; }
+.order-exit-confirmation.order-exit-consignment { --order-exit-accent: #7946a3; }
+.order-exit-confirmation .sheet { max-height: calc(100dvh - 36px - var(--vendas-safe-top, 0px) - var(--vendas-safe-bottom, 0px)); overflow-y: auto; }
+.order-exit-confirmation .account-user-alert-instruction { font-weight: 500; }
+.order-exit-actions { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.order-exit-actions button { min-width: 0; min-height: 48px; margin: 0; border-radius: 10px; padding: 6px; font-size: 12px; letter-spacing: normal; line-height: 1.2; }
+.order-exit-actions .primary { min-width: 0; min-height: 48px; margin: 0; border-radius: 10px; background: var(--order-exit-accent); color: #fff; }
+.order-exit-actions .order-exit-finish { grid-column: 1 / -1; }
 @media (max-width: 360px) {
   .order-editing-backdrop .sheet-header:has(.consignment-price-refresh) { flex-wrap: wrap; }
   .order-editing-backdrop .sheet-header:has(.consignment-price-refresh) > div { flex-basis: calc(100% - 56px); order: 0; }

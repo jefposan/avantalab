@@ -525,6 +525,7 @@ export async function prepareLocalProductPublication(db: SupabaseClient, connect
   if(result.conditions?.some(c=>c.id==='open_box')){
     try{const w=await saldaoPublicationStock(db,connection.empresa_id,local.id);result.saldaoStock={warehouseId:w.id,quantity:w.quantity!,revision:w.revision,name:w.name};}catch{result.saldaoStock=null;}
   }
+  form.packageDimensions = result.savedPackageDimensions ?? form.packageDimensions ?? productPackageDimensions(result);
   form.stock = local.stock_quantity ?? 0; form.ean = ean; form.productId = product.id; form.categoryId = result.categoryId || categoryId; form.price = defaultOnlinePriceCents / 100;
   if(form.condition==='open_box')form.stock=result.saldaoStock?.quantity??0;
   return { result, form, sourceTitle: local.name };

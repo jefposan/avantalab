@@ -31,7 +31,7 @@ function harness({defer=false}={}){
  async function mount(){render();await settle();}
  async function select(index){all(render()).filter(n=>n.type==='input'&&n.props.type==='checkbox')[index+1].props.onChange({target:{checked:true}});render();render();const mode=all(tree).filter(n=>n.type==='input'&&n.props.type==='radio'&&n.props.name?.startsWith('publication-mode-'))[1];mode.props.onChange();render();render();}
  async function run(){const tasks=[...timers.values()];timers.clear();tasks.forEach(fn=>fn());await settle();}
- return {props,calls,focused,busy,deferred,mount,select,run,render,settle,timers,nodes:()=>all(tree),publish:()=>handle.publish(),focusPackaging:id=>handle.focusPackaging(id),unmount:()=>effects.forEach(e=>e?.cleanup?.())};
+ return {props,calls,focused,busy,deferred,mount,select,run,render,settle,timers,nodes:()=>all(tree),publish:()=>handle.publish(),focusPackaging:id=>handle.focusPackaging(id),packageDimensionsToSave:()=>handle.packageDimensionsToSave(),unmount:()=>effects.forEach(e=>e?.cleanup?.())};
 }
 test('selecionar contas valida automaticamente com debounce, sem publicar, e oferece somente preço por conta',async()=>{
  const h=harness();await h.mount();await h.select(0);await h.select(1);assert.equal(h.calls.length,1);await h.run();assert.equal(h.calls.filter(c=>c.body.action==='review').length,2);assert.equal(h.nodes().filter(n=>n.type==='money').length,2);assert.deepEqual(h.busy,[]);h.render();h.render();assert.equal(h.timers.size,0);h.unmount();
@@ -91,7 +91,8 @@ test('frete compartilhado revalida todas as contas e bloqueia regra conflitante 
  same().props.onChange();h.render();h.render();await h.run();
  h.nodes().find(node=>node.type==='select').props.onChange({target:{value:'false'}});
  h.nodes().find(node=>node.type==='shipping-dimensions').props.onChange({height:12,width:20,length:30,weightKg:2});
- h.render();h.render();await h.run();
+ h.render();
+ assert.equal(h.packageDimensionsToSave().weightKg,2);h.render();await h.run();
  for(const call of h.calls.filter(call=>call.body.action==='review').slice(-2)){
   assert.equal(call.body.form.freeShipping,false);
   assert.equal(call.body.form.packageDimensions.weightKg,2);
@@ -125,6 +126,12 @@ test('exigência de embalagem na validação de uma conta impede todos os envios
  assert.match(summaries[0],/JEFF · Validado/);
  assert.match(summaries[0],/CIDY · Não publicado · Informe altura/);
  assert.equal(outcomes.find(row=>row.fields?.packageDimensions).accountId,'b');
+ h.render();
+ await h.publish();
+ assert.equal(summaries.length,2,'a pendência reabre o painel na segunda tentativa');
+ assert.equal(outcomes.filter(row=>row.fields?.packageDimensions).length,2);
+ assert.ok(!h.calls.some(call=>['begin_review','publish'].includes(call.body.action)));
+
  assert.equal(h.focused.at(-1),'destination-b-packageDimensions');
  h.focusPackaging('b');
  assert.equal(h.focused.at(-1),'destination-b-packageDimensions');
@@ -143,4 +150,35 @@ test('conferir embalagem abre as medidas e foca o primeiro campo faltante',()=>{
  const root={ownerDocument:{getElementById(id){assert.equal(id,'shared-packageDimensions');return {closest:()=>details};}}};
  helpers.focusPublicationField('shared-packageDimensions',root,true);
  assert.deepEqual(actions,['open','scroll','width']);
+});
+
+
+test('salvar ficha usa medida alterada em uma conta e pede revisão se duas caixas divergem',async()=>{
+ const h=harness();
+ h.props.form.packageDimensions={height:10,width:20,length:30,weightKg:2};
+ await h.mount();await h.select(0);await h.select(1);await h.run();
+ const accounts=h.nodes().filter(node=>node.type==='shipping');
+ accounts[0].props.onReview({packageDimensions:{...h.props.form.packageDimensions,width:19.5}});
+ h.render();
+ assert.equal(h.packageDimensionsToSave().width,19.5);
+ accounts[1].props.onReview({packageDimensions:{...h.props.form.packageDimensions,width:18}});
+ h.render();
+ assert.throws(()=>h.packageDimensionsToSave(),/medidas diferentes/);
+ h.unmount();
+});
+
+test('alterar preço atualiza as pendências ao editar, sem executar publicação',async()=>{
+ const h=harness();
+ let rows=[];
+ h.props.onPendingChange=value=>{rows=value;};
+ await h.mount();await h.select(0);await h.run();
+ const shipping=()=>h.nodes().find(node=>node.type==='shipping');
+ h.nodes().find(node=>node.type==='money').props.onChange('');h.render();
+ assert.ok(rows[0].fields.price);
+ h.nodes().find(node=>node.type==='money').props.onChange('189,90');h.render();
+ assert.equal(rows[0].fields.price,undefined);
+ shipping().props.onReview({shippingQuoteToken:'proof'},false);h.render();
+ assert.deepEqual(Object.keys(rows[0].fields),[]);
+ assert.ok(h.calls.every(call=>['context','review'].includes(call.body.action)));
+ h.unmount();
 });

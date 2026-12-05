@@ -74,12 +74,14 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
   const [publicationSucceeded, setPublicationSucceeded] = useState(false);
   const [publicationNeedsReview, setPublicationNeedsReview] = useState(false);
   const [publicationSummary, setPublicationSummary] = useState('');
+  const [livePending, setLivePending] = useState<AccountPublicationOutcome[]>([]);
+  const [pendingPanelOpen, setPendingPanelOpen] = useState(false);
   const [publicationOutcomes, setPublicationOutcomes] = useState<AccountPublicationOutcome[]>([]);
   useEffect(() => {
-    if (!publicationSucceeded || publicationSummary) return;
+    if (!publicationSucceeded || publicationSummary || pendingPanelOpen) return;
     const timer = setTimeout(() => setPublicationSucceeded(false), 2500);
     return () => clearTimeout(timer);
-  }, [publicationSucceeded, publicationSummary]);
+  }, [publicationSucceeded, publicationSummary, pendingPanelOpen]);
   const [matched, setMatched] = useState(false);
   const [message, setMessage] = useState('');
   const [publishedId, setPublishedId] = useState('');
@@ -222,8 +224,9 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
     if(automaticName && (!nameDraft.trim()||(prepared.constraints?.maxTitleLength&&Array.from(nameDraft.trim()).length>prepared.constraints.maxTitleLength)))return;
     contentSavingRef.current=true;
     setPreparing(true);setMessage('');
-    try{const response=await request('preparar/conteudo',{empresaId:companyId,connectionId:accountId,productId:form.localProductId,revision:prepared.localProductRevision,requestKey:crypto.randomUUID(),form:{...(prepared.product?.source==='local_product'?{name:nameDraft}:{}),categoryId:form.categoryId,description:form.description||'',attributes:form.attributes||{},additionalPictures:form.additionalPictures||[]}},AbortSignal.timeout(60_000));
-      if(activeRef.current){applyPreparation(response.result,{...form,additionalPictures:[]});setErrors(current=>({...current,title:''}));setMatched(false);}
+    try{const packageDimensions = automaticName ? undefined : multiRef.current?.packageDimensionsToSave() ?? form.packageDimensions;
+      const response=await request('preparar/conteudo',{empresaId:companyId,connectionId:accountId,productId:form.localProductId,revision:prepared.localProductRevision,requestKey:crypto.randomUUID(),form:{...(prepared.product?.source==='local_product'?{name:nameDraft}:{}),categoryId:form.categoryId,description:form.description||'',attributes:form.attributes||{},additionalPictures:form.additionalPictures||[],packageDimensions}},AbortSignal.timeout(60_000));
+      if(activeRef.current){applyPreparation(response.result,{...form,additionalPictures:[],packageDimensions:response.form?.packageDimensions ?? packageDimensions ?? form.packageDimensions});setErrors(current=>({...current,title:''}));setMatched(false);}
     }catch(error){if(activeRef.current){setMessage(error instanceof Error?error.message:'Não foi possível salvar a ficha.');if(automaticName)setErrors(current=>({...current,title:'Não foi possível atualizar o nome. Clique em Publicar para tentar novamente.'}));}}finally{contentSavingRef.current=false;if(activeRef.current)setPreparing(false);}
   }
   function focusContent(id: string) {
@@ -283,6 +286,7 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
     }),
   ]).values());
   function clearPreparation() {
+    setLivePending([]); setPendingPanelOpen(false);
     setPrepared(null); setForm(initial()); setPriceText(''); setStockText(''); setSearchDescription(''); setNameDraft('');
     categorySearchRequest.current?.abort(); setCategorySearching(false); setCategoryQuery(''); setCategoryResults(undefined); setCategorySearchStatus(''); setShowCategorySearch(false); setCopyTargetId(''); setMatched(false); setPublishedId(''); setMessage('');
     setTechnicalDetails(''); setErrors({}); setPreserveCopiedFields(false); setScannerArmed(false);
@@ -388,13 +392,32 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
     } finally { setPreparing(false); }
   }
 
-  const showOutcomes = !publishing && !simulation && publicationNeedsReview && publicationOutcomes.length > 0;
-  const packagingOutcome = publicationOutcomes.find(row => row.fields?.packageDimensions);
-  const publicationTargets = new Set(publicationOutcomes.filter(row =>
-    ['Publicado', 'Não publicado', 'Validado', 'Aguardando confirmação'].includes(row.status)).map(row => row.accountId));
-  const publishedAccounts = new Set(publicationOutcomes.filter(row => row.status === 'Publicado').map(row => row.accountId));
+  const displayedOutcomes = pendingPanelOpen ? livePending : publicationOutcomes;
+  const showOutcomes = !publishing && (pendingPanelOpen || (publicationNeedsReview && displayedOutcomes.length > 0));
+  function groupIssues(outcomes:AccountPublicationOutcome[]) {
+    const issueGroups = new Map<string, {field:string; message:string; accounts:AccountPublicationOutcome[]; title:string; action:string}>();
+    for (const row of outcomes) {
+      for (const [field, reason] of Object.entries(row.fields || {})) {
+        const packaging = field === 'packageDimensions';
+        const missing = packaging ? (Object.entries({height:'altura',width:'largura',length:'comprimento',weightKg:'peso'}) as
+          Array<[keyof NonNullable<PublicationForm['packageDimensions']>,string]>).filter(([key]) => !(Number(row.packageDimensions?.[key]) > 0)) : [];
+        const measurement = missing.length === 1 ? missing[0][1] : '';
+        const message = measurement ? `Falta informar ${measurement === 'peso' ? 'o' : 'a'} ${measurement} da caixa pronta para envio.` : reason;
+        const key = JSON.stringify([field,message]);
+        const group = issueGroups.get(key);
+        if (group) group.accounts.push(row);
+        else issueGroups.set(key,{field,message,accounts:[row],title:packaging?'Embalagem':'',action:measurement?`Preencher ${measurement}`:packaging?'Conferir embalagem':field==='form'?'Conferir conta':'Ir para o ajuste'});
+      }
+    }
+    return issueGroups;
+  }
+  const issueGroups = groupIssues(displayedOutcomes);
+  const pendingCount = groupIssues(livePending).size;
+  const affectedAccounts = new Set(Array.from(issueGroups.values()).flatMap(group=>group.accounts.map(row=>row.accountId)));
+  const otherOutcomes = displayedOutcomes.filter(row=>!affectedAccounts.has(row.accountId));
   function closePublicationResult() {
     if (publishing) return;
+    setPendingPanelOpen(false);
     setPublicationSummary('');
     setPublicationOutcomes([]);
     setPublicationSucceeded(false);
@@ -402,36 +425,38 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
   }
 
   return <>
-    <ModalConfirmacao aberto={publishing || publicationSucceeded}
-      titulo={publishing ? (simulation ? 'Simulando publicação…' : 'Publicando…') : (simulation ? 'Simulação concluída' : publicationNeedsReview ? 'Resultado da publicação' : 'Publicação concluída')}
+    <ModalConfirmacao aberto={publishing || publicationSucceeded || pendingPanelOpen}
+      titulo={publishing ? (simulation ? 'Simulando publicação…' : 'Publicando…') : showOutcomes && (pendingPanelOpen || issueGroups.size) ? 'Pendências da publicação' : simulation ? 'Simulação concluída' : publicationNeedsReview ? 'Resultado da publicação' : 'Publicação concluída'}
       rotuloCabecalho="Publicação" centralizarTexto={!publishing && !showOutcomes}
       mensagem={publishing ? '' : simulation ? 'Nenhum anúncio foi enviado ao marketplace.' : (publicationSummary || 'Publicação confirmada pelo marketplace.')}
-      conteudo={showOutcomes ? <div className={styles.publicationOutcome} aria-live="polite">
-        {publicationTargets.size > 0 && <strong>{publishedAccounts.size} de {publicationTargets.size} contas publicadas</strong>}
-        {packagingOutcome && <div className={styles.publicationOutcomeWarning}>
-          <strong>Medidas da embalagem pendentes</strong>
-          <p>Informe altura, largura, comprimento e peso da caixa pronta para envio.</p>
-        </div>}
-        <ul className={styles.publicationOutcomeList}>
-          {publicationOutcomes.map((row, index) => {
-            const otherIssues = Object.entries(row.fields || {}).filter(([field]) => field !== 'packageDimensions').map(([, message]) => message);
-            const messages = row.fields?.packageDimensions ? otherIssues : [row.message, ...otherIssues];
-            const details = [...new Set(messages.filter(Boolean))];
+      conteudo={showOutcomes ? <div className={styles.publicationOutcome}>
+        {pendingPanelOpen && issueGroups.size===0 && <p>Nenhuma pendência identificada nas contas selecionadas.</p>}
+        {issueGroups.size > 0 && <strong>{issueGroups.size} {issueGroups.size===1?'pendência':'pendências'} · {affectedAccounts.size} {affectedAccounts.size===1?'conta afetada':'contas afetadas'}</strong>}
+        {Array.from(issueGroups, ([key,group]) => <section key={key} className={styles.publicationOutcomeWarning}>
+          {group.title && <strong>{group.title}</strong>}
+          <p>{group.message}</p>
+          <div className={styles.publicationIssueAccounts} aria-label="Contas afetadas">
+            {group.accounts.map(row=><span key={row.accountId}>{row.account}</span>)}
+          </div>
+          <div className={styles.publicationIssueAction}><BotaoAcaoCompacto variante="primario" onClick={()=>{
+            closePublicationResult();
+            multiRef.current?.focusIssue(group.accounts[0].accountId,group.field);
+          }}>{group.action}</BotaoAcaoCompacto></div>
+        </section>)}
+        {otherOutcomes.length>0 && <ul className={styles.publicationOutcomeList}>
+          {otherOutcomes.map((row, index) => {
+            const status = row.status==='Validado' ? 'Pronta' : row.status;
             return <li key={`${row.accountId}-${index}`}>
               <strong>{row.account}</strong>
-              <span className={styles.publicationOutcomeStatus} data-status={row.status}>{row.status}</span>
-              {details.map(message => <p key={message}>{message}</p>)}
+              <span className={styles.publicationOutcomeStatus} data-status={status}>{status}</span>
+              {row.status!=='Validado' && row.message && <p>{row.message}</p>}
             </li>;
           })}
-        </ul>
+        </ul>}
       </div> : undefined}
-      carregando={publishing} mostrarProgresso ocultarCancelar={!packagingOutcome || !showOutcomes}
-      textoCancelar="Fechar" textoConfirmar={showOutcomes && packagingOutcome ? 'Conferir embalagem' : 'Fechar'}
+      carregando={publishing} mostrarProgresso ocultarCancelar textoConfirmar="Fechar"
       variante="primaria" corPrimaria={brand} darkMode={dark} aoCancelar={closePublicationResult}
-      aoConfirmar={() => {
-        closePublicationResult();
-        if (showOutcomes && packagingOutcome) multiRef.current?.focusPackaging(packagingOutcome.accountId);
-      }} />
+      aoConfirmar={closePublicationResult} />
     <CarregamentoDadosModulo ativo={preparing&&!photoUploading} titulo="Preparando anúncio…" mensagem="Carregando os dados do produto e as opções da conta. Aguarde um instante." corPrimaria={brand} temaEscuro={dark} />
     <div className={styles.newListing} inert={preparing&&!photoUploading || publishing} aria-busy={preparing&&!photoUploading || publishing}>
     <div className={`${styles.form} ${styles.preparationSearch}`} data-preparation-search data-multi-account={multiAccount || undefined}>
@@ -511,7 +536,10 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
         {prepared.requiredAttributes?.map((attribute) => attribute.values.length ? <MarketplaceSelect key={attribute.id} id={`new-attribute:${attribute.id}`} className={styles.catalogField} label={attribute.name} value={form.attributes?.[attribute.id] || ''} options={copiedSelectionOptions(attribute.values,form.attributes?.[attribute.id]||'',form.attributes?.[attribute.id]||'',!!form.copySource).map((option) => ({ value: option.id, label: option.name }))} placeholder="Selecione" error={errors[`attribute:${attribute.id}`]} onChange={(value) => change('attributes', { ...form.attributes, [attribute.id]: value })} /> : <label key={attribute.id} className={styles.catalogField} htmlFor={`new-attribute:${attribute.id}`}>{attribute.name}<input id={`new-attribute:${attribute.id}`} aria-invalid={!!errors[`attribute:${attribute.id}`]} value={form.attributes?.[attribute.id] || ''} onChange={(event) => change('attributes', { ...form.attributes, [attribute.id]: event.target.value })} />{errors[`attribute:${attribute.id}`] && <small role="alert">{errors[`attribute:${attribute.id}`]}</small>}</label>)}
         <PublicationOptionalAttributes fields={prepared.optionalAttributes} values={form.attributes} errors={errors} prefix="new" disabled={publishing||preparing} onChange={values=>change('attributes',values)}/>
         <label className={`${styles.catalogField} ${styles.catalogWide}`} htmlFor="new-description">Descrição<textarea id="new-description" rows={5} value={form.description || ''} onChange={(event) => change('description', event.target.value)} placeholder="Informações adicionais do produto" />{errors.description && <small role="alert">{errors.description}</small>}</label>
-        {form.localProductId&&<div className={styles.catalogWide}><BotaoAcaoCompacto disabled={preparing||publishing||!!publishedId} onClick={()=>void saveProductContent()}>Salvar ficha no cadastro</BotaoAcaoCompacto><small className={styles.help}>Salve fotos, descrição e características para usar a mesma ficha nas contas. Publicar é uma etapa separada.</small></div>}
+        {form.localProductId && <div className={`${styles.catalogWide} ${styles.preparationSaveContent}`}>
+          <small className={styles.help}>Salve fotos, descrição, características e medidas da embalagem para reutilizar a ficha nas contas.</small>
+          <BotaoAcaoCompacto variante="primario" disabled={preparing || publishing || !!publishedId} onClick={() => void saveProductContent()}>Salvar ficha no cadastro</BotaoAcaoCompacto>
+        </div>}
         <h4 className={styles.catalogWide}>Venda e entrega</h4>
         <div className={`${styles.catalogWide} ${styles.preparationSaleFields}`}>
           <div className={`${styles.preparationInlineFields} ${styles.preparationSaleGrid}`}>
@@ -546,7 +574,7 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
         </div>
         {errors.match && <p id="catalog-match-error" className={styles.catalogMatchError} role="alert">{errors.match}</p>}
       </div>
-      {multiAccount&&<MultiAccountPublication key={reviewDestination?.accountId ?? 'multiconta'} ref={multiRef} onlyConnectionId={reviewDestination?.productId===form.localProductId?reviewDestination?.accountId:undefined} companyId={companyId} form={form} productRevision={prepared.localProductRevision} accounts={accounts} confirmed={matched} disabled={preparing} onBusyChange={setPublishing} onReviewResult={(summary,outcomes)=>{setPublicationSummary(summary);setPublicationOutcomes(outcomes);setPublicationNeedsReview(true);setPublicationSucceeded(true);}} onCompleted={summary=>{clearPreparation();setPublicationSummary(summary);setPublicationSucceeded(true);onPublished();}} sourceConnectionId={form.copySource?.connectionId} sourceListingId={form.copySource?.listingId} request={request}/>}
+      {multiAccount&&<MultiAccountPublication key={reviewDestination?.accountId ?? 'multiconta'} ref={multiRef} onlyConnectionId={reviewDestination?.productId===form.localProductId?reviewDestination?.accountId:undefined} companyId={companyId} form={form} productRevision={prepared.localProductRevision} accounts={accounts} confirmed={matched} disabled={preparing} onBusyChange={setPublishing} onPendingChange={setLivePending} onReviewResult={(summary,outcomes)=>{setPublicationSummary(summary);setPublicationOutcomes(outcomes);setPublicationNeedsReview(true);setPublicationSucceeded(true);}} onCompleted={summary=>{clearPreparation();setPublicationSummary(summary);setPublicationSucceeded(true);onPublished();}} sourceConnectionId={form.copySource?.connectionId} sourceListingId={form.copySource?.listingId} request={request}/>}
       {publishedId && connectedAccounts.filter((account) => account.id !== accountId).length > 0 && <div className={styles.publishAnotherAccount}>
         <MarketplaceAccountPicker label="Publicar esta ficha em outra conta" value={copyTargetId} options={connectedAccounts.filter((account) => account.id !== accountId).map((account) => ({ id: account.id, name: accountDisplayName(account), detail: accountReferenceDetail(account) }))} placeholder="Selecione a conta de destino" disabled={preparing || publishing} onChange={setCopyTargetId} />
         <button type="button" disabled={!copyTargetId || preparing || publishing} onClick={() => void prepareForAnotherAccount()}>Preparar em outra conta</button>
@@ -595,6 +623,7 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
       <div className={styles.preparationActions} role="group" aria-label="Ações do anúncio">
         <BotaoAcaoCompacto className={styles.preparationCancel} disabled={!hasCancellableDraft || publishing || preparing} onClick={clearPreparation}>Cancelar anúncio</BotaoAcaoCompacto>
         <BotaoAcaoCompacto id="new-preparation" className={styles.preparationReview} disabled={!canManage || !selectedAccount || preparing || publishing || !!publishedId} onClick={() => void prepare(form.ean, product.id, form.categoryId)}>Revalidar dados</BotaoAcaoCompacto>
+        {multiAccount && <BotaoAcaoCompacto disabled={publishing || preparing} onClick={() => setPendingPanelOpen(true)}>{`Pendências (${pendingCount})`}</BotaoAcaoCompacto>}
         <BotaoAcaoCompacto className={styles.preparationPublish} aria-describedby={publishedId ? undefined : "new-publication-readiness"} disabled={!canManage || !selectedAccount || publishing || preparing || !!publishedId} onClick={() => void publish()}>{simulation ? publishing ? 'Simulando…' : 'Simular publicação' : publishing ? 'Publicando…' : publishedId ? 'Publicado' : 'Publicar'}</BotaoAcaoCompacto>
       </div>
       </div></div>

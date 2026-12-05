@@ -499,6 +499,9 @@
 .preparationPreviewDetails dl { margin-top: 12px; }
 .preparationSummaryNotice { margin-top: 12px; font-size: 11px; line-height: 1.45; }
 .preparationSummaryNotice p { margin: 6px 0 0; }
+.preparationSaveContent { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.preparationSaveContent > small { flex: 1 1 14rem; margin: 0; }
+.preparationSaveContent > button { margin-inline-start: auto; }
 .preparationActions { --preparation-surface: #fff; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
 .newListingFooter { position: relative; clear: both; display: grid; gap: 12px; width: 100%; min-width: 0; margin-top: 28px; padding: 20px 0 4px; border-top: 1px solid color-mix(in srgb, var(--brand) 18%, #e2e8f0); }
 .newListingFooter :is(.connectionMessage, .catalogSuccess) { box-sizing: border-box; width: 100%; margin: 0; border-radius: 12px; padding: 14px 16px; text-align: left; }
@@ -1448,3 +1451,7 @@
 .publicationOutcomeStatus[data-status="Atualizado"] { background: #dcfce7; color: #166534; }
 .publicationOutcomeStatus[data-status="Aguardando confirmação"] { background: #fef3c7; color: #78350f; }
 .dark .publicationOutcomeWarning { background: #422a13; color: #fde68a; }
+.publicationIssueAccounts { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+.publicationIssueAccounts > span { padding:4px 9px; border-radius:999px; background:#17324c; color:white; font-size:.75rem; font-weight:600; }
+.publicationIssueAction { display:flex; justify-content:flex-end; margin-top:6px; }
+.publicationOutcomeStatus[data-status="Pronta"] { background:#dcfce7; color:#166534; }

@@ -17,7 +17,7 @@ function canvasDeTeste() {
     fillRect() {}, lineTo() {},
     moveTo(...argumentos) { caminho.push(['moveTo', ...argumentos]); },
     restore() {}, save() {}, stroke() {}, strokeRect() {}, translate() {},
-    fillText(texto, x, y) { textos.push(String(texto)); this.posicoes.push({ texto: String(texto), x, y }); },
+    fillText(texto, x, y) { textos.push(String(texto)); this.posicoes.push({ texto: String(texto), x, y, cor: this.fillStyle }); },
     posicoes: [],
     measureText(texto) { return { width: String(texto).length * 13 }; },
   };
@@ -26,7 +26,7 @@ function canvasDeTeste() {
 
 test('OrderReceiptV2 mantém itens, bonificações e valores já formatados', async () => {
   const codigo = await readFile(new URL('../../app/avantavendas/sistema/order-receipt-v2.js', import.meta.url), 'utf8');
-  const { canvas, preenchimentos, textos } = canvasDeTeste();
+  const { canvas, preenchimentos, textos, posicoes } = canvasDeTeste();
   class ImagemFalsa { set src(valor) { this.url = valor; queueMicrotask(() => this.onload?.()); } }
   const janela = { __VENDAS_MOBILE_VERSION__: '1.7.0.28.08-av30' };
   vm.runInNewContext(codigo, { Image: ImagemFalsa, Object, Promise, encodeURIComponent, queueMicrotask, window: janela, document: { createElement: () => canvas } });
@@ -71,11 +71,22 @@ test('OrderReceiptV2 mantém itens, bonificações e valores já formatados', as
   assert.match(codigo, /'#FFFFFF', paleta.borda/);
   assert.ok(preenchimentos.some(({ cor }) => cor === '#063B72'), 'pedido comum mantém cabeçalho azul');
   assert.ok(preenchimentos.some(({ cor }) => cor === '#1674D1'), 'pedido comum mantém destaque azul');
+  assert.equal(preenchimentos.filter(({ cor }) => cor === '#DDF6E8').length, 1, 'pedido com desconto recebe uma pílula verde-clara');
+  const rotuloDesconto = posicoes.find(({ texto }) => texto === 'Desconto concedido');
+  const valorDesconto = posicoes.find(({ texto }) => texto === 'R$ 10,00');
+  assert.equal(rotuloDesconto.cor, '#125B3D');
+  assert.equal(valorDesconto.cor, rotuloDesconto.cor);
+  assert.equal(valorDesconto.y, rotuloDesconto.y);
+  assert.ok(valorDesconto.x > rotuloDesconto.x);
+  preenchimentos.length = 0;
+  textos.length = 0;
   await janela.OrderReceiptV2.criarCanvas({
     itens: Array.from({ length: 46 }, (_, indice) => ({ principal: `Produto ${indice + 1}`, valor: 'R$ 10,00' })),
   });
   assert.equal(canvas.height, 5166, 'pedidos longos devem ampliar a imagem e manter o rodapé ancorado na base');
   assert.ok(textos.some((texto) => texto.includes('Produto 46')), 'a lista longa deve manter também o último produto');
+  assert.ok(!textos.includes('Desconto concedido'));
+  assert.ok(!preenchimentos.some(({ cor }) => cor === '#DDF6E8'));
   const pilula = preenchimentos.find(({ cor, caminho }) => (
     cor === '#FFFFFF'
     && caminho.some(([comando, , , , altura, raio]) => comando === 'arcTo' && altura - caminho[0][2] === 72 && raio === 36)

@@ -2063,6 +2063,7 @@ function podePreservarSalaBotoes(assinatura) {
 }
 
 function render() {
+  const rankingAnterior = capturarRolagemProdutosRelatorio();
   limparRolagemProdutosRelatorio?.(); limparRolagemProdutosRelatorio = null;
   limparArrasteSelecaoDivulgacao?.(); limparArrasteSelecaoDivulgacao = null;
   const areaPrincipalAnterior = app.querySelector('.main-area');
@@ -2176,7 +2177,7 @@ function render() {
   }
   if (state.aba === 'clientes') requestAnimationFrame(configurarDestaqueClientes);
   else limparDestaqueClientes();
-  prepararRolagemProdutosRelatorio();
+  prepararRolagemProdutosRelatorio(rankingAnterior);
   prepararArrasteSelecaoDivulgacao();
 }
 
@@ -5806,16 +5807,39 @@ function baixarPdfRelatorioCliente() {
 
 let limparRolagemProdutosRelatorio = null;
 
-function prepararRolagemProdutosRelatorio() {
+function capturarRolagemProdutosRelatorio() {
+  if (state.aba !== 'informacoes' || state.menuAberto) return null;
+  const card = app.querySelector('.relatorio-produtos[open]');
+  const contexto = card?.closest('[data-ranking-contexto]')?.dataset.rankingContexto;
+  if (!contexto) return null;
+  if (card.__rankingRestauracao) return card.__rankingRestauracao;
+  return {
+    contexto,
+    rolagemPagina: posicaoRolagemPrincipalVendas(),
+    rolagemLista: card.querySelector('.relatorio-conteudo').scrollTop,
+    alinhar: card.__rankingAlinhar !== false,
+  };
+}
+
+function prepararRolagemProdutosRelatorio(anterior) {
   limparRolagemProdutosRelatorio?.(); limparRolagemProdutosRelatorio = null;
+  if (state.aba !== 'informacoes' || state.menuAberto) return;
   const card = app.querySelector('.relatorio-produtos');
   if (!card) return;
+  const pagina = card.closest('[data-ranking-contexto]');
   const lista = card.querySelector('.relatorio-conteudo');
   const summary = card.querySelector('summary');
   const area = card.closest('.content-area');
   const controlador = new AbortController();
   const opcoes = { signal: controlador.signal };
-  const scroller = () => area && getComputedStyle(area).overflowY === 'auto' ? area : document.scrollingElement;
+  const scroller = () => elementoRolagemPrincipalVendas();
+  const restaurar = anterior?.contexto === pagina.dataset.rankingContexto;
+  if (restaurar) card.open = true;
+  let aberto = card.open;
+  let quadro = 0;
+  let folga = 0;
+  card.__rankingAlinhar = restaurar ? anterior.alinhar : null;
+  card.__rankingRestauracao = restaurar ? anterior : null;
   const topo = () => {
     const header = document.querySelector('.system-header')?.getBoundingClientRect().bottom || 0;
     const teto = scroller() === area ? area.getBoundingClientRect().top : 0;
@@ -5826,8 +5850,29 @@ function prepararRolagemProdutosRelatorio() {
     const fundoArea = scroller() === area ? area.getBoundingClientRect().bottom : altura;
     const nav = document.querySelector('.vendas-bottom-nav')?.getBoundingClientRect();
     const fundo = nav && nav.top > topo() ? Math.min(altura,fundoArea,nav.top) : Math.min(altura,fundoArea);
-    card.style.setProperty('--relatorio-produtos-altura', `${Math.max(summary.offsetHeight + 100, fundo - topo() - 12)}px`);
+    const espaco = fundo - topo();
+    card.style.setProperty('--relatorio-produtos-altura', `${Math.max(summary.offsetHeight + 60, espaco - 12)}px`);
     card.style.setProperty('--relatorio-produtos-header', `${summary.offsetHeight}px`);
+    // Mesmo um ranking curto, no fim da página, precisa alcançar o topo.
+    const alturaRestante = pagina.getBoundingClientRect().bottom - card.getBoundingClientRect().top - folga;
+    folga = card.open ? Math.max(0, Math.ceil(espaco - alturaRestante)) : 0;
+    pagina.style.setProperty('--relatorio-produtos-folga', `${folga}px`);
+  };
+  const agendarAlinhamento = (retrato = null) => {
+    cancelAnimationFrame(quadro);
+    quadro = requestAnimationFrame(() => {
+      if (!card.isConnected || !card.open) return;
+      medir();
+      if (retrato) lista.scrollTop = retrato.rolagemLista;
+      if (card.__rankingAlinhar) {
+        const destino = posicaoRolagemPrincipalVendas() + card.getBoundingClientRect().top - topo();
+        rolarConteudoPrincipalVendas(destino, 'instant');
+      } else if (retrato) {
+        rolarConteudoPrincipalVendas(retrato.rolagemPagina, 'instant');
+      }
+      card.__rankingAlinhar = false;
+      card.__rankingRestauracao = null;
+    });
   };
   const mover = delta => {
     const externo = scroller();
@@ -5845,9 +5890,21 @@ function prepararRolagemProdutosRelatorio() {
   lista.addEventListener('keydown', e => { if (['ArrowDown','PageDown','End'].includes(e.key)) { const distancia = card.getBoundingClientRect().top - topo(); if (distancia > 1) { scroller().scrollTop += distancia; e.preventDefault(); } } }, opcoes);
   window.addEventListener('resize', medir, opcoes);
   window.visualViewport?.addEventListener('resize',medir,opcoes);
-  card.addEventListener('toggle',medir,opcoes);
+  card.addEventListener('toggle', () => {
+    if (card.open === aberto) return;
+    aberto = card.open;
+    medir();
+    card.__rankingAlinhar = aberto ? true : null;
+    card.__rankingRestauracao = null;
+    if (aberto) agendarAlinhamento();
+    else cancelAnimationFrame(quadro);
+  },opcoes);
   medir();
-  limparRolagemProdutosRelatorio = () => controlador.abort();
+  if (restaurar) agendarAlinhamento(anterior);
+  limparRolagemProdutosRelatorio = () => {
+    controlador.abort();
+    cancelAnimationFrame(quadro);
+  };
 }
 
 function renderRelatorioCliente() {
@@ -5866,7 +5923,7 @@ function renderRelatorioCliente() {
   const maximo = Math.max(1, ...dados.meses.map(m => m.compras));
   const selecionado = dados.meses[mes];
   const bloco = (titulo, conteudo) => `<details class="dashboard-annual-report relatorio-bloco${titulo === 'Produtos mais comprados' ? ' relatorio-produtos' : ''}"${titulo === 'Produtos mais comprados' ? '' : ' open'}><summary>${titulo}${svgIcon('chevron-down')}</summary><div class="relatorio-conteudo" ${titulo === 'Produtos mais comprados' ? 'tabindex="0" role="region" aria-label="Lista de produtos mais comprados"' : ''}>${conteudo}</div></details>`;
-  return `<section class="module-page relatorio-cliente-page">${topo}${seletor}<label class="relatorio-ano">Ano do relatório<select onchange="selecionarAnoClienteRelatorio(this.value)">${anos.map(a => `<option ${a === ano ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
+  return `<section class="module-page relatorio-cliente-page" data-ranking-contexto="${escapeAttr(JSON.stringify([contexto, dados.cliente.id, ano]))}">${topo}${seletor}<label class="relatorio-ano">Ano do relatório<select onchange="selecionarAnoClienteRelatorio(this.value)">${anos.map(a => `<option ${a === ano ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
     <section class="dashboard-kpis">${kpi('Compras no ano', moeda(dados.compras / 100))}${kpi('Pagamentos no ano', moeda(dados.pagamentos / 100))}${kpi('Ticket médio', moeda(dados.pedidos ? dados.compras / 100 / dados.pedidos : 0))}${kpi('Produtos comprados', `${dados.unidades.toLocaleString('pt-BR')} un.`)}</section><p class="muted small">${dados.pedidos} pedidos · ${dados.numeroPagamentos} pagamentos no ano</p>
     <section class="dashboard-sales-evolution-card"><header><h3>Evolução das compras</h3><strong>${moeda(selecionado.compras / 100)}</strong></header><div class="dashboard-sales-evolution-bars">${dados.meses.map(m => `<button type="button" class="dashboard-sales-evolution-bar ${m.mes === mes ? 'is-selected' : ''}" onclick="selecionarMesClienteRelatorio(${m.mes})" aria-pressed="${m.mes === mes}" aria-label="${nomes[m.mes]}: ${escapeAttr(moeda(m.compras / 100))}"><span><i style="height:${m.compras ? Math.max(4, Math.round(m.compras / maximo * 100)) : 0}%"></i></span><b>${nomes[m.mes]}</b></button>`).join('')}</div><p class="relatorio-mes">${nomes[mes]} · ${selecionado.pedidos} pedidos · Pagamentos: ${moeda(selecionado.pagamentos / 100)}</p></section>
     ${bloco('Resumo por ano', `<table><thead><tr><th>Ano</th><th>Compras</th><th>Pagamentos</th></tr></thead><tbody>${dados.anos.map(a => `<tr><td>${a.ano}<small>${a.pedidos} pedidos</small></td><td>${moeda(a.compras / 100)}</td><td>${moeda(a.pagamentos / 100)}</td></tr>`).join('')}</tbody></table>`)}
@@ -8055,7 +8112,7 @@ function abrirAvisoSobreSheetVendas(titulo, mensagem, campoId = '', opcoes = {})
   wrap.id = 'salesSheetAlertBackdrop';
   wrap.className = 'account-user-alert-backdrop';
   wrap.__campoRetorno = campoId;
-  wrap.__focoRetorno = document.activeElement;
+  wrap.__focoRetorno = opcoes.focoRetorno || document.activeElement;
   wrap.innerHTML = `<section class="sheet account-user-alert-card"><div class="access-validation-dialog" role="alertdialog" aria-modal="true" aria-labelledby="salesSheetAlertTitle" aria-describedby="salesSheetAlertMessage"><div class="access-validation-icon" aria-hidden="true">${svgIcon('warning')}</div><h2 id="salesSheetAlertTitle">${escapeHtml(titulo)}</h2><p id="salesSheetAlertMessage" class="account-user-alert-instruction">${escapeHtml(mensagem)}</p><button id="salesSheetAlertBack" type="button" class="primary" onclick="fecharAvisoSobreSheetVendas()">Voltar</button></div></section>`;
   document.body.appendChild(wrap);
   if (opcoes.confirmar) {
@@ -8075,6 +8132,31 @@ function abrirAvisoSobreSheetVendas(titulo, mensagem, campoId = '', opcoes = {})
   if (opcoes.icone) {
     wrap.querySelector('.access-validation-icon').innerHTML = svgIconEstavel(opcoes.icone);
     if (opcoes.icone === 'rotate-ccw') wrap.classList.add('consignment-price-confirmation');
+  }
+  if (opcoes.saidaPedido) {
+    const { consignado, descartar, finalizar, textoFinalizar } = opcoes.saidaPedido;
+    wrap.classList.add('order-exit-confirmation');
+    wrap.classList.toggle('order-exit-consignment', consignado);
+    wrap.querySelector('.access-validation-icon').remove();
+    const continuar = wrap.querySelector('#salesSheetAlertBack');
+    continuar.textContent = 'Continuar editando';
+    const acoes = document.createElement('div');
+    acoes.className = 'order-exit-actions';
+    continuar.before(acoes);
+    acoes.append(continuar);
+    const adicionarAcao = (texto, classe, acao) => {
+      const botao = document.createElement('button');
+      botao.type = 'button';
+      botao.className = classe;
+      botao.textContent = texto;
+      botao.addEventListener('click', () => {
+        fecharAvisoSobreSheetVendas();
+        acao();
+      });
+      acoes.append(botao);
+    };
+    adicionarAcao('Sair sem salvar', 'danger', descartar);
+    if (finalizar) adicionarAcao(textoFinalizar, 'ghost order-exit-finish', finalizar);
   }
   wrap.__sheetOrigem = document.getElementById('sheetBackdrop');
   wrap.__inertAnterior = wrap.__sheetOrigem?.inert || false;
@@ -9339,13 +9421,15 @@ function abrirNovoPedidoGeral() {
 function abrirNovoPedidoCliente(clienteId, permitirSelecao = false) {
   const cliente = state.clientes.find((item) => item.id === clienteId) || (permitirSelecao ? clientesDisponiveisPedido()[0] : null);
   if (!cliente) return;
+  const dataInicial = isoData(new Date());
   pedidoClienteRascunho = {
     idPersistencia: uuidPersistenciaVendas(),
     clienteId: permitirSelecao ? '' : clienteId,
     clienteBusca: '',
     permitirSelecaoCliente: Boolean(permitirSelecao),
     tipo: 'venda',
-    data: isoData(new Date()),
+    data: dataInicial,
+    dataInicial,
     produtoId: '',
     produtoBusca: '',
     quantidade: 1,
@@ -9360,19 +9444,59 @@ function abrirNovoPedidoCliente(clienteId, permitirSelecao = false) {
   mostrarCardPedidoCliente();
 }
 
+function textoFinalizarPedidoCliente(rascunho) {
+  if (rascunho.editandoId) return 'Salvar pedido';
+  return rascunho.tipo === 'consignado' ? 'Finalizar consignado' : 'Finalizar pedido';
+}
+
+function novoPedidoTemPreenchimento(rascunho) {
+  return Boolean(rascunho.itens.length || rascunho.produtoId || rascunho.produtoBusca?.trim()
+    || rascunho.preco || rascunho.bonificado || rascunho.quantidade !== 1
+    || rascunho.desconto || rascunho.descontoPercentual || rascunho.descontoTipo !== 'valor'
+    || (rascunho.permitirSelecaoCliente && (rascunho.clienteId || rascunho.clienteBusca?.trim()))
+    || rascunho.tipo !== 'venda' || rascunho.data !== rascunho.dataInicial);
+}
+
+function solicitarSaidaNovoPedidoCliente(botaoOrigem) {
+  const rascunho = pedidoClienteRascunho;
+  const origem = document.getElementById('sheetBackdrop');
+  if (!rascunho || rascunho.editandoId || pedidoClienteSalvando || !origem?.classList.contains('order-new-backdrop')) return;
+  const mesmoFormulario = () => pedidoClienteRascunho === rascunho && origem === document.getElementById('sheetBackdrop');
+  const descartar = () => {
+    if (!mesmoFormulario() || pedidoClienteSalvando) return;
+    pedidoClienteRascunho = null;
+    fecharSheet();
+  };
+  if (!novoPedidoTemPreenchimento(rascunho)) { descartar(); return; }
+  const podeFinalizar = rascunho.itens.length > 0
+    && state.clientes.some((cliente) => cliente.id === rascunho.clienteId)
+    && /^\d{4}-\d{2}-\d{2}$/.test(valor('pedidoClienteData') || rascunho.data)
+    && !rascunho.produtoId && !rascunho.produtoBusca?.trim();
+  abrirAvisoSobreSheetVendas('Sair sem finalizar?', 'Se sair sem salvar, você perderá o que preencheu.', '', {
+    focoRetorno: botaoOrigem,
+    saidaPedido: {
+      consignado: rascunho.tipo === 'consignado',
+      descartar,
+      textoFinalizar: textoFinalizarPedidoCliente(rascunho),
+      finalizar: podeFinalizar ? () => { if (mesmoFormulario()) void finalizarPedidoCliente(); } : null,
+    },
+  });
+}
+
 function mostrarCardPedidoCliente() {
   const rascunho = pedidoClienteRascunho;
   const cliente = state.clientes.find((item) => item.id === rascunho?.clienteId);
   if (!rascunho || (!cliente && !rascunho.permitirSelecaoCliente)) return;
   const produtos = produtosDisponiveisPedido();
   const totais = totaisPedidoClienteRascunho();
+  const acaoFechar = rascunho.editandoId ? `cancelarEdicaoPedido('${rascunho.editandoId}')` : 'solicitarSaidaNovoPedidoCliente(this)';
   const produtoSelecionado = produtos.find((produto) => produto.id === rascunho.produtoId);
   const produtoBusca = produtoSelecionado?.nome || rascunho.produtoBusca || '';
   const itensHtml = rascunho.itens.length
     ? rascunho.itens.map((item, indice) => `<article id="pedidoItemRascunho${indice}" class="order-draft-item ${item.bonificado ? 'order-draft-bonus' : ''}"><div class="order-draft-copy"><b>${escapeHtml(item.produto_nome)}</b><small><span id="pedidoItemResumo${indice}">${item.quantidade} × ${moeda(item.preco)}</span> ${item.bonificado ? '<em>Bonificado</em>' : ''}</small></div><div class="order-draft-quantity"><button type="button" onclick="ajustarItemPedidoCliente(${indice},-1)" aria-label="Diminuir quantidade de ${escapeAttr(item.produto_nome)}">−</button><strong id="pedidoItemQuantidade${indice}">${item.quantidade}</strong><button type="button" onclick="ajustarItemPedidoCliente(${indice},1)" aria-label="Aumentar quantidade de ${escapeAttr(item.produto_nome)}">+</button></div><strong class="order-draft-total" id="pedidoItemTotal${indice}">${item.bonificado ? moeda(0) : moeda(item.quantidade * item.preco)}</strong><button type="button" class="order-draft-remove" onclick="removerItemPedidoCliente(${indice})" aria-label="Excluir ${escapeAttr(item.produto_nome)}">×</button></article>`).join('')
     : '<p class="transaction-empty">Nenhum item inserido.</p>';
   sheet(`
-    <div class="sheet-header"><div><h2>${rascunho.editandoId ? 'Editar pedido' : 'Novo pedido'}</h2><p class="muted small">${rascunho.permitirSelecaoCliente ? 'Selecione o cliente' : escapeHtml(cliente.nome)}</p></div>${podeAtualizarPrecosConsignado(rascunho) ? `<button id="atualizarPrecosConsignadoBotao" type="button" class="consignment-price-refresh" onclick="atualizarPrecosConsignado()">${svgIconEstavel('rotate-ccw')}<span>Atualizar preços</span></button>` : ''}<button type="button" class="close" onclick="${rascunho.editandoId ? `cancelarEdicaoPedido('${rascunho.editandoId}')` : 'fecharSheet(event)'}">×</button></div>
+    <div class="sheet-header"><div><h2>${rascunho.editandoId ? 'Editar pedido' : 'Novo pedido'}</h2><p class="muted small">${rascunho.permitirSelecaoCliente ? 'Selecione o cliente' : escapeHtml(cliente.nome)}</p></div>${podeAtualizarPrecosConsignado(rascunho) ? `<button id="atualizarPrecosConsignadoBotao" type="button" class="consignment-price-refresh" onclick="atualizarPrecosConsignado()">${svgIconEstavel('rotate-ccw')}<span>Atualizar preços</span></button>` : ''}<button type="button" class="close" aria-label="Fechar pedido" ${rascunho.editandoId ? '' : 'data-saida-novo-pedido'} onclick="${acaoFechar}">×</button></div>
     <div class="order-transaction-layout">
       <div class="order-transaction-fixed">
         ${rascunho.permitirSelecaoCliente ? campoBuscaClienteLancamento('pedido', rascunho.clienteId, rascunho.clienteBusca) : ''}
@@ -9394,8 +9518,8 @@ function mostrarCardPedidoCliente() {
         <div class="total"><span>Total final</span><b id="pedidoClienteTotal">${moeda(totais.total)}</b></div>
       </section>
     </div>
-    <footer class="client-transaction-footer ${rascunho.editandoId ? 'order-edit-footer' : ''}">${rascunho.editandoId ? `<button type="button" class="ghost" onclick="cancelarEdicaoPedido('${rascunho.editandoId}')">Cancelar</button><button type="button" class="danger" onclick="confirmarExclusaoPedido('${rascunho.editandoId}')">Excluir</button>` : ''}<button id="finalizarPedidoClienteBotao" type="button" class="primary transaction-confirm-button" onclick="finalizarPedidoCliente()">${rascunho.editandoId ? 'Salvar pedido' : 'Finalizar pedido'} <b id="pedidoClienteBotaoTotal">(${moeda(totais.total)})</b></button></footer>
-  `, `sheet-backdrop-centered client-transaction-backdrop order-transaction-backdrop${rascunho.tipo === 'consignado' ? ' consignment-transaction-backdrop' : ''}${rascunho.editandoId ? ' order-editing-backdrop' : ''}`);
+    <footer class="client-transaction-footer ${rascunho.editandoId ? 'order-edit-footer' : 'order-new-footer'}">${rascunho.editandoId ? `<button type="button" class="ghost" onclick="cancelarEdicaoPedido('${rascunho.editandoId}')">Cancelar</button><button type="button" class="danger" onclick="confirmarExclusaoPedido('${rascunho.editandoId}')">Excluir</button>` : `<button type="button" class="ghost" data-saida-novo-pedido onclick="${acaoFechar}">Cancelar</button>`}<button id="finalizarPedidoClienteBotao" type="button" class="primary transaction-confirm-button" onclick="finalizarPedidoCliente()">${textoFinalizarPedidoCliente(rascunho)}${rascunho.editandoId ? ` <b id="pedidoClienteBotaoTotal">(${moeda(totais.total)})</b>` : ''}</button></footer>
+  `, `sheet-backdrop-centered client-transaction-backdrop order-transaction-backdrop${rascunho.tipo === 'consignado' ? ' consignment-transaction-backdrop' : ''}${rascunho.editandoId ? ' order-editing-backdrop' : ' order-new-backdrop sheet-backdrop-static'}`);
   if (rascunho.permitirSelecaoCliente && !rascunho.clienteId) focarBuscaClienteLancamento('pedido');
 }
 
@@ -9759,6 +9883,8 @@ async function finalizarPedidoCliente() {
   const dataPedido = valor('pedidoClienteData') || rascunho.data;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dataPedido)) { toast('Informe uma data válida.'); return; }
   pedidoClienteSalvando = true;
+  const botoesSaida = document.getElementById('sheetBackdrop')?.querySelectorAll('[data-saida-novo-pedido]') || [];
+  botoesSaida.forEach((botao) => { botao.disabled = true; });
   const botaoFinalizar = document.getElementById('finalizarPedidoClienteBotao');
   if (botaoFinalizar) {
     botaoFinalizar.disabled = true;
@@ -9878,12 +10004,13 @@ async function finalizarPedidoCliente() {
     toast(traduzErro(error), { tipo: error?.persistenciaPendente ? "informacao" : "erro" });
   } finally {
     pedidoClienteSalvando = false;
+    botoesSaida.forEach((botao) => { botao.disabled = false; });
     const botaoAtual = document.getElementById('finalizarPedidoClienteBotao');
     if (botaoAtual) {
       botaoAtual.disabled = false;
       botaoAtual.classList.remove('is-confirming');
       botaoAtual.removeAttribute('aria-busy');
-      botaoAtual.innerHTML = `${rascunho.editandoId ? 'Salvar pedido' : 'Finalizar pedido'} <b id="pedidoClienteBotaoTotal">(${moeda(totais.total)})</b>`;
+      botaoAtual.innerHTML = `${textoFinalizarPedidoCliente(rascunho)}${rascunho.editandoId ? ` <b id="pedidoClienteBotaoTotal">(${moeda(totaisPedidoClienteRascunho().total)})</b>` : ''}`;
     }
     if (mutacaoIniciada) finalizarMutacaoDadosVendas();
   }
@@ -10785,9 +10912,15 @@ function criarCanvasComprovante({ empresa = '', titulo, tituloDetalhes = 'Detalh
     if (linhaPrincipal.subtitulo) { ctx.fillStyle = '#bae6fd'; ctx.font = '650 21px Arial, sans-serif'; ctx.fillText(textoCanvasLimitado(ctx, linhaPrincipal.subtitulo, 470), 84, y + 81); }
     ctx.fillStyle = '#fff'; ctx.textAlign = 'right'; ctx.font = '900 48px Arial, sans-serif'; ctx.fillText(linhaPrincipal.valor, 996, y + 70); ctx.textAlign = 'left';
     if (complementoPrincipal) {
-      ctx.strokeStyle = 'rgba(255,255,255,.42)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(84, y + 92); ctx.lineTo(996, y + 92); ctx.stroke();
-      ctx.fillStyle = '#dff5ff'; ctx.font = '750 27px Arial, sans-serif'; ctx.fillText(complementoPrincipal.rotulo, 84, y + 140);
-      ctx.fillStyle = '#fff'; ctx.textAlign = 'right'; ctx.font = '850 38px Arial, sans-serif'; ctx.fillText(complementoPrincipal.valor, 996, y + 142); ctx.textAlign = 'left';
+      if (consignado) {
+        ctx.strokeStyle = 'rgba(255,255,255,.42)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(84, y + 92); ctx.lineTo(996, y + 92); ctx.stroke();
+      } else {
+        caminhoRetanguloArredondado(ctx, 68, y + 108, 944, 52, 26);
+        ctx.fillStyle = tipo === 'pagamento' ? '#DCEFFF' : '#DDF6E8'; ctx.fill();
+      }
+      const corDesconto = tipo === 'pagamento' ? '#0A2F6B' : '#125B3D';
+      ctx.fillStyle = consignado ? '#dff5ff' : corDesconto; ctx.font = '750 27px Arial, sans-serif'; ctx.fillText(complementoPrincipal.rotulo, 84, y + 140);
+      ctx.fillStyle = consignado ? '#fff' : corDesconto; ctx.textAlign = 'right'; ctx.font = '850 38px Arial, sans-serif'; ctx.fillText(complementoPrincipal.valor, 996, y + 142); ctx.textAlign = 'left';
     }
     y += complementoPrincipal ? 218 : 158;
   }
@@ -10941,6 +11074,7 @@ async function compartilharPagamento(pagamentoId) {
     : criarCanvasComprovante({
       ...dadosComprovante,
       titulo: 'Comprovante de pagamento',
+      tipo: 'pagamento',
       etiqueta: 'Pagamento registrado com sucesso!',
       temaEtiqueta: 'verde',
       resumoSemTitulo: true,

@@ -34,6 +34,7 @@ export function productPackageDimensions(prepared: Pick<CatalogPreparation, 'pro
     return unit === 'cm' ? n : unit === 'mm' ? n / 10 : unit === 'm' ? n * 100 : undefined;
   };
   const result = { height: read('SELLER_PACKAGE_HEIGHT'), width: read('SELLER_PACKAGE_WIDTH'), length: read('SELLER_PACKAGE_LENGTH'), weightKg: read('SELLER_PACKAGE_WEIGHT', true) };
+  if (packageDimensionsText(prepared.savedPackageDimensions)) return prepared.savedPackageDimensions;
   if (packageDimensionsText(result)) return result;
   const box = find('PACKAGE_DIMENSIONS');
   if (!/\(\s*C\s*[x×]\s*L\s*[x×]\s*A\s*\)/i.test(box?.name || '')) return prepared.savedPackageDimensions;

@@ -3,7 +3,7 @@ import ts from 'typescript';
 
 const fonte = readFileSync(new URL('../../app/avantavendas/sistema/app.js', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('app.js', fonte, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-const nomes = ['mostrarCardPedidoCliente', 'podeAtualizarPrecosConsignado', 'pedidoConsignadoAtivo', 'pedidoEhConsignado', 'selecionarTipoPedidoCliente', 'totaisPedidoClienteRascunho', 'abrirConsignadoCliente'];
+const nomes = ['mostrarCardPedidoCliente', 'textoFinalizarPedidoCliente', 'podeAtualizarPrecosConsignado', 'pedidoConsignadoAtivo', 'pedidoEhConsignado', 'selecionarTipoPedidoCliente', 'totaisPedidoClienteRascunho', 'abrirConsignadoCliente'];
 const funcoes = ast.statements.filter(s => ts.isFunctionDeclaration(s) && nomes.includes(s.name?.text));
 if (funcoes.length !== nomes.length) throw new Error('Função do formulário não localizada.');
 

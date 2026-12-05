@@ -1,4 +1,6 @@
-<!-- ava-version: 3.3.0.98 -->
+<!-- ava-version: 3.3.0.103 -->
+
+> Revisão 3.3.0.103. No AvantaVendas, novos pedidos e consignados com edição pendente pedem confirmação ao sair. Descontos aparecem em destaque nos comprovantes. O ranking de produtos mantém seu estado ao atualizar o relatório.
 
 > Revisão 3.3.0.98. Resultado por conta e cabeçalho em Anúncios Marketplace Web, sem impacto operacional.
 

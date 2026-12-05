@@ -13,6 +13,8 @@
     cabecalhoDetalhe: '#7AE4BD',
     valor: '#24C978',
     valorDetalhe: '#DDF8EB',
+    descontoFundo: '#DCEFFF',
+    descontoTexto: '#0A2F6B',
     saldo: '#0B7A58',
     saldoIcone: '#76E2B4',
   });
@@ -225,9 +227,9 @@
     texto(ctx, 'Forma de pagamento', 276, yPagamento + 195, { tamanho: 21, peso: 600, cor: PALETA_PAGAMENTO.valorDetalhe, largura: 400 });
     texto(ctx, formaPagamento, 276, yPagamento + 226, { tamanho: 30, peso: 800, cor: '#FFFFFF', largura: 500 });
     if (temDesconto) {
-      linha(ctx, 180, yPagamento + 246, 922, yPagamento + 246, 'rgba(255,255,255,.42)', 2);
-      texto(ctx, 'Desconto concedido', 276, yPagamento + 287, { tamanho: 24, peso: 600, cor: PALETA_PAGAMENTO.valorDetalhe, largura: 390 });
-      texto(ctx, desconto, 922, yPagamento + 287, { tamanho: 31, peso: 800, cor: '#FFFFFF', alinhamento: 'right', largura: 330 });
+      retangulo(ctx, 162, yPagamento + 249, 778, 52, 26, PALETA_PAGAMENTO.descontoFundo);
+      texto(ctx, 'Desconto concedido', 186, yPagamento + 275, { tamanho: 24, peso: 700, cor: PALETA_PAGAMENTO.descontoTexto, largura: 390, linhaBase: 'middle' });
+      texto(ctx, desconto, 922, yPagamento + 275, { tamanho: 31, peso: 800, cor: PALETA_PAGAMENTO.descontoTexto, alinhamento: 'right', largura: 330, linhaBase: 'middle' });
     }
 
     card(ctx, ySaldo, alturaCardSaldo, '', 'SITUAÇÃO APÓS O LANÇAMENTO'); fundoDeValor(ctx, ySaldo + 72, 112, PALETA_PAGAMENTO.saldo);

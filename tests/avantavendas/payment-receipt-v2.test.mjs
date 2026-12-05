@@ -5,12 +5,14 @@ import test from 'node:test';
 
 function contextoDeCanvas() {
   const textos = [];
+  const cores = [];
+  const posicoes = [];
   const ctx = {
-    arc() {}, arcTo() {}, beginPath() {}, closePath() {}, drawImage() {}, fill() {}, fillRect() {}, lineTo() {}, moveTo() {}, quadraticCurveTo() {}, restore() {}, save() {}, stroke() {}, strokeRect() {}, translate() {},
-    fillText(texto) { textos.push(String(texto)); },
+    arc() {}, arcTo() {}, beginPath() {}, closePath() {}, drawImage() {}, fill() { cores.push(this.fillStyle); }, fillRect() {}, lineTo() {}, moveTo() {}, quadraticCurveTo() {}, restore() {}, save() {}, stroke() {}, strokeRect() {}, translate() {},
+    fillText(texto, x, y) { textos.push(String(texto)); posicoes.push({ texto: String(texto), x, y, cor: this.fillStyle }); },
     measureText(texto) { return { width: String(texto).length * 13 }; },
   };
-  return { ctx, textos };
+  return { ctx, textos, cores, posicoes };
 }
 
 test('PaymentReceiptV2 compõe o comprovante com os valores formatados sem cálculo próprio', async () => {
@@ -18,7 +20,7 @@ test('PaymentReceiptV2 compõe o comprovante com os valores formatados sem cálc
     new URL('../../app/avantavendas/sistema/payment-receipt-v2.js', import.meta.url),
     'utf8',
   );
-  const { ctx, textos } = contextoDeCanvas();
+  const { ctx, textos, cores, posicoes } = contextoDeCanvas();
   const canvas = { width: 0, height: 0, getContext: () => ctx };
   class ImagemFalsa {
     set src(valor) { this.url = valor; queueMicrotask(() => this.onload?.()); }
@@ -47,6 +49,8 @@ test('PaymentReceiptV2 compõe o comprovante com os valores formatados sem cálc
   assert.equal(resultado, canvas);
   assert.equal(canvas.width, 1080);
   assert.equal(canvas.height, 1242, 'a altura deve terminar logo após a margem fixa do rodapé');
+  assert.ok(!textos.includes('Desconto concedido'));
+  assert.ok(!cores.includes('#DCEFFF'));
   for (const valor of ['TRIDIUM COSMÉTICOS', 'Cliente: Isa', '06/08/2026', 'Saldo anterior', 'R$ 1.283,50', 'R$ 100,00', 'Forma de pagamento', 'Pix', 'R$ 1.183,50', 'Comprovante de pagamento • Isa']) {
     assert.ok(textos.some((texto) => texto.includes(valor)), `deveria manter ${valor}`);
   }
@@ -92,7 +96,13 @@ test('PaymentReceiptV2 compõe o comprovante com os valores formatados sem cálc
   for (const valor of ['PAGAMENTO REGISTRADO', 'Valor pago', 'R$ 90,00', 'Desconto concedido', 'R$ 10,00']) {
     assert.ok(textos.some((texto) => texto.includes(valor)), `deveria exibir ${valor} no pagamento registrado`);
   }
-  assert.match(codigo, /if \(temDesconto\) \{\n      linha\(ctx, 180, yPagamento \+ 246.*'Desconto concedido'/s);
+  assert.equal(cores.filter(cor => cor === '#DCEFFF').length, 1, 'pagamento com desconto recebe uma pílula azul-clara');
+  const rotuloDesconto = posicoes.find(({ texto }) => texto === 'Desconto concedido');
+  const valorDesconto = posicoes.find(({ texto }) => texto === 'R$ 10,00');
+  assert.equal(rotuloDesconto.cor, '#0A2F6B');
+  assert.equal(valorDesconto.cor, rotuloDesconto.cor);
+  assert.equal(valorDesconto.y, rotuloDesconto.y);
+  assert.ok(valorDesconto.x > rotuloDesconto.x);
 });
 
 test('o PWA carrega e coloca em cache o renderizador e o fundo fixo', async () => {
