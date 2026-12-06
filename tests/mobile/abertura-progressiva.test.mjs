@@ -7,7 +7,16 @@ import ts from 'typescript';
 const fonte = readFileSync('public/mobile-app.js', 'utf8');
 const ast = ts.createSourceFile('mobile.js', fonte, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 const funcs = new Map();
-function visitar(n) { if (ts.isFunctionDeclaration(n) && n.name) funcs.set(n.name.text, n.getText(ast)); ts.forEachChild(n, visitar); } visitar(ast);
+const nomesInicializacaoAcesso = ['APP_VERSION', 'MOBILE_ACCESS_LOGO'];
+const inicializacaoAcesso = new Map();
+function visitar(n) {
+  if (ts.isFunctionDeclaration(n) && n.name) funcs.set(n.name.text, n.getText(ast));
+  if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && nomesInicializacaoAcesso.includes(n.name.text)) {
+    inicializacaoAcesso.set(n.name.text, n.getText(ast));
+  }
+  ts.forEachChild(n, visitar);
+}
+visitar(ast);
 const nomes = ['contextoProgressivoMobile', 'financeiroPeriodoChaveMobile', 'financeiroMesProntoMobile', 'requisitarAcessoProgressivoMobile', 'buscarFinanceiroPeriodoMobile', 'carregarDadosProgressivosMobile', 'validarLeituraFinanceiraProgressivaMobile'];
 nomes.push('finalizarBarraPreparacaoMobile', 'aplicarFinanceiroPeriodoMobile', 'saldoAnteriorProntoMobile', 'evolucaoProntaMobile', 'caixinhaDashboardProntaMobile', 'agendarComplementosDashboardMobile', 'carregarComplementosDashboardMobile', 'indicadorCardAutomaticoMobileHtml');
 nomes.push('invalidarCacheFinanceiroMobile', 'financeiroCacheVigenteMobile', 'obterFinanceiroPeriodoCacheMobile', 'carregarPeriodoPreparadoMobile');
@@ -63,7 +72,7 @@ function renderizacaoReal(a, nativo = true) {
   const inicio = selecao.indexOf("root.setAttribute('data-avantalab-mobile-ready'");
   const fim = selecao.indexOf('window.dispatchEvent', inicio);
   assert.ok(inicio > 0 && fim > inicio);
-  const atributos = new Map(), cenas = [];
+  const atributos = new Map([['data-app-version', 'teste-abertura']]), cenas = [];
   Object.assign(a.ctx, {
     root: { setAttribute: (k, v) => atributos.set(k, v), removeAttribute: k => atributos.delete(k), getAttribute: k => atributos.get(k),
       set innerHTML(html) { cenas.push(html); } },
@@ -76,6 +85,13 @@ function renderizacaoReal(a, nativo = true) {
     dialogoSistemaMobileHtml: () => '', avisoAssinanteMobileHtml: () => '', ativacaoVendasMobileHtml: () => '',
   });
   a.ctx.window.location = { search: '' };
+  // Executa também os inicializadores usados pela cena, com a versão do root
+  // simulado. Não substituir a marca real por uma variável de teste arbitrária.
+  const declaracoesAcesso = nomesInicializacaoAcesso.map(nome => {
+    assert.ok(inicializacaoAcesso.has(nome), 'Inicializador ausente: ' + nome);
+    return 'var ' + inicializacaoAcesso.get(nome) + ';';
+  });
+  vm.runInContext(declaracoesAcesso.join('\n'), a.ctx);
   vm.runInContext(['cenaAcessoGestaoMobile', 'renderLoadingPreparacaoMobile', 'telaCarregandoMobile', 'telaPreparacaoAcessoMobileVisivel'].map(n => funcs.get(n)).join('\n') + '\nfunction render() {' + selecao.slice(inicio, fim) + '}', a.ctx);
   return { atributos, cenas };
 }
@@ -91,6 +107,7 @@ test('login, autorização lenta e perfil usam um único card padrão, seguido d
   assert.match(cardInicial, /Preparando acesso/);
   assert.match(cardInicial, /gestao-access-loader/);
   assert.match(cardInicial, /mobileAccessProgressBar/);
+  assert.match(cardInicial, /avantalab-positivo-com-slogan-20261110\.webp\?v=teste-abertura/);
   a.state.autenticado = true;
   const carga = a.ctx.carregarDadosProgressivosMobile(); await tick();
   assert.equal(ui.cenas.at(-1), cardInicial);
