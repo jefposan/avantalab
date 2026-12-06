@@ -523,7 +523,7 @@ export default async function MobilePage({ searchParams }: { searchParams: Promi
             .gestao-remember-option span { width: 16px; height: 16px; border: 1px solid #b9c2c8; border-radius: 5px; background: #fff; }
             .gestao-remember-option input:checked + span { border-color: #1F8A9E; background: #1F8A9E; box-shadow: inset 0 0 0 4px #fff; }
             .gestao-forgot-link, .gestao-login-register button { border: 0; padding: 0; color: #1F8A9E; background: transparent; font-size: 12px; font-weight: 800; }
-            .gestao-apple-login-button > span:first-child { font-size: 18px; line-height: 1; }
+            .gestao-login-submit { min-height: 32px; border: 0; border-radius: 10px; color: #fff; background: #1687D9; font-size: 13px; font-weight: 800; }
             .gestao-login-register { margin: -2px 0 0; color: #737b83; font-size: 12px; text-align: center; }
             .mobile-menu-buttons-scroll::-webkit-scrollbar { display: none; }
             @media (max-height: 620px) { .gestao-login-brand img { width: auto; height: 26px; max-width: min(48vw, 176px); max-height: none; } }

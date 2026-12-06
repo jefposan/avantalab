@@ -1,6 +1,6 @@
 {
-  "baseDeploymentId": "dpl_HijBHUmvtqCb8WUNuZ4Pc27xeZVZ",
-  "version": "3.4.0.06",
-  "scope": "Gestão Web e Web mobile: Apple e Google compactos no login e cadastro e correção do cache do logo de acesso. AvantaVendas: contorno único nos campos Valor pago e Desconto. Sem pacotes nativos, PWA Saldão ou mudanças no banco. Candidato local.",
+  "baseDeploymentId": "dpl_FZxkke3jFNiePg45Byx4tAUrDKA8",
+  "version": "3.4.0.07",
+  "scope": "Gestão Mobile Web: restaura o botão Entrar azul. AvantaVendas Web: padroniza os botões Apple e Google no login, preservando o Entrar azul e o cadastro. Sem alterações de autenticação, banco ou binários das lojas.",
   "migrations": []
 }

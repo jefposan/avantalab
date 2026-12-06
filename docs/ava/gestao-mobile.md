@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.06 -->
+<!-- ava-version: 3.4.0.07 -->
+
+> Revisão 3.4.0.07: o botão **Entrar** volta a aparecer grande e azul no login Web mobile. Sem impacto operacional.
 
 > Revisão 3.4.0.06: Apple à esquerda e Google à direita, com ícone e nome, no login e no cadastro Web/PWA. O login e **Preparando acesso** usam o logo atualizado. Sem impacto operacional.
 

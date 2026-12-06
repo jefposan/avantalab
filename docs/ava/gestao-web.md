@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.06 -->
+<!-- ava-version: 3.4.0.07 -->
+
+> Revisão 3.4.0.07: conferência do visual de acesso, sem impacto operacional na Gestão Web desktop.
 
 > Revisão 3.4.0.06: Apple à esquerda e Google à direita, com ícone e nome, no login e no cadastro. Sem impacto operacional na autenticação.
 

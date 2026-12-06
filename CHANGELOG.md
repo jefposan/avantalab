@@ -1,3 +1,8 @@
+## 3.4.0.07-av227 - 06/12/2026
+
+- Gestão Mobile Web: restaura o fundo azul, o tamanho e os cantos arredondados do botão Entrar.
+- AvantaVendas Web: login e cadastro usam a mesma fileira de botões compactos, Apple à esquerda e Google à direita, com ícone e nome. O botão Entrar e o fluxo de acesso não mudam.
+
 ## 3.4.0.06-av226 - 06/12/2026
 
 - Gestão Web e Web mobile: login e cadastro usam a mesma fileira compacta de acesso social, com Apple à esquerda e Google à direita, ícones e nomes. Preserva autenticação, SMS e termos.

@@ -70,11 +70,16 @@ test('Gestão mobile: login e cadastro usam a mesma fileira e preservam ações 
   assert.match(loading, /data-provedor="google"[^>]* disabled>/);
 });
 
-test('AvantaVendas: cadastro usa os callbacks de sempre e login/SMS são preservados', () => {
+test('AvantaVendas: mesma fileira no login e no cadastro, callbacks e bloqueio por SMS preservados', () => {
   const source = bloco(vendas, 'function adicionarBotoesGoogle() {', 'function abrirRecuperacaoSenha()');
   let markup = '';
   const footer = { insertAdjacentHTML(where, html) { assert.equal(where, 'beforebegin'); markup += html; } };
-  const form = { querySelector: selector => selector === '.login-register' ? footer : markup ? {} : null };
+  const controles = [{ disabled: false }, { disabled: false }];
+  const classes = new Set();
+  const form = {
+    querySelector: selector => selector === '.login-register' ? footer : markup ? {} : null,
+    classList: classes, querySelectorAll: () => controles,
+  };
   const context = vm.createContext({ app: { querySelector: () => form }, modoLogin:'cadastro', cadastroEtapa:'form', loginSocialPendente:'' });
   vm.runInContext(source, context);
   context.adicionarBotoesGoogle();
@@ -87,11 +92,33 @@ test('AvantaVendas: cadastro usa os callbacks de sempre e login/SMS são preserv
   context.cadastroEtapa = 'sms';
   context.adicionarBotoesGoogle();
   assert.equal(markup, '');
-  context.cadastroEtapa = 'form';
-  context.modoLogin = 'login';
+  context.cadastroEtapa = 'dados';
+  context.modoLogin = 'entrar';
   context.adicionarBotoesGoogle();
-  assert.doesNotMatch(markup, /avanta-cadastro-social/);
-  assert.match(markup, /Continuar com Google[\s\S]*Continuar com Apple/);
+  conferirProvedores(markup, 'Entrar com');
+  assert.match(markup, /onclick="entrarComApple\(\)"/);
+  assert.match(markup, /onclick="entrarComGoogle\(\)"/);
+  markup = '';
+  context.loginSocialPendente = 'google';
+  context.adicionarBotoesGoogle();
+  assert.match(markup, /data-provedor="google"[\s\S]*Conectando\.\.\.<\/span>/);
+  assert.ok(classes.has('google-connecting'));
+  assert.ok(controles.every(controle => controle.disabled));
+});
+
+test('o botão principal Entrar não perde o azul nem o tamanho ao compactar o acesso social', () => {
+  assert.match(react, /type="submit"[^\n]*bg-\[#1687D9\][^\n]*'Entrar'/);
+  assert.match(mobile, /id="entrar"[^>]*class="gestao-login-submit"/);
+  const mobilePage = ler('app/mobile/page.tsx');
+  const regraMobile = mobilePage.match(/\.gestao-login-submit\s*\{([^}]+)\}/)?.[1];
+  assert.ok(regraMobile, 'o formulário mobile declara o próprio estilo do Entrar');
+  assert.match(regraMobile, /min-height:\s*32px/);
+  assert.match(regraMobile, /border-radius:\s*10px/);
+  assert.match(regraMobile, /background:\s*#1687d9/i);
+  const cssVendas = ler('app/avantavendas/sistema/styles.css');
+  assert.match(vendas, /class="primary login-submit" type="submit">Entrar<\/button>/);
+  assert.match(cssVendas, /\.login-submit\s*\{\s*min-height:\s*32px/);
+  assert.match(cssVendas, /\.login-screen \.login-submit\s*\{[^}]*background:\s*#1687d9/i);
 });
 
 test('a fileira usa alvos de 44px, foco visível e a mesma escala para os dois provedores', () => {
