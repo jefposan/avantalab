@@ -1,4 +1,4 @@
-## 3.4.0-av222 — 06/12/2026
+## 3.4.0-av222 - 06/12/2026
 
 - Gestão Web: atualiza os logos institucionais e mantém o logo separado do formulário de login e cadastro, à direita no desktop e acima em janelas estreitas. O fundo mantém o enquadramento entre telas de acesso.
 - Marketplaces: cadastro de produto com leitor de EAN e ficha por categoria; Novo anúncio parte de um produto cadastrado. Reorganiza cadastro, estoques, movimentações e históricos; permite conferir a moderação e escolher contas sem anúncio vinculado. A tabela por conta mostra as recusas em linhas expansíveis e a venda expandida agrupa condições da compra, etiqueta, documento e pós-venda.
