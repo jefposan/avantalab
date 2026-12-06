@@ -12482,8 +12482,10 @@
           '</button>' +
         '</div>' +
         (!state.smsCadastroEnviado
-          ? '<button id="cadastro-google" type="button" class="gestao-google-login-button"><span class="gestao-google-login-mark" aria-hidden="true">G</span><span>Cadastrar com Google</span></button>' +
-            '<button id="cadastro-apple" type="button" class="gestao-apple-login-button"><span aria-hidden="true"></span><span>Cadastrar com Apple</span></button>'
+          ? '<div class="avanta-cadastro-social">' +
+            '<button id="cadastro-apple" type="button" data-provedor="apple" aria-label="Cadastrar com Apple"><span class="avanta-cadastro-social__face"><img src="/images/apple-logo-white.svg" alt="" width="16" height="16">Apple</span></button>' +
+            '<button id="cadastro-google" type="button" data-provedor="google" aria-label="Cadastrar com Google"><span class="avanta-cadastro-social__face"><img src="/images/google-logo.svg" alt="" width="16" height="16">Google</span></button>' +
+            '</div>'
           : '') +
         (state.smsCadastroEnviado ? '<button id="reenviar-cadastro" type="button" class="text-xs font-bold text-sky-700 underline">Reenviar codigo</button>' : '') +
         '<div class="text-center text-xs text-slate-600">Ja tem conta? <button id="voltar-login-cadastro" type="button" class="font-bold text-sky-700 underline">Entrar</button></div>' +

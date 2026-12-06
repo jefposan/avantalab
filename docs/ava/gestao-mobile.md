@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0 -->
+<!-- ava-version: 3.4.0.04 -->
+
+> Revisão 3.4.0.04: cadastro Web/PWA da Gestão mostra Apple à esquerda e Google à direita. Sem impacto operacional na criação de conta.
 
 > Revisão 3.4.0. Ajustes no acesso e em Marketplaces Web, sem impacto operacional no aplicativo Gestão.
 

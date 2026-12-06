@@ -1094,27 +1094,33 @@ export default function AuthCard({
                 </button>
 
                 {!smsCadastroEnviado && (
-                  <>
+                  <div className="avanta-cadastro-social">
                     <button
                       type="button"
-                      onClick={handleGoogleLogin}
+                      data-provedor="apple"
+                      aria-label="Cadastrar com Apple"
+                      onClick={handleAppleLogin}
                       disabled={authLoading}
-                      className="inline-flex min-h-8 w-full items-center justify-center gap-2 rounded-[10px] border border-[#d9e0e4] bg-white text-[12px] font-extrabold text-[#334155] shadow-sm transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      <Image src="/images/google-logo.svg" alt="" width={16} height={16} className="h-4 w-4" />
-                      <span>Cadastrar com Google</span>
+                      <span className="avanta-cadastro-social__face">
+                        <Image src="/images/apple-logo-white.svg" alt="" width={16} height={16} />
+                        Apple
+                      </span>
                     </button>
 
                     <button
                       type="button"
-                      onClick={handleAppleLogin}
+                      data-provedor="google"
+                      aria-label="Cadastrar com Google"
+                      onClick={handleGoogleLogin}
                       disabled={authLoading}
-                      className="inline-flex min-h-8 w-full items-center justify-center gap-2 rounded-[10px] bg-[#111827] text-[12px] font-extrabold text-white shadow-sm transition hover:bg-[#030712] disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      <span aria-hidden="true" className="text-[18px] leading-none"></span>
-                      <span>Cadastrar com Apple</span>
+                      <span className="avanta-cadastro-social__face">
+                        <Image src="/images/google-logo.svg" alt="" width={16} height={16} />
+                        Google
+                      </span>
                     </button>
-                  </>
+                  </div>
                 )}
 
                 <div className="text-center text-sm text-slate-600">

@@ -1,3 +1,7 @@
+## 3.4.0.04-av224 — 06/12/2026
+
+- Gestão e AvantaVendas: no cadastro Web/mobile, Apple e Google ficam lado a lado, nessa ordem, com seus ícones e área de toque preservada. Sem mudanças na autenticação, nos termos ou na validação por SMS.
+
 ## 3.4.0-av222 - 06/12/2026
 
 - Gestão Web: atualiza os logos institucionais e mantém o logo separado do formulário de login e cadastro, à direita no desktop e acima em janelas estreitas. O fundo mantém o enquadramento entre telas de acesso.

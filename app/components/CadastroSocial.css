@@ -1,0 +1,53 @@
+.avanta-cadastro-social {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.avanta-cadastro-social > button[data-provedor] {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  padding: 6px 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.avanta-cadastro-social__face {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.avanta-cadastro-social__face img {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+}
+
+.avanta-cadastro-social [data-provedor="apple"] > span {
+  background: #111827;
+  color: #fff;
+}
+
+.avanta-cadastro-social [data-provedor="google"] > span {
+  border-color: #d9e0e4;
+  background: #fff;
+  color: #334155;
+}
+
+.avanta-cadastro-social [data-provedor="apple"]:hover:not(:disabled) > span { background: #030712; }
+.avanta-cadastro-social [data-provedor="google"]:hover:not(:disabled) > span { border-color: #1687d9; }
+.avanta-cadastro-social > button[data-provedor]:focus-visible { outline: 2px solid #1687d9; outline-offset: 1px; }
+.avanta-cadastro-social > button[data-provedor]:disabled { cursor: default; opacity: .6; }

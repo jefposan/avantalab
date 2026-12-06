@@ -3866,10 +3866,14 @@ function entrarComApple() { return entrarComProvedorSocialVendas('apple'); }
 function adicionarBotoesGoogle() {
   const form = app.querySelector('.login-screen form');
   const rodape = form?.querySelector('.login-register');
-  if (!form || !rodape || form.querySelector('.google-login-button') || cadastroEtapa === 'sms') return;
-  const texto = loginSocialPendente === 'google' ? 'Conectando...' : (modoLogin === 'cadastro' ? 'Cadastrar com Google' : 'Continuar com Google');
-  const textoApple = loginSocialPendente === 'apple' ? 'Conectando...' : (modoLogin === 'cadastro' ? 'Cadastrar com Apple' : 'Continuar com Apple');
-  rodape.insertAdjacentHTML('beforebegin', `<button type="button" class="google-login-button" onclick="entrarComGoogle()"><span class="google-login-mark" aria-hidden="true">G</span>${texto}</button><button type="button" class="apple-login-button" onclick="entrarComApple()"><span aria-hidden="true"></span>${textoApple}</button>`);
+  if (!form || !rodape || form.querySelector('.google-login-button, .avanta-cadastro-social') || cadastroEtapa === 'sms') return;
+  if (modoLogin === 'cadastro') {
+    rodape.insertAdjacentHTML('beforebegin', `<div class="avanta-cadastro-social"><button type="button" data-provedor="apple" aria-label="Cadastrar com Apple" onclick="entrarComApple()"><span class="avanta-cadastro-social__face"><img src="/images/apple-logo-white.svg" alt="" width="16" height="16">Apple</span></button><button type="button" data-provedor="google" aria-label="Cadastrar com Google" onclick="entrarComGoogle()"><span class="avanta-cadastro-social__face"><img src="/images/google-logo.svg" alt="" width="16" height="16">Google</span></button></div>`);
+  } else {
+    const texto = loginSocialPendente === 'google' ? 'Conectando...' : 'Continuar com Google';
+    const textoApple = loginSocialPendente === 'apple' ? 'Conectando...' : 'Continuar com Apple';
+    rodape.insertAdjacentHTML('beforebegin', `<button type="button" class="google-login-button" onclick="entrarComGoogle()"><span class="google-login-mark" aria-hidden="true">G</span>${texto}</button><button type="button" class="apple-login-button" onclick="entrarComApple()"><span aria-hidden="true"></span>${textoApple}</button>`);
+  }
   if (loginSocialPendente) {
     form.classList.add('google-connecting');
     form.querySelectorAll('input, select, button').forEach((controle) => { controle.disabled = true; });

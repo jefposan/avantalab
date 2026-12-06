@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0 -->
+<!-- ava-version: 3.4.0.04 -->
+
+> Revisão 3.4.0.04-av224: cadastro mostra Apple à esquerda e Google à direita. Sem impacto operacional na criação de conta ou no vínculo.
 
 > Revisão 3.4.0-av222: Em **Registrar pagamento**, **Valor pago** abre selecionado se já houver cliente; em lançamento geral, selecione o cliente para receber o foco. Desconto fica ao lado; data e forma vêm antes do resumo. A data mantém o calendário de sempre. **X** e **Cancelar** confirmam o descarte quando o formulário foi preenchido; tocar fora não fecha.
 
