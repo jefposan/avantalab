@@ -1,3 +1,20 @@
+## 3.4.0.12-av231 - 06/12/2026
+
+- AvantaVendas: aproxima o resumo do total dos botões de Novo pedido e libera espaço vertical para os itens inseridos.
+
+## 3.4.0.11-av230 - 06/12/2026
+
+- AvantaVendas: iguala a altura visual de Cancelar, Finalizar pedido e Confirmar recebimento nos rodapés dos novos pedidos e pagamentos, sem reduzir a área de toque.
+
+## 3.4.0.10-av229 - 06/12/2026
+
+- AvantaVendas: deixa Cancelar, Preparar envio e Compartilhar mais baixos visualmente, mantendo a área de toque. Compartilhar usa texto branco sobre azul com contraste.
+
+## 3.4.0.09-av228 - 06/12/2026
+
+- AvantaVendas: compacta o topo e a barra de seleção de Divulgação. Mantém Preparar envio em azul-escuro e destaca Compartilhar quando o envio está pronto, sem alterar o fluxo.
+- As ações internas adotam raio de 12 px. Filtros em pílula, controles circulares e login/cadastro conservam o formato próprio.
+
 ## 3.4.0.08 - 06/12/2026
 
 - Gestão Mobile: sair limpa a sessão no aparelho antes de voltar ao login, inclusive se a revogação remota falhar, sem navegações concorrentes. O logout do AvantaVendas não foi alterado.

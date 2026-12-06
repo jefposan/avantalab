@@ -3268,6 +3268,8 @@ GUIAS['gestao-web'] += '\nOs ajustes de aparência compartilham Modo escuro, Cor
 GUIAS['gestao-web'] += '\nRegra atual 3.3.0.26. Em Operações de Campo > Colaboradores, Controle de ponto também conta como permissão operacional. Para conceder, cadastre ou ative o funcionário de ponto no mesmo perfil com o CPF do colaborador. Editar a permissão não exige mudar senha.\n';
 GUIAS['gestao-mobile'] += '\nNo PWA Operações de Campo, Controle de ponto abre com a senha de Operações de Campo, se o gestor liberou o acesso e o mesmo CPF está ativo no Ponto da empresa. A marcação precisa de internet e usa o histórico original do funcionário. Sair ou Trocar sistema volta ao login de Operações de Campo. Lembretes são configurados no acesso direto ao Ponto.\n';
 
+GUIAS['vendas'] += '\nEm Divulgação, pesquisa, ordem A/Z e Buscar ficam lado a lado. Ao selecionar materiais, Cancelar limpa a seleção; Preparar envio monta os arquivos e Compartilhar abre o envio quando estão prontos. Os controles e o fluxo de envio têm as mesmas funções.\n';
+
 GUIAS['vendas'] += '\nA engrenagem abre os blocos compartilhados de tema e cor. Restaurar padrão aparece junto ao seletor. Use Salvar para confirmar.\n';
 
 GUIAS['gestao-web'] += '\nNo AvantaPreços, edite Aparência, Preços de venda e Faturamento e use Salvar alterações no rodapé. Usuários da consulta mantêm o formulário e o salvamento próprios.\n';

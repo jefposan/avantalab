@@ -1,5 +1,13 @@
-<!-- ava-version: 3.4.0.08 -->
-<!-- avantavendas-asset-revision: 227 -->
+<!-- ava-version: 3.4.0.12 -->
+<!-- avantavendas-asset-revision: 231 -->
+
+> Revisão 3.4.0.12-av231: o resumo do total de Novo pedido fica mais perto dos botões, com mais área para a lista de itens. Sem impacto operacional.
+
+> Revisão 3.4.0.11-av230: ações dos rodapés de Novo pedido e Registrar pagamento usam a mesma altura compacta. Sem impacto operacional.
+
+> Revisão 3.4.0.10-av229: botões da barra de seleção de Divulgação mais baixos visualmente; **Compartilhar** usa texto branco. Sem impacto operacional.
+
+> Revisão 3.4.0.09-av228: em **Divulgação**, pesquisa, filtro A/Z e Buscar ficam na mesma linha. **Cancelar** fica vermelho; **Preparar envio** continua em azul-escuro e **Compartilhar** fica azul intenso quando os arquivos estão prontos. O fluxo de envio, o login e os filtros mantêm o funcionamento.
 
 > Revisão 3.4.0.07-av227: login e cadastro exibem Apple e Google lado a lado, com ícone e nome. **Entrar** mantém a aparência azul e o funcionamento de antes. Sem impacto operacional.
 

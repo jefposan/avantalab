@@ -1,4 +1,12 @@
-<!-- ava-version: 3.4.0.08 -->
+<!-- ava-version: 3.4.0.12 -->
+
+> Revisão 3.4.0.12: ajuste de espaçamento no AvantaVendas, sem impacto operacional na Gestão Web.
+
+> Revisão 3.4.0.11: padronização visual no AvantaVendas, sem impacto operacional na Gestão Web.
+
+> Revisão 3.4.0.10: refinamento visual no AvantaVendas, sem impacto operacional na Gestão Web.
+
+> Revisão 3.4.0.09: ajustes visuais do AvantaVendas, sem impacto operacional na Gestão Web.
 
 > Revisão 3.4.0.08: correção restrita à Gestão Mobile, sem impacto operacional na Gestão Web desktop.
 

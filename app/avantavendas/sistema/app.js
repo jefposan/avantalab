@@ -6715,17 +6715,21 @@ function renderBarraSelecaoMateriaisDivulgacao() {
   if (!divulgacaoSelecaoAtiva) return '';
   const quantidade = divulgacaoMateriaisSelecionados.size;
   const pronto=divulgacaoEnvioPreparado?.chave===chaveSelecaoEnvioDivulgacao();
+  const ocupado = divulgacaoCompartilhamentoMultiploEmAndamento;
+  const downloadProvisorio = usarDownloadProvisorioAndroidDivulgacao();
+  const prontoParaCompartilhar = quantidade > 0 && pronto && !ocupado && !downloadProvisorio && !divulgacaoEnvioPreparado.download;
   const status = divulgacaoCompartilhamentoMultiploEmAndamento
     ? divulgacaoCompartilhamentoStatus || 'Preparando arquivos...'
-    : pronto ? `Envio pronto · ${quantidade} ${quantidade===1?'arquivo':'arquivos'}` : `${quantidade} ${quantidade === 1 ? 'arquivo selecionado' : 'arquivos selecionados'}`;
+    : pronto ? `Envio pronto · ${quantidade} ${quantidade===1?'arquivo':'arquivos'}` : `${quantidade} de ${LIMITE_SELECAO_MATERIAIS_DIVULGACAO} selecionados`;
   const rotuloCancelar = divulgacaoCompartilhamentoMultiploEmAndamento ? 'Cancelar preparo' : 'Cancelar';
   const rotuloCompartilhar = divulgacaoCompartilhamentoMultiploEmAndamento
     ? 'Preparando...'
-    : usarDownloadProvisorioAndroidDivulgacao() ? 'Baixar arquivos' : pronto ? (divulgacaoEnvioPreparado.download ? (quantidade>1?'Baixar pacote':'Baixar arquivo') : `Compartilhar ${quantidade}`) : 'Preparar envio';
-  const aviso=divulgacaoPreparoDemorado ? '<p class="material-preparo-demora">A preparação está demorando mais que o normal. Continue aguardando ou cancele e selecione menos arquivos.</p><button type="button" class="ghost" onclick="continuarPreparoEnvioDivulgacao()">Continuar aguardando</button>' : '';
+    : downloadProvisorio ? 'Baixar arquivos' : pronto ? (divulgacaoEnvioPreparado.download ? (quantidade>1?'Baixar pacote':'Baixar arquivo') : `Compartilhar ${quantidade}`) : 'Preparar envio';
+  const aviso=divulgacaoPreparoDemorado ? '<div class="material-preparo-aviso"><p class="material-preparo-demora">A preparação está demorando mais que o normal. Continue aguardando ou cancele e selecione menos arquivos.</p><button type="button" class="ghost" onclick="continuarPreparoEnvioDivulgacao()">Continuar aguardando</button></div>' : '';
   const visiveis=(state.divulgacaoMateriais || []).filter(m=>m.pasta_id===divulgacaoSelecaoPastaId && (!buscaAplicada || normalizar(m.titulo).includes(normalizar(buscaAplicada)))).length;
-  const lote=visiveis>10?'Selecionar 10':'Selecionar todos';
-  return `<aside class="material-selection-bar${divulgacaoCompartilhamentoMultiploEmAndamento ? ' is-busy' : ''}" aria-live="polite"><div><b id="materialSelectionStatus">${escapeHtml(status)}</b><small>Até ${LIMITE_SELECAO_MATERIAIS_DIVULGACAO} arquivos. Toque ou arraste para selecionar.</small>${aviso}${!divulgacaoCompartilhamentoMultiploEmAndamento && !pronto ? `<button type="button" class="ghost material-select-batch" onclick="selecionarLoteMateriaisDivulgacao()" ${quantidade>=10?'disabled':''}>${lote}</button>`:''}</div><div><button type="button" class="ghost" onclick="${divulgacaoCompartilhamentoMultiploEmAndamento?'cancelarPreparoEnvioDivulgacao':'limparSelecaoMateriaisDivulgacao'}()">${escapeHtml(rotuloCancelar)}</button><button id="materialSelectionShare" type="button" class="primary" onclick="${pronto?'compartilharMateriaisSelecionadosDivulgacao':'prepararEnvioMateriaisDivulgacao'}()" ${!quantidade || divulgacaoCompartilhamentoMultiploEmAndamento ? 'disabled' : ''}>${svgIcon('save')} ${escapeHtml(rotuloCompartilhar)}</button></div></aside>`;
+  const limite = LIMITE_SELECAO_MATERIAIS_DIVULGACAO;
+  const lote = visiveis > limite ? `Selecionar ${limite}` : 'Selecionar todos';
+  return `<aside class="material-selection-bar${ocupado ? ' is-busy' : ''}" aria-label="Seleção de materiais"><div class="material-selection-summary"><b id="materialSelectionStatus" role="status">${escapeHtml(status)}</b>${!ocupado && !pronto ? `<button type="button" class="material-select-batch" onclick="selecionarLoteMateriaisDivulgacao()" ${quantidade>=limite?'disabled':''}>${lote}</button>`:''}</div>${aviso}<div class="material-selection-actions"><button type="button" class="ghost" onclick="${ocupado?'cancelarPreparoEnvioDivulgacao':'limparSelecaoMateriaisDivulgacao'}()"><span class="material-selection-face">${escapeHtml(rotuloCancelar)}</span></button><button id="materialSelectionShare" type="button" class="primary${prontoParaCompartilhar ? ' is-ready' : ''}" onclick="${pronto?'compartilharMateriaisSelecionadosDivulgacao':'prepararEnvioMateriaisDivulgacao'}()" ${!quantidade || ocupado ? 'disabled' : ''}><span class="material-selection-face">${svgIcon('save')} ${escapeHtml(rotuloCompartilhar)}</span></button></div></aside>`;
 }
 
 function renderDivulgacao() {
@@ -6811,7 +6815,7 @@ function renderDivulgacao() {
     ? `${cardsPastas ? `<section class="material-page-section"><h3>${pastaAtual ? 'Subpastas' : 'Pastas'}</h3><div class="materials-grid">${cardsPastas}</div></section>` : ''}${cardsMateriais ? `<section class="material-page-section"><h3>Materiais</h3><div class="material-page-files">${cardsMateriais}</div></section>` : ''}`
     : `<article class="publication-empty"><span>${svgIcon(pastaAtual ? 'package' : 'folder')}</span><h3>${pesquisa ? 'Nenhum material encontrado' : pastaAtual ? 'Esta pasta está vazia' : 'Nenhum material publicado'}</h3><p>${pesquisa ? 'Revise a pesquisa e tente novamente.' : pastaAtual ? 'Não há subpastas, fotos ou vídeos nesta pasta.' : 'Quando sua empresa publicar fotos ou vídeos, as pastas aparecerão aqui.'}</p></article>`;
   const botaoAtualizar = `<button id="divulgacaoAtualizar" type="button" class="divulgacao-refresh-button" onclick="atualizarDivulgacao('botao')" aria-busy="${divulgacaoAtualizando}" ${divulgacaoAtualizando ? 'disabled' : ''}>${svgIconEstavel('rotate-ccw', divulgacaoAtualizando ? 'is-spinning' : '')}<span>${divulgacaoAtualizando ? 'Atualizando...' : 'Atualizar'}</span></button>`;
-  return `<section class="module-page materials-page divulgacao-page${divulgacaoSelecaoAtiva ? ' is-selecting' : ''}"><div class="module-sticky-head"><div class="module-title"><div><h2>Divulgação</h2><p>Materiais publicados pela sua empresa para compartilhar.</p></div>${botaoAtualizar}</div>${renderBarraBusca('Pesquisar pastas ou materiais', 'Ordem Alfabética', true)}${navegacao}</div><div class="material-page-content">${conteudo}</div>${renderBarraSelecaoMateriaisDivulgacao()}</section>`;
+  return `<section class="module-page materials-page divulgacao-page${divulgacaoSelecaoAtiva ? ' is-selecting' : ''}"><div class="module-sticky-head"><div class="module-title"><div><h2>Divulgação</h2></div>${botaoAtualizar}</div>${renderBarraBuscaClientes(true)}${navegacao}</div><div class="material-page-content">${conteudo}</div>${renderBarraSelecaoMateriaisDivulgacao()}</section>`;
 }
 
 function abrirPastaDivulgacao(pastaId) {
@@ -9281,7 +9285,7 @@ function alternarOrdemAlfabetica() {
 function atualizarBusca(valor) {
   state.busca = valor;
   const temBusca = Boolean(String(valor || '').trim());
-  app.querySelectorAll('.search-clear').forEach((botao) => botao.classList.toggle('is-hidden', !temBusca));
+  app.querySelectorAll('.search-clear, .divulgacao-search-toolbar .client-search-clear').forEach((botao) => botao.classList.toggle('is-hidden', !temBusca));
   app.querySelectorAll('.search-actions:not(.always-visible)').forEach((acoes) => acoes.classList.toggle('is-hidden', !temBusca));
   app.querySelector('.clientes-page, .produtos-page, .pedidos-page, .pagamentos-page, .publicacoes-page, .divulgacao-page')?.classList.toggle('is-searching', temBusca);
   if (!temBusca && buscaAplicada) {
@@ -9650,10 +9654,10 @@ function restaurarPesquisaClientes() {
   buscaAplicada = buscaClientesAplicadaMemorizada;
 }
 
-function renderBarraBuscaClientes() {
+function renderBarraBuscaClientes(paraDivulgacao = false) {
   const temBusca = Boolean(String(state.busca || '').trim());
   const rotuloOrdem = `Ordem ${ordemAlfabetica === 'asc' ? 'A/Z' : 'Z/A'}`;
-  return `<div class="client-search-toolbar is-open"><div class="client-search-input-wrap">${svgIcon('search')}<input value="${escapeAttr(state.busca)}" placeholder="Pesquisar clientes" onclick="prepararNovaBuscaClientes(this)" oninput="atualizarBuscaClientes(this.value)" onkeydown="if(event.key==='Enter') aplicarBusca()"><button type="button" class="client-search-clear${temBusca ? '' : ' is-hidden'}" onclick="limparBuscaClientes()" aria-label="Limpar pesquisa">×</button></div><button type="button" class="client-order-button" onclick="alternarOrdemAlfabetica()">${svgIcon('filter')}${rotuloOrdem}${svgIcon('chevron-down')}</button><button type="button" class="primary client-search-submit" onclick="aplicarBusca()">Buscar</button></div>`;
+  return `<div class="client-search-toolbar is-open${paraDivulgacao ? ' divulgacao-search-toolbar' : ''}"><div class="client-search-input-wrap">${svgIcon('search')}<input value="${escapeAttr(state.busca)}" placeholder="${paraDivulgacao ? 'Pesquisar materiais' : 'Pesquisar clientes'}" ${paraDivulgacao ? 'aria-label="Pesquisar pastas ou materiais" oninput="atualizarBusca(this.value)"' : 'onclick="prepararNovaBuscaClientes(this)" oninput="atualizarBuscaClientes(this.value)"'} onkeydown="if(event.key==='Enter') aplicarBusca()"><button type="button" class="client-search-clear${temBusca ? '' : ' is-hidden'}" onclick="${paraDivulgacao ? 'limparBusca()' : 'limparBuscaClientes()'}" aria-label="Limpar pesquisa">×</button></div><button type="button" class="client-order-button" onclick="alternarOrdemAlfabetica()">${svgIcon('filter')}${rotuloOrdem}${svgIcon('chevron-down')}</button><button type="button" class="primary client-search-submit" onclick="aplicarBusca()">Buscar</button></div>`;
 }
 
 function atualizarBuscaClientes(valor) {

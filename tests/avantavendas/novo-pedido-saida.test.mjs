@@ -4,6 +4,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 const fonte = readFileSync(new URL('../../app/avantavendas/sistema/app.js', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../../app/avantavendas/sistema/styles.css', import.meta.url), 'utf8');
 const trecho = (inicio, fim) => fonte.slice(fonte.indexOf(inicio), fonte.indexOf(fim, fonte.indexOf(inicio)));
 
 function fluxo(sobrescritas = {}) {
@@ -84,4 +85,12 @@ test('somente o formulário novo tem fundo estático e botão sem valor', () => 
   const aviso = trecho('function abrirAvisoSobreSheetVendas(', 'function fecharAvisoUsuarioContaVendasNaoEncontrado(');
   assert.match(aviso, /continuar\.textContent = 'Continuar editando'/);
   assert.match(aviso, /if \(event\.target === wrap\) fecharAvisoSobreSheetVendas\(\)/);
+});
+
+test('no novo pedido, o rodapé ocupa sua altura real e a lista mantém rolagem própria', () => {
+  assert.match(css, /\.order-new-backdrop \.order-transaction-layout \{\s*padding-bottom: 0;\s*\}/);
+  assert.match(css, /\.order-new-backdrop \.order-new-footer \{\s*position: static;[^}]*\}/);
+  assert.match(css, /\.order-draft-scroll \{[^}]*flex: 1 1 auto;[^}]*overflow-y: auto;/);
+  const html = trecho('function mostrarCardPedidoCliente(', 'function podeAtualizarPrecosConsignado(');
+  assert.match(html, /order-draft-scroll[\s\S]*transaction-totals[\s\S]*client-transaction-footer/);
 });

@@ -41,7 +41,7 @@ test('formulário exibe valor e desconto antes de data e forma, com dívida só 
   assert.equal(abrir.match(/Valor total da dívida/g).length, 1);
   assert.doesNotMatch(abrir, /pagamentoClienteDivida/);
   assert.match(css, /payment-entry-money > input \{[^}]*text-align: right/);
-  assert.match(css, /payment-new-backdrop \.payment-new-footer button \{[^}]*min-height: 48px/);
+  assert.match(css, /:is\(\.order-new-footer, \.payment-new-footer\)\.client-transaction-footer > button:is\(\.ghost, \.transaction-confirm-button\) \{[^}]*min-height: 48px/);
 });
 
 test('na abertura com cliente, Valor pago recebe foco e seleção do valor inteiro', () => {

@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 const source=readFileSync(new URL('../../app/avantavendas/sistema/app.js',import.meta.url),'utf8');
 const ast=ts.createSourceFile('app.js',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);
-const names=['chaveSelecaoEnvioDivulgacao','invalidarPreparoEnvioDivulgacao','cancelarPreparoEnvioDivulgacao','continuarPreparoEnvioDivulgacao','limparSelecaoMateriaisDivulgacao','alternarSelecaoMaterialDivulgacao','selecionarLoteMateriaisDivulgacao','renderBarraSelecaoMateriaisDivulgacao','prepararEnvioMateriaisDivulgacao','compartilharMateriaisSelecionadosDivulgacao'];
+const names=['chaveSelecaoEnvioDivulgacao','invalidarPreparoEnvioDivulgacao','cancelarPreparoEnvioDivulgacao','continuarPreparoEnvioDivulgacao','limparSelecaoMateriaisDivulgacao','alternarSelecaoMaterialDivulgacao','selecionarLoteMateriaisDivulgacao','renderBarraSelecaoMateriaisDivulgacao','prepararEnvioMateriaisDivulgacao','compartilharMateriaisSelecionadosDivulgacao','renderBarraBuscaClientes'];
 const code=ast.statements.filter(n=>ts.isFunctionDeclaration(n)&&names.includes(n.name?.text)).map(n=>n.getText(ast)).join('\n');
 function ambiente(n=10){
  const timers=new Map(),chamadas=[],avisos=[];let tid=0;
@@ -47,4 +47,41 @@ test('seleção em lote e clique respeitam dez; alterar seleção invalida prepa
  const {c}=ambiente(0);c.selecionarLoteMateriaisDivulgacao();assert.equal(c.divulgacaoMateriaisSelecionados.size,10);assert.match(c.renderBarraSelecaoMateriaisDivulgacao(),/Selecionar 10/);
  c.alternarSelecaoMaterialDivulgacao('m11');assert.equal(c.divulgacaoMateriaisSelecionados.size,10);
  await c.prepararEnvioMateriaisDivulgacao();c.alternarSelecaoMaterialDivulgacao('m0');assert.equal(c.divulgacaoMateriaisSelecionados.size,9);assert.equal(c.divulgacaoEnvioPreparado,null);
+});
+
+test('barra compacta destaca apenas Compartilhar pronto e mantém ações de espera e download', async () => {
+ const {c}=ambiente(2);
+ let barra=c.renderBarraSelecaoMateriaisDivulgacao();
+ assert.match(barra,/material-selection-summary.*2 de 10 selecionados.*Selecionar 10.*material-selection-actions.*Preparar envio/s);
+ assert.match(barra,/<span class="material-selection-face">Cancelar<\/span>/);
+ assert.match(barra,/<span class="material-selection-face">\s*Preparar envio<\/span>/);
+ assert.doesNotMatch(barra,/is-ready|Até 10 arquivos/);
+ c.divulgacaoCompartilhamentoMultiploEmAndamento=true;
+ c.divulgacaoPreparoDemorado=true;
+ barra=c.renderBarraSelecaoMateriaisDivulgacao();
+ assert.match(barra,/Continuar aguardando/);
+ assert.match(barra,/Cancelar preparo/);
+ assert.doesNotMatch(barra,/is-ready/);
+ c.divulgacaoCompartilhamentoMultiploEmAndamento=false;
+ c.divulgacaoPreparoDemorado=false;
+ await c.prepararEnvioMateriaisDivulgacao();
+ assert.match(c.renderBarraSelecaoMateriaisDivulgacao(),/class="primary is-ready".*<span class="material-selection-face">\s*Compartilhar 2<\/span>/);
+ c.divulgacaoEnvioPreparado.download=true;
+ barra=c.renderBarraSelecaoMateriaisDivulgacao();
+ assert.match(barra,/Baixar pacote/);
+ assert.doesNotMatch(barra,/is-ready/);
+ c.usarDownloadProvisorioAndroidDivulgacao=()=>true;
+ assert.match(c.renderBarraSelecaoMateriaisDivulgacao(),/Baixar arquivos/);
+ assert.doesNotMatch(c.renderBarraSelecaoMateriaisDivulgacao(),/is-ready/);
+});
+
+test('Divulgação reutiliza a busca de Clientes sem chamar as ações específicas de Clientes',()=>{
+ const {c}=ambiente(0);
+ c.state.busca='foto';
+ c.escapeAttr=s=>s;
+ c.ordemAlfabetica='asc';
+ const html=c.renderBarraBuscaClientes(true);
+ assert.match(html,/divulgacao-search-toolbar.*Pesquisar materiais.*atualizarBusca\(this.value\).*limparBusca\(\).*Ordem A\/Z.*Buscar/s);
+ assert.doesNotMatch(html,/atualizarBuscaClientes|limparBuscaClientes|prepararNovaBuscaClientes/);
+ assert.match(c.renderBarraBuscaClientes(),/Pesquisar clientes.*atualizarBuscaClientes.*limparBuscaClientes/s);
 });
