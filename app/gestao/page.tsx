@@ -357,7 +357,7 @@ export default function AppGestao() {
       <TransicaoNavegacaoInterna destino={destino} somenteInterna />
     </div> : null}
     <Suspense fallback={busca !== null && moduloEmPreparacao === undefined && !destino
-      ? <TelaCarregandoAcesso preparandoAcesso mensagem="Confirmando acesso…" />
+      ? <TelaCarregandoAcesso preparandoAcesso fundoFixo mensagem="Confirmando acesso…" />
       : null}>
       <GestaoRoteada definirModuloEmPreparacao={definirModuloEmPreparacao} />
     </Suspense>
@@ -8449,7 +8449,7 @@ useLayoutEffect(() => {
   definirModuloEmPreparacao(destinoEmPreparacao);
 }, [definirModuloEmPreparacao, destinoEmPreparacao]);
 
-if (erroPreparacaoAcesso) return <TelaCarregandoAcesso mensagem={erroPreparacaoAcesso} erro={erroPreparacaoAcesso} onTentarNovamente={() => window.location.reload()} onEntrarNovamente={() => {
+if (erroPreparacaoAcesso) return <TelaCarregandoAcesso fundoFixo mensagem={erroPreparacaoAcesso} erro={erroPreparacaoAcesso} onTentarNovamente={() => window.location.reload()} onEntrarNovamente={() => {
   try {
     reiniciarAcessoLocal(window.localStorage, process.env.NEXT_PUBLIC_SUPABASE_URL!);
     window.location.reload();
@@ -8469,6 +8469,7 @@ if (preparandoGestao) {
   return (
     <TelaCarregandoAcesso
       preparandoAcesso
+      fundoFixo
       mensagem={
         loginSocialEmAndamento
           ? 'Aguardando a confirmação do login social.'
@@ -8509,19 +8510,7 @@ if (acessoLiberado && empresaId && !dashboardLiberada) return <TransicaoNavegaca
 if (emailConfirmado) {
   return (
     <main className="relative min-h-screen overflow-hidden font-sans">
-      <div
-        className="absolute inset-0 hidden bg-cover bg-center lg:block"
-        style={{ backgroundImage: "image-set(url('/images/bg-avantalab-sem-logo.webp') type('image/webp'), url('/images/bg-avantalab-sem-logo.png') type('image/png'))" }}
-      />
-
-      <div
-        className="absolute inset-0 bg-no-repeat lg:hidden"
-        style={{
-          backgroundImage: "image-set(url('/images/bg-avantalab-mobile-1080x1920-sem-logo.webp') type('image/webp'), url('/images/bg-avantalab-mobile-1080x1920-sem-logo.png') type('image/png'))",
-          backgroundSize: 'cover',
-          backgroundPosition: 'center bottom',
-        }}
-      />
+      <FundoAcessoResponsivo fixo />
 
       <div className="absolute inset-0 bg-white/70 backdrop-blur-sm" />
 
@@ -8581,18 +8570,7 @@ if (emailConfirmado) {
 if (acessoNaoConfigurado) {
   return (
     <main className="relative min-h-screen overflow-hidden font-sans">
-      <div
-        className={`absolute inset-0 ${
-          isTelaMobile ? 'bg-no-repeat' : 'bg-cover bg-center'
-        }`}
-        style={{
-          backgroundImage: isTelaMobile
-            ? "image-set(url('/images/bg-avantalab-mobile-1080x1920-sem-logo.webp') type('image/webp'), url('/images/bg-avantalab-mobile-1080x1920-sem-logo.png') type('image/png'))"
-            : "image-set(url('/images/bg-avantalab-sem-logo.webp') type('image/webp'), url('/images/bg-avantalab-sem-logo.png') type('image/png'))",
-          backgroundSize: isTelaMobile ? 'cover' : undefined,
-          backgroundPosition: isTelaMobile ? 'center bottom' : 'center',
-        }}
-      />
+      <FundoAcessoResponsivo fixo />
 
       <div className="absolute inset-0 bg-white/70 backdrop-blur-sm" />
 
@@ -8742,7 +8720,7 @@ if (modalSelecionarEmpresa) {
       darkMode ? 'bg-slate-950 text-slate-100 lg:bg-transparent' : 'bg-slate-100 text-slate-800 lg:bg-transparent'
     }`}>
       <div className="pointer-events-none absolute inset-0 hidden lg:block" aria-hidden="true">
-        <FundoAcessoResponsivo />
+        <FundoAcessoResponsivo fixo />
       </div>
       <section
         className={`avanta-profile-selection-card relative z-10 row-start-2 my-auto flex w-full max-w-sm flex-col justify-self-center overflow-hidden rounded-2xl border shadow-2xl ${
@@ -8907,10 +8885,7 @@ if (modalSelecionarEmpresa) {
 if (validacaoTelefoneObrigatoria) {
   return (
     <main className="relative min-h-screen overflow-hidden">
-      <div
-        className="absolute inset-0 bg-cover bg-center"
-        style={{ backgroundImage: "image-set(url('/images/bg-avantalab-sem-logo.webp') type('image/webp'), url('/images/bg-avantalab-sem-logo.png') type('image/png'))" }}
-      />
+      <FundoAcessoResponsivo fixo />
 
       <div className="absolute inset-0 bg-white/70 backdrop-blur-sm" />
 
@@ -9140,7 +9115,7 @@ if (validacaoTelefoneObrigatoria) {
   // Cobrança: enquanto o estado de acesso não for conhecido, não renderiza o app
   // (evita o flash do conteúdo antes de o paywall bloquear).
   if (preparandoCadastroPerfil) {
-    return destinoEmPreparacao ? null : <TelaCarregandoAcesso preparandoAcesso mensagem="Aguarde um instante." />;
+    return destinoEmPreparacao ? null : <TelaCarregandoAcesso preparandoAcesso fundoFixo mensagem="Aguarde um instante." />;
   }
 
   // Cobrança: Empresa sem assinatura e Pessoal grátis não acessam a Gestão Web.
@@ -9192,7 +9167,7 @@ if (validacaoTelefoneObrigatoria) {
   if (acessoLiberado && empresaId && cadastroPerfilErro) {
     return (
       <main className="avanta-access-scene relative overflow-hidden font-sans">
-        <FundoAcessoResponsivo />
+        <FundoAcessoResponsivo fixo />
         <img src="/images/avantalab-positivo-com-slogan-20261110.webp" alt="AvantaLab — Do zero ao operacional" className="avanta-access-brand pointer-events-none relative z-10" />
         <section className="avanta-loading-stage relative z-10">
           <div className="w-full max-w-sm rounded-xl border border-white/50 bg-white/90 p-5 text-center shadow-xl backdrop-blur-xl">

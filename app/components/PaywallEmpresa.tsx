@@ -3,6 +3,7 @@ import React, { useRef, useState } from 'react';
 import { type DadosCobrancaAssinatura, type EstadoAcesso } from '../lib/cobranca';
 import { PLANOS_COMERCIAIS, type PlanoEmpresarial } from '../lib/planos-comerciais';
 import { normalizarEmail } from '../lib/email';
+import { FundoAcessoResponsivo } from './TelaCarregandoAcesso';
 
 type PlanoContratavel = 'pessoal_premium' | PlanoEmpresarial;
 
@@ -215,15 +216,7 @@ export default function PaywallEmpresa({ nomePerfil, emailPadrao, telefonePadrao
 
   return (
     <main className="relative min-h-screen overflow-hidden font-sans">
-      {/* Fundo (mesmo da tela de login) */}
-      <div
-        className="absolute inset-0 hidden bg-cover bg-center lg:block"
-        style={{ backgroundImage: "image-set(url('/images/bg-avantalab-sem-logo.webp') type('image/webp'), url('/images/bg-avantalab-sem-logo.png') type('image/png'))" }}
-      />
-      <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat lg:hidden"
-        style={{ backgroundImage: "image-set(url('/images/bg-avantalab-mobile-1080x1920-sem-logo.webp') type('image/webp'), url('/images/bg-avantalab-mobile-1080x1920-sem-logo.png') type('image/png'))" }}
-      />
+      <FundoAcessoResponsivo fixo />
       <div className="pointer-events-none absolute inset-0 hidden bg-white/10 lg:block" />
 
       <section className="relative z-10 flex min-h-screen items-start px-4 pb-6 pt-6 lg:items-center lg:px-20 lg:py-10">

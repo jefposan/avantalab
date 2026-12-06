@@ -34,6 +34,16 @@ test('RPC real: isolamento, estoque pendente/zero, idempotência, concorrência 
     await db.query("insert into marketplace_connections values ($1,$2,'mercado_livre'),($3,$4,'mercado_livre')",[connection,company,wrong,other]);
     const command=async(action,data,key=crypto.randomUUID(),empresa=company)=>(await db.query('select marketplace_product_command($1,$2,$3,$4,$5) as result',[empresa,actor,action,JSON.stringify(data),key])).rows[0].result;
     const data={name:'Produto',connection_id:connection,provider:'mercado_livre',provider_listing_id:'MLB1',reported_stock:5,stock_quantity:90};
+    const registered = await command('create', {
+      name: 'Fone JBL', ean: '1200130033223', category_id: 'MLB123',
+      attributes: [{ id: 'SELLER_PACKAGE_WEIGHT', name: 'Peso', value: '450 g' }],
+      publication_form: { condition: 'new', warrantyType: 'none' },
+    });
+    const {rows: [registeredDraft]} = await db.query('select ean, attributes, publication_form, stock_quantity from marketplace_products where id=$1', [registered.product_id]);
+    assert.equal(registeredDraft.ean, '1200130033223');
+    assert.equal(registeredDraft.attributes[0].value, '450 g');
+    assert.deepEqual(registeredDraft.publication_form, { condition: 'new', warrantyType: 'none' });
+    assert.equal(registeredDraft.stock_quantity, null);
     const imported=await command('import',data); assert.equal(imported.created,true);
     assert.equal((await command('import',data)).product_id,imported.product_id);
     const stock=async id=>(await db.query('select stock_quantity from marketplace_products where id=$1',[id])).rows[0].stock_quantity;

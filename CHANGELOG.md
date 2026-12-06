@@ -1,3 +1,10 @@
+## 3.4.0-av222 — 06/12/2026
+
+- Gestão Web: atualiza os logos institucionais e mantém o logo separado do formulário de login e cadastro, à direita no desktop e acima em janelas estreitas. O fundo mantém o enquadramento entre telas de acesso.
+- Marketplaces: cadastro de produto com leitor de EAN e ficha por categoria; Novo anúncio parte de um produto cadastrado. Reorganiza cadastro, estoques, movimentações e históricos; permite conferir a moderação e escolher contas sem anúncio vinculado. A tabela por conta mostra as recusas em linhas expansíveis e a venda expandida agrupa condições da compra, etiqueta, documento e pós-venda.
+- AvantaVendas Web: atualiza a marca, reorganiza o registro de pagamentos sem fechar pelo fundo, adiciona Divulgação rápida para fotos e vídeos e reaproveita o download de PDFs do catálogo com limite de espera e nova tentativa.
+- O lote não inclui ajustes do PWA Saldão, alterações de banco ou binários das lojas.
+
 ## 3.3.0.103-av221 - 05/12/2026
 
 - Anúncios Marketplace: publica os ajustes de gravação das medidas, do painel de pendências e do botão Salvar ficha no cadastro.

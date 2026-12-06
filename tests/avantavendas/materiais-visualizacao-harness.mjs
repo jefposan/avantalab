@@ -14,6 +14,7 @@ function listarMateriaisVisiveisDivulgacao(){return materiaisQa;}
 function escapeHtml(v){return String(v ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');}
 var escapeAttr = escapeHtml;
 function encerrarRenderizacaoPdfMaterial(){chamadasQa.push('encerrar-pdf');}
+function encerrarPreparoArquivoMaterialDivulgacao(){chamadasQa.push('encerrar-preparo');}
 async function carregarPdfMaterialDivulgacao(){chamadasQa.push('carregar-pdf');}
 async function prepararCompartilhamentoMaterialDivulgacao(id){chamadasQa.push('preparar:'+id);}
 function reconstruirVisualizacaoPdfMaterial(container, pagina){chamadasQa.push('pagina:'+pagina);}

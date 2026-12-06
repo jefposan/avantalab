@@ -14,6 +14,7 @@ import { publicationAccountAvailable } from './marketplace-scope';
 import { formatarMoedaDigitada, moedaDigitadaParaNumero } from '@/app/lib/formatters';
 import type { LocalProduct } from '@/app/modules/marketplaces/services/local-product-model';
 import { magaluPublicationErrors, type MagaluCategoryField, type MagaluPublicationForm } from '@/app/modules/marketplaces/magalu-publication-model';
+import { productPackageDimensions } from '@/app/modules/marketplaces/publication-shipping';
 import type { ListingCopyRequest } from './NewListing';
 import styles from './marketplaces.module.css';
 
@@ -78,11 +79,14 @@ export default function MagaluListing({ pricePercentages=null, multiAccountEnabl
       const local = data.product;
       const defaultOnlinePriceCents=pricePercentages?suggestedPriceCents(local.price_cents,pricePercentages)?.ideal || 0:0;
       const picture = local.pictures.find(url => /\.jpe?g(?:\?|$)/i.test(url)) || '';
+      const packaging = productPackageDimensions({product:{attributes:local.attributes}});
       setProduct(local); setTemplate(null); setCategories([]); setConfirmed(false); setProgress(null); setRequestKey(crypto.randomUUID());
       setForm({ ...emptyForm(), productId: local.id, revision: local.revision, sku: local.sku, title: local.name.slice(0, 150),
         description: local.description.slice(0, 7000), ean: local.ean || '', imageUrl: picture,
         brand: local.attributes.find(attribute => attribute.id === 'BRAND')?.value || '',
         condition: local.publication_form.condition === 'open_box' ? '' : local.publication_form.condition === 'used' ? 'USED' : local.publication_form.condition === 'refurbished' ? 'REMANUFACTURED' : 'NEW',
+        packageHeight: packaging?.height || 0, packageWidth: packaging?.width || 0, packageLength: packaging?.length || 0,
+        packageWeight: Math.round((packaging?.weightKg || 0) * 1000),
         stock: local.stock_quantity || 0, priceCents: defaultOnlinePriceCents });
       setPriceText(defaultOnlinePriceCents ? formatarMoedaDigitada(String(defaultOnlinePriceCents)) : '');
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Não foi possível abrir o cadastro local.'); }

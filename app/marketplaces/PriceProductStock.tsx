@@ -19,11 +19,11 @@ import { PRODUCT_INTERNAL_NOTES_LIMIT, type ProductInternalNotes } from '@/app/m
 
 type Stock = { productId: string; quantity: number | null; confirmed: boolean; revision: number; canManage: boolean;canDeleteProduct?:boolean;importStockReview?:boolean;syncHint?:string;syncLinkedCount?:number } & Partial<WarehouseContext> & Partial<ProductInternalNotes>;
 type NotesLoaded = { productId: string; historyId?: string; notes: string };
-type Props = { companyId: string; historyId?: string; productId?: string; request: LotsRequest; disabled?: boolean; onBusyChange?: (busy: boolean) => void; onStockUpdated?: (revision: number) => void; onAccessLoaded?: (canManage: boolean) => void; onInternalNotesLoaded?: (value: NotesLoaded) => void; showInternalNotes?: boolean; showRemoval?:boolean;onProductRemoved?:()=>void;initialWarehouseId?: string; idPrefix?: string; dark?:boolean; brand?:string; compactSummary?: boolean; stockActions?: ReactNode; refreshContainer?: HTMLElement | null };
+type Props = { companyId: string; historyId?: string; productId?: string; request: LotsRequest; disabled?: boolean; onBusyChange?: (busy: boolean) => void; onStockUpdated?: (revision: number) => void; onAccessLoaded?: (canManage: boolean) => void; onInternalNotesLoaded?: (value: NotesLoaded) => void; showInternalNotes?: boolean; showRemoval?:boolean;onProductRemoved?:()=>void;initialWarehouseId?: string; idPrefix?: string; dark?:boolean; brand?:string; compactSummary?: boolean; detailCard?: boolean; stockActions?: ReactNode; refreshContainer?: HTMLElement | null };
 export default function PriceProductStock(props: Props) {
   return <StockController key={`${props.companyId}:${props.historyId || props.productId}`} {...props} />;
 }
-function StockController({ companyId, historyId, productId, request, disabled, onBusyChange, onStockUpdated, onAccessLoaded, onInternalNotesLoaded, showInternalNotes = true, showRemoval=true,onProductRemoved,initialWarehouseId, idPrefix = 'price',dark,brand, compactSummary = false, stockActions, refreshContainer }: Props) {
+function StockController({ companyId, historyId, productId, request, disabled, onBusyChange, onStockUpdated, onAccessLoaded, onInternalNotesLoaded, showInternalNotes = true, showRemoval=true,onProductRemoved,initialWarehouseId, idPrefix = 'price',dark,brand, compactSummary = false, detailCard = false, stockActions, refreshContainer }: Props) {
   const [stock, setStock] = useState<Stock | null>(null), [loading, setLoading] = useState(true), [editing, setEditing] = useState(false), [quantity, setQuantity] = useState(''), [saving, setSaving] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState(''), [refresh, setRefresh] = useState(0);
   const [quantityLocked, setQuantityLocked] = useState(false);
   const [syncing,setSyncing]=useState(false),[syncContext,setSyncContext]=useState<StockSyncContext|null>(null);
@@ -134,7 +134,7 @@ function StockController({ companyId, historyId, productId, request, disabled, o
     } catch (reason) { if (alive.current) setError(`${reason instanceof Error ? reason.message : 'Não foi possível confirmar o estoque.'} Atualize para conferir o saldo antes de uma nova alteração. Repetir Concluir mantém a mesma tentativa, sem somar unidades.`); }
     finally { locked.current = false; if (alive.current) { setSaving(false); onBusyChange?.(false); } }
   }
-  return <section className={`${styles.stock} ${compactSummary ? styles.compactSummary : ''}`} data-stock-presentation="numeric-v2" aria-label="Estoque do produto consultado" aria-busy={loading || saving}>
+  return <section className={`${styles.stock} ${compactSummary ? styles.compactSummary : ''}`} data-stock-presentation="numeric-v2" data-stock-detail-card={detailCard || undefined} aria-label="Estoque do produto consultado" aria-busy={loading || saving}>
     {loading ? <p role="status">Conferindo cadastro e estoque…</p> : stock && state ? <>
       {stock.importStockReview && <><p role="status">Estoque a confirmar</p>{!editing&&stock.canManage&&<BotaoAcaoCompacto disabled={busy||requiredWarehouseMissing||stock.warehousesReady===false} data-stock-action="confirm" onClick={openBalanceConfirmation}>Confirmar saldo {reviewBalance}</BotaoAcaoCompacto>}</>}
       {compactSummary ? <>
@@ -150,7 +150,14 @@ function StockController({ companyId, historyId, productId, request, disabled, o
           <ReservationActions className={styles.reserveBalance} companyId={companyId} productId={stock.productId} request={request} disabled={!!busy||requiredWarehouseMissing||stock.warehousesReady===false} dark={dark} brand={brand} onChanged={()=>{directRefresh.current=true;setRefresh(value=>value+1);}} onBusyChange={onBusyChange}/>
         </div>}
         {!editing && stockActions}
-      </> : stock.warehousesReady && <div className={styles.allocations}><strong>Total: {totalLabel}</strong>{warehouses.map(w=><span key={w.id}>{w.name}{w.is_online&&w.name.toLowerCase()!=='online'?' · Online':''}: {`${w.quantity ?? 0} un.`}{!!w.reservedQuantity&&` · Reservado: ${w.reservedQuantity} un.`}</span>)}</div>}
+      </> : stock.warehousesReady && (detailCard ? <dl className={styles.detailBalances} aria-label="Saldos por estoque">
+        <div><dt>Total</dt><dd>{totalLabel}</dd></div>
+        {warehouses.map(warehouse => <div key={warehouse.id}>
+          <dt>{warehouse.name}{warehouse.is_online && warehouse.name.toLowerCase() !== 'online' ? ' · Online' : ''}</dt>
+          <dd>{warehouse.quantity ?? 0} un.</dd>
+          {!!warehouse.reservedQuantity && <dd>Reservado: {warehouse.reservedQuantity} un.</dd>}
+        </div>)}
+      </dl> : <div className={styles.allocations}><strong>Total: {totalLabel}</strong>{warehouses.map(w=><span key={w.id}>{w.name}{w.is_online&&w.name.toLowerCase()!=='online'?' · Online':''}: {`${w.quantity ?? 0} un.`}{!!w.reservedQuantity&&` · Reservado: ${w.reservedQuantity} un.`}</span>)}</div>)}
       {warehouses.some(w=>!!w.reservedQuantity)&&<p role="status">Reservado: {warehouses.reduce((n,w)=>n+(w.reservedQuantity||0),0)} un. bloqueada(s). Os saldos por estoque são os disponíveis. Total inclui unidades reservadas. Para vender essas unidades, abra Reserva → Minhas reservas.</p>}
       {stock.warehouseError && <p role="alert">{stock.warehouseError}</p>}
       {requiredWarehouseMissing && <p role="alert">O estoque selecionado não está mais disponível. Atualize a lista de estoques antes de movimentar.</p>}

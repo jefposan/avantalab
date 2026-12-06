@@ -12,3 +12,18 @@
 .root[data-dark=true] .offers a{background:#182235}.root[data-dark=true] .facts dt,.root[data-dark=true] .offers small{color:#bccbdb}
 
 .centered > button {display:flex;margin-inline:auto;}
+
+.reference {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 16px;
+  margin: 0;
+}
+
+.reference > button { grid-column: 3 / span 2; justify-self: start; }
+.reference > .content { grid-column: 1 / -1; }
+
+@media (max-width: 760px) {
+  .reference { grid-template-columns: minmax(0, 1fr); }
+  .reference > button { grid-column: 1; }
+}

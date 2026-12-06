@@ -1,6 +1,6 @@
 {
-  "baseDeploymentId": "dpl_9WgcMV3CBpbfbBDSCSShk6R1Aiqk",
-  "version": "3.3.0.103",
-  "scope": "Marketplaces: medidas e painel de pendências. AvantaVendas: pedidos, consignados, comprovantes e relatório do cliente.",
+  "baseDeploymentId": "dpl_3ZmmnGD3AaTo9ZdiwoX64m9jG4qf",
+  "version": "3.4.0",
+  "scope": "Acesso e marca da Gestão Web; cadastro por EAN, estoques, anúncio por conta e venda expandida em Marketplaces; marca, pagamentos, divulgação rápida e preparo de PDF no AvantaVendas Web. Sem mudanças do PWA Saldão ou pacotes nativos.",
   "migrations": []
 }

@@ -16,17 +16,46 @@ import type {MarketplaceAccount,marketplaceClientRequest} from './Anunciados';
 import styles from './marketplaces.module.css';
 import {productListingUrl} from '@/app/modules/marketplaces/product-listing-update';
 import {loadProductListingLink} from './product-link-request';
-const statusName=(status:string)=>({active:'Ativo',published:'Publicado',paused:'Pausado',inactive:'Inativo',closed:'Encerrado',deleted:'Excluído',cancelled:'Cancelado'})[status.toLowerCase()]||status||'Não confirmado';
+const statusName=(status:string)=>({active:'Ativo',published:'Publicado',paused:'Pausado',inactive:'Inativo',closed:'Encerrado',deleted:'Excluído',cancelled:'Cancelado',under_review:'Em análise'})[status.toLowerCase()]||status||'Não confirmado';
 export default function ProductLinkedListings({product,accounts,canManage,busy,dark,brand,request,onBusy,onUpdated,removalReview=false,showQuality=true}:{product:LocalProduct;accounts:MarketplaceAccount[];canManage:boolean;busy:boolean;dark:boolean;brand:string;request:typeof marketplaceClientRequest;onBusy:(busy:boolean)=>void;onUpdated:()=>void;removalReview?:boolean;showQuality?:boolean}){
  type BulkAction = 'resume' | 'pause';
  const [bulk, setBulk] = useState<{ action: BulkAction; companyId: string; productId: string; links: LocalProductLink[] } | null>(null);
  const [bulkResults, setBulkResults] = useState<{ id: string; label: string; message: string; confirmed: boolean }[]>([]);
  const [confirmation,setConfirmation]=useState<{link:LocalProductLink;action:ListingAction;key:string}|null>(null),[saving,setSaving]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState(''),[uncertain,setUncertain]=useState<Set<string>>(()=>new Set());
+ const [moderation, setModeration] = useState<Record<string, string[]>>({});
+ const [checkingModeration, setCheckingModeration] = useState('');
+ const moderationRequest = useRef<AbortController | null>(null);
+ async function checkModeration(link: LocalProductLink) {
+  if (moderationRequest.current) return;
+  const controller = new AbortController();
+  moderationRequest.current = controller;
+  setCheckingModeration(link.id);
+  try {
+   const query = new URLSearchParams({ empresaId: product.empresa_id, connectionId: link.connection_id, id: link.provider_listing_id });
+   const result = await request(`anunciados/moderacao?${query}`, undefined, controller.signal);
+   const lines = result.status === 'under_review'
+    ? [result.forbidden ? 'Anúncio desativado pelo Mercado Livre.' : '', result.reason || 'O Mercado Livre ainda não informou o motivo desta análise.', result.remedy].filter(Boolean)
+    : [`Situação atual no Mercado Livre: ${statusName(result.status)}.`];
+   if (!controller.signal.aborted) setModeration(previous => ({ ...previous, [link.id]: lines }));
+  } catch (error) {
+   if (!controller.signal.aborted) setModeration(previous => ({ ...previous, [link.id]: [error instanceof Error ? error.message : 'Não foi possível consultar a análise.'] }));
+  } finally {
+   moderationRequest.current = null;
+   if (!controller.signal.aborted) setCheckingModeration('');
+  }
+ }
  const lock=useRef(false),alive=useRef(true);
  const [permalinks,setPermalinks]=useState<Record<string,string>>({});
  const [loadingLink,setLoadingLink]=useState(''),linkLock=useRef(false),linkController=useRef<AbortController|null>(null);
  const [editing,setEditing]=useState<{link:LocalProductLink;snapshot:ListingSnapshot;field:EditField}|null>(null);
- useEffect(()=>{alive.current=true;return()=>{alive.current=false;linkController.current?.abort();};},[]);
+ useEffect(() => {
+  alive.current = true;
+  return () => {
+   alive.current = false;
+   linkController.current?.abort();
+   moderationRequest.current?.abort();
+  };
+ }, []);
  async function loadLink(link:LocalProductLink){
   if(linkLock.current||lock.current||busy||!canManage)return;
   linkLock.current=true;setLoadingLink(link.id);setError('');setMessage('');
@@ -118,12 +147,20 @@ export default function ProductLinkedListings({product,accounts,canManage,busy,d
   </>}
   {product.links.length?<ul className={styles.linkedListingList}>{product.links.map(link=>{
    const account=accounts.find(a=>a.id===link.connection_id),connected=account?.status==='connected';
+   const underReview = !removalReview && link.provider === 'mercado_livre' && link.status === 'under_review';
    const permalink=permalinks[link.id]||productListingUrl(link);
    const actions=productListingActions(link,quantityFor(link)).filter(action=>!removalReview||['close','delete'].includes(action));
-   return <li key={link.id} className={styles.linkedListingRow}><div><strong>{providerName(link.provider)} · {accountDisplayName(account,link.accountName||'Conta vinculada')}</strong><small>{link.provider_listing_id} · {statusName(link.status)} · {link.reported_stock??'—'} un.</small></div>
+   return <li key={link.id} className={styles.linkedListingRow} data-analysis={underReview || undefined}><div><div className={styles.listingAccountIdentity}><strong>{providerName(link.provider)} · {accountDisplayName(account,link.accountName||'Conta vinculada')}</strong>
+    {underReview && <span className={styles.listingAnalysisStatus}>Em análise</span>}</div><small>{link.provider_listing_id} · {!underReview && `${statusName(link.status)} · `} {link.reported_stock??'—'} un.</small></div>
     {product.listing_stock_review_at&&link.source_snapshot?.local_registration_preserved===true&&<small>Cadastro local preservado. Confira o produto e a quantidade física Online antes de liberar a sincronização.</small>}
-    {canManage&&<div className={styles.productDetailActions}>{marketplaceCapabilities(link.provider).listingRead==='api'&&<BotaoAcaoCompacto disabled={busy||saving||!!loadingLink||!connected} onClick={()=>void execute(link)}>Conferir situação</BotaoAcaoCompacto>}{actions.map(action=><BotaoAcaoCompacto key={action} variante={action==='delete'?'destrutivo':'secundario'} disabled={busy||saving||!!loadingLink||!connected||uncertain.has(link.id)} onClick={()=>setConfirmation({link,action,key:crypto.randomUUID()})}>{productListingActionNames[action]}</BotaoAcaoCompacto>)}</div>}
+    {canManage&&<div className={styles.productDetailActions}>{!underReview&&marketplaceCapabilities(link.provider).listingRead==='api'&&<BotaoAcaoCompacto disabled={busy||saving||!!loadingLink||!connected} onClick={()=>void execute(link)}>Conferir situação</BotaoAcaoCompacto>}{actions.map(action=><BotaoAcaoCompacto key={action} variante={action==='delete'?'destrutivo':'secundario'} disabled={busy||saving||!!loadingLink||!connected||uncertain.has(link.id)} onClick={()=>setConfirmation({link,action,key:crypto.randomUUID()})}>{productListingActionNames[action]}</BotaoAcaoCompacto>)}</div>}
     <div className={styles.productDetailActions}>{permalink?<a href={permalink} target="_blank" rel="noopener noreferrer">Abrir anúncio no marketplace ↗</a>:canManage&&connected&&<BotaoAcaoCompacto aria-busy={loadingLink===link.id} disabled={busy||saving||!!loadingLink} onClick={()=>void loadLink(link)}>{loadingLink===link.id?'Carregando link…':'Carregar link do anúncio'}</BotaoAcaoCompacto>}</div>
+    {underReview && <div className={styles.listingModeration}>
+     <div role="status">
+      {(moderation[link.id] ?? ['Motivo ainda não consultado.']).map((line, index) => <p key={index}>{line}</p>)}
+     </div>
+     {canManage && <BotaoAcaoCompacto disabled={busy || saving || !connected || !!checkingModeration} onClick={() => void checkModeration(link)}>{checkingModeration === link.id ? 'Consultando análise…' : 'Conferir análise'}</BotaoAcaoCompacto>}
+    </div>}
     {canManage&&!connected&&<small>Reconecte esta conta para gerenciar o anúncio.</small>}
     {showQuality&&!removalReview&&link.provider==='mercado_livre'&&connected&&<ListingQuality key={`${link.connection_id}:${link.provider_listing_id}`} companyId={product.empresa_id} accountId={link.connection_id} itemId={link.provider_listing_id} accountName={accountDisplayName(account,link.accountName||'Conta vinculada')} request={request} dark={dark} brand={brand} disabled={busy||saving||!!editing} canManageContent={canManage} onContentBusy={onBusy} canEdit={()=>canManage} onEdit={(field,snapshot)=>setEditing({link,snapshot,field})}/>}
     {removalReview&&link.provider==='magalu'&&!['closed','deleted','cancelled','canceled','unpublished'].includes(link.status.toLowerCase())&&<small>Conclua a remoção no <a href="https://seller.magalu.com" target="_blank" rel="noopener noreferrer">portal Magalu</a> e clique em Conferir situação. Não será mostrada uma exclusão que a plataforma não confirmou.</small>}

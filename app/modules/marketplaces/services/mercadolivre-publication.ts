@@ -54,6 +54,15 @@ export async function prepareMercadoLivreCatalog(db: SupabaseClient, connection:
   return prepareCatalog(db, connection, input);
 }
 
+export async function registrationMarketplaceFields(db: SupabaseClient, connection: SellerConnection, category: unknown, rawEan: unknown) {
+  const categoryId = safeText(category, 30);
+  if (!/^MLB\d+$/.test(categoryId)) throw new MarketplaceError(400, 'invalid_category', 'Selecione uma categoria válida do Mercado Livre.');
+  return prepareCatalog(db, connection, {categoryId, ean: validEan(rawEan) || ''}, {
+    categoryId,
+    product: {id:'', name:'', source:'local_product', domainId:'', picture:null, description:'', pictures:[], attributes:[]},
+  });
+}
+
 // Semente disponível somente depois de reler e validar o anúncio de origem no servidor.
 async function prepareCatalog(db: SupabaseClient, connection: SellerConnection, input: PreparationInput, seed?: CopySeed): Promise<CatalogPreparation> {
   const query = normalizarTexto(safeText(input.query, 120));

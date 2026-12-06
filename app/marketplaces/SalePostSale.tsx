@@ -35,20 +35,29 @@ export default function SalePostSale({ companyId, saleId, connectionId, provider
     return () => controller.abort();
   }, [companyId, saleId, connectionId, revision, onSaleUpdated]);
 
-  return <SalePostSaleView atendimento={provider !== 'magalu' ? <SaleServiceWorkspace key={`${companyId}:${connectionId}:${saleId}`} companyId={companyId} connectionId={connectionId} saleId={saleId} accountName={accountName} dark={dark} onChanged={atendimentoAlterado} /> : undefined} provider={provider} accountName={accountName} details={details} loading={loading} error={error} onRefresh={() => { setLoading(true); setError(''); setDetails(null); setRevision((value) => value + 1); }} />;
+  return <SalePostSaleView atendimento={provider !== 'magalu' ? toolbar => <SaleServiceWorkspace toolbar={toolbar} key={`${companyId}:${connectionId}:${saleId}`} companyId={companyId} connectionId={connectionId} saleId={saleId} accountName={accountName} dark={dark} onChanged={atendimentoAlterado} /> : undefined} provider={provider} accountName={accountName} details={details} loading={loading} error={error} onRefresh={() => { setLoading(true); setError(''); setDetails(null); setRevision((value) => value + 1); }} />;
 }
 
 /** Apresentação sem acesso a sessão; permite validar todos os estados com dados simulados. */
 export function SalePostSaleView({ details, loading, error, onRefresh, provider, accountName, atendimento }: {
-  details: PostSaleDetails | null; loading: boolean; error: string; onRefresh: () => void; provider?: MarketplaceSale['provider']; accountName?: string; atendimento?: ReactNode;
+  details: PostSaleDetails | null; loading: boolean; error: string; onRefresh: () => void; provider?: MarketplaceSale['provider']; accountName?: string; atendimento?: ReactNode | ((toolbar: ReactNode) => ReactNode);
 }) {
   const magalu = (details?.provider || provider) === 'magalu';
   const name = magalu ? 'Magalu' : 'Mercado Livre';
   const platformLink = magalu ? 'https://seller.magalu.com' : 'https://www.mercadolivre.com.br/vendas';
-  return <div className={`${styles.postSale} ${saleLayout.postSale}`}>
+  const toolbar = <>
+    <h3>Pós-venda · {name}</h3>
+    <BotaoAcaoCompacto aria-label="Atualizar pós-venda" disabled={loading} onClick={onRefresh}>
+      <Icon name="refresh" size={16} />{loading ? 'Consultando…' : 'Atualizar'}
+    </BotaoAcaoCompacto>
+  </>;
+  return <>
     {!magalu && <SalePurchaseConditions value={details?.purchaseConditions} loading={loading} error={error}/>}
-    <div className={`${styles.postSaleHeading} ${saleLayout.postSaleHeading}`}><h3>Pós-venda · {name}</h3><BotaoAcaoCompacto aria-label="Atualizar pós-venda" disabled={loading} onClick={onRefresh}><Icon name="refresh" size={16} />{loading ? 'Consultando…' : 'Atualizar'}</BotaoAcaoCompacto></div>
-    {atendimento}
+    <section className={`${styles.postSale} ${styles.productDetailCard} ${saleLayout.detailCard} ${saleLayout.postSalePanel}`} aria-label={`Pós-venda · ${name}`}>
+    {typeof atendimento === 'function'
+      ? atendimento(toolbar)
+      : <><header className={saleLayout.postSaleToolbar}>{toolbar}</header>{atendimento}</>}
+
     {loading && <p className={styles.salesScopeHelp} role="status">Consultando cancelamento, reclamações, devolução e reembolso no {name}…</p>}
     {error && <p className={styles.salesError} role="alert">{error} Não foi possível confirmar devolução ou reembolso. Tente Atualizar pós-venda.</p>}
     {details && <>
@@ -104,5 +113,6 @@ export function SalePostSaleView({ details, loading, error, onRefresh, provider,
     <p className={styles.salesScopeHelp}>{atendimento ? 'Use Mensagens e atendimento para responder e executar as soluções disponíveis para este caso. Os filtros do cabeçalho classificam o pedido, não o envio de retorno.' : <>Este painel consulta informações; responder, aceitar devoluções ou solicitar reembolsos continua no {name}. Os filtros do cabeçalho classificam o pedido, não o envio de retorno.</>}</p>
     <div className={saleLayout.postSaleFooter}><a className={`${styles.postSaleLink} ${saleLayout.accountLink}`} href={platformLink} target="_blank" rel="noopener noreferrer">Abrir no {name}{accountName ? ` · ${accountName}` : ''} ↗</a>
     <p className={styles.salesScopeHelp}>Na plataforma, entre na mesma conta desta venda e localize o número do pedido.</p></div>
-  </div>;
+    </section>
+  </>;
 }

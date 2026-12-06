@@ -216,7 +216,7 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
   await button('Publicar').props.onClick();await new Promise(setImmediate);render();
   assert.equal(published,1);assert.equal(byId('new-price'),undefined);assert.equal(button('Publicar'),undefined);
   assert.equal(all(tree).some(node=>node.type==='aside'),false,'preparação concluída não deixa resumo antigo');
-  assert.equal(byId('new-ean').props.value,'');assert.equal(byId('new-search-description').props.value,'');
+  assert.equal(byId('new-ean'),undefined);assert.equal(byId('new-search-description').props.value,'');
   const popup=all(tree).find(node=>node.type==='publication-popup');
   assert.equal(popup.props.aberto,true);assert.equal(popup.props.carregando,false);
   assert.equal(popup.props.titulo,simulated?'Simulação concluída':'Publicação concluída');
@@ -260,7 +260,7 @@ test('salvar ficha manual ou automaticamente não cria aviso de sucesso no rodap
 
 for(const field of ['ean','attribute:GTIN','attribute:EAN']) test(`Conferir campo de ${field} usa EAN do anúncio, nunca pesquisa`,()=>{
   const source=readFileSync('app/marketplaces/NewListing.tsx','utf8');
-  const start=source.indexOf('  function focusFirstError('),end=source.indexOf('\n  function toggleScanner(',start);
+  const start=source.indexOf('  function focusFirstError('),end=source.indexOf('\n  async function searchLocalProducts(',start);
   for(const hasInput of [true,false]){
     const focused=[],queried=[];
     const focus=vm.runInNewContext(`(${stripTypeScriptTypes(source.slice(start,end))})`,{Object,document:{getElementById(id){queried.push(id);if(!['new-ean','new-attributes',...(hasInput?['new-local-ean']:[])].includes(id))return null;return{tagName:id==='new-attributes'?'DETAILS':'INPUT',open:false,closest:()=>null,scrollIntoView(){},focus:()=>focused.push(id)};}}});

@@ -22,7 +22,7 @@ export function packageDimensionsText(value: PackageDimensions | undefined): str
   return `${value.height}x${value.width}x${value.length},${Math.ceil(value.weightKg! * 1000)}`;
 }
 
-export function productPackageDimensions(prepared: Pick<CatalogPreparation, 'product' | 'savedPackageDimensions'>): PackageDimensions | undefined {
+export function productPackageDimensions(prepared: Pick<CatalogPreparation, 'savedPackageDimensions'> & { product?: Pick<NonNullable<CatalogPreparation['product']>, 'attributes'> }): PackageDimensions | undefined {
   const attributes = prepared.product?.attributes || [];
   const find = (id: string) => attributes.find(attribute => attribute.id === id);
   const read = (id: string, mass = false) => {

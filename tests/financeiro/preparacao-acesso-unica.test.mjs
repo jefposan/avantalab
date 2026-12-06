@@ -38,3 +38,12 @@ test('outras telas mantêm títulos e mensagens próprios; Gestão e retorno OAu
   assert.match(render({titulo:'Outro carregamento',mensagem:'Outro estado'}), /Outro carregamento/);
   for (const file of ['app/gestao/page.tsx','app/components/RedirecionamentoPosOAuth.tsx']) assert.match(readFileSync(file,'utf8'), /<TelaCarregandoAcesso\s+preparandoAcesso/);
 });
+
+test('fundo fixo da Gestão Web não bloqueia a rolagem nem muda o fundo padrão dos outros consumidores', () => {
+  const fundo = props => renderToStaticMarkup(React.createElement(exports.FundoAcessoResponsivo, props));
+  const web = fundo({ fixo: true });
+  assert.match(web, /<picture class="[^"]*\bfixed\b[^"]*\bh-lvh\b[^"]*"/);
+  assert.doesNotMatch(web, /<picture class="[^"]*\binset-0\b/);
+  assert.match(fundo({}), /<picture class="absolute inset-0 /);
+  assert.match(render({ preparandoAcesso: true, mensagem: '', fundoFixo: true }), /<picture class="[^"]*\bfixed\b/);
+});

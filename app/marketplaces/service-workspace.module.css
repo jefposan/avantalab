@@ -33,3 +33,5 @@
 @media(max-width:760px){.columns{grid-template-columns:minmax(0,1fr);}.workspace{font-size:14px;}.conversation,.solutions{padding:12px;}.composer :is(textarea,input,select),.solutions select{min-height:48px;}.message{max-width:96%;}.messages{max-height:360px;}.channels{gap:4px;}.composerFooter{align-items:flex-start;}}
 
 .solutions .actions button[data-destructive="true"] { margin-top:12px; }
+
+.workspace[data-with-toolbar] { margin: 0; }

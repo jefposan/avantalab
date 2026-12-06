@@ -1,3 +1,7 @@
+<!-- ava-version: 3.4.0 -->
+
+> Revisão 3.4.0. Ajustes no acesso e em Marketplaces Web, sem impacto operacional no aplicativo Gestão.
+
 <!-- ava-version: 3.3.0.103 -->
 
 > Revisão 3.3.0.98. Resultado por conta e cabeçalho em Anúncios Marketplace Web, sem impacto operacional.

@@ -89,6 +89,7 @@ export default function Anunciados({ noticeTarget, companyId, percentages=null, 
   const accountId = scopedAccounts.some(account => account.id === accountSelection && salesAccountAvailable(account)) ? accountSelection : '';
   const [canManage, setCanManage] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
+  const [openReviewReason, setOpenReviewReason] = useState('');
   const [publicationReview,setPublicationReview]=useState<{companyId:string;productId:string;review:PublicationReview}>();
   const [groupReview,setGroupReview]=useState<ReviewSource|null>(null);
   const [listingGroups,setListingGroups]=useState<ListingGroup[]>([]),[openGroup,setOpenGroup]=useState(''),[listingTotal,setListingTotal]=useState<number|null>(null);
@@ -379,9 +380,9 @@ export default function Anunciados({ noticeTarget, companyId, percentages=null, 
             <Tooltip texto="Preparar este anúncio em outra conta para revisar antes de publicar"><button type="button" className={styles.publishOtherAccountButton} disabled={acting || (!!copyingListing && copyingListing.id !== item.id)} aria-expanded={copyingListing?.id === item.id} aria-controls={`listing-copy-${item.id}`} onClick={() => onPublishInAnotherAccount(sourceAccountId,item.id,sourceAccountId)}>Anunciar em mais contas</button></Tooltip>
           </div>;
           return <Fragment key={itemKey}><tr className={styles.listingRow} data-marketplace-detail={`announced:${itemKey}`} id={`listing-header-${itemKey}`}>
-          <th scope="row" title={item.title} className={expanded === itemKey && editing ? styles.editingListingTitle : undefined}><div className={styles.announcedAccountIdentity}><strong>{accountDisplayName(sourceAccount)}</strong><small>{item.id}</small>{expanded===itemKey&&<><small className={styles.editingListingLabel}>Em edição</small><small>{item.title}</small></>}</div></th>
-          <td><strong>{statusNames[rowStatus] || rowStatus}</strong>{operations?.count ? <><small>{operations.count} pedido(s) em andamento</small><small>{operations.labels.join(' / ')}</small></> : null}{item.stock===0&&<small>Sem estoque</small>}</td><td>{money(item.price, item.currency)}</td><td>{item.id}</td>
-          <td className={styles.listingActions}><button type="button" ref={(button) => { if (button) editButtons.current.set(itemKey, button); else editButtons.current.delete(itemKey); }} className={styles.editListing} aria-label={`Editar anúncio: ${item.title}`} title="Editar anúncio" aria-expanded={expanded === itemKey} aria-controls={`details-${itemKey}`} disabled={acting} onClick={() => openEditing(itemKey)}><Icon name="edit" size={18} />Editar</button>{item.permalink&&<a className={styles.announcedListingLink} href={item.permalink} target="_blank" rel="noopener noreferrer">Abrir ↗</a>}</td>
+          <th scope="row" title={item.title} className={expanded === itemKey && editing ? styles.editingListingTitle : undefined}><div className={styles.announcedAccountIdentity}><strong>{accountDisplayName(sourceAccount)}</strong>{expanded===itemKey&&<><small className={styles.editingListingLabel}>Em edição</small><small>{item.title}</small></>}</div></th>
+          <td><strong className={styles.announcedStatus} data-state={rowStatus}>{statusNames[rowStatus] || rowStatus}</strong>{operations?.count ? <><small>{operations.count} pedido(s) em andamento</small><small>{operations.labels.join(' / ')}</small></> : null}{item.stock===0&&<small>Sem estoque</small>}</td><td>{money(item.price, item.currency)}</td><td>{item.id}</td>
+          <td className={styles.listingActions}><div className={styles.announcedRowActions}><BotaoAcaoCompacto variante="primario" ref={(button) => { if (button) editButtons.current.set(itemKey, button); else editButtons.current.delete(itemKey); }} aria-label={`Editar anúncio: ${item.title}`} title="Editar anúncio" aria-expanded={expanded === itemKey} aria-controls={`details-${itemKey}`} disabled={acting} onClick={() => openEditing(itemKey)}><Icon name="edit" size={18} />Editar</BotaoAcaoCompacto>{item.permalink&&<a className={styles.announcedListingLink} href={item.permalink} target="_blank" rel="noopener noreferrer"><span>{marketplace==='mercado_livre'?'Abrir no ML':'Abrir no marketplace'} ↗</span></a>}</div></td>
         </tr>{expanded === itemKey && <tr id={`details-${itemKey}`} data-marketplace-detail={`announced:${itemKey}`}><td colSpan={5}><DetalhesRolaveis cabecalhoId={`listing-header-${itemKey}`} rotulo={`Detalhes do anúncio ${item.title}`}><div className={styles.listingDetails}>
           {editing ? <>{copyingListing?.id === item.id && <div id={`listing-copy-${item.id}`} className={styles.listingCopy}>
             <MarketplaceAccountPicker label="Conta de destino" value={copyTargetId} options={scopedAccounts.filter((candidate) => candidate.status === 'connected' && candidate.id !== sourceAccountId).map((candidate) => ({ id: candidate.id, name: accountDisplayName(candidate), detail: accountReferenceDetail(candidate) }))} placeholder="Selecione outra conta conectada" disabled={acting} onChange={setCopyTargetId} />
@@ -428,16 +429,38 @@ export default function Anunciados({ noticeTarget, companyId, percentages=null, 
           {groupOpen&&<div id={detailsId}>
             <div className={styles.announcedSharedStock}><span>Estoque Online compartilhado<small>Mesmo saldo para todas as contas · não somar</small></span><div className={styles.announcedSharedStockActions}><strong>{group.stockQuantity===0?(group.stockPending?'0 un. · confirmar saldo zero':'Sem estoque · 0 un.'):group.stockPending?'Conferir saldo local':`${group.stockQuantity} un.`}</strong>{canManage&&group.productId&&marketplace==='mercado_livre'&&<BotaoAcaoCompacto disabled={acting} onClick={()=>{const source=group.listings.find(row=>!['closed','deleted'].includes(row.operationalStatus||row.status))||group.listings[0];if(acting||!source)return;setGroupReview({companyId,productId:group.productId!,sourceConnectionId:source.connectionId,sourceId:source.snapshot.id});}}>Editar todos os anúncios</BotaoAcaoCompacto>}</div></div>
             <div className={styles.tableScroll} role="region" tabIndex={0} aria-label={`Anúncios de ${group.title}, role horizontalmente para ver todas as colunas`}>
-              <table className={styles.listingTable}><caption className={styles.srOnly}>Contas e anúncios de {group.title}</caption><colgroup><col style={{width:'23%'}}/><col style={{width:'15%'}}/><col style={{width:'17%'}}/><col style={{width:'25%'}}/><col style={{ width: 180 }}/></colgroup>
+              <table className={styles.listingTable}><caption className={styles.srOnly}>Contas e anúncios de {group.title}</caption><colgroup><col style={{width:'24%'}}/><col style={{width:'17%'}}/><col style={{width:'17%'}}/><col style={{width:'22%'}}/><col style={{ width: 210 }}/></colgroup>
               <thead><tr>{['Conta','Situação','Preço','Anúncio','Ações'].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
               <tbody>{group.listings.map(renderListing)}
-                {group.publicationReviews?.filter(review=>!group.listings.some(row=>row.connectionId===review.connectionId&&review.status==='published')).map(review=><tr key={`publication-review:${review.connectionId}`} className={styles.publicationReviewRow}>
-                  <th scope="row">{accountDisplayName(accounts.find(account=>account.id===review.connectionId))}</th>
-                  <td><strong>{publicationReviewLabels[review.status]}</strong></td>
-                  <td>—</td>
-                  <td>{review.listingId && <strong>{review.listingId} · </strong>}{review.message || 'A publicação ainda não foi iniciada.'}</td>
-                  <td>{group.productId&&<BotaoAcaoCompacto disabled={acting} onClick={()=>setPublicationReview({companyId,productId:group.productId!,review})}>{review.destination==='account'?'Conferir conta':review.destination==='product'?(review.status==='ready'?'Preparar nesta conta':'Corrigir cadastro'):review.listingId?'Conferir anúncio':'Verificar resultado'}</BotaoAcaoCompacto>}</td>
-                </tr>)}
+                {group.publicationReviews?.filter(review => !group.listings.some(row => row.connectionId === review.connectionId && review.status === 'published')).map(review => {
+                  const reasonId = `publication-reason-${group.key}-${review.connectionId}`;
+                  const reasonOpen = openReviewReason === reasonId;
+                  const messages = [...new Set([review.message, review.details].map(value => value?.trim()).filter(Boolean))];
+                  return <Fragment key={review.connectionId}>
+                    <tr>
+                      <th scope="row">
+                        {accountDisplayName(accounts.find(account => account.id === review.connectionId))}
+                        {messages.length > 0 && <BotaoAcaoCompacto
+                          variante="discreto"
+                          className={styles.publicationReasonToggle}
+                          aria-expanded={reasonOpen}
+                          aria-controls={reasonId}
+                          onClick={() => setOpenReviewReason(reasonOpen ? '' : reasonId)}
+                        >{reasonOpen ? 'Ocultar motivo' : 'Ver motivo'} <span aria-hidden="true">{reasonOpen ? '⌃' : '⌄'}</span></BotaoAcaoCompacto>}
+                      </th>
+                      <td><strong className={styles.announcedStatus} data-state={review.status}>{publicationReviewLabels[review.status]}</strong></td>
+                      <td>—</td>
+                      <td>{review.listingId || '—'}</td>
+                      <td className={styles.listingActions}>{group.productId && <div className={styles.announcedRowActions}><BotaoAcaoCompacto disabled={acting} onClick={() => setPublicationReview({companyId, productId:group.productId!, review})}>{review.destination === 'account' ? 'Conferir conta' : review.destination === 'product' ? (review.status === 'ready' ? 'Preparar nesta conta' : 'Corrigir cadastro') : review.listingId ? 'Conferir anúncio' : 'Verificar resultado'}</BotaoAcaoCompacto></div>}</td>
+                    </tr>
+                    {messages.length > 0 && <tr id={reasonId} hidden={!reasonOpen} className={styles.publicationReasonRow}>
+                      <td colSpan={5}><div className={styles.publicationReason}>
+                        <strong>Mensagem do Mercado Livre</strong>
+                        {messages.map(message => <p key={message}>{message}</p>)}
+                      </div></td>
+                    </tr>}
+                  </Fragment>;
+                })}
               </tbody></table>
             </div>
           </div>}

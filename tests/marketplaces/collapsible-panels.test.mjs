@@ -65,8 +65,8 @@ test('produto expandido separa cadastro, estoque, publicação e históricos sem
  const props={companyId:'company',canManage:true,accounts:[],preparationLocked:false,dark:false,brand:'#003e73',onPrepare:noop,request:async()=>({})};
  const html=render(ProductDetail,{product,props,busy:false,onCommand:noop,onStockBusy:noop,onStockUpdated:noop});
  for(const label of ['Cadastro do produto','Estoques do produto','Publicação do produto','Históricos do produto'])assert.ok(html.includes(`aria-label="${label}"`));
- assert.match(html,/class="productSummaryFacts"/);assert.match(html,/class="productPublishRow"/);assert.match(html,/class="productHistoryGrid"/);
- assert.match(html,/<details class="productDescription"><summary>Descrição e fotos/);
+ assert.match(html,/class="productSummaryFacts"/);assert.match(html,/class="productPublishRow"/);assert.match(html,/class="productDetailDisclosures productHistoryGrid"/);
+ assert.match(html,/<details><summary>Descrição e fotos/);
  assert.match(html,/Todos os estoques.*5 un. físicas/);
  const readonly=render(ProductDetail,{product,props:{...props,canManage:false},busy:false,onCommand:noop,onStockBusy:noop,onStockUpdated:noop});
  assert.doesNotMatch(readonly,/Editar cadastro|Preparar anúncio|Confirmar estoque/);assert.match(readonly,/Anúncios vinculados/);
@@ -356,9 +356,9 @@ test('busca permanece local e ações ficam abaixo do cabeçalho somente expandi
   assert.ok(html.indexOf('id="local-product-search"') < html.indexOf('id="products-content"'));
   assert.match(html, /Ler EAN/);
   const source=readFileSync(resolve(root,'app/marketplaces/ProductsStock.tsx'),'utf8');
-  assert.match(source,/const registeredActions=canManage&&!warehouseId&&expanded\?/);
+  assert.match(source,/const registeredActions=canManage&&!warehouseId&&expanded&&!creating\?/);
   assert.match(source,/Atualizar<\/BotaoAcaoCompacto><\/Tooltip><BotaoExpandirCard/);
-  assert.ok(source.indexOf('{registeredActions}\n') < source.indexOf('{warehouseId && props.searchNavigationHost ?'));
+  assert.ok(source.indexOf('{registeredActions}\n') < source.indexOf('{!creating && (warehouseId && props.searchNavigationHost ?'));
   assert.match(source,/variante="destrutivo"[\s\S]*Limpar cadastros/);
   assert.match(source,/registeredProductActions[\s\S]*Novo produto[\s\S]*Importar anúncios existentes[\s\S]*Recuperar fotos[\s\S]*Carregar estoque dos anúncios/);
   assert.equal((source.match(/id="load-listing-stock-button"/g)||[]).length,1);

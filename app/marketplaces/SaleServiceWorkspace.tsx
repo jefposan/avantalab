@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import CampoData from '@/app/components/CampoData';
 import ModalConfirmacao from '@/app/components/ModalConfirmacao';
@@ -7,6 +7,7 @@ import { marketplaceClientRequest } from './Anunciados';
 import { marketplaceDateTimeLabel } from '@/app/modules/marketplaces/date-format';
 import { actionLabels, type ServiceAction, type ServiceWorkspace, type ServiceMessage } from '@/app/modules/marketplaces/post-sale-workspace';
 import styles from './service-workspace.module.css';
+import saleLayout from './sale-actions.module.css';
 
 type Props={companyId:string;connectionId:string;saleId:string;accountName?:string;dark?:boolean;onChanged?:()=>void};
 const authors={seller:'Sua conta',buyer:'Comprador',mediator:'Mercado Livre · mediador',agent:'Assistente do Mercado Livre',unknown:'Participante'};
@@ -18,10 +19,13 @@ async function fileRequest(path:string,body?:FormData,signal?:AbortSignal){
  const response=await fetch(`/api/modulos/marketplaces/${path}`,{method:body?'POST':'GET',body,signal,cache:'no-store',headers:{Authorization:`Bearer ${data.session.access_token}`}});
  if(!response.ok){const error=await response.json().catch(()=>null);throw Error(error?.message||'Não foi possível concluir o acesso ao anexo.');}return response;
 }
-export default function SaleServiceWorkspace(props:Props){
+export default function SaleServiceWorkspace(props:Props & {toolbar?: ReactNode}){
  const [open,setOpen]=useState(false);
- return <div className={styles.workspace} data-dark={!!props.dark}>
-  <BotaoAcaoCompacto variante={open?'secundario':'primario'} aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?'Recolher atendimento':'Mensagens e atendimento'}</BotaoAcaoCompacto>
+ return <div className={styles.workspace} data-dark={!!props.dark} data-with-toolbar={!!props.toolbar || undefined}>
+  <header className={saleLayout.postSaleToolbar}>
+    {props.toolbar}
+    <BotaoAcaoCompacto variante={open?'secundario':'primario'} aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?'Recolher atendimento':'Mensagens e atendimento'}</BotaoAcaoCompacto>
+  </header>
   {open&&<ServiceWorkspaceController {...props}/>}
  </div>;
 }

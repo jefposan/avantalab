@@ -6,7 +6,7 @@ test('cancelamento superior e inferior usam a mesma ação sem submeter ou inter
  const source=readFileSync('app/marketplaces/NewListing.tsx','utf8');
  const buttons=[...source.matchAll(/<BotaoAcaoCompacto[^>]*onClick=\{clearPreparation\}[^>]*>Cancelar(?: anúncio)?<\/BotaoAcaoCompacto>/g)];
  assert.equal(buttons.length,2);
- for(const [button] of buttons)assert.match(button,/disabled=\{!hasCancellableDraft \|\| publishing \|\| preparing\}/);
+ for(const [button] of buttons)assert.match(button,/disabled=\{!hasCancellableDraft \|\| publishing \|\| preparing(?: \|\| searchingProducts)?\}/);
  assert.match(source,/newListingTopActions[\s\S]*?Pesquisar'[\s\S]*?onClick=\{clearPreparation\}/);
  const css=readFileSync('app/marketplaces/marketplaces.module.css','utf8');
  assert.match(css,/\.newListingTopActions \{ display: flex; align-items: center; gap: 12px/);

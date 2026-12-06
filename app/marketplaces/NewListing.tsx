@@ -23,9 +23,9 @@ import {copiedSelectionOptions,copiedSelectionValue,copiedAttributeValues} from 
 import { publicationRequest } from './publication-request';
 import styles from './marketplaces.module.css';
 import { accountDisplayName, accountReferenceDetail } from './account-identification';
-import CatalogCandidateChooser from './CatalogCandidateChooser';
+import type { LocalProduct } from '@/app/modules/marketplaces/services/local-product-model';
 
-export type ListingCopyRequest = { id: string; targetConnectionId: string; publicationReview?:boolean; reviewField?:string|null } & ({ sourceConnectionId: string; listingId: string; localProductId?: never } | { localProductId: string; sourceConnectionId?: never; listingId?: never });
+export type ListingCopyRequest = { id: string; targetConnectionId: string; publicationReview?:boolean; newAccountsOnly?:boolean; reviewField?:string|null } & ({ sourceConnectionId: string; listingId: string; localProductId?: never } | { localProductId: string; sourceConnectionId?: never; listingId?: never });
 type Props = { multiAccountEnabled?: boolean; companyId: string; brand?: string; dark?: boolean; marketplaceName?: string; marketplaceAvailable?: boolean; accountId: string; accounts: MarketplaceAccount[]; accountSelectionLocked: boolean; onSelectAccount: (id: string) => void; onBusyChange: (busy: boolean) => void; onPriceReferenceChange?: (reference: number | null | undefined) => void; canManage: boolean; onPublished: () => void; copyRequest: ListingCopyRequest | null; onCopyHandled: () => void; simulation?: { request: typeof marketplaceClientRequest } };
 const initial = (): PublicationForm => ({ ean: '', productId: '', categoryId: '', price: 0, stock: -1, listingType: '', shippingMode: '', condition: '', warrantyType: '', description: '', attributes: {} });
 const routineLocalNotices = new Set([
@@ -58,10 +58,10 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
   // O adaptador de teste substitui TODAS as operações, inclusive a cotação de frete.
   const request = simulation ? simulation.request : marketplaceClientRequest;
   const accountId=selectedAccountId||accounts.find(account=>account.status==='connected')?.id||'';
+  const [newAccountsProduct, setNewAccountsProduct] = useState<string>();
   const [reviewDestination,setReviewDestination]=useState<{productId:string;accountId:string}>();
   const multiRef=useRef<MultiAccountPublicationHandle>(null);
   const activeRef = useRef(true);
-  const eanInputRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState<PublicationForm>(initial);
   const multiAccount=multiAccountEnabled&&!!form.localProductId;
   const [searchDescription, setSearchDescription] = useState('');
@@ -69,7 +69,10 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
   const [stockText, setStockText] = useState('');
   const [prepared, setPrepared] = useState<CatalogPreparation | null>(null);
   const [preparing, setPreparing] = useState(false);
-  const [searchingBy, setSearchingBy] = useState<'ean' | 'description' | null>(null);
+  const [searchingProducts, setSearchingProducts] = useState(false);
+  const [productResults, setProductResults] = useState<{products: LocalProduct[]; page: number; total: number}>();
+  const searchRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => searchRequest.current?.abort(), []);
   const [publishing, setPublishing] = useState(false);
   const [publicationSucceeded, setPublicationSucceeded] = useState(false);
   const [publicationNeedsReview, setPublicationNeedsReview] = useState(false);
@@ -86,7 +89,6 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
   const [message, setMessage] = useState('');
   const [publishedId, setPublishedId] = useState('');
   const [submittedErrors, setErrors] = useState<Record<string, string>>({});
-  const [scannerArmed, setScannerArmed] = useState(false);
   const [requestKey, setRequestKey] = useState(() => crypto.randomUUID());
   const [copyTargetId, setCopyTargetId] = useState('');
   const [categoryQuery, setCategoryQuery] = useState('');
@@ -160,13 +162,12 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
     setRequestKey(crypto.randomUUID());
   }
 
-  async function prepare(ean = form.ean, productId = '', categoryId = '', connectionId = accountId, preferred?: PublicationForm, query = '') {
-    if (!canManage || !connectionId || preparing || publishing) return;
+  async function prepare(ean = form.ean, productId = '', categoryId = '', connectionId = accountId, preferred?: PublicationForm) {
+    if (!canManage || !connectionId || preparing || publishing || !form.localProductId) return;
     setTechnicalDetails('');
-    setSearchingBy(productId || categoryId ? null : query ? 'description' : 'ean');
-    setPreparing(true); setScannerArmed(false); setMessage(''); setErrors({}); setPublishedId(''); setMatched(false);
+    setPreparing(true); setMessage(''); setErrors({}); setPublishedId(''); setMatched(false);
     try {
-      const response = await publicationRequest(signal => request('preparar', { empresaId: companyId, connectionId, ean, query, productId, categoryId, ...(!query && form.localProductId ? { localProductId: form.localProductId, pictureUrl: form.pictureUrl } : {}), ...(!query && form.copySource ? { copySource: form.copySource } : {}) }, signal), 'prepare') as { result: CatalogPreparation };
+      const response = await publicationRequest(signal => request('preparar', { empresaId: companyId, connectionId, ean, productId, categoryId, localProductId: form.localProductId, pictureUrl: form.pictureUrl, copySource: form.copySource }, signal), 'prepare') as { result: CatalogPreparation };
       if (!activeRef.current) return;
       if (categoryId && response.result.categoryId !== categoryId) {
         setMessage(response.result.blockingIssues?.[0]?.message || 'O Mercado Livre não confirmou essa categoria. Escolha outra opção.');
@@ -174,7 +175,7 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
       }
       applyPreparation(response.result, preferred);
     } catch (failure) { if (activeRef.current) { if (!productId && !categoryId) setPrepared(null); setMessage(failure instanceof Error ? failure.message : 'Não foi possível pesquisar o produto.'); } }
-    finally { setPreparing(false); setSearchingBy(null); }
+    finally { setPreparing(false); }
   }
 
   useEffect(() => {
@@ -184,13 +185,14 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
     async function copyListing() {
       if (!canManage || preparing || publishing) return;
       setTechnicalDetails('');
-      setPreparing(true); setScannerArmed(false); setMessage(''); setErrors({}); setPublishedId(''); setMatched(false);
+      setPreparing(true); setMessage(''); setErrors({}); setPublishedId(''); setMatched(false);
       try {
         const response = await publicationRequest(signal => currentCopy.localProductId
           ? request('produtos/preparar', { empresaId: companyId, connectionId: currentCopy.targetConnectionId, productId: currentCopy.localProductId }, signal)
           : request('preparar-copia', { empresaId: companyId, sourceConnectionId: currentCopy.sourceConnectionId, targetConnectionId: currentCopy.targetConnectionId, listingId: currentCopy.listingId, multiAccount:true }, signal), 'prepare') as { result: CatalogPreparation; form: PublicationForm; sourceTitle: string };
         if (!activeRef.current) return;
         applyPreparation(response.result, response.form);
+        setNewAccountsProduct(currentCopy.newAccountsOnly ? currentCopy.localProductId : undefined);
         setReviewDestination(currentCopy.publicationReview&&currentCopy.localProductId?
           {productId:currentCopy.localProductId,accountId:currentCopy.targetConnectionId}:undefined);
         if(currentCopy.reviewField)requestAnimationFrame(()=>{
@@ -286,10 +288,11 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
     }),
   ]).values());
   function clearPreparation() {
-    setLivePending([]); setPendingPanelOpen(false);
+    setNewAccountsProduct(undefined);
+    setLivePending([]); setPendingPanelOpen(false); setProductResults(undefined);
     setPrepared(null); setForm(initial()); setPriceText(''); setStockText(''); setSearchDescription(''); setNameDraft('');
     categorySearchRequest.current?.abort(); setCategorySearching(false); setCategoryQuery(''); setCategoryResults(undefined); setCategorySearchStatus(''); setShowCategorySearch(false); setCopyTargetId(''); setMatched(false); setPublishedId(''); setMessage('');
-    setTechnicalDetails(''); setErrors({}); setPreserveCopiedFields(false); setScannerArmed(false);
+    setTechnicalDetails(''); setErrors({}); setPreserveCopiedFields(false);
     setShippingCostUnavailable(true); setRequestKey(crypto.randomUUID());
   }
   const connectedAccounts = accounts.filter((account) => account.status === 'connected');
@@ -334,38 +337,35 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
     element?.focus();
   }
 
-  function toggleScanner() {
-    if (scannerArmed) { setScannerArmed(false); return; }
-    setScannerArmed(true);
-    setMessage('');
-    requestAnimationFrame(() => { eanInputRef.current?.focus(); eanInputRef.current?.select(); });
+  async function searchLocalProducts(page = 1) {
+    const query = searchDescription.trim();
+    if (!canManage || !accountId || preparing || publishing || !query || searchRequest.current) return;
+    const controller = new AbortController();
+    searchRequest.current = controller;
+    setSearchingProducts(true); setMessage('');
+    try {
+      const result = await request(`produtos?${new URLSearchParams({empresaId:companyId, q:query, page:String(page)})}`, undefined, AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]));
+      if (!controller.signal.aborted) setProductResults({products:result.products, total:result.total, page});
+    } catch (error) {
+      if (!controller.signal.aborted) setMessage(error instanceof Error ? error.message : 'Não foi possível pesquisar os cadastros.');
+    } finally {
+      if (searchRequest.current === controller) searchRequest.current = null;
+      if (!controller.signal.aborted) setSearchingProducts(false);
+    }
   }
 
-  function changeEan(value: string) {
-    if (preparing || publishing) return;
-    setTechnicalDetails('');
-    setSearchDescription('');
-    change('ean', value.replace(/\D/g, '').slice(0, 14));
-    change('copySource', undefined);
-    change('localProductId', undefined);
-    setPreserveCopiedFields(false);
-    setPrepared(null); setMatched(false); setPublishedId(''); setMessage('');
-  }
-
-  function changeSearchDescription(value: string) {
-    if (preparing || publishing) return;
-    setTechnicalDetails('');
-    setSearchDescription(value);
-    change('ean', '');
-    change('copySource', undefined);
-    change('localProductId', undefined);
-    setScannerArmed(false); setPreserveCopiedFields(false);
-    setPrepared(null); setMatched(false); setPublishedId(''); setMessage('');
-  }
-
-  function searchByDescription() {
-    if (searchDescription.trim().length < 3) return;
-    void prepare('', '', '', accountId, undefined, searchDescription);
+  async function selectLocalProduct(productId: string) {
+    if (!canManage || !accountId || prepared || preparing || publishing || !productResults?.products.some(product => product.id === productId)) return;
+    setPreparing(true); setMessage(''); setErrors({}); setMatched(false);
+    try {
+      const response = await publicationRequest(signal => request('produtos/preparar', {empresaId:companyId, connectionId:accountId, productId}, signal), 'prepare') as {result:CatalogPreparation; form:PublicationForm};
+      if (!activeRef.current) return;
+      if (response.result.localProductId !== productId || response.form.localProductId !== productId) throw new Error('Não foi possível confirmar o cadastro selecionado.');
+      setNewAccountsProduct(undefined); setReviewDestination(undefined); setProductResults(undefined);
+      applyPreparation(response.result,response.form);
+    } catch (error) {
+      if (activeRef.current) setMessage(error instanceof Error ? error.message : 'Não foi possível preparar este cadastro.');
+    } finally { if (activeRef.current) setPreparing(false); }
   }
 
   async function prepareForAnotherAccount() {
@@ -373,7 +373,7 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
     if (!target || target.status !== 'connected' || preparing || publishing) return;
     setTechnicalDetails('');
     const copiedForm = { ...form, attributes: { ...form.attributes } };
-    setPreparing(true); setScannerArmed(false); setMessage(''); setErrors({}); setPublishedId(''); setMatched(false);
+    setPreparing(true); setMessage(''); setErrors({}); setPublishedId(''); setMatched(false);
     try {
       let response: { result: CatalogPreparation };
       try {
@@ -461,22 +461,26 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
     <div className={styles.newListing} inert={preparing&&!photoUploading || publishing} aria-busy={preparing&&!photoUploading || publishing}>
     <div className={`${styles.form} ${styles.preparationSearch}`} data-preparation-search data-multi-account={multiAccount || undefined}>
       {!multiAccount&&<MarketplaceAccountPicker label="Conta" value={accountId} options={connectedAccounts.map((account) => ({ id: account.id, name: accountDisplayName(account), detail: accountReferenceDetail(account) }))} placeholder={connectedAccounts.length ? 'Selecione uma conta' : 'Nenhuma conta conectada'} disabled={accountSelectionLocked || preparing || publishing || !!prepared} onChange={onSelectAccount} />}
-      <div className={styles.eanField}>
-        <label htmlFor="new-ean">EAN / GTIN</label>
-        <div className={styles.eanControl}>
-          <CampoBusca inputRef={eanInputRef} id="new-ean" className={styles.eanInput} classNameControle={styles.eanSearchControl} inputMode="numeric" autoComplete="off" disabled={preparing || publishing} value={form.ean} aria-describedby={scannerArmed ? 'ean-scanner-status' : undefined} onChange={changeEan} onKeyDown={(event) => { if (event.key === 'Escape') setScannerArmed(false); if (event.key === 'Enter' && event.currentTarget.value) { event.preventDefault(); setScannerArmed(false); void prepare(event.currentTarget.value); } }} placeholder="Ex.: 7899882306941" rotuloLimpar="Limpar EAN / GTIN" />
-          <button type="button" className={styles.scannerButton} aria-label={scannerArmed ? 'Desativar leitor de código de barras' : 'Ativar leitor de código de barras'} aria-pressed={scannerArmed} title={scannerArmed ? 'Leitor ativo — escaneie o código' : 'Ativar leitor de código de barras'} disabled={!canManage || !selectedAccount || preparing || publishing} onClick={toggleScanner}><Icon name="barcode" size={20} /></button>
-        </div>
-        <span id="ean-scanner-status" className={styles.srOnly} role="status">{scannerArmed ? 'Leitor ativado. Escaneie o código de barras agora.' : ''}</span>
-      </div>
-      <div className={styles.eanField}>
-        <label htmlFor="new-search-description">Nome, marca ou modelo</label>
-        <CampoBusca id="new-search-description" autoComplete="off" maxLength={120} disabled={preparing || publishing} value={searchDescription} onChange={changeSearchDescription} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); searchByDescription(); } }} placeholder="Digite para pesquisar" rotuloLimpar="Limpar pesquisa por descrição" />
-      </div>
+      {!prepared && <div className={styles.eanField}>
+        <label htmlFor="new-search-description">Produto cadastrado</label>
+        <CampoBusca id="new-search-description" autoComplete="off" maxLength={120} disabled={preparing || publishing || searchingProducts} value={searchDescription}
+          onChange={value => { setSearchDescription(value); setProductResults(undefined); setMessage(''); }}
+          onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void searchLocalProducts(); } }}
+          placeholder="Nome, código interno ou EAN" rotuloLimpar="Limpar pesquisa de produto" />
+      </div>}
       <div className={styles.newListingTopActions}>
-        <BotaoAcaoCompacto variante="primario" aria-busy={searchingBy !== null} disabled={!canManage || !selectedAccount || preparing || publishing || (!form.ean && searchDescription.trim().length < 3)} onClick={() => { setScannerArmed(false); if (form.ean) void prepare(); else searchByDescription(); }}>{searchingBy !== null ? 'Pesquisando…' : 'Pesquisar'}</BotaoAcaoCompacto>
-        <BotaoAcaoCompacto disabled={!hasCancellableDraft || publishing || preparing} onClick={clearPreparation}>Cancelar</BotaoAcaoCompacto>
+        {!prepared && <BotaoAcaoCompacto variante="primario" aria-busy={searchingProducts} disabled={!canManage || !selectedAccount || preparing || publishing || searchingProducts || !searchDescription.trim()} onClick={() => void searchLocalProducts()}>{searchingProducts ? 'Pesquisando…' : 'Pesquisar'}</BotaoAcaoCompacto>}
+        <BotaoAcaoCompacto disabled={!hasCancellableDraft || publishing || preparing || searchingProducts} onClick={clearPreparation}>Cancelar anúncio</BotaoAcaoCompacto>
       </div>
+      {!prepared && productResults && <div className={`${styles.catalogWide} ${styles.newListingLocalResults}`}>
+        {productResults.products.length ? <><MarketplaceSelect label="Selecione o produto cadastrado" placeholder="Selecione" value="" disabled={preparing || searchingProducts} onChange={id => void selectLocalProduct(id)}
+          options={productResults.products.map(product => ({value:product.id,label:product.name,detail:[product.sku,product.ean].filter(Boolean).join(' · ')}))} />
+          {productResults.total > 25 && <div className={styles.localPagination}>
+            <BotaoAcaoCompacto disabled={searchingProducts || productResults.page <= 1} onClick={() => void searchLocalProducts(productResults.page - 1)}>Anterior</BotaoAcaoCompacto>
+            <BotaoAcaoCompacto disabled={searchingProducts || productResults.page * 25 >= productResults.total} onClick={() => void searchLocalProducts(productResults.page + 1)}>Próxima</BotaoAcaoCompacto>
+          </div>}
+        </> : <p role="status" className={styles.help}>Nenhum produto encontrado. Use Novo produto em Produtos cadastrados para incluir a ficha.</p>}
+      </div>}
       {!marketplaceAvailable && <p className={styles.help} role="status">Publicação no {marketplaceName} ainda não disponível.</p>}
       {marketplaceAvailable && !selectedAccount && <p className={styles.help}>{accountId ? 'Esta conta não está conectada. Reconecte-a ou selecione outra conta para publicar.' : `Conecte ou selecione uma conta do ${marketplaceName} para pesquisar o produto.`}</p>}
       {marketplaceAvailable && accountId && !canManage && <p className={styles.help}>Seu perfil pode consultar anúncios, mas não preparar publicações.</p>}
@@ -484,7 +488,6 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
 
     {prepared?.status === 'not_found' && <p className={styles.catalogNotice} role="status">{prepared.notice || 'EAN não localizado. Confira o código; nenhum anúncio foi criado.'}</p>}
     {prepared?.status === 'found' && !product && prepared.notice && <p className={styles.catalogNotice} role="status">{prepared.notice}</p>}
-    <CatalogCandidateChooser aberto={!!prepared?.candidates?.length && !product} ean={prepared?.ean || form.ean} candidates={prepared?.candidates || []} dark={dark} onClose={() => setPrepared(null)} onChoose={(productId) => void prepare(prepared?.ean || form.ean, productId, '', accountId, undefined, prepared?.query || '')} />
 
     {product && <div className={`${styles.catalogResult} ${styles.preparationLayout}`} data-local-draft={!!prepared.localProductId} aria-live="polite">
       <section aria-label="Dados do produto para preparar anúncio" className={styles.preparationMain}>
@@ -521,7 +524,7 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
       {preparationNotice && <p className={styles.catalogNotice}>{preparationNotice}</p>}
       {!!prepared.blockingIssues?.length && <ul className={styles.catalogErrors} role="alert">{prepared.blockingIssues.map((issue) => <li key={issue.code}>{issue.message}</li>)}</ul>}
       {!!prepared.warnings?.length && <ul className={styles.catalogWarnings}>{prepared.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
-      {!prepared.ean && !!prepared.gtins?.length && <MarketplaceSelect id="new-gtin" className={styles.catalogField} label="EAN da embalagem" value="" disabled={preparing || publishing} options={prepared.gtins.map((code) => ({ value: code, label: code }))} placeholder="Selecione o código do seu produto" onChange={(value) => void prepare(value, product.id, '', accountId, undefined, prepared.query || '')} />}
+      {!prepared.ean && !!prepared.gtins?.length && <MarketplaceSelect id="new-gtin" className={styles.catalogField} label="EAN da embalagem" value="" disabled={preparing || publishing} options={prepared.gtins.map((code) => ({ value: code, label: code }))} placeholder="Selecione o código do seu produto" onChange={(value) => void prepare(value, product.id)} />}
 
       {(prepared.ean || prepared.copySource || prepared.localProductId) && <><div className={styles.catalogFields}>
         {prepared.localProductId && !product.pictures.length && <div className={styles.catalogField}><label htmlFor="new-pictureUrl">Foto do produto (URL HTTPS)<input id="new-pictureUrl" type="url" value={form.pictureUrl || ''} aria-invalid={!!fieldErrors.pictureUrl} onChange={event => change('pictureUrl', event.target.value)} placeholder="https://…" /></label><BotaoAcaoCompacto disabled={preparing || publishing || !form.pictureUrl} onClick={() => void prepare(form.ean, product.id, form.categoryId)}>Validar foto</BotaoAcaoCompacto>{fieldErrors.pictureUrl && <small>{fieldErrors.pictureUrl}</small>}</div>}
@@ -574,7 +577,7 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
         </div>
         {errors.match && <p id="catalog-match-error" className={styles.catalogMatchError} role="alert">{errors.match}</p>}
       </div>
-      {multiAccount&&<MultiAccountPublication key={reviewDestination?.accountId ?? 'multiconta'} ref={multiRef} onlyConnectionId={reviewDestination?.productId===form.localProductId?reviewDestination?.accountId:undefined} companyId={companyId} form={form} productRevision={prepared.localProductRevision} accounts={accounts} confirmed={matched} disabled={preparing} onBusyChange={setPublishing} onPendingChange={setLivePending} onReviewResult={(summary,outcomes)=>{setPublicationSummary(summary);setPublicationOutcomes(outcomes);setPublicationNeedsReview(true);setPublicationSucceeded(true);}} onCompleted={summary=>{clearPreparation();setPublicationSummary(summary);setPublicationSucceeded(true);onPublished();}} sourceConnectionId={form.copySource?.connectionId} sourceListingId={form.copySource?.listingId} request={request}/>}
+      {multiAccount&&<MultiAccountPublication key={reviewDestination?.accountId ?? 'multiconta'} ref={multiRef} newAccountsOnly={!!newAccountsProduct && newAccountsProduct === form.localProductId} onlyConnectionId={reviewDestination?.productId===form.localProductId?reviewDestination?.accountId:undefined} companyId={companyId} form={form} productRevision={prepared.localProductRevision} accounts={accounts} confirmed={matched} disabled={preparing} onBusyChange={setPublishing} onPendingChange={setLivePending} onReviewResult={(summary,outcomes)=>{setPublicationSummary(summary);setPublicationOutcomes(outcomes);setPublicationNeedsReview(true);setPublicationSucceeded(true);}} onCompleted={summary=>{clearPreparation();setPublicationSummary(summary);setPublicationSucceeded(true);onPublished();}} sourceConnectionId={form.copySource?.connectionId} sourceListingId={form.copySource?.listingId} request={request}/>}
       {publishedId && connectedAccounts.filter((account) => account.id !== accountId).length > 0 && <div className={styles.publishAnotherAccount}>
         <MarketplaceAccountPicker label="Publicar esta ficha em outra conta" value={copyTargetId} options={connectedAccounts.filter((account) => account.id !== accountId).map((account) => ({ id: account.id, name: accountDisplayName(account), detail: accountReferenceDetail(account) }))} placeholder="Selecione a conta de destino" disabled={preparing || publishing} onChange={setCopyTargetId} />
         <button type="button" disabled={!copyTargetId || preparing || publishing} onClick={() => void prepareForAnotherAccount()}>Preparar em outra conta</button>

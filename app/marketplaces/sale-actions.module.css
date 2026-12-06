@@ -21,11 +21,9 @@
 .documentBand[data-dark="true"] { color:#edf3f9;background:color-mix(in srgb,var(--brand) 12%,#182235); }
 .documentBand[data-dark="true"] .documentInfo p { color:#b8c5d7; }
 .documentBand[data-dark="true"] .documentIcon { color:#edf3f9;background:#27354a; }
-.postSale.postSale { margin-top:8px;padding-top:20px;border-top:1px solid color-mix(in srgb,currentColor 14%,transparent);gap:10px; }
-.postSale .postSaleHeading { justify-content:flex-start;gap:12px; }
 .postSaleFooter { display:grid;gap:4px;justify-items:start;margin-top:4px; }
 .postSaleFooter p { margin:0; }
-.postSale .accountLink { display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;width:fit-content;min-height:44px;font-size:12px; }
+.postSalePanel .accountLink { display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;width:fit-content;min-height:44px;font-size:12px; }
 @media (max-width:600px) {
   .documentBand { gap:8px;padding:12px; }
   .documentInfo { flex-basis:100%; }
@@ -35,3 +33,87 @@
 @media(max-width:600px){.documentActions{width:100%;justify-content:flex-start;}.documentFormat{font-size:10px;padding:3px 6px;}.documentActions>.labelDownload{flex-basis:100px;width:100px;}.documentInfo{gap:8px;}.documentIcon{flex-basis:36px;width:36px;height:36px;}}
 @media(max-width:600px){.labelDownload [role="listbox"]{left:0;right:auto;min-width:0;width:180px;max-width:calc(100vw - 112px);}}
 .documentFeedback a{display:inline-flex;align-items:center;min-height:44px;}
+
+.detailCard {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 12px;
+}
+.documentBand.detailCard { background: #fff; }
+.documentBand.detailCard[data-dark="true"] { background: #111b2b; }
+.documentBand.detailCard .documentIcon { background: color-mix(in srgb, currentColor 6%, transparent); }
+.documentBand.detailCard .documentTitle h3 { font-size: 15px; }
+.documentBand.detailCard .fiscalDetails { border-top: 0; }
+.fiscalDetails > details {
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  border-radius: 10px;
+  padding-inline: 10px;
+}
+.fiscalDetails > details[open] { padding-bottom: 10px; }
+.fiscalDetails > details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  list-style: none;
+  font-weight: 600;
+}
+.fiscalDetails > details > summary::-webkit-details-marker { display: none; }
+.fiscalDetails > details > summary::after {
+  content: '';
+  flex: 0 0 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+.fiscalDetails > details[open] > summary::after { transform: rotate(225deg); }
+
+.detailCard .orderFacts {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 12px 18px;
+}
+.detailCard .orderFacts:has(> div:nth-child(3)) {
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+}
+.detailCard .orderFacts > div,
+.detailCard.purchaseConditions dl > div {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  align-content: start;
+}
+.detailCard.purchaseConditions dl {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.2fr);
+  gap: 12px 16px;
+  margin-bottom: 8px;
+}
+.detailCard.purchaseConditions dd p { margin: 0; }
+.purchaseNet {
+  grid-column: 4;
+  grid-row: 1 / span 2;
+  background: color-mix(in srgb, #26885a 13%, transparent);
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+.detailCard .purchaseNet dd { font-size: 19px; font-weight: 700; color: inherit; }
+.purchaseNet small { font-size: 11px; font-weight: 400; }
+.postSalePanel.postSalePanel { padding: 12px 14px; margin: 0; }
+.postSaleToolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.postSaleToolbar h3 { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; margin: 0; font-size: 15px; }
+@media (max-width: 760px) {
+  .detailCard .orderFacts,
+  .detailCard .orderFacts:has(> div:nth-child(3)),
+  .detailCard.purchaseConditions dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .detailCard .orderFacts > div:first-child,
+  .detailCard .purchaseNet { grid-column: 1 / -1; }
+  .detailCard .purchaseNet { grid-row: auto; }
+}
+@media (max-width: 460px) {
+  .postSaleToolbar h3 { flex-basis: 100%; }
+}

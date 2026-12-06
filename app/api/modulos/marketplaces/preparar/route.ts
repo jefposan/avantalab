@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { authorizeMarketplace, managementFailure } from '@/app/modules/marketplaces/services/management-access';
 import { loadConnection } from '@/app/modules/marketplaces/services/mercadolivre-management';
-import { prepareMercadoLivrePublication, searchPublicationCategories } from '@/app/modules/marketplaces/services/mercadolivre-publication';
+import { prepareMercadoLivrePublication, searchPublicationCategories, registrationMarketplaceFields } from '@/app/modules/marketplaces/services/mercadolivre-publication';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -14,6 +14,10 @@ export async function POST(request: Request) {
     if (body.categorySearch !== undefined) {
       const categories = await searchPublicationCategories(db, connection, body.categorySearch);
       return NextResponse.json({ categories }, { headers: { 'Cache-Control': 'no-store' } });
+    }
+    if (body.registrationCategory !== undefined) {
+      const result = await registrationMarketplaceFields(db, connection, body.registrationCategory, body.ean);
+      return NextResponse.json({ result }, { headers: { 'Cache-Control': 'no-store' } });
     }
     const result = await prepareMercadoLivrePublication(db, connection, { ean: body.ean, query: body.query, productId: body.productId, categoryId: body.categoryId, copySource: body.copySource, localProductId: body.localProductId });
     return NextResponse.json({ result }, { headers: { 'Cache-Control': 'no-store' } });

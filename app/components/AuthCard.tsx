@@ -7,6 +7,7 @@ import { PAISES } from '../lib/paises';
 import { COBRANCA_ATIVA } from '../lib/cobranca';
 import { normalizarEmail } from '../lib/email';
 import DraggableModalCard from './DraggableModalCard';
+import { FundoAcessoResponsivo } from './TelaCarregandoAcesso';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -248,7 +249,7 @@ export default function AuthCard({
   };
 
   return (
-    <main className="relative min-h-screen overflow-x-hidden font-sans">
+    <main className="relative min-h-screen overflow-x-clip font-sans">
       {qrMobileAberto && (
         <div className="fixed inset-0 z-[8100] flex items-center justify-center bg-black/60 px-4" onClick={() => setQrMobileAberto(false)}>
           <DraggableModalCard
@@ -329,39 +330,23 @@ export default function AuthCard({
     </DraggableModalCard>
   </div>
 )}
-      <div
-        className="absolute inset-0 hidden bg-cover bg-center lg:block"
-        style={{ backgroundImage: "image-set(url('/images/bg-avantalab-sem-logo.webp') type('image/webp'), url('/images/bg-avantalab-sem-logo.png') type('image/png'))" }}
-      />
-
-      <div
-        className="absolute inset-0 bg-no-repeat lg:hidden"
-        style={{
-          backgroundImage: loginMobilePadrao
-            ? "url('/images/bg-avantalab-mobile-1080x1920-sem-logo.webp')"
-            : "image-set(url('/images/bg-avantalab-mobile-1080x1920-sem-logo.webp') type('image/webp'), url('/images/bg-avantalab-mobile-1080x1920-sem-logo.png') type('image/png'))",
-          backgroundSize: loginMobilePadrao ? 'cover' : 'auto 108%',
-          backgroundPosition: 'center bottom',
-        }}
-      />
+      <FundoAcessoResponsivo fixo />
 
       <div className="pointer-events-none absolute inset-0 hidden bg-white/10 lg:block" />
 
-      <section className="relative z-10 grid min-h-[100dvh] grid-rows-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch px-4 pb-8 pt-0 lg:flex lg:min-h-screen lg:items-center lg:px-20 lg:py-10">
-        <Image
-          src="/images/avantalab-positivo-com-slogan-20261110.webp"
-          alt="AvantaLab — Do zero ao operacional"
-          width={248}
-          height={57}
-          priority
-          className="pointer-events-none absolute left-1/2 top-1/2 hidden h-auto w-[clamp(136px,32vw,248px)] max-w-[66%] -translate-x-1/2 -translate-y-1/2 object-contain lg:fixed lg:block"
-        />
-        <div className="contents lg:block lg:w-full lg:max-w-7xl">
-          <div className="row-start-1 grid min-h-0 place-items-center overflow-hidden pt-[env(safe-area-inset-top)] lg:hidden">
-            <Image src="/images/avantalab-positivo-com-slogan-20261110.webp" alt="AvantaLab — Do zero ao operacional" width={248} height={57} priority className="h-auto w-[clamp(136px,46.4vw,248px)] max-h-[58%] max-w-[66%] object-contain" />
-          </div>
-          <div className={`relative z-20 w-full rounded-3xl border p-4 shadow-2xl lg:mx-0 lg:max-w-md lg:-translate-y-5 lg:border-white/30 lg:bg-white/70 lg:p-8 lg:backdrop-blur-xl ${
-            loginMobilePadrao ? 'row-start-2 mx-auto w-[80%] max-w-[336px] self-center rounded-[18px] border-white/70 bg-white/[.30] p-4 shadow-[0_18px_45px_rgba(0,31,60,0.22),inset_0_1px_0_rgba(255,255,255,0.45)] backdrop-blur-xl backdrop-saturate-[1.35] [@media(pointer:fine)]:mx-0' : 'row-start-2 mx-auto w-full max-w-md self-center border-white/20 bg-white/10'
+      <section className="relative z-10 grid min-h-dvh grid-cols-1 grid-rows-[minmax(min-content,1fr)_auto_minmax(0,1fr)] px-4 pb-8 lg:grid-cols-[28rem_minmax(0,1fr)] lg:grid-rows-1 lg:pb-0 lg:pl-20 lg:pr-0">
+        <div className="row-start-1 grid min-w-0 place-items-center px-6 pb-6 pt-[max(1.5rem,env(safe-area-inset-top))] lg:sticky lg:top-0 lg:col-start-2 lg:h-dvh lg:self-start lg:py-0">
+          <Image
+            src="/images/avantalab-positivo-com-slogan-20261110.webp"
+            alt="AvantaLab — Do zero ao operacional"
+            width={248}
+            height={57}
+            priority
+            className="pointer-events-none h-auto w-[clamp(136px,46.4vw,248px)] max-w-full object-contain"
+          />
+        </div>
+          <div data-gestao-auth-card className={`relative z-20 w-full min-w-0 self-center rounded-3xl border p-4 shadow-2xl lg:col-start-1 lg:row-start-1 lg:my-10 lg:mx-0 lg:w-full lg:max-w-md lg:border-white/30 lg:bg-white/70 lg:p-8 lg:backdrop-blur-xl ${
+            loginMobilePadrao ? 'row-start-2 mx-auto w-[80%] max-w-[336px] rounded-[18px] border-white/70 bg-white/[.30] p-4 shadow-[0_18px_45px_rgba(0,31,60,0.22),inset_0_1px_0_rgba(255,255,255,0.45)] backdrop-blur-xl backdrop-saturate-[1.35]' : 'row-start-2 mx-auto w-full max-w-md border-white/20 bg-white/10'
           }`}>
             <>
             <div className="mb-2 lg:mb-5">
@@ -797,6 +782,7 @@ export default function AuthCard({
                       <button
                         key={tipo}
                         type="button"
+                        aria-pressed={ativo}
                         onClick={() => setTipoPerfilInicial(tipo)}
                         className={`rounded-lg px-3 py-1 text-xs font-black uppercase tracking-wide transition ${
                           ativo
@@ -1145,7 +1131,6 @@ export default function AuthCard({
             )}
             </>
             </div>
-          </div>
       </section>
     </main>
   );

@@ -524,6 +524,8 @@ let produtoImagemUploadPendente = null;
 let divulgacaoPastaAtualId = null;
 let divulgacaoMaterialAtualId = null;
 let arquivoMaterialDivulgacaoPreparado = null;
+let preparoArquivoVisualizacaoMaterial = null;
+const LIMITE_PREPARO_MATERIAL_MS = 45000;
 let revisaoPreparacaoArquivoMaterialDivulgacao = 0;
 let downloadMaterialAndroidEmAndamento = false;
 let divulgacaoSelecaoAtiva = false;
@@ -1558,6 +1560,7 @@ const ICONES_SVG_ESTAVEIS = {
   warning: '<path d="M10.3 3.6 2.5 17.1A2 2 0 0 0 4.2 20h15.6a2 2 0 0 0 1.7-2.9L13.7 3.6a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',
   'alert-circle': '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 17h.01"/>',
   'message-circle': '<path d="M21 15a4 4 0 0 1-4 4H8l-5 3 1.7-5.1A8 8 0 1 1 21 15Z"/>',
+  'paper-plane': '<path d="M22 2 15 22l-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/>',
   lightbulb: '<path d="M9 18h6"/><path d="M10 22h4"/><path d="M8.2 14.4A6.2 6.2 0 1 1 15.8 14.4c-.8.7-1.3 1.5-1.5 2.6h-4.6c-.2-1.1-.7-1.9-1.5-2.6Z"/>',
   'chevron-up': '<path d="m6 15 6-6 6 6"/>',
   'chevron-down': '<path d="m6 9 6 6 6-6"/>',
@@ -2964,11 +2967,14 @@ function renderMenuMobile() {
         <span>Pergunte para a Ava...</span>
         <i aria-hidden="true">↑</i>
       </button>
-      <button type="button" class="mobile-suggestions-card" onclick="abrirSugestoesVendas()">
-        <span class="mobile-suggestions-icon">${svgIconEstavel('lightbulb')}</span>
-        <span><b>Deixe aqui suas sugestões</b><small>Ajude a melhorar o AvantaLab</small></span>
-        <i aria-hidden="true">›</i>
-      </button>
+      <div class="mobile-menu-atalhos-ava" role="group" aria-label="Sugestões e divulgação">
+        <button type="button" class="mobile-atalho-sugestoes" onclick="abrirSugestoesVendas(this)" aria-label="Enviar sugestão" aria-haspopup="dialog" title="Enviar sugestão">
+          <span aria-hidden="true">?</span>
+        </button>
+        <button type="button" class="mobile-atalho-divulgacao" onclick="abrirDivulgacaoRapida(this)" aria-haspopup="dialog">
+          <span class="mobile-atalho-divulgacao-face"><span class="mobile-atalho-divulgacao-icone">${svgIconEstavel('paper-plane')}</span>Divulgação rápida</span>
+        </button>
+      </div>
       ${state.solicitacaoVozAtiva ? `<div class="mobile-voice-command-slot${vozIndisponivel ? ' is-offline' : ''}" id="voiceCommandSalaMount">
         <div class="mobile-voice-command-body">
           <button type="button" class="mobile-voice-command-trigger" onclick="abrirSolicitacaoVozVendas(this)" aria-label="${vozIndisponivel ? 'Solicitação por voz indisponível sem internet' : 'Iniciar solicitação por voz'}" ${vozIndisponivel ? 'disabled aria-describedby="voiceCommandOfflineHint"' : ''}>
@@ -3352,13 +3358,15 @@ async function abrirChatIAVendas() {
   if (!tratado) toast('Não foi possível abrir a Ava neste momento. Atualize o aplicativo e tente novamente.');
 }
 
-function abrirSugestoesVendas() {
+function abrirSugestoesVendas(origem = null) {
+  const retorno = origem || document.getElementById('sheetBackdrop')?.__origemAtalhoSala;
   const conteudos = conteudosPaginaVendas('informacoes');
   const participe = conteudos.find((item) => item.tipo === 'participe');
   const conteudo = feedbackVendasEnviado
     ? `<div class="feedback-success"><span>${svgIconEstavel('message-circle')}</span><h3>Sugestão enviada</h3><p>Obrigado por colaborar com a evolução do Vendas AvantaLab.</p><button type="button" class="ghost" onclick="novaSugestaoVendas()">Enviar outra sugestão</button></div>`
     : `<form class="feedback-sales-form" onsubmit="enviarSugestaoVendas(event)"><label for="sugestaoVendasMensagem">Conte sua ideia, dificuldade ou sugestão</label><textarea id="sugestaoVendasMensagem" rows="5" maxlength="2000" placeholder="Escreva sua sugestão..." required></textarea><div><small>Sua mensagem será enviada à equipe AvantaLab e identificada como originada no App Vendas.</small><button id="sugestaoVendasEnviar" type="submit" class="primary" ${feedbackVendasEnviando ? 'disabled' : ''}>${svgIconEstavel('message-circle')} ${feedbackVendasEnviando ? 'Enviando...' : 'Enviar sugestão'}</button></div></form>`;
-  sheet(`<div class="sheet-header"><div><h2>${escapeHtml(participe?.titulo || 'Dicas e sugestões')}</h2><p class="muted small">${escapeHtml(participe?.descricao || 'Ajude a melhorar o aplicativo compartilhando sua experiência com nossa equipe.')}</p></div><button class="close" onclick="fecharSheet()">×</button></div>${conteudo}`, 'sheet-backdrop-centered suggestions-sales-backdrop');
+  sheet(`<div class="sheet-header"><div><h2 id="sugestoesVendasTitulo">${escapeHtml(participe?.titulo || 'Dicas e sugestões')}</h2><p class="muted small">${escapeHtml(participe?.descricao || 'Ajude a melhorar o aplicativo compartilhando sua experiência com nossa equipe.')}</p></div><button class="close" onclick="fecharSheet()" aria-label="Fechar sugestões">×</button></div>${conteudo}`, 'sheet-backdrop-centered suggestions-sales-backdrop');
+  prepararFocoAtalhoSala(document.getElementById('sheetBackdrop'), 'sugestoesVendasTitulo', retorno);
 }
 
 function sairMenuMobile() {
@@ -3576,6 +3584,7 @@ function abrirAcoesRapidas() {
 }
 
 async function sairSistema(destinoForcado = '') {
+  if (document.getElementById('sheetBackdrop')?.__aoFecharDivulgacaoRapida) fecharSheet(null, true);
   revisaoContaVendasAtiva += 1;
   const destinoLogout = destinoForcado || (origemAcessoVendas() === 'gestao' ? '/?entrar=1' : '/avantavendas?entrar=1');
   if (timerVerificacaoAprovacao) window.clearInterval(timerVerificacaoAprovacao);
@@ -6847,7 +6856,12 @@ function encerrarRenderizacaoPdfMaterial(container = document.querySelector('.ma
   renderizacaoPdfMaterialAtual += 1;
   container?.__controladorPdf?.abort?.();
   container?.__observadorPaginasPdf?.disconnect?.();
-  container?.__documentoPdf?.destroy?.();
+  const tarefa = container?.__documentoPdf || container?.__tarefaPdf;
+  if (container) {
+    container.__documentoPdf = null;
+    container.__tarefaPdf = null;
+  }
+  if (tarefa) void Promise.resolve(tarefa.destroy()).catch(() => {});
 }
 
 function criarLinkPaginaPdf(anotacao, viewport, aoAtivarDestino) {
@@ -6936,6 +6950,21 @@ function agendarReconstrucaoPdfMaterial() {
   }, 180);
 }
 
+async function aguardarEtapaPdfMaterial(promessa, signal, mensagem) {
+  let rejeitar;
+  const interrupcao = new Promise((_, reject) => { rejeitar = reject; });
+  const cancelar = () => rejeitar(Object.assign(new Error('Visualização cancelada.'), { name: 'AbortError' }));
+  const limite = setTimeout(() => rejeitar(Object.assign(new Error(mensagem), { code: 'AVANTA_TIMEOUT' })), LIMITE_PREPARO_MATERIAL_MS);
+  signal.addEventListener('abort', cancelar, { once: true });
+  try {
+    if (signal.aborted) cancelar();
+    return await Promise.race([promessa, interrupcao]);
+  } finally {
+    clearTimeout(limite);
+    signal.removeEventListener('abort', cancelar);
+  }
+}
+
 async function carregarPdfMaterialDivulgacao() {
   const container = document.querySelector('#sheetBackdrop.material-preview-backdrop .material-preview-pdf');
   if (!container) return;
@@ -6948,14 +6977,20 @@ async function carregarPdfMaterialDivulgacao() {
     if (typeof window.__avantalabCarregarPdfJs !== 'function') {
       throw new Error('Visualizador de PDF indisponível.');
     }
-    const [pdfJs, resposta] = await Promise.all([
+    const material = (state.divulgacaoMateriais || []).find((item) => item.id === divulgacaoMaterialAtualId && item.arquivo_url === endereco);
+    if (!material) throw new Error('Material não está mais disponível nesta visualização.');
+    const [pdfJs, arquivo] = await aguardarEtapaPdfMaterial(Promise.all([
       window.__avantalabCarregarPdfJs(),
-      fetch(endereco, { signal: controlador.signal }),
-    ]);
-    if (!resposta.ok) throw new Error('Não foi possível abrir o documento.');
-    const dados = new Uint8Array(await resposta.arrayBuffer());
+      obterArquivoVisualizacaoMaterialDivulgacao(material),
+    ]), controlador.signal, 'A preparação da visualização demorou. Tente novamente.');
+    if (!estaAtivo()) return;
+    // PDF.js pode transferir estes bytes ao worker. O File original continua
+    // intacto para compartilhar, sem fazer outro download do catálogo.
+    const dados = new Uint8Array(await arquivo.arrayBuffer());
+    if (!estaAtivo()) return;
     const tarefa = pdfJs.getDocument({ data: dados });
-    const documento = await tarefa.promise;
+    container.__tarefaPdf = tarefa;
+    const documento = await aguardarEtapaPdfMaterial(tarefa.promise, controlador.signal, 'A leitura do PDF demorou. Tente novamente.');
     if (!estaAtivo()) {
       await documento.destroy();
       return;
@@ -7088,6 +7123,12 @@ async function carregarPdfMaterialDivulgacao() {
     }
   } catch {
     if (!estaAtivo()) return;
+    const tarefaPendente = container.__documentoPdf || container.__tarefaPdf;
+    container.__documentoPdf = null;
+    container.__tarefaPdf = null;
+    if (tarefaPendente) void Promise.resolve(tarefaPendente.destroy()).catch(() => {});
+    const indicador = document.getElementById('materialPdfPageStatus');
+    if (indicador) indicador.textContent = 'Visualização indisponível';
     container.innerHTML = `<div class="material-preview-pdf-error"><span>Não foi possível preparar a visualização centralizada.</span><a href="${escapeAttr(endereco)}" target="_blank" rel="noopener noreferrer">Abrir PDF</a></div>`;
   }
 }
@@ -7112,6 +7153,7 @@ function navegarMaterialDivulgacao(direcao) {
   if (!conteudo || !painel) return;
   const expandido = backdrop.classList.contains('material-expanded') || backdrop.classList.contains('material-pdf-fullscreen');
   encerrarRenderizacaoPdfMaterial();
+  encerrarPreparoArquivoMaterialDivulgacao();
   divulgacaoMaterialAtualId = destino.id;
   painel.innerHTML = conteudo;
   // Manter a ampliação ao passar entre tipos sem esconder o retorno do PDF.
@@ -7156,6 +7198,292 @@ function alternarMaterialExpandido(evento = null) {
     return;
   }
   document.getElementById('sheetBackdrop')?.classList.toggle('material-expanded');
+}
+
+function tipoMidiaDivulgacaoRapida(material) {
+  const tipo = String(material?.tipo || '').trim().toLowerCase();
+  const mime = String(material?.mime_type || '').split(';')[0].trim().toLowerCase();
+  const url = String(material?.arquivo_url || '').trim();
+  const extensao = url.split(/[?#]/)[0].match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase();
+  if (!material?.id || !/^https?:\/\//i.test(url) || tipo === 'pdf' || mime === 'application/pdf' || extensao === 'pdf') return '';
+  const foto = tipo === 'imagem' || mime.startsWith('image/') || ['gif', 'jpeg', 'jpg', 'png', 'webp'].includes(extensao);
+  const video = tipo === 'video' || mime.startsWith('video/') || ['mov', 'mp4', 'webm'].includes(extensao);
+  return foto === video ? '' : foto ? 'foto' : 'video';
+}
+
+function organizarCatalogoDivulgacaoRapida(dados) {
+  const porId = new Map((dados.divulgacaoPastas || []).map(pasta => [pasta.id, pasta]));
+  const porPastaPrincipal = new Map();
+  const ids = new Set();
+  for (const material of dados.divulgacaoMateriais || []) {
+    if (!tipoMidiaDivulgacaoRapida(material) || ids.has(material.id)) continue;
+    let pasta = porId.get(material.pasta_id);
+    const visitadas = new Set();
+    while (pasta?.pasta_pai_id) {
+      const pai = porId.get(pasta.pasta_pai_id);
+      if (visitadas.has(pasta.id) || !pai || pai.empresa_id !== pasta.empresa_id) { pasta = null; break; }
+      visitadas.add(pasta.id);
+      pasta = pai;
+    }
+    if (!pasta) continue;
+    ids.add(material.id);
+    if (!porPastaPrincipal.has(pasta.id)) porPastaPrincipal.set(pasta.id, { id: pasta.id, nome: pasta.nome, materiais: [] });
+    porPastaPrincipal.get(pasta.id).materiais.push(material);
+  }
+  return [...porPastaPrincipal.values()].sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR', { sensitivity: 'base' }));
+}
+
+function listarMidiasDivulgacaoRapida(catalogo, produto, tipo) {
+  const materiais = produto
+    ? catalogo.find(pasta => pasta.id === produto)?.materiais || []
+    : catalogo.flatMap(pasta => pasta.materiais);
+  return tipo === 'ambos' ? materiais : materiais.filter(material => tipoMidiaDivulgacaoRapida(material) === tipo);
+}
+
+function sortearMidiasDivulgacaoRapida(materiais, quantidade, tipo, sorteio = Math.random) {
+  const arquivos = materiais.slice();
+  const limite = Math.min(quantidade, arquivos.length);
+  for (let i = 0; i < limite; i += 1) {
+    const j = i + Math.floor(sorteio() * (arquivos.length - i));
+    [arquivos[i], arquivos[j]] = [arquivos[j], arquivos[i]];
+  }
+  if (tipo === 'ambos' && limite > 1) {
+    const primeiroTipo = tipoMidiaDivulgacaoRapida(arquivos[0]);
+    if (arquivos.slice(0, limite).every(item => tipoMidiaDivulgacaoRapida(item) === primeiroTipo)) {
+      const oposto = arquivos.findIndex(item => tipoMidiaDivulgacaoRapida(item) !== primeiroTipo);
+      if (oposto >= limite) arquivos[limite - 1] = arquivos[oposto];
+    }
+  }
+  return arquivos.slice(0, limite);
+}
+
+function prepararFocoAtalhoSala(wrap, titulo, origem) {
+  const card = wrap.querySelector('.sheet');
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.setAttribute('aria-labelledby', titulo);
+  wrap.__origemAtalhoSala = origem;
+  wrap.addEventListener('keydown', event => {
+    if (event.key === 'Escape') { fecharSheet(event); return; }
+    if (event.key !== 'Tab') return;
+    const focaveis = [...card.querySelectorAll('button, select, textarea, input:not([type="radio"]), input[type="radio"]:checked')]
+      .filter(campo => !campo.matches(':disabled') && campo.getClientRects().length);
+    const primeiro = focaveis[0], ultimo = focaveis.at(-1);
+    if ((event.shiftKey && document.activeElement === primeiro) || (!event.shiftKey && document.activeElement === ultimo)) {
+      event.preventDefault();
+      (event.shiftKey ? ultimo : primeiro)?.focus({ preventScroll: true });
+    }
+  });
+  card.querySelector('.close')?.focus({ preventScroll: true });
+}
+
+function renderFormularioDivulgacaoRapida() {
+  const opcoes = (nome, valores) => valores.map(([valor, rotulo], indice) =>
+    `<label><input type="radio" name="${nome}" value="${valor}" ${indice === 0 ? 'checked' : ''}><span>${rotulo}</span></label>`).join('');
+  return `<div class="sheet-header"><div><h2 id="divulgacaoRapidaTitulo">Divulgação rápida</h2><p class="muted small">Somente fotos e vídeos.</p></div><button type="button" class="close" onclick="fecharSheet()" aria-label="Fechar Divulgação rápida">×</button></div>
+    <div class="divulgacao-rapida-form">
+      <div class="field"><label for="divulgacaoRapidaProduto">Produto</label><select id="divulgacaoRapidaProduto" disabled><option value="">Aleatório</option></select></div>
+      <fieldset disabled><legend>Tipo de material</legend><div class="divulgacao-rapida-opcoes tipo">${opcoes('tipo', [['ambos', 'Fotos e vídeos'], ['foto', 'Só fotos'], ['video', 'Só vídeos']])}</div></fieldset>
+      <fieldset disabled><legend>Quantidade de materiais</legend><div class="divulgacao-rapida-opcoes">${opcoes('quantidade', [['3', '3'], ['5', '5'], ['10', '10']])}</div></fieldset>
+      <p class="divulgacao-rapida-status" role="status" aria-live="polite">Carregando materiais…</p>
+      <button type="button" class="primary" data-divulgacao-rapida-acao disabled>Preparar e compartilhar</button>
+    </div>`;
+}
+
+function abrirDivulgacaoRapida(origem) {
+  if (!state.autenticado) return;
+  const revisao = revisaoContaVendasAtiva;
+  const conta = contaVendasDoContextoAtual();
+  const usuario = state.usuario?.id;
+  sheet(renderFormularioDivulgacaoRapida(), 'sheet-backdrop-centered divulgacao-rapida-backdrop');
+  const wrap = document.getElementById('sheetBackdrop');
+  const card = wrap.querySelector('.sheet');
+  const form = card.querySelector('.divulgacao-rapida-form');
+  const produto = form.querySelector('select');
+  const status = form.querySelector('[role="status"]');
+  const acao = form.querySelector('[data-divulgacao-rapida-acao]');
+  const fechar = card.querySelector('.close');
+  const campos = [produto, ...form.querySelectorAll('fieldset')];
+  const controlador = new AbortController();
+  const valido = () => wrap.isConnected && !controlador.signal.aborted
+    && state.autenticado && state.usuario?.id === usuario && contextoContaVendasPermaneceAtual(revisao, conta);
+  let catalogo = null;
+  let envio = null;
+  let ocupado = false;
+  let erroCatalogo = false;
+  const avisar = (mensagem, erro = false) => {
+    status.textContent = mensagem;
+    status.hidden = !mensagem;
+    status.classList.toggle('is-error', erro);
+  };
+  const configurar = (bloqueado) => {
+    campos.forEach(campo => { campo.disabled = bloqueado; });
+    acao.disabled = bloqueado;
+    form.setAttribute('aria-busy', String(bloqueado));
+  };
+  const escolha = (nome) => form.querySelector(`input[name="${nome}"]:checked`).value;
+  const selecao = () => listarMidiasDivulgacaoRapida(catalogo || [], produto.value, escolha('tipo'));
+  const quantidade = () => Number(escolha('quantidade'));
+  const nomeTipo = (tipo, n) => tipo === 'foto' ? (n === 1 ? 'foto' : 'fotos') : tipo === 'video' ? (n === 1 ? 'vídeo' : 'vídeos') : (n === 1 ? 'material' : 'materiais');
+  const rotuloPronto = () => envio.baixar ? 'Baixar arquivos' : 'Compartilhar agora';
+  const revisar = () => {
+    if (!catalogo || ocupado) return;
+    envio?.nativo?.descartar();
+    envio = null;
+    const disponiveis = selecao().length;
+    const tipo = escolha('tipo');
+    acao.disabled = !disponiveis;
+    acao.textContent = disponiveis && disponiveis < quantidade()
+      ? `Compartilhar ${disponiveis} ${nomeTipo(tipo, disponiveis)}` : 'Preparar e compartilhar';
+    avisar(!disponiveis ? `Não há ${tipo === 'ambos' ? 'fotos ou vídeos' : nomeTipo(tipo, 0)} nesta seleção.`
+      : disponiveis < quantidade() ? `Disponível nesta seleção: ${disponiveis} ${nomeTipo(tipo, disponiveis)}.` : '');
+  };
+  async function carregar() {
+    if (!valido() || ocupado) return;
+    ocupado = true;
+    erroCatalogo = false;
+    configurar(true);
+    acao.textContent = 'Preparar e compartilhar';
+    avisar('Carregando materiais…');
+    try {
+      if (estaSemRedeVendas()) throw new Error('Conecte-se à internet para carregar os materiais.');
+      if (!backendAtivo || !window.VendasDb?.carregarDivulgacao) throw new Error('Não foi possível acessar os materiais desta conta.');
+      const dados = await comLimiteDeTempo(window.VendasDb.carregarDivulgacao(), 'Os materiais demoraram a carregar. Tente novamente.');
+      if (!valido()) return;
+      catalogo = organizarCatalogoDivulgacaoRapida(dados);
+      produto.replaceChildren(new Option('Aleatório', ''), ...catalogo.map(pasta => new Option(pasta.nome, pasta.id)));
+      configurar(false);
+    } catch (erro) {
+      if (!valido()) return;
+      erroCatalogo = true;
+      form.setAttribute('aria-busy', 'false');
+      acao.disabled = false;
+      acao.textContent = 'Tentar carregar novamente';
+      avisar(traduzErro(erro), true);
+    } finally {
+      ocupado = false;
+      if (valido() && catalogo) revisar();
+    }
+  }
+  async function compartilhar() {
+    if (!valido() || ocupado || !envio) return;
+    const preparado = envio;
+    ocupado = true;
+    configurar(true);
+    avisar('Abrindo opções de compartilhamento…');
+    try {
+      if (preparado.baixar === 'android') {
+        abrirDownloadsMateriaisAndroidDivulgacao(preparado.materiais, { revisao, conta, usuario });
+        return;
+      }
+      if (preparado.baixar === 'arquivo') {
+        baixarArquivoGeradoVendas(preparado.arquivo, preparado.nome);
+      } else {
+        const pedido = preparado.nativo ? preparado.nativo.compartilhar()
+          : solicitarCompartilhamentoNativoDivulgacao(preparado.arquivos, { tituloDialogo: 'Compartilhar materiais' });
+        if (!await (pedido || tentarCompartilharArquivosWebDivulgacao(preparado.arquivos))) {
+          throw new Error('Este aparelho não abriu o compartilhamento dos arquivos selecionados.');
+        }
+      }
+      if (valido()) fecharSheet();
+    } catch (erro) {
+      if (valido()) {
+        const cancelado = compartilhamentoCanceladoDivulgacao(erro);
+        const mensagem = erro?.name === 'NotAllowedError' && !preparado.nativo
+          ? 'Toque em Compartilhar agora para abrir o menu do aparelho.'
+          : traduzErroCompartilhamento(erro) || 'Não foi possível abrir as opções de compartilhamento.';
+        avisar(cancelado ? 'Os arquivos continuam prontos para compartilhar.' : mensagem, !cancelado);
+      }
+    } finally {
+      ocupado = false;
+      if (valido()) { configurar(false); acao.textContent = rotuloPronto(); acao.focus({ preventScroll: true }); }
+    }
+  }
+  async function preparar() {
+    if (!valido() || ocupado) return;
+    const materiais = sortearMidiasDivulgacaoRapida(selecao(), quantidade(), escolha('tipo'));
+    if (!materiais.length) return;
+    ocupado = true;
+    configurar(true);
+    fechar.focus({ preventScroll: true });
+    acao.textContent = 'Preparando e verificando arquivos…';
+    let nativo = null;
+    let falha = '';
+    try {
+      const arquivos = [];
+      const nomesUsados = new Map();
+      for (const [indice, material] of materiais.entries()) {
+        if (!valido()) return;
+        avisar(`Preparando arquivo ${indice + 1} de ${materiais.length}…`);
+        arquivos.push(await prepararArquivoMaterialDivulgacao(material, {
+          signal: controlador.signal, nomesUsados, tipoMidia: tipoMidiaDivulgacaoRapida(material),
+        }));
+      }
+      if (!valido()) return;
+      if (typeof window.__avantavendasPrepararCompartilhamentoArquivos === 'function') {
+        nativo = await window.__avantavendasPrepararCompartilhamentoArquivos({ arquivos, tituloDialogo: 'Compartilhar materiais', signal: controlador.signal });
+      }
+      if (!valido()) { nativo?.descartar(); return; }
+      let descarga = {};
+      if (usarDownloadProvisorioAndroidDivulgacao()) {
+        descarga = { baixar: 'android', materiais };
+      } else if (!nativo && typeof window.__avantavendasCompartilharArquivos !== 'function' && !podeCompartilharArquivosDivulgacao(arquivos)) {
+        if (arquivos.length === 1) {
+          descarga = { baixar: 'arquivo', arquivo: arquivos[0], nome: arquivos[0].name };
+        } else {
+          const JSZip = await carregarBibliotecaZip();
+          const zip = new JSZip();
+          arquivos.forEach(arquivo => zip.file(arquivo.name, arquivo));
+          descarga = { baixar: 'arquivo', arquivo: await zip.generateAsync({ type: 'blob', compression: 'STORE' }), nome: 'materiais-avantalab.zip' };
+        }
+      }
+      if (!valido()) { nativo?.descartar(); return; }
+      envio = { arquivos, nativo, ...descarga };
+    } catch (erro) {
+      nativo?.descartar();
+      falha = traduzErroCompartilhamento(erro) || 'Não foi possível preparar os arquivos. Tente novamente.';
+    } finally {
+      ocupado = false;
+      if (valido()) {
+        configurar(false);
+        if (!envio) { acao.textContent = 'Tentar preparar novamente'; avisar(falha, true); }
+        else {
+          acao.textContent = rotuloPronto();
+          avisar(envio.baixar ? 'Este aparelho precisa baixar os arquivos antes de compartilhar.' : 'Os arquivos estão prontos para compartilhar.');
+        }
+      }
+    }
+    if (!valido() || !envio) return;
+    if (!envio.baixar && (envio.nativo || typeof window.__avantavendasCompartilharArquivos === 'function'
+      || navigator.userActivation?.isActive === true)) {
+      await compartilhar();
+    } else {
+      acao.focus({ preventScroll: true });
+    }
+  }
+  wrap.__aoFecharDivulgacaoRapida = () => { controlador.abort(); envio?.nativo?.descartar(); };
+  prepararFocoAtalhoSala(wrap, 'divulgacaoRapidaTitulo', origem);
+  form.addEventListener('change', revisar);
+  acao.addEventListener('click', () => { if (erroCatalogo) void carregar(); else if (envio) void compartilhar(); else void preparar(); });
+  void carregar();
+}
+
+async function conferirArquivoDivulgacaoRapida(material, blob, tipoMidia) {
+  const recebido = String(blob.type || '').split(';')[0].trim().toLowerCase();
+  const inicio = await blob.slice(0, 1024).text();
+  if (!blob.size || inicio.includes('%PDF-') || (recebido && recebido !== 'application/octet-stream'
+    && !recebido.startsWith(tipoMidia === 'video' ? 'video/' : 'image/'))) {
+    throw new Error(`“${material.titulo || 'Material'}” não corresponde ao tipo selecionado. Tente novamente.`);
+  }
+  const tipo = tipoMimeMaterialDivulgacao(
+    recebido && recebido !== 'application/octet-stream' ? { ...material, mime_type: '' } : material,
+    blob,
+  );
+  if (!tipo.startsWith(tipoMidia === 'video' ? 'video/' : 'image/')
+    || (recebido && recebido !== 'application/octet-stream' && recebido !== tipo)) {
+    throw new Error('O arquivo recebido não é uma foto ou um vídeo compatível.');
+  }
+  return tipo;
 }
 
 function tipoMimeMaterialDivulgacao(material, blob) {
@@ -7219,11 +7547,66 @@ function nomeArquivoMaterialDivulgacao(material, tipoMime, nomesUsados = null) {
   return `${base}${ocorrencia > 1 ? `-${ocorrencia}` : ''}.${extensao}`;
 }
 
+async function baixarBlobMaterialDivulgacao(material, signal) {
+  const controlador = new AbortController();
+  let rejeitar;
+  const interrompido = new Promise((_, reject) => { rejeitar = reject; });
+  const cancelar = () => {
+    rejeitar(Object.assign(new Error('Preparo do material cancelado.'), { name: 'AbortError' }));
+    controlador.abort();
+  };
+  // O limite novo é do catálogo PDF. Vídeos grandes mantêm a espera e o
+  // cancelamento explícito já existentes no preparo de envio em lote.
+  const limite = material.tipo === 'pdf' ? setTimeout(() => {
+    rejeitar(Object.assign(new Error('O download do material demorou. Confira sua conexão e tente preparar novamente.'), { code: 'AVANTA_TIMEOUT' }));
+    controlador.abort();
+  }, LIMITE_PREPARO_MATERIAL_MS) : null;
+  signal?.addEventListener('abort', cancelar, { once: true });
+  try {
+    if (signal?.aborted) cancelar();
+    const download = async () => {
+      if (controlador.signal.aborted) throw Object.assign(new Error('Preparo cancelado.'), { name: 'AbortError' });
+      const resposta = await fetch(material.arquivo_url, { signal: controlador.signal });
+      if (!resposta.ok) throw new Error(`Não foi possível baixar “${material.titulo || 'material'}”.`);
+      const blob = await resposta.blob();
+      if (!blob.size) throw new Error('O arquivo do material está vazio. Tente novamente.');
+      return blob;
+    };
+    // A corrida também encerra a espera se a implementação de rede não
+    // responder ao abort, inclusive durante a leitura do corpo da resposta.
+    return await Promise.race([download(), interrompido]);
+  } finally {
+    clearTimeout(limite);
+    signal?.removeEventListener('abort', cancelar);
+  }
+}
+
+function encerrarPreparoArquivoMaterialDivulgacao() {
+  const anterior = preparoArquivoVisualizacaoMaterial;
+  preparoArquivoVisualizacaoMaterial = null;
+  arquivoMaterialDivulgacaoPreparado = null;
+  revisaoPreparacaoArquivoMaterialDivulgacao += 1;
+  anterior?.controlador.abort();
+}
+
+function obterArquivoVisualizacaoMaterialDivulgacao(material) {
+  const chave = JSON.stringify([revisaoContaVendasAtiva, material.id, material.arquivo_url]);
+  if (preparoArquivoVisualizacaoMaterial?.chave === chave) return preparoArquivoVisualizacaoMaterial.promessa;
+  encerrarPreparoArquivoMaterialDivulgacao();
+  const preparo = { chave, controlador: new AbortController(), promessa: null };
+  preparoArquivoVisualizacaoMaterial = preparo;
+  preparo.promessa = prepararArquivoMaterialDivulgacao(material, { signal: preparo.controlador.signal }).catch((erro) => {
+    if (preparoArquivoVisualizacaoMaterial === preparo) preparoArquivoVisualizacaoMaterial = null;
+    throw erro;
+  });
+  return preparo.promessa;
+}
+
 async function prepararArquivoMaterialDivulgacao(material, opcoes = {}) {
-  const resposta = await fetch(material.arquivo_url, { signal: opcoes.signal });
-  if (!resposta.ok) throw new Error(`Não foi possível baixar “${material.titulo || 'material'}”.`);
-  const blobRecebido = await resposta.blob();
-  const tipoMime = tipoMimeMaterialDivulgacao(material, blobRecebido);
+  const blobRecebido = await baixarBlobMaterialDivulgacao(material, opcoes.signal);
+  const tipoMime = opcoes.tipoMidia
+    ? await conferirArquivoDivulgacaoRapida(material, blobRecebido, opcoes.tipoMidia)
+    : tipoMimeMaterialDivulgacao(material, blobRecebido);
   const blob = blobRecebido.type === tipoMime
     ? blobRecebido
     : new Blob([blobRecebido], { type: tipoMime });
@@ -7245,15 +7628,18 @@ function atualizarBotoesCompartilharMaterial({ desabilitado, ocupado, icone = 's
 async function prepararCompartilhamentoMaterialDivulgacao(materialId) {
   const material = (state.divulgacaoMateriais || []).find((item) => item.id === materialId);
   if (!material) return;
-  const revisao = ++revisaoPreparacaoArquivoMaterialDivulgacao;
+  // A criação do preparo compartilhado invalida o anterior antes de capturar
+  // a revisão. Os dois consumidores do mesmo material não se cancelam.
   arquivoMaterialDivulgacaoPreparado = null;
   if (usarDownloadProvisorioAndroidDivulgacao()) {
     atualizarBotoesCompartilharMaterial({ desabilitado: false, ocupado: false, rotulo: 'Compartilhar material' });
     return;
   }
   atualizarBotoesCompartilharMaterial({ desabilitado: true, ocupado: true, rotulo: 'Preparando material...' });
+  const promessa = obterArquivoVisualizacaoMaterialDivulgacao(material);
+  const revisao = ++revisaoPreparacaoArquivoMaterialDivulgacao;
   try {
-    const arquivo = await prepararArquivoMaterialDivulgacao(material);
+    const arquivo = await promessa;
     if (revisao !== revisaoPreparacaoArquivoMaterialDivulgacao || divulgacaoMaterialAtualId !== materialId) return;
     arquivoMaterialDivulgacaoPreparado = { materialId, arquivo };
     atualizarBotoesCompartilharMaterial({ desabilitado: false, ocupado: false, rotulo: 'Compartilhar material' });
@@ -7332,8 +7718,14 @@ function enderecoDownloadMaterialAndroid(material) {
 }
 
 async function baixarMaterialDivulgacaoAndroid(materialId, botao = null) {
+  const lote = botao?.closest?.('.sheet-backdrop')?.__loteDownloadDivulgacao;
+  if (lote && (!state.autenticado || state.usuario?.id !== lote.usuario
+    || !contextoContaVendasPermaneceAtual(lote.revisao, lote.conta))) {
+    fecharSheet();
+    return;
+  }
   if (downloadMaterialAndroidEmAndamento) return;
-  const material = (state.divulgacaoMateriais || []).find((item) => item.id === materialId);
+  const material = (lote?.materiais || state.divulgacaoMateriais || []).find((item) => item.id === materialId);
   if (!material || !usarDownloadProvisorioAndroidDivulgacao()) return;
   downloadMaterialAndroidEmAndamento = true;
   if (botao) botao.disabled = true;
@@ -7353,12 +7745,13 @@ async function baixarMaterialDivulgacaoAndroid(materialId, botao = null) {
   }
 }
 
-function abrirDownloadsMateriaisAndroidDivulgacao(materiais) {
+function abrirDownloadsMateriaisAndroidDivulgacao(materiais, contexto = null) {
   const botoes = materiais.map((material, indice) => {
     const rotulo = material.tipo === 'pdf' ? material.titulo || 'PDF' : `${material.tipo === 'video' ? 'Vídeo' : 'Imagem'} ${indice + 1}`;
     return `<button type="button" class="secondary" onclick="baixarMaterialDivulgacaoAndroid('${escapeAttr(material.id)}', this)">${svgIcon('download')} ${escapeHtml(rotulo)}</button>`;
   }).join('');
   sheet(`<div class="sheet-header"><div><h2>Baixar materiais</h2><p class="muted small">Baixe cada arquivo e compartilhe pela galeria ou Downloads.</p></div><button type="button" class="close" onclick="fecharSheet()" aria-label="Fechar downloads">×</button></div><div class="grid">${botoes}</div>`, 'sheet-backdrop-centered');
+  if (contexto) document.getElementById('sheetBackdrop').__loteDownloadDivulgacao = { ...contexto, materiais };
 }
 
 function atualizarStatusCompartilhamentoMultiploDivulgacao(mensagem) {
@@ -7483,6 +7876,8 @@ async function compartilharMaterialDivulgacao(materialId) {
     : null;
   if (!preparado) {
     void prepararCompartilhamentoMaterialDivulgacao(materialId);
+    const container = document.querySelector('#sheetBackdrop.material-preview-backdrop .material-preview-pdf');
+    if (material.tipo === 'pdf' && container?.querySelector('.material-preview-pdf-error')) reconstruirVisualizacaoPdfMaterial(container);
     return;
   }
   atualizarBotoesCompartilharMaterial({ desabilitado: true, ocupado: true, rotulo: 'Abrindo compartilhamento...' });
@@ -8008,6 +8403,7 @@ function nomeEmpresaParaComprovantes() {
 }
 
 function prepararTrocaContaVendas(contaId) {
+  if (document.getElementById('sheetBackdrop')?.__aoFecharDivulgacaoRapida) fecharSheet(null, true);
   const contaSelecionada = (state.contasVendas || []).find((conta) => conta.id === contaId) || { id: contaId };
   revisaoContaVendasAtiva += 1;
   requisicaoConteudosSecundariosVendas += 1;
@@ -8019,8 +8415,7 @@ function prepararTrocaContaVendas(contaId) {
   limparSelecaoMateriaisDivulgacao(false);
   divulgacaoPastaAtualId = null;
   divulgacaoMaterialAtualId = null;
-  arquivoMaterialDivulgacaoPreparado = null;
-  revisaoPreparacaoArquivoMaterialDivulgacao += 1;
+  encerrarPreparoArquivoMaterialDivulgacao();
   state.produtos = [];
   state.pacotesProdutos = [];
   state.clientes = [];
@@ -8133,10 +8528,10 @@ function abrirAvisoSobreSheetVendas(titulo, mensagem, campoId = '', opcoes = {})
     wrap.querySelector('.access-validation-icon').innerHTML = svgIconEstavel(opcoes.icone);
     if (opcoes.icone === 'rotate-ccw') wrap.classList.add('consignment-price-confirmation');
   }
-  if (opcoes.saidaPedido) {
-    const { consignado, descartar, finalizar, textoFinalizar } = opcoes.saidaPedido;
+  if (opcoes.saidaPedido || opcoes.saidaPagamento) {
+    const { consignado, descartar, finalizar, textoFinalizar } = opcoes.saidaPedido || opcoes.saidaPagamento;
     wrap.classList.add('order-exit-confirmation');
-    wrap.classList.toggle('order-exit-consignment', consignado);
+    wrap.classList.toggle('order-exit-consignment', Boolean(consignado));
     wrap.querySelector('.access-validation-icon').remove();
     const continuar = wrap.querySelector('#salesSheetAlertBack');
     continuar.textContent = 'Continuar editando';
@@ -9673,9 +10068,7 @@ function limparClienteSelecionadoLancamento(tipo) {
   contexto.rascunho.clienteId = '';
   if (tipo !== 'pagamento') return;
   contexto.rascunho.saldoAnterior = 0;
-  const divida = document.getElementById('pagamentoClienteDivida');
   const saldoAnterior = document.getElementById('pagamentoClienteSaldoAnterior');
-  if (divida) divida.value = moeda(0);
   if (saldoAnterior) saldoAnterior.textContent = moeda(0);
   atualizarResumoPagamentoCliente();
 }
@@ -10070,34 +10463,68 @@ function abrirNovoPagamentoGeral() {
   abrirPagamentoClienteComSelecao('', true);
 }
 
+function solicitarSaidaNovoPagamentoCliente(botaoOrigem) {
+  const rascunho = pagamentoClienteRascunho;
+  const origem = document.getElementById('sheetBackdrop');
+  if (!rascunho || pagamentoClienteSalvando || !origem?.classList.contains('payment-new-backdrop')) return;
+  const descartar = () => {
+    if (pagamentoClienteSalvando || pagamentoClienteRascunho !== rascunho || document.getElementById('sheetBackdrop') !== origem) return;
+    pagamentoClienteRascunho = null;
+    fecharSheet();
+  };
+  const temPreenchimento = resumoPagamentoCliente().abatimento > 0
+    || valor('pagamentoClienteData') !== rascunho.dataInicial
+    || valor('pagamentoClienteForma') !== 'Pix'
+    || Boolean(rascunho.permitirSelecaoCliente && (rascunho.clienteId || rascunho.clienteBusca?.trim()));
+  if (!temPreenchimento) { descartar(); return; }
+  abrirAvisoSobreSheetVendas('Sair sem salvar o pagamento?', 'Se sair sem salvar, você perderá o que preencheu.', '', {
+    focoRetorno: botaoOrigem,
+    saidaPagamento: { descartar },
+  });
+}
+
 function abrirPagamentoClienteComSelecao(clienteId, permitirSelecao = false) {
   const cliente = state.clientes.find((item) => item.id === clienteId) || (permitirSelecao ? clientesDisponiveisPedido()[0] : null);
   if (!cliente) return;
   const clienteSelecionadoId = permitirSelecao ? '' : clienteId;
   const saldo = clienteSelecionadoId ? saldoFinanceiroCliente(clienteSelecionadoId) : { debito: 0 };
+  const dataInicial = isoData(new Date());
   pagamentoClienteRascunho = {
     idPersistencia: uuidPersistenciaVendas(),
     clienteId: clienteSelecionadoId,
     clienteBusca: '',
     saldoAnterior: saldo.debito,
+    dataInicial,
     permitirSelecaoCliente: Boolean(permitirSelecao),
     // O comprovante fecha na tela que abriu o lançamento: Pagamentos ou Clientes.
     abaOrigem: state.aba === 'vender' ? 'vender' : 'clientes',
     pesquisaClientesRetorno: contextoPesquisaClientesParaLancamento(),
   };
   sheet(`
-    <div class="sheet-header"><div><h2>Registrar pagamento</h2><p class="muted small">${permitirSelecao ? 'Selecione o cliente' : escapeHtml(cliente.nome)}</p></div><button type="button" class="close" onclick="fecharSheet(event)">×</button></div>
+    <div class="sheet-header"><div><h2 id="registrarPagamentoTitulo">Registrar pagamento</h2><p class="muted small">${permitirSelecao ? 'Selecione o cliente' : escapeHtml(cliente.nome)}</p></div><button type="button" class="close" data-saida-novo-pagamento onclick="solicitarSaidaNovoPagamentoCliente(this)" aria-label="Fechar registro de pagamento">×</button></div>
     <div class="client-transaction-scroll payment-entry-form">
       ${permitirSelecao ? campoBuscaClienteLancamento('pagamento', '', '') : ''}
-      <label class="transaction-field"><span>Valor pago</span><input id="pagamentoClienteValor" type="text" inputmode="numeric" value="0,00" onfocus="this.select()" oninput="formatarCampoMoeda(this);atualizarResumoPagamentoCliente()"></label>
-      <label class="transaction-field"><span>Valor total da dívida</span><input id="pagamentoClienteDivida" value="${escapeAttr(moeda(saldo.debito))}" readonly></label>
-      <label class="transaction-field"><span>Desconto</span><input id="pagamentoClienteDesconto" type="text" inputmode="numeric" value="0,00" onfocus="this.select()" oninput="formatarCampoMoeda(this);atualizarResumoPagamentoCliente()"></label>
-      <section class="payment-balance-summary"><div><span>Saldo anterior</span><b id="pagamentoClienteSaldoAnterior">${moeda(saldo.debito)}</b></div><div><span>Valor pago + desconto</span><b id="pagamentoClienteAbatimento">${moeda(0)}</b></div><div class="final"><span>Saldo final</span><b id="pagamentoClienteSaldoFinal">${moeda(saldo.debito)}</b></div></section>
-      ${campoDataCentralizado('pagamentoClienteData', isoData(new Date()), 'Data do pagamento')}
-      <label class="transaction-field"><span>Forma de pagamento</span><select id="pagamentoClienteForma"><option selected>Pix</option><option>Dinheiro</option><option>Cartão de crédito</option><option>Cartão de débito</option><option>Cheque</option><option>Boleto</option></select></label>
+      <div class="payment-entry-row">
+        <label class="transaction-field"><span id="pagamentoClienteValorRotulo">Valor pago</span><span class="payment-entry-money"><span aria-hidden="true">R$</span><input id="pagamentoClienteValor" aria-labelledby="pagamentoClienteValorRotulo" type="text" inputmode="numeric" value="0,00" onfocus="this.select()" oninput="formatarCampoMoeda(this);atualizarResumoPagamentoCliente()"></span></label>
+        <label class="transaction-field"><span id="pagamentoClienteDescontoRotulo">Desconto</span><span class="payment-entry-money"><span aria-hidden="true">R$</span><input id="pagamentoClienteDesconto" aria-labelledby="pagamentoClienteDescontoRotulo" type="text" inputmode="numeric" value="0,00" onfocus="this.select()" oninput="formatarCampoMoeda(this);atualizarResumoPagamentoCliente()"></span></label>
+      </div>
+      <div class="payment-entry-row payment-entry-context">
+        ${campoDataCentralizado('pagamentoClienteData', dataInicial, 'Data do pagamento')}
+        <label class="transaction-field"><span>Forma de pagamento</span><select id="pagamentoClienteForma"><option selected>Pix</option><option>Dinheiro</option><option>Cartão de crédito</option><option>Cartão de débito</option><option>Cheque</option><option>Boleto</option></select></label>
+      </div>
+      <section class="payment-balance-summary" aria-labelledby="pagamentoClienteResumoTitulo">
+        <h3 id="pagamentoClienteResumoTitulo">Resumo do recebimento</h3>
+        <div><span>Valor total da dívida</span><b id="pagamentoClienteSaldoAnterior">${moeda(saldo.debito)}</b></div>
+        <div><span>Valor pago + desconto</span><b id="pagamentoClienteAbatimento">${moeda(0)}</b></div>
+        <div class="final"><span>Saldo após pagamento</span><b id="pagamentoClienteSaldoFinal">${moeda(saldo.debito)}</b></div>
+      </section>
     </div>
-    <footer class="client-transaction-footer"><button id="confirmarPagamentoClienteBotao" type="button" class="primary transaction-confirm-button" onclick="confirmarPagamentoCliente()">Confirmar recebimento</button></footer>
-  `, 'sheet-backdrop-centered client-transaction-backdrop payment-transaction-backdrop');
+    <footer class="client-transaction-footer payment-new-footer"><button type="button" class="ghost" data-saida-novo-pagamento onclick="solicitarSaidaNovoPagamentoCliente(this)">Cancelar</button><button id="confirmarPagamentoClienteBotao" type="button" class="primary transaction-confirm-button" onclick="confirmarPagamentoCliente()">Confirmar recebimento</button></footer>
+  `, 'sheet-backdrop-centered client-transaction-backdrop payment-transaction-backdrop payment-new-backdrop sheet-backdrop-static');
+  const card = document.getElementById('sheetBackdrop')?.querySelector('.sheet');
+  card?.setAttribute('role', 'dialog');
+  card?.setAttribute('aria-modal', 'true');
+  card?.setAttribute('aria-labelledby', 'registrarPagamentoTitulo');
   if (permitirSelecao) {
     focarBuscaClienteLancamento('pagamento');
   } else {
@@ -10113,9 +10540,7 @@ function selecionarClientePagamento(clienteId) {
   pagamentoClienteRascunho.clienteId = cliente.id;
   pagamentoClienteRascunho.clienteBusca = cliente.nome || '';
   pagamentoClienteRascunho.saldoAnterior = saldo.debito;
-  const divida = document.getElementById('pagamentoClienteDivida');
   const saldoAnterior = document.getElementById('pagamentoClienteSaldoAnterior');
-  if (divida) divida.value = moeda(saldo.debito);
   if (saldoAnterior) saldoAnterior.textContent = moeda(saldo.debito);
   atualizarResumoPagamentoCliente();
   focarValorPagamentoCliente();
@@ -10147,6 +10572,8 @@ async function confirmarPagamentoCliente() {
   if (dataEhFutura(dataPagamento)) { toast('Pagamento não pode ter data futura.'); return; }
   pagamentoClienteSalvando = true;
   const botaoConfirmar = document.getElementById('confirmarPagamentoClienteBotao');
+  const saidas = document.querySelectorAll('#sheetBackdrop.payment-new-backdrop [data-saida-novo-pagamento]');
+  saidas.forEach(botao => { botao.disabled = true; });
   if (botaoConfirmar) {
     botaoConfirmar.disabled = true;
     botaoConfirmar.classList.add('is-confirming');
@@ -10207,6 +10634,7 @@ async function confirmarPagamentoCliente() {
     toast(traduzErro(error), { tipo: error?.persistenciaPendente ? "informacao" : "erro" });
   } finally {
     pagamentoClienteSalvando = false;
+    saidas.forEach(botao => { if (botao.isConnected) botao.disabled = false; });
     const botaoAtual = document.getElementById('confirmarPagamentoClienteBotao');
     if (botaoAtual) {
       botaoAtual.disabled = false;
@@ -12516,7 +12944,10 @@ function fecharSheet(evento = null, descartarRetorno = false) {
     return;
   }
   if (retornoConsignado?.isConnected) retornoConsignado.remove();
-  if (sheetAtual?.classList.contains('material-preview-backdrop')) encerrarRenderizacaoPdfMaterial();
+  if (sheetAtual?.classList.contains('material-preview-backdrop')) {
+    encerrarRenderizacaoPdfMaterial();
+    encerrarPreparoArquivoMaterialDivulgacao();
+  }
   const estavaBloqueado = document.body.classList.contains('sheet-open')
     || document.documentElement.classList.contains('sheet-open');
   const topBloqueado = Number.parseInt(document.body.style.top || '0', 10);
@@ -12529,6 +12960,7 @@ function fecharSheet(evento = null, descartarRetorno = false) {
     campoAtivo.blur();
   }
   sheetAtual?.__controladorTecladoTransacao?.abort();
+  sheetAtual?.__aoFecharDivulgacaoRapida?.();
   cancelAnimationFrame(sheetAtual?.__quadroAjusteTransacao || 0);
   if (document.getElementById('prodImagemArquivo') && produtoImagemUploadPendente?.previewUrl) {
     URL.revokeObjectURL(produtoImagemUploadPendente.previewUrl);
@@ -12551,6 +12983,7 @@ function fecharSheet(evento = null, descartarRetorno = false) {
   }
   elementoRolagemAnteriorSheet = null;
   if (sheetAtual?.__recebimentosOrigem?.isConnected) sheetAtual.__recebimentosOrigem.focus({ preventScroll: true });
+  if (!descartarRetorno && sheetAtual?.__origemAtalhoSala?.isConnected) sheetAtual.__origemAtalhoSala.focus({ preventScroll: true });
   if (sincronizacaoRetomadaAguardandoTela) agendarRetomadaVendas();
 }
 
@@ -12816,6 +13249,7 @@ window.atualizarPrecosConsignado = atualizarPrecosConsignado;
 window.abrirPagamentoCliente = abrirPagamentoCliente;
 window.atualizarResumoPagamentoCliente = atualizarResumoPagamentoCliente;
 window.confirmarPagamentoCliente = confirmarPagamentoCliente;
+window.solicitarSaidaNovoPagamentoCliente = solicitarSaidaNovoPagamentoCliente;
 window.abrirPagamentosCliente = abrirPagamentosCliente;
 window.carregarMaisPagamentosCliente = carregarMaisPagamentosCliente;
 window.abrirEditarPagamentoCliente = abrirEditarPagamentoCliente;
@@ -12963,6 +13397,7 @@ window.cancelarPreparoEnvioDivulgacao = cancelarPreparoEnvioDivulgacao;
 window.continuarPreparoEnvioDivulgacao = continuarPreparoEnvioDivulgacao;
 window.selecionarLoteMateriaisDivulgacao = selecionarLoteMateriaisDivulgacao;
 window.abrirMaterialDivulgacao = abrirMaterialDivulgacao;
+window.abrirDivulgacaoRapida = abrirDivulgacaoRapida;
 window.navegarMaterialDivulgacao = navegarMaterialDivulgacao;
 window.iniciarGestoMaterialDivulgacao = iniciarGestoMaterialDivulgacao;
 window.concluirGestoMaterialDivulgacao = concluirGestoMaterialDivulgacao;

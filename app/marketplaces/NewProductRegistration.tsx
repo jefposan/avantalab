@@ -1,0 +1,199 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
+import CampoMoeda from '@/app/components/CampoMoeda';
+import { moedaDigitadaParaNumero } from '@/app/lib/formatters';
+import { Icon } from '@/app/projetos/components/Icon';
+import { packageDimensionFields, productPackageDimensions } from '@/app/modules/marketplaces/publication-shipping';
+import { validEan, type CatalogPreparation } from '@/app/modules/marketplaces/services/catalog-publication';
+import type { marketplaceClientRequest } from './Anunciados';
+import MarketplaceSelect from './MarketplaceSelect';
+import CatalogCandidateChooser from './CatalogCandidateChooser';
+import styles from './marketplaces.module.css';
+
+type Attribute = NonNullable<CatalogPreparation['product']>['attributes'][number];
+type Draft = {
+  name: string; sku: string; ean: string; description: string; pictures: string; price: string;
+  categoryId: string; catalogProductId: string; attributes: Attribute[];
+  condition: string; warrantyType: string; warrantyTime: string; shippingMode: string; listingType: string;
+};
+const empty: Draft = {
+  name: '', sku: '', ean: '', description: '', pictures: '', price: '', categoryId: '', catalogProductId: '', attributes: [],
+  condition: '', warrantyType: '', warrantyTime: '', shippingMode: '', listingType: '',
+};
+const dimensions = ['Altura da embalagem', 'Largura da embalagem', 'Comprimento da embalagem', 'Peso da embalagem'];
+type Props = {
+  companyId: string; accountId: string; dark: boolean; disabled: boolean; request: typeof marketplaceClientRequest;
+  onSave: (command: { action: string; [key: string]: unknown }) => void; onCancel: () => void;
+};
+
+export default function NewProductRegistration({companyId, accountId, dark, disabled, request, onSave, onCancel}: Props) {
+  const [draft, setDraft] = useState<Draft>(empty);
+  const [schema, setSchema] = useState<CatalogPreparation>();
+  const [candidates, setCandidates] = useState<CatalogPreparation['candidates']>();
+  const [categoryOptions, setCategoryOptions] = useState<CatalogPreparation['categories']>();
+  const [loading, setLoading] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [armed, setArmed] = useState(false);
+  const [requestKey] = useState(() => crypto.randomUUID());
+  const active = useRef<AbortController | null>(null);
+  const eanInput = useRef<HTMLInputElement>(null);
+  useEffect(() => () => active.current?.abort(), []);
+
+  const busy = disabled || loading;
+  const patch = (change: Partial<Draft>) => setDraft(current => ({ ...current, ...change }));
+  function changeAttribute(id: string, name: string, value: string, valueId?: string) {
+    setDraft(current => ({
+      ...current, attributes: [...current.attributes.filter(item => item.id !== id), ...(value.trim() ? [{ id, name, value, valueId }] : [])],
+    }));
+  }
+  async function lookup(operation: 'ean' | 'category' | 'categories', selection = '', code = draft.ean) {
+    if (!accountId || disabled || active.current) return;
+    if (operation === 'ean' && !validEan(code)) { setFeedback('Confira o EAN informado.'); return; }
+    const controller = new AbortController();
+    active.current = controller;
+    setLoading(true); setArmed(false); setFeedback('');
+    const input = operation === 'categories' ? { categorySearch: draft.name }
+      : operation === 'category' ? { registrationCategory: selection, ean: draft.ean }
+      : { ean: code, productId: selection || undefined };
+    try {
+      const response = await request('preparar', { empresaId: companyId, connectionId: accountId, ...input }, AbortSignal.any([controller.signal, AbortSignal.timeout(50_000)]));
+      if (controller.signal.aborted) return;
+      if (operation === 'categories') {
+        setCategoryOptions(response.categories || []);
+        if (!response.categories?.length) setFeedback('Nenhuma categoria sugerida. Você pode informar o código da categoria.');
+        return;
+      }
+      const result = response.result as CatalogPreparation;
+      if (operation === 'category') {
+        if (result.categoryId !== selection || result.blockingIssues?.some(issue => ['category_unavailable', 'attributes_unavailable', 'category_not_allowed'].includes(issue.code))) {
+          throw new Error(result.blockingIssues?.[0]?.message || 'Não foi possível confirmar os campos desta categoria.');
+        }
+        setSchema(result);
+        patch({categoryId: selection});
+        return;
+      }
+      if (!result.product || result.status !== 'found') {
+        setCandidates(result.candidates);
+        setFeedback(result.notice || 'EAN sem ficha disponível. Preencha o cadastro manualmente.');
+        return;
+      }
+      const product = result.product;
+      const box = productPackageDimensions(result);
+      const attributes = new Map([...product.attributes, ...(result.presetAttributes || [])]
+        .filter(item => !['GTIN','EAN','GTIN14','PRODUCT_GTIN','ITEM_CONDITION'].includes(item.id)).map(item => [item.id, item]));
+      for (const [index, [key, id, unit]] of packageDimensionFields.entries()) {
+        const amount = box?.[key];
+        if (amount != null) attributes.set(id, {id, name: dimensions[index], value: `${key === 'weightKg' ? Math.round(amount * 1000) : amount} ${unit}`});
+      }
+      setSchema(result); setCategoryOptions(result.categories); setCandidates(undefined);
+      patch({
+        ean: code, name: product.name, description: product.description, pictures: product.pictures.join('\n'),
+        categoryId: result.categoryId || '', catalogProductId: product.source === 'mercadolivre_catalog' ? product.id : '',
+        attributes: [...attributes.values()],
+      });
+      setFeedback('Ficha localizada. Revise os dados e complete os campos que faltam.');
+    } catch (error) {
+      if (!controller.signal.aborted) setFeedback(error instanceof Error ? error.message : 'Não foi possível consultar agora.');
+    } finally {
+      if (active.current === controller) active.current = null;
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }
+
+  const attribute = (id: string) => draft.attributes.find(item => item.id === id);
+  const field = (label: string, key: keyof Pick<Draft,'name'|'sku'|'categoryId'|'warrantyTime'>, maxLength: number) =>
+    <label className={styles.catalogField}>{label}<input maxLength={maxLength} value={draft[key]} required={key === 'name'} onChange={event => patch({ [key]: event.target.value })} /></label>;
+  const basics = [['BRAND','Marca'],['MODEL','Modelo'],['COLOR','Cor']];
+  const attributeFields = [...new Map([
+    ...draft.attributes.map(item => ({ id:item.id,name:item.name,values:[] })),
+    ...(schema?.optionalAttributes || []), ...(schema?.requiredAttributes || []),
+  ].map(item => [item.id,item])).values()].filter(item =>
+    !basics.some(([id]) => id === item.id) && !packageDimensionFields.some(([,id]) => id === item.id) && !['GTIN','ITEM_CONDITION'].includes(item.id),
+  );
+  const pick = (label: string, key: 'condition'|'shippingMode'|'listingType'|'warrantyType', options: Array<{id:string;name:string}>) =>
+    <MarketplaceSelect label={label} value={draft[key]} options={options.map(option => ({value:option.id,label:option.name}))} placeholder="Selecione" disabled={busy} onChange={value => patch({[key]:value})} />;
+
+  return <section className={`${styles.productDetailSection} ${styles.productDetailCard} ${styles.productRegistration}`} aria-label="Novo produto">
+    <header className={styles.productSectionHeader}><h3>Novo produto</h3>
+      <BotaoAcaoCompacto disabled={disabled} onClick={onCancel}>‹ Voltar à lista</BotaoAcaoCompacto></header>
+    <form onSubmit={event => {
+      event.preventDefault();
+      if (busy || !draft.name.trim()) return;
+      const {condition, warrantyTime, warrantyType, shippingMode, listingType} = draft;
+      onSave({...draft, action:'create', requestKey, price: draft.price ? moedaDigitadaParaNumero(draft.price) : null,
+        pictures: draft.pictures.split('\n').map(url => url.trim()).filter(Boolean),
+        publicationDefaults: {condition, warrantyTime, warrantyType, shippingMode, listingType}});
+    }}>
+      <fieldset disabled={busy} className={styles.newProductFields}>
+        <div className={styles.productDetailDisclosures}>
+          <h4>Identificar pelo EAN</h4>
+          <div className={styles.newProductEan}>
+            <label className={styles.catalogField}>EAN / GTIN<input ref={eanInput} inputMode="numeric" autoComplete="off" maxLength={14} value={draft.ean} onChange={event => {
+              const ean = event.target.value.replace(/\D/g, '').slice(0,14);
+              if (schema?.product?.id) {
+                setDraft({...empty,ean}); setSchema(undefined); setCategoryOptions(undefined);
+              } else patch({ean});
+              setCandidates(undefined); setFeedback('');
+            }} onKeyDown={event => {
+              if (event.key === 'Enter') { event.preventDefault(); void lookup('ean','',event.currentTarget.value); }
+              if (event.key === 'Escape') setArmed(false);
+            }} /></label>
+            <BotaoAcaoCompacto variante="primario" aria-pressed={armed} onClick={() => {
+              setArmed(true); eanInput.current?.focus(); eanInput.current?.select();
+            }}><Icon name="barcode" size={16} />Ler EAN</BotaoAcaoCompacto>
+            <BotaoAcaoCompacto disabled={!accountId || !draft.ean} onClick={() => void lookup('ean')}>Pesquisar e preencher</BotaoAcaoCompacto>
+          </div>
+          <p className={styles.help} role="status">{loading ? 'Consultando a ficha…' : feedback || (armed ? 'Passe o código no leitor e pressione Enter se o leitor não enviar a confirmação.' : !accountId ? 'Conecte uma conta do Mercado Livre para preencher a ficha pelo EAN. O cadastro manual está disponível.' : 'Revise os dados encontrados e complete os campos que faltarem.')}</p>
+        </div>
+        <h4>Dados do produto</h4>
+        <div className={styles.catalogFields}>
+          {field('Nome do produto','name',220)}
+          {basics.map(([id,label]) => <label key={id} className={styles.catalogField}>{label}<input value={attribute(id)?.value || ''} onChange={event => changeAttribute(id,label,event.target.value)} /></label>)}
+          {field('Código interno (opcional)','sku',80)}
+          <label className={styles.catalogField}>Preço de referência<CampoMoeda value={draft.price} onChange={price => patch({price})} /></label>
+          {pick('Condição','condition',schema?.conditions?.length ? schema.conditions : [{id:'new',name:'Novo'},{id:'used',name:'Usado'},{id:'refurbished',name:'Recondicionado'},{id:'open_box',name:'Caixa aberta'}])}
+        </div>
+        <h4>Ficha para publicação · Mercado Livre</h4>
+        <div className={styles.newProductEan}>
+          {categoryOptions?.length
+            ? <MarketplaceSelect label="Categoria" value={draft.categoryId} options={categoryOptions.map(option => ({value:option.id,label:option.path || option.name}))} placeholder="Selecione" disabled={busy} onChange={id=>void lookup('category',id)} />
+            : field('Código da categoria','categoryId',30)}
+          <BotaoAcaoCompacto disabled={!accountId || draft.name.trim().length < 3} onClick={() => void lookup('categories')}>Buscar categoria</BotaoAcaoCompacto>
+          <BotaoAcaoCompacto disabled={!accountId || !/^MLB\d+$/.test(draft.categoryId)} onClick={() => void lookup('category',draft.categoryId)}>Carregar campos</BotaoAcaoCompacto>
+        </div>
+        <div className={styles.productDetailDisclosures}>
+          <details><summary>Descrição e fotos</summary><div className={styles.catalogFields}>
+            <label className={styles.catalogField}>Descrição<textarea rows={5} maxLength={50000} value={draft.description} onChange={event => patch({description:event.target.value})} /></label>
+            <label className={styles.catalogField}>Fotos · um endereço HTTPS por linha<textarea rows={5} value={draft.pictures} onChange={event => patch({pictures:event.target.value})} /></label>
+          </div></details>
+          <details><summary>Características da categoria</summary><div className={styles.catalogFields}>
+            {!attributeFields.length && <p className={styles.help}>Selecione a categoria para carregar suas características.</p>}
+            {attributeFields.map(item => {
+              const label = item.name + (schema?.requiredAttributes?.some(required => required.id === item.id) ? ' (exigido para publicar)' : '');
+              return item.values.length
+                ? <MarketplaceSelect key={item.id} label={label} value={attribute(item.id)?.valueId || ''} options={item.values.map(option => ({value:option.id,label:option.name}))} placeholder="Selecione" disabled={busy} onChange={id => changeAttribute(item.id,item.name,item.values.find(option => option.id === id)?.name || '',id)} />
+                : <label key={item.id} className={styles.catalogField}>{label}<input maxLength={1000} value={attribute(item.id)?.value || ''} onChange={event => changeAttribute(item.id,item.name,event.target.value)} /></label>;
+            })}
+          </div></details>
+          <details><summary>Embalagem, garantia e envio</summary><div className={styles.catalogFields}>
+            {packageDimensionFields.map(([,id,unit], index) => <label key={id} className={styles.catalogField}>{dimensions[index]} ({unit})<input inputMode="decimal" value={(attribute(id)?.value || '').replace(/\s*(cm|g)$/,'')} onChange={event => {
+              const value = event.target.value.replace(/[^\d,.]/g,'');
+              changeAttribute(id,dimensions[index],value ? `${value} ${unit}` : '');
+            }} /></label>)}
+            {pick('Garantia','warrantyType',[{id:'none',name:'Sem garantia'},{id:'seller',name:'Do vendedor'},{id:'factory',name:'De fábrica'}])}
+            {draft.warrantyType && draft.warrantyType !== 'none' && field('Prazo de garantia','warrantyTime',40)}
+            {pick('Forma de envio','shippingMode',schema?.shippingModes || [])}
+            {pick('Tipo de anúncio','listingType',schema?.listingTypes || [])}
+          </div></details>
+        </div>
+      </fieldset>
+      <footer className={styles.newProductFooter}><p className={styles.help}>O cadastro salvo fica disponível em Novo anúncio.</p>
+        <BotaoAcaoCompacto disabled={disabled} onClick={onCancel}>Cancelar</BotaoAcaoCompacto>
+        <BotaoAcaoCompacto variante="primario" type="submit" disabled={busy || !draft.name.trim()}>Salvar produto</BotaoAcaoCompacto>
+      </footer>
+    </form>
+    <CatalogCandidateChooser aberto={!!candidates?.length} ean={draft.ean} candidates={candidates || []} dark={dark} onClose={() => setCandidates(undefined)} onChoose={id => { setCandidates(undefined); void lookup('ean',id); }} />
+  </section>;
+}

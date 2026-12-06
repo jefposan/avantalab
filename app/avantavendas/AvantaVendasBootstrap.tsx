@@ -152,7 +152,10 @@ export default function AvantaVendasBootstrap({
 
     let carregamentoPdfJs: Promise<ModuloPdfJs> | null = null;
     janela.__avantalabCarregarPdfJs = () => {
-      carregamentoPdfJs ||= import('pdfjs-dist/webpack.mjs');
+      carregamentoPdfJs ||= import('pdfjs-dist/webpack.mjs').catch((erro) => {
+        carregamentoPdfJs = null;
+        throw erro;
+      });
       return carregamentoPdfJs;
     };
 

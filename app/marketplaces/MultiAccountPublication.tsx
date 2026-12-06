@@ -22,8 +22,8 @@ export type AccountPublicationOutcome = {
 };
 export type MultiAccountPublicationHandle={publish:()=>Promise<void>; focusPackaging:(id:string)=>void; focusIssue:(id:string,field:string)=>void; packageDimensionsToSave:()=>PublicationForm['packageDimensions']};
 type Review=DestinationReview;
-type Props={onlyConnectionId?:string;companyId:string;form:PublicationForm;productRevision?:number;accounts:MarketplaceAccount[];confirmed:boolean;disabled:boolean;onBusyChange:(busy:boolean)=>void;onCompleted:(summary:string)=>void;onReviewResult:(summary:string, outcomes:AccountPublicationOutcome[])=>void;onPendingChange?:(outcomes:AccountPublicationOutcome[])=>void;sourceConnectionId?:string;sourceListingId?:string;request?:typeof marketplaceClientRequest};
-export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAccountPublication({onlyConnectionId,companyId,form,productRevision,accounts,confirmed,disabled,onBusyChange,onCompleted,onReviewResult,onPendingChange,sourceConnectionId,sourceListingId,request=marketplaceClientRequest},ref){
+type Props={newAccountsOnly?:boolean;onlyConnectionId?:string;companyId:string;form:PublicationForm;productRevision?:number;accounts:MarketplaceAccount[];confirmed:boolean;disabled:boolean;onBusyChange:(busy:boolean)=>void;onCompleted:(summary:string)=>void;onReviewResult:(summary:string, outcomes:AccountPublicationOutcome[])=>void;onPendingChange?:(outcomes:AccountPublicationOutcome[])=>void;sourceConnectionId?:string;sourceListingId?:string;request?:typeof marketplaceClientRequest};
+export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAccountPublication({newAccountsOnly=false,onlyConnectionId,companyId,form,productRevision,accounts,confirmed,disabled,onBusyChange,onCompleted,onReviewResult,onPendingChange,sourceConnectionId,sourceListingId,request=marketplaceClientRequest},ref){
  const [links,setLinks]=useState<PublicationDestination[]>([]),[loaded,setLoaded]=useState(false),[error,setError]=useState(''),[selected,setSelected]=useState<string[]>(()=>onlyConnectionId?[onlyConnectionId]:[]),[reviews,setReviews]=useState<Record<string,Review>>({}),[publicationMode,setPublicationMode]=useState<'same'|'different'|''>(''),[updateChoice,setUpdateChoice]=useState(''),[busy,setBusy]=useState(false),[results,setResults]=useState<Record<string,string>>({}),[refresh,setRefresh]=useState(0);
  const [sharedShipping,setSharedShipping]=useState<Pick<PublicationForm,'freeShipping'|'packageDimensions'>>({});
  const sharedForm={...form,freeShipping:sharedShipping.freeShipping,packageDimensions:sharedShipping.packageDimensions??form.packageDimensions};
@@ -102,7 +102,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
   if(!confirmed){setError('Marque a confirmação do produto e dos dados antes de publicar.');requestAnimationFrame(()=>focusPublicationField('catalog-match',root.current));return;}
   if(selected.length&&!publicationMode){setError('Informe se as publicações serão iguais ou distintas antes de publicar.');requestAnimationFrame(()=>focusPublicationField('publication-mode',root.current));return;}
   const targets=selected.filter(id=>(!onlyConnectionId||id===onlyConnectionId)&&!existingDestination(lockedLinks,id)&&reviews[id]?.status!=='published'&&reviews[id]?.status!=='pending');
-  const retryUpdates=!onlyConnectionId&&updateChoice==='yes'&&selected.some(id=>reviews[id]?.status==='published')&&lockedLinks.some(link=>!results[`${link.connectionId}:${link.listingId}`]?.startsWith('Atualizado'));
+  const retryUpdates=!newAccountsOnly&&!onlyConnectionId&&updateChoice==='yes'&&selected.some(id=>reviews[id]?.status==='published')&&lockedLinks.some(link=>!results[`${link.connectionId}:${link.listingId}`]?.startsWith('Atualizado'));
   if(!targets.length&&!retryUpdates){setError('Selecione novas contas e valide suas condições antes de publicar.');return;}
   const accountName = (id: string) => accountDisplayName(eligible.find(account=>account.id===id));
   const outcomes:AccountPublicationOutcome[] = [];
@@ -127,7 +127,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
    onReviewResult(summary(),outcomes);
    return;
   }
-  if(!onlyConnectionId&&lockedLinks.length&&!updateChoice){setError('Informe se os anúncios existentes devem receber o novo preço.');return;}
+  if(!newAccountsOnly&&!onlyConnectionId&&lockedLinks.length&&!updateChoice){setError('Informe se os anúncios existentes devem receber o novo preço.');return;}
   lock.current=true;setBusy(true);onBusyChange(true);setError('');let failed=false,failedField:{id:string;field:string}|undefined;
   const priceAttempts = new Set<string>();
   try{
@@ -169,7 +169,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
     setReviews(current=>({...current,[id]:{...current[id],status:'published',message}}));
     setResults(current=>({...current,[id]:message}));}
     catch(reason){failed=true;const detail=reason as Error&{code?:string;fields?:Record<string,string>;details?:string};setTechnical(current=>({...current,[id]:detail.details||''}));const uncertain=['publication_uncertain','publication_partial','duplicate_publish'].includes(detail.code||'');const fields=Object.fromEntries(Object.entries(detail.fields||{}).filter(([,value])=>typeof value==='string'&&value));addOutcome(id,uncertain?'Aguardando confirmação':'Não publicado',detail.message||'O Mercado Livre não confirmou o envio.',uncertain?undefined:fields);if(!failedField)failedField={id,field:uncertain?'form':Object.keys(fields)[0]||'form'};setReviews(current=>({...current,[id]:{...current[id],status:uncertain?'pending':'failed',message:detail.message,errors:{...current[id].errors,...fields}}}));setResults(current=>({...current,[id]:detail.message||'Falha nesta conta; as outras continuam.'}));}}
-   if(!onlyConnectionId&&updateChoice==='yes')for(const link of lockedLinks){const key=`${link.connectionId}:${link.listingId}`;priceAttempts.add(key);if(results[key]?.startsWith('Atualizado')){
+   if(!newAccountsOnly&&!onlyConnectionId&&updateChoice==='yes')for(const link of lockedLinks){const key=`${link.connectionId}:${link.listingId}`;priceAttempts.add(key);if(results[key]?.startsWith('Atualizado')){
     addOutcome(link.connectionId,'Atualizado',`${link.listingId} · ${results[key]}`);
     continue;
    }
@@ -265,7 +265,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
    {technical[id]&&<details><summary>Detalhes técnicos (última tentativa)</summary><p className={styles.publicationDiagnostic}>{technical[id]}</p></details>}
    {!row.status?.match(/published|pending/)&&<PublicationShipping idPrefix={`destination-${id}`} companyId={companyId} accountId={id} reviewId={`${batch.current}:${row.reviewKey||''}`} form={row.form} disabled={busy||disabled||validating} onReview={(change,costUnavailable)=>patch(id,change,costUnavailable)} request={request}/>}
   </section>;})}
-  {!onlyConnectionId&&lockedLinks.length>0&&<fieldset className={styles.multiUpdateChoice}><legend>Preço nos anúncios já publicados</legend><p className={styles.help}>{baseline.current!==commercialPublicationKey(form)?'O preço foi alterado. ':''}O conteúdo existente será preservado. Atualizar o preço é uma decisão separada.</p>
+  {!newAccountsOnly&&!onlyConnectionId&&lockedLinks.length>0&&<fieldset className={styles.multiUpdateChoice}><legend>Preço nos anúncios já publicados</legend><p className={styles.help}>{baseline.current!==commercialPublicationKey(form)?'O preço foi alterado. ':''}O conteúdo existente será preservado. Atualizar o preço é uma decisão separada.</p>
    <label className={styles.multiAccountOption}><input type="radio" name={`existing-${form.localProductId}`} value="no" checked={updateChoice==='no'} disabled={busy||disabled} onChange={()=>setUpdateChoice('no')}/>Somente publicar nas novas contas; manter os existentes</label>
    <label className={styles.multiAccountOption}><input type="radio" name={`existing-${form.localProductId}`} value="yes" checked={updateChoice==='yes'} disabled={busy||disabled} onChange={()=>setUpdateChoice('yes')}/>Também atualizar somente o preço dos anúncios existentes</label>
    {updateChoice==='yes'&&lockedLinks.map(link=><p key={`${link.connectionId}:${link.listingId}`} className={styles.help}>{accountDisplayName(eligible.find(account=>account.id===link.connectionId))} · {link.listingId}{results[`${link.connectionId}:${link.listingId}`]?` — ${results[`${link.connectionId}:${link.listingId}`]}`:''}</p>)}

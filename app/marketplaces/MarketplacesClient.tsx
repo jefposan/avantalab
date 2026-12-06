@@ -735,9 +735,9 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
     </main>;
   }
 
-  const prepareLocalProduct = (localProductId: string, targetConnectionId: string, reviewField?: string|null) => {
+  const prepareLocalProduct = (localProductId: string, targetConnectionId: string, reviewField?: string|null, newAccountsOnly?: boolean) => {
     if (publicationBusy || accountSelectionLocked || !marketplaceAccounts.some(account => account.id === targetConnectionId && publicationAccountAvailable(account))) return;
-    setSelectedAccount(targetConnectionId); setCopyRequest({ id: crypto.randomUUID(), localProductId, targetConnectionId, publicationReview: reviewField !== undefined, reviewField });
+    setSelectedAccount(targetConnectionId); setCopyRequest({ id: crypto.randomUUID(), localProductId, targetConnectionId, publicationReview: reviewField !== undefined, reviewField, newAccountsOnly });
   };
   const completePublication = () => {
     setCopyRequest(null); setPublicationBusy(false); setRefreshKey(value => value + 1);

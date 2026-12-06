@@ -14,15 +14,15 @@
 .stock .headingActions { gap:14px;flex-wrap:wrap; }
 .stock [aria-label="Vendas e saídas"] { margin-top:18px;padding-top:18px;gap:16px; }
 .stock [aria-label="Vendas e saídas"] > div { gap:14px;flex-wrap:wrap; }
-.stock button[data-stock-action] { --stock-action-color:#003e73; }
+.stock:not([data-stock-detail-card]) button[data-stock-action] { --stock-action-color:#003e73; }
 .stock button:is([data-stock-action="confirm"],[data-stock-action="sale"]) { --stock-action-color:#187747; }
 .stock button[data-stock-action="refresh"] { --stock-action-color:#006b74; }
 .stock button[data-stock-action="withdraw"] { --stock-action-color:#945000; }
 .stock button[data-stock-action="history"] { --stock-action-color:#6d3ca0; }
-.stock button[data-stock-action] > span { background:var(--stock-action-color);border-color:var(--stock-action-color);color:#fff;box-shadow:0 2px 4px color-mix(in srgb,var(--stock-action-color) 18%,transparent);transition:transform .12s ease,box-shadow .12s ease,filter .12s ease; }
-.stock button[data-stock-action]:hover:not(:disabled) > span { filter:brightness(1.1);transform:translateY(-1px);box-shadow:0 4px 8px color-mix(in srgb,var(--stock-action-color) 25%,transparent); }
-.stock button[data-stock-action]:active:not(:disabled) > span { transform:translateY(1px);filter:brightness(.94);box-shadow:inset 0 2px 4px rgb(0 0 0 / 20%); }
-@media (prefers-reduced-motion:reduce) { .stock button[data-stock-action] > span { transition:none; }.stock button[data-stock-action]:is(:hover,:active) > span { transform:none; } }
+.stock:not([data-stock-detail-card]) button[data-stock-action] > span { background:var(--stock-action-color);border-color:var(--stock-action-color);color:#fff;box-shadow:0 2px 4px color-mix(in srgb,var(--stock-action-color) 18%,transparent);transition:transform .12s ease,box-shadow .12s ease,filter .12s ease; }
+.stock:not([data-stock-detail-card]) button[data-stock-action]:hover:not(:disabled) > span { filter:brightness(1.1);transform:translateY(-1px);box-shadow:0 4px 8px color-mix(in srgb,var(--stock-action-color) 25%,transparent); }
+.stock:not([data-stock-detail-card]) button[data-stock-action]:active:not(:disabled) > span { transform:translateY(1px);filter:brightness(.94);box-shadow:inset 0 2px 4px rgb(0 0 0 / 20%); }
+@media (prefers-reduced-motion:reduce) { .stock:not([data-stock-detail-card]) button[data-stock-action] > span { transition:none; }.stock:not([data-stock-detail-card]) button[data-stock-action]:is(:hover,:active) > span { transform:none; } }
 .headingActions button[data-av-action="compact"] { min-height:48px;padding:8px 0;border:0;background:transparent; }
 .heading > div:not(.headingActions) { display: grid; gap: 2px; min-width: 0; }
 .heading strong { font-size: 14px; }
@@ -90,3 +90,40 @@
 
 .stock button[data-stock-action="reservation"] {--stock-action-color:#875900;}
 .balanceActions button > span {white-space:normal;text-align:center;line-height:1.15;}
+
+.detailBalances {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 115px), 1fr));
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.detailBalances > div {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.detailBalances > div:first-child {
+  background: color-mix(in srgb, var(--brand, #003e73) 12%, transparent);
+}
+.detailBalances dt { font-size: 12px; }
+.detailBalances dd { margin: 4px 0 0; font-weight: 600; }
+.stock[data-stock-detail-card] .heading {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  gap: 4px 12px;
+}
+.stock[data-stock-detail-card] .headingActions,
+.stock[data-stock-detail-card] [aria-label="Vendas e saídas"] > div { gap: 8px; }
+.stock[data-stock-detail-card] [aria-label="Vendas e saídas"] {
+  margin-top: 12px;
+  padding-top: 8px;
+  gap: 4px 12px;
+}
+.stock[data-stock-detail-card] button:is([data-stock-action="adjust"], [data-stock-action="sale"], [data-stock-action="confirm"]) > span {
+  background: var(--brand, #003e73);
+  border-color: var(--brand, #003e73);
+  color: var(--av-action-on-brand, #fff);
+}

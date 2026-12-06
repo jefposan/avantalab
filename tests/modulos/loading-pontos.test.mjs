@@ -31,7 +31,7 @@ test('conferência de cadastro/plano mantém a mesma cena, sem remover os gates'
  const gate=source.slice(start,end);
  assert.ok(start>0&&end>start);
  assert.match(source,/const preparandoCadastroPerfil = Boolean\(acessoLiberado && empresaId && \(!cadastroPerfilCarregado \|\| \(COBRANCA_ATIVA && !estadoCarregado\)\)\)/);
- assert.match(gate,/return destinoEmPreparacao \? null : <TelaCarregandoAcesso preparandoAcesso mensagem="Aguarde um instante\."/);
+ assert.match(gate,/return destinoEmPreparacao \? null : <TelaCarregandoAcesso preparandoAcesso fundoFixo mensagem="Aguarde um instante\."/);
  assert.doesNotMatch(gate,/<main|avanta-loading-spinner|Carregando…/);
  assert.match(source,/precisaPaywallEmpresa\(estadoAcesso\) \|\| bloqueioWebPessoal/);
 });

@@ -41,8 +41,8 @@ test('clique de abertura e alerta confirmado rolam; fechamento, respostas e even
   const ast=ts.createSourceFile('Vendas.tsx',sales,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
   const inspect=node=>{if(ts.isCallExpression(node)&&node.expression.getText(ast)==='useEffect')assert.doesNotMatch(node.arguments[0].getText(ast),/scrollMarketplaceRow|scrollTo|requestAnimationFrame/);ts.forEachChild(node,inspect);};inspect(ast);
   const css = read('app/marketplaces/marketplaces.module.css');
-  assert.match(css, /\.salesPanel \.saleSummaryExpanded \{ background: color-mix\(in srgb, var\(--brand\) 8%, #fff\); box-shadow: inset 3px 0 0 var\(--brand\); \}/);
-  assert.match(css, /\.dark \.salesPanel \.saleSummaryExpanded \{ background: color-mix\(in srgb, var\(--brand\) 16%, #182235\); \}/);
+  assert.match(css, /\.salesPanel \.saleSummaryExpanded \{ background: #fff; \}/);
+  assert.match(css, /\.dark \.salesPanel \.saleSummaryExpanded \{ background: #182235; \}/);
 });
 
 test('rolagem de linha aberta deixa espaço depois das marcas fixadas, não só do header', () => {

@@ -184,7 +184,7 @@ test('formulário real abre cadastro mínimo na conta escolhida e preserva ediç
   assert.equal(all(tree).some(node => node.props?.children === 'Limpar preparação'), false);
   button('Cancelar anúncio').props.onClick(); tree = render();
   assert.equal(all(tree).some(node => node.props?.id === 'new-local-ean'), false);
-  assert.equal(input('new-ean').props.value, '');
+  assert.equal(all(tree).some(node => node.props?.id === 'new-ean'), false);
   assert.equal(input('new-search-description').props.value, '');
   assert.ok(requests.every(request => request.path !== 'publicar'), 'validar/cancelar nunca publica');
 });

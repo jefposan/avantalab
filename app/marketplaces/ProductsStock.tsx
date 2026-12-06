@@ -2,6 +2,7 @@
 import { MARKETPLACE_DETAIL_NAVIGATION, shouldDismissMarketplaceDetail, PRODUCT_STOCK_CHANGED, PRODUCT_REFERENCE_CHANGED, notifyProductReferenceChanged, notifyProductStockChanged } from './product-stock-events';
 import StockSync from './StockSync';
 import { NOTICE_OPENING_CANCEL, reportMarketplaceNoticeOpening } from './notice-opening';
+import NewProductRegistration from './NewProductRegistration';
 import ProductLinkedListings from './ProductLinkedListings';
 import ProductQuality from './ProductQuality';
 import QualitySummary from './QualitySummary';
@@ -36,6 +37,8 @@ import type { ProductSearchHandle } from './ProductSearchShortcut';
 import { scrollMarketplaceRow, scrollMarketplacePageTop, scrollExpandedMarketplaceProduct, keepExpandedProductHeaderVisible } from './scroll-panel-row';
 import type { LocalProduct } from '@/app/modules/marketplaces/services/local-product-model';
 import { marketplaceClientRequest, type MarketplaceAccount } from './Anunciados';
+import {accountDisplayName} from './account-identification';
+import {existingDestination} from '@/app/modules/marketplaces/multi-publication';
 import MarketplaceSelect from './MarketplaceSelect';
 import { publicationAccountAvailable } from './marketplace-scope';
 import { collapseMarketplacePanel } from './collapse-panel';
@@ -46,7 +49,7 @@ import PriceResearchDetails from './PriceResearchDetails';
 import type { Warehouse } from '@/app/modules/marketplaces/warehouses';
 import styles from './marketplaces.module.css';
 
-type Props = { companyId: string; dark: boolean; brand: string; canManage: boolean; canCleanup?: boolean; accounts: MarketplaceAccount[]; publicationAccounts?: MarketplaceAccount[]; refreshKey: number; preparationLocked: boolean; onPrepare: (productId: string, connectionId: string) => void; reorderHandle?: ReactNode; searchRef?: Ref<ProductSearchHandle>; request?: typeof marketplaceClientRequest; percentages?: PricePercentages | null };
+type Props = { companyId: string; dark: boolean; brand: string; canManage: boolean; canCleanup?: boolean; accounts: MarketplaceAccount[]; publicationAccounts?: MarketplaceAccount[]; refreshKey: number; preparationLocked: boolean; onPrepare: (productId: string, connectionId: string, reviewField?: string | null, newAccountsOnly?: boolean) => void; reorderHandle?: ReactNode; searchRef?: Ref<ProductSearchHandle>; request?: typeof marketplaceClientRequest; percentages?: PricePercentages | null };
 export type ProductListContext = Pick<Props, 'accounts' | 'publicationAccounts' | 'preparationLocked' | 'onPrepare' | 'percentages'>;
 export type ProductListCount = { total: number | null; loading: boolean };
 type ListProps = Props & PanelExpansionProps & { noticeTarget?: { key:string; productId?:string; origin?:'announced' }; noticeNavigationHost?: HTMLElement | null; searchNavigationHost?: HTMLElement | null; onNoticeDismiss?: () => void; warehouse?: Warehouse; stockAccountId?: string; listVisible?: boolean; publicationFilter?: ProductPublicationFilter; onInteractionLockChange?: (locked: boolean) => void; onCountChange?: (count: ProductListCount) => void };
@@ -166,6 +169,14 @@ export function ProductDetail({ product, props, busy, onCommand, onStockBusy, on
   const stockRequest=useCallback(async(path:string,options?:RequestInit)=>request(path.replace('/api/modulos/marketplaces/',''),options?.body?JSON.parse(String(options.body)):undefined,options?.signal ?? undefined,options?.method),[request]);
   const publicationAccounts = props.publicationAccounts ?? accounts;
   const validTargetAccount = publicationAccounts.find(publicationAccountAvailable)?.id || '';
+  const links = (linkedProduct || product).links;
+  const linkedMercadoLivre = links.filter(link => link.provider === 'mercado_livre').map(link => ({
+    connectionId: link.connection_id, listingId: link.provider_listing_id, status: link.status, provider: link.provider,
+  }));
+  const remainingAccounts = publicationAccounts.filter(account =>
+    account.provider === 'mercado_livre' && publicationAccountAvailable(account) &&
+    !existingDestination(linkedMercadoLivre, account.id),
+  );
   function prepareAnnouncement() {
     if (busy || preparationLocked || !validTargetAccount) return;
     onPrepare(product.id, validTargetAccount);
@@ -192,25 +203,44 @@ export function ProductDetail({ product, props, busy, onCommand, onStockBusy, on
   const sourceLink = visibleLinks.find(link => accounts.some(account => account.id === link.connection_id && account.status === 'connected'));
   return <div className={styles.localProductDetail} id={`${detailPrefix}-${product.id}`}>
     <ProductQuality product={linkedProduct||product} accounts={accounts} canManage={canManage} busy={busy} dark={props.dark} brand={props.brand} request={request} onBusy={onStockBusy}/>
-    <section className={styles.productDetailSection} aria-label="Cadastro do produto"><header className={styles.productSectionHeader}><h3>Cadastro do produto</h3>{canManage && <div className={styles.productDetailActions}><BotaoAcaoCompacto disabled={busy} aria-expanded={editing} onClick={() => setEditing(value => !value)}>Editar cadastro</BotaoAcaoCompacto>
-      {!props.warehouse && onProductRemoved && <ProductRemoval
-        confirmationModal companyId={companyId} productId={product.id} request={stockRequest}
-        disabled={busy || editing} dark={props.dark} brand={props.brand}
-        onBusyChange={onStockBusy} onRemoved={result => onProductRemoved(result.mode)}
-      />}{visibleLinks.length > 0 && <BotaoAcaoCompacto disabled={busy || !sourceLink} onClick={() => onCommand({ action: 'refresh_listing', productId: product.id, connectionId: sourceLink?.connection_id, listingId: sourceLink?.provider_listing_id })}>Consultar ficha do anúncio</BotaoAcaoCompacto>}</div>}</header>
+    <section className={`${styles.productDetailSection} ${styles.productDetailCard} ${styles.productRegistration}`} aria-label="Cadastro do produto">
+    <header className={styles.productSectionHeader}>
+      <h3>Cadastro do produto</h3>
+      {canManage && <div className={styles.productDetailActions}>
+        <BotaoAcaoCompacto variante="primario" disabled={busy} aria-expanded={editing} onClick={() => setEditing(value => !value)}>
+          Editar cadastro
+        </BotaoAcaoCompacto>
+        {!props.warehouse && onProductRemoved && <ProductRemoval
+          confirmationModal companyId={companyId} productId={product.id} request={stockRequest}
+          disabled={busy || editing} dark={props.dark} brand={props.brand}
+          onBusyChange={onStockBusy} onRemoved={result => onProductRemoved(result.mode)}
+        />}
+      </div>}
+    </header>
     <dl className={styles.productSummaryFacts}><div><dt>Código interno</dt><dd>{product.sku}</dd></div><div><dt>EAN / GTIN</dt><dd>{product.ean || 'Não informado'}</dd></div><div><dt>Preço de referência</dt><dd>{product.price_cents ? formatarMoeda(product.price_cents / 100) : 'Não informado'}</dd></div><div><dt>Categoria</dt><dd>{product.category_id || 'Ainda não cadastrada'}</dd></div></dl>
-    <PriceResearchDetails key={`${product.id}:${product.revision}`} dark={props.dark} brand={props.brand} loadResearch={async()=>{const data=await stockRequest('/api/modulos/marketplaces/precos/produto',{method:'POST',body:JSON.stringify({empresaId:companyId,productId:product.id})}) as {result?:{marketResearch?:import('@/app/modules/marketplaces/market-price-research').MarketPriceResearch}};return data.result?.marketResearch||null;}}/>
-    {canManage&&!editing&&<CatalogFullReview key={product.id} companyId={companyId} productId={product.id} request={request} brand={props.brand} dark={props.dark} disabled={busy||!product.ean} onBusy={onStockBusy}/>}
+    <PriceResearchDetails placement="reference" key={`${product.id}:${product.revision}`} dark={props.dark} brand={props.brand} loadResearch={async()=>{const data=await stockRequest('/api/modulos/marketplaces/precos/produto',{method:'POST',body:JSON.stringify({empresaId:companyId,productId:product.id})}) as {result?:{marketResearch?:import('@/app/modules/marketplaces/market-price-research').MarketPriceResearch}};return data.result?.marketResearch||null;}}/>
+
     {editing && <ProductFields idPrefix={fieldPrefix} product={product} disabled={busy} onSave={onCommand} onCancel={() => setEditing(false)} />}
     {product.internal_notes && <section className={styles.localSection} aria-label="Observações internas do produto"><h4>Observações internas</h4><p className={styles.localDescription}>{product.internal_notes}</p><small>Visíveis aos usuários deste perfil. Não são enviadas aos anúncios online.</small></section>}
-    <details className={styles.productDescription}><summary>Descrição e fotos</summary><p className={styles.localDescription}>{product.description || 'Descrição ainda não cadastrada.'}</p>
-    {product.pictures.length > 0 && <div className={styles.catalogPictures}>{product.pictures.map(url => <img key={url} src={url} alt={product.name} loading="lazy" />)}</div>}
-    </details>
-    <details className={styles.localSection}><summary>Dados para publicação e características</summary><dl className={styles.localFacts}><dt>Condição</dt><dd>{({ new: 'Novo', used: 'Usado', refurbished: 'Recondicionado', open_box: 'Caixa aberta' } as Record<string, string>)[product.publication_form.condition || ''] || 'Não informada'}</dd><dt>Garantia</dt><dd>{({ none: 'Sem garantia', seller: 'Do vendedor', factory: 'De fábrica' } as Record<string, string>)[product.publication_form.warrantyType || ''] || 'Não informada'} {product.publication_form.warrantyTime}</dd><dt>Tipo de anúncio</dt><dd>{({ free: 'Grátis', gold_special: 'Clássico', gold_pro: 'Premium' } as Record<string, string>)[product.publication_form.listingType || ''] || 'Não informado'}</dd><dt>Envio</dt><dd>{({ me2: 'Mercado Envios', not_specified: 'A combinar' } as Record<string, string>)[product.publication_form.shippingMode || ''] || 'Não informado'}</dd>{product.attributes.map(attr => <div key={attr.id}><dt>{attr.name}</dt><dd>{attr.value}</dd></div>)}</dl></details>
+    <div className={styles.productRegistrationSheet}>
+      <header className={styles.productSectionHeader}>
+        <h4>Ficha do produto</h4>
+        {canManage && <div className={styles.productDetailActions}>
+          {visibleLinks.length > 0 && <BotaoAcaoCompacto disabled={busy || !sourceLink} onClick={() => onCommand({ action: 'refresh_listing', productId: product.id, connectionId: sourceLink?.connection_id, listingId: sourceLink?.provider_listing_id })}>Consultar ficha do anúncio</BotaoAcaoCompacto>}
+          {!editing&&<CatalogFullReview key={product.id} companyId={companyId} productId={product.id} request={request} brand={props.brand} dark={props.dark} disabled={busy||!product.ean} onBusy={onStockBusy}/>}
+        </div>}
+      </header>
+      <div className={styles.productDetailDisclosures}>
+        <details><summary>Descrição e fotos</summary><p className={styles.localDescription}>{product.description || 'Descrição ainda não cadastrada.'}</p>
+        {product.pictures.length > 0 && <div className={styles.catalogPictures}>{product.pictures.map(url => <img key={url} src={url} alt={product.name} loading="lazy" />)}</div>}
+        </details>
+        <details><summary>Dados para publicação e características</summary><dl className={styles.localFacts}><dt>Condição</dt><dd>{({ new: 'Novo', used: 'Usado', refurbished: 'Recondicionado', open_box: 'Caixa aberta' } as Record<string, string>)[product.publication_form.condition || ''] || 'Não informada'}</dd><dt>Garantia</dt><dd>{({ none: 'Sem garantia', seller: 'Do vendedor', factory: 'De fábrica' } as Record<string, string>)[product.publication_form.warrantyType || ''] || 'Não informada'} {product.publication_form.warrantyTime}</dd><dt>Tipo de anúncio</dt><dd>{({ free: 'Grátis', gold_special: 'Clássico', gold_pro: 'Premium' } as Record<string, string>)[product.publication_form.listingType || ''] || 'Não informado'}</dd><dt>Envio</dt><dd>{({ me2: 'Mercado Envios', not_specified: 'A combinar' } as Record<string, string>)[product.publication_form.shippingMode || ''] || 'Não informado'}</dd>{product.attributes.map(attr => <div key={attr.id}><dt>{attr.name}</dt><dd>{attr.value}</dd></div>)}</dl></details>
+      </div>
+    </div>
     </section>
     {canManage && <>
-      <section className={styles.productDetailSection} aria-label="Estoques do produto"><header className={styles.productSectionHeader}><h3>Estoques e movimentações</h3><span>{props.warehouse?.name || 'Todos os estoques'} · {stockLabel(detailQuantity)}</span></header>
-      {product.allocations ? <PriceProductStock showRemoval={false} showInternalNotes={false} dark={props.dark} brand={props.brand} initialWarehouseId={props.warehouse?.id} idPrefix={fieldPrefix} companyId={companyId} productId={product.id} request={stockRequest} disabled={busy} onBusyChange={onStockBusy} onStockUpdated={onStockUpdated} /> : <section className={styles.localSection}><h3>{product.stock_quantity == null ? 'Confirmar estoque físico online' : 'Ajustar estoque físico online'}</h3>
+      <section className={`${styles.productDetailSection} ${styles.productDetailCard}`} aria-label="Estoques do produto"><header className={styles.productSectionHeader}><h3>Estoques e movimentações</h3><span>{props.warehouse?.name || 'Todos os estoques'} · {stockLabel(detailQuantity)}</span></header>
+      {product.allocations ? <PriceProductStock detailCard showRemoval={false} showInternalNotes={false} dark={props.dark} brand={props.brand} initialWarehouseId={props.warehouse?.id} idPrefix={fieldPrefix} companyId={companyId} productId={product.id} request={stockRequest} disabled={busy} onBusyChange={onStockBusy} onStockUpdated={onStockUpdated} /> : <section className={styles.localSection}><h3>{product.stock_quantity == null ? 'Confirmar estoque físico online' : 'Ajustar estoque físico online'}</h3>
         <p className={styles.help}>Conte as unidades reais deste produto. Não some as quantidades das contas.</p>
         <div className={styles.catalogFields}><label className={styles.catalogField} htmlFor={`${fieldPrefix}-quantity-${product.id}`}>Quantidade física<input id={`${fieldPrefix}-quantity-${product.id}`} inputMode="numeric" value={quantity} maxLength={5} disabled={busy} onChange={event => { setQuantity(event.target.value.replace(/\D/g, '')); setConfirmed(false); }} placeholder="Inclua zero se não houver unidades" /></label><label className={styles.catalogField} htmlFor={`${fieldPrefix}-note-${product.id}`}>Observação (opcional)<input id={`${fieldPrefix}-note-${product.id}`} value={note} maxLength={500} disabled={busy} onChange={event => setNote(event.target.value)} /></label></div>
         <label className={styles.catalogMatch}><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />Conferi o estoque físico; não estou somando os anúncios das contas.</label>
@@ -222,15 +252,21 @@ export function ProductDetail({ product, props, busy, onCommand, onStockBusy, on
         <button type="button" disabled={busy || !target || !sameProduct} onClick={() => onCommand({ action: 'merge', productId: product.id, revision: product.revision, targetId: target?.id, targetRevision: target?.revision, sameProduct }, `Vincular os anúncios de “${product.name}” ao cadastro “${target?.name}”? Este cadastro ficará arquivado e o estoque do destino será mantido, sem soma.`)}>Vincular ao cadastro</button>
       </details>}
     </>}
-    <section className={styles.productDetailSection} aria-label="Publicação do produto"><header className={styles.productSectionHeader}><h3>Publicação</h3><span>{visibleLinks.length} anúncio(s) vinculado(s)</span></header>
+    <section className={`${styles.productDetailSection} ${styles.productDetailCard} ${styles.productPublicationCard}`} aria-label="Publicação do produto"><header className={styles.productSectionHeader}><h3>Publicação</h3><span>{visibleLinks.length} {visibleLinks.length === 1 ? 'anúncio vinculado' : 'anúncios vinculados'}</span></header>
       {canManage && !visibleLinks.length && (product.stock_quantity != null || product.allocations?.some(w=>!w.online&&(w.quantity??0)>0)) && <><div className={styles.productPublishRow}><div className={styles.productPrepareAction}><BotaoAcaoCompacto variante="primario" disabled={busy || preparationLocked || !validTargetAccount} onClick={prepareAnnouncement}>Preparar anúncio</BotaoAcaoCompacto></div></div><p className={styles.help}>{preparationLocked ? 'Conclua ou limpe a preparação aberta antes de iniciar outra.' : 'Abre Novo anúncio com os dados cadastrados. Escolha uma ou mais contas ao final da preparação.'}</p></>}
       <StockSync companyId={companyId} productId={product.id} dark={props.dark} brand={props.brand} request={stockRequest} hint={stockDivergence(product.stock_quantity,product.links.filter(link=>!link.stock_warehouse_id))} onUpdated={onStockUpdated} onBusyChange={onStockBusy}/>
       <ProductLinkedListings showQuality={false} product={linkedProduct||product} accounts={accounts} canManage={canManage} busy={busy} dark={props.dark} brand={props.brand} request={request} onBusy={onStockBusy} onUpdated={onStockUpdated}/>
-      {canManage&&<ProductRemoval preserveProduct onListingsRemoved={onStockUpdated} companyId={companyId} productId={product.id} request={stockRequest} disabled={busy} dark={props.dark} brand={props.brand} onBusyChange={onStockBusy} onRemoved={result=>{if(onProductRemoved)onProductRemoved(result.mode);else onStockUpdated();}}/>}
+      {canManage && visibleLinks.length > 0 && remainingAccounts.length > 0 && <div className={`${styles.listingModeration} ${styles.productPublicationDestinations}`}>
+        <div><strong>Demais contas</strong><p>Sem anúncio vinculado neste produto</p>
+          <ul className={styles.otherPublicationAccounts}>{remainingAccounts.map(account => <li key={account.id}>{accountDisplayName(account)}</li>)}</ul>
+        </div>
+        <BotaoAcaoCompacto variante="primario" disabled={busy || preparationLocked || !historyLoaded} onClick={() => onPrepare(product.id, remainingAccounts[0].id, undefined, true)}>Preparar nas demais contas</BotaoAcaoCompacto>
+      </div>}
+      {canManage&&<footer className={styles.productPublicationFooter}><ProductRemoval preserveProduct onListingsRemoved={onStockUpdated} companyId={companyId} productId={product.id} request={stockRequest} disabled={busy} dark={props.dark} brand={props.brand} onBusyChange={onStockBusy} onRemoved={result=>{if(onProductRemoved)onProductRemoved(result.mode);else onStockUpdated();}}/></footer>}
     </section>
-    <section className={styles.productDetailSection} aria-label="Históricos do produto"><header className={styles.productSectionHeader}><h3>Históricos</h3></header><div className={styles.productHistoryGrid}>
-    <details className={styles.localSection}><summary>Histórico de estoque</summary>{historyLoaded && !movements.length && <p className={styles.help}>Nenhuma movimentação de estoque.</p>}<ul>{movements.map(movement => <li key={movement.id}><strong>{movement.kind === 'confirmation' ? 'Confirmação' : movement.kind === 'sale' ? 'Venda' : 'Ajuste'} · {date(movement.created_at)}</strong><span>{movement.stock_before ?? 0} → {movement.stock_after} un. {movement.note}</span></li>)}</ul></details>
-    {product.allocations&&<details className={styles.localSection}><summary>Movimentações por estoque</summary>{warehouseMovements===null?<p>Histórico indisponível. Atualize o produto.</p>:!warehouseMovements.length?<p>Nenhuma movimentação nesta estrutura.</p>:<ul>{warehouseMovements.map(m=><li key={m.id}><strong>{({add:'Entrada',set:'Saldo final',transfer:'Transferência',sale:'Venda direta',withdraw:'Outra saída',sale_return:'Devolução de venda',reserve:'Reserva',reservation_cancel:'Cancelamento de reserva'} as Record<string,string>)[m.kind]||m.kind} · {date(m.created_at)}</strong><span>{m.warehouse_name}: {m.stock_before ?? 0} → {m.stock_after} un.{m.destination_id?` · Para ${m.destination_name}: ${m.quantity} un.`:''}</span>{m.note&&<small>{m.note}</small>}</li>)}</ul>}</details>}
+    <section className={`${styles.productDetailSection} ${styles.productDetailCard}`} aria-label="Históricos do produto"><header className={styles.productSectionHeader}><h3>Históricos</h3></header><div className={`${styles.productDetailDisclosures} ${styles.productHistoryGrid}`}>
+    <details><summary>Histórico de estoque</summary>{historyLoaded && !movements.length && <p className={styles.help}>Nenhuma movimentação de estoque.</p>}<ul>{movements.map(movement => <li key={movement.id}><strong>{movement.kind === 'confirmation' ? 'Confirmação' : movement.kind === 'sale' ? 'Venda' : 'Ajuste'} · {date(movement.created_at)}</strong><span>{movement.stock_before ?? 0} → {movement.stock_after} un. {movement.note}</span></li>)}</ul></details>
+    {product.allocations&&<details><summary>Movimentações por estoque</summary>{warehouseMovements===null?<p>Histórico indisponível. Atualize o produto.</p>:!warehouseMovements.length?<p>Nenhuma movimentação nesta estrutura.</p>:<ul>{warehouseMovements.map(m=><li key={m.id}><strong>{({add:'Entrada',set:'Saldo final',transfer:'Transferência',sale:'Venda direta',withdraw:'Outra saída',sale_return:'Devolução de venda',reserve:'Reserva',reservation_cancel:'Cancelamento de reserva'} as Record<string,string>)[m.kind]||m.kind} · {date(m.created_at)}</strong><span>{m.warehouse_name}: {m.stock_before ?? 0} → {m.stock_after} un.{m.destination_id?` · Para ${m.destination_name}: ${m.quantity} un.`:''}</span>{m.note&&<small>{m.note}</small>}</li>)}</ul>}</details>}
     </div></section>
     {detailError && <p className={styles.connectionMessage} role="alert">{detailError}</p>}
   </div>;
@@ -483,13 +519,13 @@ export default function ProductsStock(props: ListProps) {
     return prompt ? setConfirmation({ command, message: prompt }) : void execute(command);
   };
   const noticeNavigation = noticeProduct ? <div className={styles.productNoticeNavigation} role="group" aria-label="Navegação do produto"><span role="status">{props.noticeTarget?.origin==='announced'?'Produto selecionado':'Produto da pendência'}</span><BotaoAcaoCompacto disabled={busy || creating} onClick={()=>changeSearch('')}>Voltar à lista</BotaoAcaoCompacto></div> : null;
-  function prepareFromProduct(productId:string,connectionId:string){
+  function prepareFromProduct(productId:string,connectionId:string,reviewField?:string|null,newAccountsOnly?:boolean){
     if(busy||mutationInFlight.current||!recolherProdutoEmFoco(panel.current?.ownerDocument))return;
     setDetailId('');
-    requestAnimationFrame(()=>props.onPrepare(productId,connectionId));
+    requestAnimationFrame(()=>props.onPrepare(productId,connectionId,reviewField,newAccountsOnly));
   }
-  const registeredActions=canManage&&!warehouseId&&expanded?<div className={styles.registeredProductActions} role="group" aria-label="Ações dos produtos cadastrados">
-    <Tooltip texto="Criar um cadastro local sem publicar"><BotaoAcaoCompacto disabled={busy} onClick={()=>setCreating(value=>!value)} aria-expanded={creating}>Novo produto</BotaoAcaoCompacto></Tooltip>
+  const registeredActions=canManage&&!warehouseId&&expanded&&!creating?<div className={styles.registeredProductActions} role="group" aria-label="Ações dos produtos cadastrados">
+    <Tooltip texto="Criar um cadastro local sem publicar"><BotaoAcaoCompacto disabled={busy} onClick={()=>{setCreating(true);setReaderArmed(false);setDetailId('');setActionError('');}} aria-expanded={creating}>Novo produto</BotaoAcaoCompacto></Tooltip>
     <Tooltip texto="Importar anúncios já sincronizados, sem somar estoques"><BotaoAcaoCompacto disabled={busy||loading} onClick={()=>onCommand({action:'import'},'Importar os anúncios já sincronizados de todas as contas desta empresa? Produtos novos sem saldo informado exibem zero. Anúncios do mesmo produto poderão ser vinculados por você depois, sem somar quantidades.')}>{busy?'Aguarde…':'Importar anúncios existentes'}</BotaoAcaoCompacto></Tooltip>
     <Tooltip texto="Recuperar fotos dos anúncios vinculados somente nos cadastros vazios."><BotaoAcaoCompacto disabled={busy||loading||creating} onClick={()=>onCommand({action:'recover_photos'})}>Recuperar fotos</BotaoAcaoCompacto></Tooltip>
     <Tooltip texto="Revisar as quantidades atuais dos anúncios ativos para a carga inicial local"><BotaoAcaoCompacto id="load-listing-stock-button" disabled={busy||loading||stockLoadOpen} aria-expanded={stockLoadOpen} aria-controls="initial-stock-load" onClick={()=>setStockLoadConfirmation(true)}>Carregar estoque dos anúncios</BotaoAcaoCompacto></Tooltip>
@@ -507,12 +543,16 @@ export default function ProductsStock(props: ListProps) {
     {noticeNavigation && (props.noticeNavigationHost ? createPortal(noticeNavigation, props.noticeNavigationHost) : noticeNavigation)}
 {!warehouseId && <div className={`${styles.panelHeading} ${expanded ? '' : styles.panelHeadingCollapsed}`}><div><h2 id="products-title" tabIndex={-1}>Produtos cadastrados</h2><p className={styles.help} role="status">{countFailed ? 'Quantidade indisponível' : countLoading && confirmedCount.current == null ? 'Consultando quantidade…' : productCountLabel(total, query)}</p></div><div className={styles.panelHeadingActions}>{reorderHandle}<Tooltip texto="Atualizar os cadastros locais"><BotaoAcaoCompacto disabled={loading || busy} onClick={() => { setActionError(''); void countProducts(); if(listVisible)void load(); }}>Atualizar</BotaoAcaoCompacto></Tooltip><BotaoExpandirCard variante="painel" somenteIcone modo="lista" contexto="produtos cadastrados" controlsId="products-content" expandido={expanded} corPrimaria={brand} darkMode={dark} onClick={() => setExpanded(value => !value)} /></div></div>}
     {registeredActions}
-    {warehouseId && props.searchNavigationHost ? createPortal(searchControls, props.searchNavigationHost) : searchControls}
+    {!creating && (warehouseId && props.searchNavigationHost ? createPortal(searchControls, props.searchNavigationHost) : searchControls)}
     <div id={warehouseId ? `${searchId}-content` : "products-content"} hidden={!expanded && !warehouseId}>
       {stockLoadOpen && canManage && <div id="initial-stock-load" className={styles.localStockLoad}><InitialStockLoad companyId={companyId} dark={dark} brand={brand} onBusyChange={setBusy} onUpdated={load} onClose={() => {
         setStockLoadOpen(false); requestAnimationFrame(() => document.getElementById('load-listing-stock-button')?.focus({ preventScroll: true }));
       }} /></div>}
-      {creating && canManage && <ProductFields disabled={busy} onSave={onCommand} onCancel={() => setCreating(false)} />}
+      {creating && canManage ? <NewProductRegistration
+        companyId={companyId}
+        accountId={props.accounts.find(account => account.provider === 'mercado_livre' && account.status === 'connected')?.id || ''}
+        request={request} dark={dark} disabled={busy} onSave={onCommand} onCancel={() => setCreating(false)}
+      /> : <>
       <CarregamentoDadosModulo ativo={loading} variante="local" esqueletos titulo="Produtos" mensagem="Carregando produtos…" corPrimaria={brand} temaEscuro={dark} />
       {!loading && !products.length && !error && <p className={styles.help} role="status">{publicationFilter !== 'all' ? 'Nenhum produto corresponde ao filtro de publicação neste estoque.' : query.trim() ? 'Nenhum produto encontrado para esta pesquisa.' : warehouseId ? 'Nenhum produto com saldo neste estoque.' : 'Nenhum produto cadastrado nesta empresa.'}</p>}
       <div className={styles.localProducts}>{products.map(product => <article key={product.id} ref={row=>{if(row)productRows.current.set(product.id,row);else productRows.current.delete(product.id);}} data-marketplace-detail={`product:${detailPrefix}:${product.id}`} className={`${styles.localProduct} ${detailId === product.id ? styles.localProductOpen : ''} ${noticeProduct===product.id&&props.noticeTarget?.origin==='announced'?styles.localProductLocated:''}`}>
@@ -525,6 +565,7 @@ export default function ProductsStock(props: ListProps) {
       {!noticeProduct && total > 25 && <div className={styles.localPagination}><button disabled={busy || loading || page === 1} onClick={() => changeProductPage(page - 1)}>Anterior</button><span>Página {page} de {Math.ceil(total / 25)}</span><button disabled={busy || loading || page * 25 >= total} onClick={() => changeProductPage(page + 1)}>Próxima</button></div>}
       <p className={styles.help}>Cadastro único por produto, com saldos separados por estoque. Somente o estoque marcado Online alimenta os anúncios. A distribuição não duplica o produto.</p>
 {!warehouseId && <div className={`${styles.panelHeadingActions} ${styles.panelFooterActions}`}><BotaoExpandirCard variante="painel" somenteIcone modo="lista" contexto="produtos cadastrados" controlsId="products-content" expandido={expanded} corPrimaria={brand} darkMode={dark} onClick={() => collapseMarketplacePanel('products-content', () => setExpanded(false))} /></div>}
+      </>}
     </div>
     {message && <p className={styles.catalogSuccess} role="status">{message}</p>}{error && <p className={styles.connectionMessage} role="alert">{error}</p>}{actionError && <p className={styles.connectionMessage} role="alert">{actionError}</p>}
     {cleanupOpen && canManage && !warehouseId && <ProductCleanup key={companyId} companyId={companyId} dark={dark} brand={brand} request={request} onClose={()=>setCleanupOpen(false)} onBusyChange={setBusy} onCleaned={result=>{

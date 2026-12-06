@@ -198,12 +198,11 @@ test('expansão individual de produtos tem face de 24px e alvo de 48px sem alter
   assert.match(css, /\.panelHeadingActions \{ --heading-control-height: 48px;/);
 });
 
-test('Novo anúncio não exibe as orientações removidas e mantém validação da busca', () => {
-  assert.doesNotMatch(newListing, /Digite pelo menos 3 caracteres e escolha a ficha correta/);
-  assert.doesNotMatch(newListing, /O produto já está cadastrado\?/);
-  assert.doesNotMatch(newListing, /new-search-description-help/);
-  assert.match(newListing, /searchDescription\.trim\(\)\.length < 3/);
-  assert.match(newListing, /if \(form\.ean\) void prepare\(\); else searchByDescription\(\)/);
+test('Novo anúncio pesquisa o cadastro local por nome ou EAN', () => {
+  assert.match(newListing, /request\(`produtos\?/);
+  assert.match(newListing, /request\('produtos\/preparar'/);
+  assert.match(newListing, /response.result.localProductId !== productId/);
+  assert.doesNotMatch(newListing, /CatalogCandidateChooser|id="new-ean"/);
 });
 
 test('cópia sem EAN preenche valores visíveis e mantém origem, descrição e opções para revisão', () => {
@@ -264,16 +263,18 @@ test('cancel closes details locally and restores focus without changing the list
   assert.match(listings, /ref=\{\(button\) => \{ if \(button\) editButtons.current.set\(itemKey, button\); else editButtons.current.delete\(itemKey\); \}\}/);
 });
 
-test('listing widths fit desktop and keep an accessible pencil visible when scrolling', () => {
+test('listing widths keep accessible actions visible when scrolling', () => {
   assert.match(css, /\.listingTable \{[^}]*min-width: 960px;[^}]*table-layout: fixed;/);
   assert.doesNotMatch(css, /min-width: 1150px|width: 280px/);
-  assert.match(listings, /<colgroup>[\s\S]*?width: 180[\s\S]*?<\/colgroup>/);
+  assert.match(listings, /<colgroup>[\s\S]*?width: 210[\s\S]*?<\/colgroup>/);
   assert.match(css, /\.listingTable \.listingActions \{[^}]*position: sticky; right: 0;/);
   assert.match(css, /\.dark \.listingTable \.listingActions \{[^}]*background:/);
   assert.match(listings, /aria-label=\{`Editar anúncio: \$\{item.title\}`\} title="Editar anúncio" aria-expanded=/);
   assert.match(listings, /onClick=\{\(\) => openEditing\(itemKey\)\}><Icon name="edit" size=\{18\}/);
-  assert.match(css, /button.editListing \{[^}]*width: 44px;[^}]*border: 0;/);
-  assert.match(css, /button.editListing \{ width: 48px; min-height: 48px;/);
+  assert.match(css, /\.announcedListingLink \{[^}]*min-height: 44px;/);
+  assert.match(listings, /Abrir no ML/);
+  assert.match(listings, /<tr id=\{reasonId\} hidden=\{!reasonOpen\}[^>]*>\s*<td colSpan=\{5\}>/);
+  assert.match(css, /\.publicationReason p \{[^}]*white-space: pre-wrap;/);
   assert.match(read('app/projetos/components/Icon.tsx'), /edit:.*M16.5 3.5/);
 });
 
@@ -419,7 +420,6 @@ test('connections load from the persisted company records and OAuth returns with
 test('every marketplace list opens in the same anchored system component', () => {
   assert.doesNotMatch(newListing, /<select|<option/);
   assert.doesNotMatch(listings, /<select|<option/);
-  assert.match(newListing, /<CatalogCandidateChooser aberto=\{!!prepared\?\.candidates\?\.length && !product\}/);
   assert.match(newListing, /ariaLabel="Categoria"/);
   assert.match(newListing, /label="Tipo de anúncio"/);
   assert.match(newListing, /label="Forma de envio"/);
@@ -432,100 +432,30 @@ test('every marketplace list opens in the same anchored system component', () =>
   assert.match(css, /\.selectList \{[^}]*right: 0; left: 0;[^}]*max-height: 260px; overflow-y: auto;/);
 });
 
-test('new listing keeps account, a wide EAN field and a compact search action on one desktop row', () => {
+test('new listing keeps account, a wide local product search and a compact search action on one desktop row', () => {
   assert.match(newListing, /<div className=\{`\$\{styles\.form\} \$\{styles\.preparationSearch\}`\} data-preparation-search data-multi-account=\{multiAccount \|\| undefined\}>[\s\S]*?<MarketplaceAccountPicker[\s\S]*?new-search-description[\s\S]*?<BotaoAcaoCompacto variante="primario"/);
-  assert.match(newListing, /\{searchingBy !== null \? 'Pesquisando…' : 'Pesquisar'\}/);
+  assert.match(newListing, /\{searchingProducts \? 'Pesquisando…' : 'Pesquisar'\}/);
   assert.match(css, /\.newListing \.form \{ grid-template-columns: minmax\(150px, 1fr\) minmax\(180px, 1fr\) minmax\(190px, 1.3fr\) auto; align-items: end;/);
   assert.match(css, /\.newListing \.searchAction \{ min-width: 94px; padding-inline: 14px; \}/);
   assert.match(css, /@media \(max-width: 760px\) \{ \.newListing \.form, \.catalogFields, \.catalogAttributes \{ grid-template-columns: 1fr;/);
 });
 
-test('EAN reader button arms keyboard scanners and submits their Enter suffix', () => {
-  assert.match(newListing, /const eanInputRef = useRef<HTMLInputElement>\(null\)/);
-  assert.match(newListing, /const \[scannerArmed, setScannerArmed\] = useState\(false\)/);
-  assert.match(newListing, /aria-label=\{scannerArmed \? 'Desativar leitor de código de barras' : 'Ativar leitor de código de barras'\}/);
-  assert.match(newListing, /aria-pressed=\{scannerArmed\}/);
-  assert.match(newListing, /<Icon name="barcode" size=\{20\}/);
-  assert.match(newListing, /event\.key === 'Enter' && event\.currentTarget\.value/);
-  assert.match(newListing, /void prepare\(event\.currentTarget\.value\)/);
-  assert.match(newListing, /requestAnimationFrame\(\(\) => \{ eanInputRef\.current\?\.focus\(\); eanInputRef\.current\?\.select\(\); \}\)/);
-  assert.match(newListing, /<CampoBusca inputRef=\{eanInputRef\} id="new-ean"/);
-  assert.match(newListing, /rotuloLimpar="Limpar EAN \/ GTIN"/);
-  assert.match(newListing, /function changeEan\(value: string\)/);
-  assert.match(css, /\.eanControl :global\(\.avanta-campo-busca-limpar\) \{ right: 46px;/);
-  assert.match(css, /\.scannerButton \{[^}]*width: 44px; min-height: 44px;/);
-  assert.match(css, /\.scannerButton\[aria-pressed="true"\] \{ color: #fff; background: var\(--brand\); \}/);
-  assert.match(read('app/projetos/components/Icon.tsx'), /barcode:.*M4 5v14/);
+test('leitor fica em Novo produto e usa Enter para buscar a ficha', () => {
+  const registration = read('app/marketplaces/NewProductRegistration.tsx');
+  assert.match(registration, /eanInput.current\?\.focus\(\); eanInput.current\?\.select\(\)/);
+  assert.match(registration, /event.key === 'Enter'.*lookup\('ean','',event.currentTarget.value\)/);
+  assert.match(registration, /productPackageDimensions\(result\)/);
+  assert.match(registration, /publicationDefaults:/);
+  assert.match(read('app/marketplaces/ProductsStock.tsx'), /creating && canManage \? <NewProductRegistration/);
 });
 
-test('busca unificada tem indicador e rótulo comuns, mantendo bloqueio concorrente', () => {
-  assert.match(newListing, /aria-busy=\{searchingBy !== null\}/);
-  assert.match(newListing, /aria-busy=\{searchingBy !== null\}/);
-  assert.match(newListing, /searchingBy !== null \? 'Pesquisando…' : 'Pesquisar'/);
-  assert.doesNotMatch(newListing, /preparing \? 'Pesquisando…'/);
-  assert.match(newListing, /setSearchingBy\(productId \|\| categoryId \? null : query \? 'description' : 'ean'\)/);
-  assert.match(newListing, /finally \{ setPreparing\(false\); setSearchingBy\(null\); \}/);
-});
-
-for (const [mode, args, expected] of [
-  ['EAN', [], 'ean'],
-  ['descrição', ['', '', '', 'account', undefined, 'cooktop mondial'], 'description'],
-  ['seleção de ficha', ['', 'MLB123', '', 'account', undefined, 'cooktop mondial'], null],
-]) {
-  test(`indicador de ${mode} termina após sucesso ou falha sem ativar o outro botão`, async () => {
-    const start = newListing.indexOf('  async function prepare(');
-    const end = newListing.indexOf('\n  useEffect(', start);
-    const source = stripTypeScriptTypes(newListing.slice(start, end));
-    for (const fail of [false, true]) {
-      let finish;
-      const pending = new Promise((resolve, reject) => { finish = () => fail ? reject(new Error('Falha de teste')) : resolve({ result: {} }); });
-      const context = {
-        canManage: true, accountId: 'account', form: { ean: '7899882306941' },
-        preparing: false, publishing: false, activeRef: { current: true }, companyId: 'company',
-        searchingBy: null, applied: false,
-        request: () => pending,
-        publicationRequest: action => action(undefined),
-        setPreparing(value) { context.preparing = value; },
-        setSearchingBy(value) { context.searchingBy = value; },
-        setScannerArmed() {}, setMessage() {}, setErrors() {}, setPublishedId() {}, setMatched() {}, setPrepared() {}, setTechnicalDetails() {},
-        applyPreparation() { context.applied = true; },
-      };
-      const prepare = runInNewContext(`(${source})`, context);
-      const request = prepare(...args);
-      assert.equal(context.searchingBy, expected);
-      assert.equal(context.preparing, true);
-      await prepare(...args); // A segunda ação não inicia outra busca.
-      assert.equal(context.searchingBy, expected);
-      finish(); await request;
-      assert.equal(context.searchingBy, null);
-      assert.equal(context.preparing, false);
-      assert.equal(context.applied, !fail);
-    }
-  });
-}
-
-test('descrição na pesquisa unificada usa CampoBusca, Enter e seleção antes de preparar, sem publicar', () => {
-  assert.match(newListing, /if \(form\.ean\) void prepare\(\); else searchByDescription\(\)/);
-  assert.match(newListing, /<label htmlFor="new-search-description">Nome, marca ou modelo/);
-  assert.match(newListing, /<CampoBusca id="new-search-description"[^>]*maxLength=\{120\}/);
-  assert.match(newListing, /rotuloLimpar="Limpar pesquisa por descrição"/);
-  assert.match(newListing, /event\.key === 'Enter'\) \{ event\.preventDefault\(\); searchByDescription\(\)/);
-  assert.match(newListing, /searchDescription\.trim\(\)\.length < 3/);
-  assert.match(newListing, /void prepare\('', '', '', accountId, undefined, searchDescription\)/);
-  assert.match(newListing, /onChoose=\{\(productId\) => void prepare\(prepared\?\.ean \|\| form\.ean, productId/);
-  assert.match(newListing, /prepared\.query \|\| ''/);
-  assert.match(newListing, /!prepared\.ean && !!prepared\.gtins\?\.length/);
-  assert.match(newListing, /\{\(prepared\.ean \|\| prepared\.copySource \|\| prepared\.localProductId\) && <><div className=\{styles\.catalogFields\}/);
-  assert.match(newListing, /prepared\.copySource \|\| prepared\.localProductId \? 'Produto sem EAN'/);
-  assert.match(newListing, /change\('copySource', undefined\)/);
-  assert.match(newListing, /function changeEan\(value: string\) \{\s*if \(preparing \|\| publishing\) return;\s*setTechnicalDetails\(''\);\s*setSearchDescription\(''\)/);
-  assert.match(newListing, /function changeSearchDescription\(value: string\) \{\s*if \(preparing \|\| publishing\) return;\s*setTechnicalDetails\(''\);\s*setSearchDescription\(value\);\s*change\('ean', ''\)/);
-  assert.match(css, /\.newListing \.form \{ grid-template-columns: minmax\(150px, 1fr\) minmax\(180px, 1fr\) minmax\(190px, 1.3fr\) auto;/);
-  assert.match(css, /@media \(max-width: 760px\) \{ \.newListing \.form, \.newListing \.form\[data-multi-account\] \{ grid-template-columns: 1fr;/);
-  const route = read('app/api/modulos/marketplaces/preparar/route.ts');
-  assert.match(route, /authorizeMarketplace\(request, body\.empresaId, 'manage'\)/);
-  assert.match(route, /loadConnection\(db, empresaId, body\.connectionId\)/);
-  assert.match(route, /query: body\.query/);
+test('busca de anúncio exige uma seleção local e limita consultas simultâneas', () => {
+  assert.match(newListing, /aria-busy=\{searchingProducts\}/);
+  assert.match(newListing, /searchRequest.current\) return/);
+  assert.match(newListing, /Selecione o produto cadastrado/);
+  assert.match(newListing, /productResults\?\.products.some/);
+  const route = read('app/api/modulos/marketplaces/publicar/route.ts');
+  assert.match(route, /uuidIsValid\(body.form\?\.localProductId\)/);
 });
 
 test('category preparation preserves the located product and distinguishes blockers from warnings', () => {

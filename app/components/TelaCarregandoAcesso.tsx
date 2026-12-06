@@ -13,11 +13,13 @@ type TelaCarregandoAcessoProps = {
   erro?: string;
   onTentarNovamente?: () => void;
   onEntrarNovamente?: () => void;
+  fundoFixo?: boolean;
 };
 
-export function FundoAcessoResponsivo() {
+export function FundoAcessoResponsivo({ fixo = false }: { fixo?: boolean } = {}) {
+  // O fundo usa a área máxima da janela e não é um overlay de modal (.fixed.inset-0).
   return (
-    <picture className="absolute inset-0 block h-full w-full">
+    <picture className={fixo ? 'pointer-events-none fixed left-0 top-0 block h-lvh w-screen' : 'absolute inset-0 block h-full w-full'}>
       <source media="(max-width: 1023px)" srcSet="/images/bg-avantalab-mobile-1080x1920-sem-logo.webp" type="image/webp" />
       <source media="(max-width: 1023px)" srcSet="/images/bg-avantalab-mobile-1080x1920-sem-logo.png" type="image/png" />
       <source srcSet="/images/bg-avantalab-sem-logo.webp" type="image/webp" />
@@ -38,6 +40,7 @@ export default function TelaCarregandoAcesso({
   erro,
   onTentarNovamente,
   onEntrarNovamente,
+  fundoFixo,
 }: TelaCarregandoAcessoProps) {
   const Titulo = nivelTitulo;
 
@@ -46,7 +49,7 @@ export default function TelaCarregandoAcesso({
       className="avanta-access-scene relative overflow-hidden font-sans"
       data-avantalab-acesso-carregando="1"
     >
-      <FundoAcessoResponsivo />
+      <FundoAcessoResponsivo fixo={fundoFixo} />
 
       <img
         src="/images/avantalab-positivo-com-slogan-20261110.webp"

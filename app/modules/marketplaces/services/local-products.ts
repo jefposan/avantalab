@@ -27,7 +27,8 @@ function editableAttributes(raw: unknown, ean: string | null) {
     if (/^(GTIN|EAN|GTIN14|PRODUCT_GTIN)$/.test(id) && (!ean || value.replace(/\D/g, '') !== ean)) {
       throw new MarketplaceError(400, 'identity_attribute', 'O EAN informado nas características deve ser exatamente o EAN do cadastro.');
     }
-    return { id, name, value };
+    const valueId = safeText(attribute.valueId, 80);
+    return { id, name, value, ...(valueId ? {valueId} : {}) };
   });
 }
 
@@ -279,6 +280,24 @@ export async function manageLocalProduct(db: SupabaseClient, empresaId: string, 
     if (safeText(input.categoryId, 30) && !values.category_id) throw new MarketplaceError(400, 'invalid_product', 'Confira o código da categoria do Mercado Livre.');
     if (!Array.isArray(input.pictures) || input.pictures.length > 12 || input.pictures.some(value => !safeHttpsImage(value))) throw new MarketplaceError(400, 'invalid_product', 'Informe até 12 fotos com endereços HTTPS válidos.');
     data = { name: values.name, sku: values.sku, ean: values.ean, description: values.description, pictures: values.pictures, price_cents: values.price_cents, category_id: values.category_id, catalog_product_id: values.catalog_product_id, attributes: values.attributes };
+    if (action === 'create' && input.publicationDefaults != null) {
+      const defaults = objectValue(input.publicationDefaults);
+      data.attributes = editableAttributes(input.attributes, values.ean);
+      const choices = {
+        condition: ['new', 'used', 'refurbished', 'open_box'],
+        warrantyType: ['none', 'seller', 'factory'],
+        shippingMode: ['me1', 'me2', 'custom', 'not_specified'],
+        listingType: ['free', 'gold_special', 'gold_pro'],
+      };
+      const preparedDefaults = Object.fromEntries(Object.entries(choices).flatMap(([key, valid]) => {
+        const value = safeText(defaults[key], 40);
+        if (!value) return [];
+        if (!valid.includes(value)) throw new MarketplaceError(400, 'invalid_publication_defaults', 'Confira as opções da ficha de publicação.');
+        return [[key, value]];
+      }));
+      const warrantyTime = safeText(defaults.warrantyTime, 40);
+      data.publication_form = { ...preparedDefaults, ...(warrantyTime ? {warrantyTime} : {}) };
+    }
     if (action === 'create' && input.stockQuantity != null) {
       const quantity = physicalQuantity(input.stockQuantity);
       if (quantity == null || input.physicalConfirmation !== true) throw new MarketplaceError(400, 'confirm_stock', 'Confira e confirme a quantidade física.');

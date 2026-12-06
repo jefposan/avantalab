@@ -1,3 +1,11 @@
+<!-- ava-version: 3.4.0 -->
+
+> Revisão 3.4.0-av222. Em **Registrar pagamento**, **Valor pago** abre selecionado se já houver cliente; em lançamento geral, selecione o cliente para receber o foco. Desconto fica ao lado; data e forma vêm antes do resumo. A data mantém o calendário de sempre. **X** e **Cancelar** confirmam o descarte quando o formulário foi preenchido; tocar fora não fecha.
+
+> Em **Sala de Botões → Divulgação rápida**, escolha **Aleatório** ou uma pasta principal, selecione fotos e vídeos, somente fotos ou somente vídeos, e escolha 3, 5 ou 10 materiais. PDFs não entram. Confira a quantidade disponível e escolha o destino no menu do aparelho; o envio é manual. Use **Compartilhar agora** se o navegador pedir novo toque ou **Baixar arquivos** se o compartilhamento não estiver disponível. O balão **?** abre Dicas e sugestões.
+
+> Na Divulgação manual, o PDF aberto é reaproveitado para compartilhar. Se o download falhar, use **Tentar preparar novamente**; se só o leitor falhar, ainda é possível compartilhar o arquivo preparado ou usar **Abrir PDF**.
+
 <!-- ava-version: 3.3.0.103 -->
 
 > Revisão 3.3.0.103-av221: No AvantaVendas, novos pedidos e consignados com edição pendente pedem confirmação ao sair. Descontos aparecem em destaque nos comprovantes. O ranking de produtos mantém seu estado ao atualizar o relatório.
