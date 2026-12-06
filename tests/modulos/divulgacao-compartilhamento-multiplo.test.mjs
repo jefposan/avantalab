@@ -48,8 +48,8 @@ test('Selecionar fica na linha da pasta e somente aparece com mais de um arquivo
   assert.match(renderizacaoDivulgacao, /const materiaisDaPasta = pastaAtual/);
   assert.match(renderizacaoDivulgacao, /const acaoSelecao = pastaAtual && materiaisDaPasta\.length > 1/);
   assert.match(renderizacaoDivulgacao, /Pasta atual: <b>\$\{escapeHtml\(pastaAtual\.nome\)\}<\/b><\/p>\$\{acaoSelecao\}<\/div>/);
-  assert.match(renderizacaoDivulgacao, /renderBarraBusca\('Pesquisar pastas ou materiais', 'Ordem Alfabética', true\)\}\$\{navegacao\}/);
-  assert.doesNotMatch(renderizacaoDivulgacao, /renderBarraBusca\([^\n]+acaoSelecao/);
+  assert.match(renderizacaoDivulgacao, /\$\{renderBarraBuscaClientes\(true\)\}\$\{navegacao\}/);
+  assert.doesNotMatch(renderizacaoDivulgacao, /renderBarraBuscaClientes\([^)]*acaoSelecao/);
   assert.match(estilos, /\.material-page-location \.material-select-mode \{ display: grid;[^}]+place-items: center;[^}]+background: #1687D9;[^}]+text-align: center;/);
   assert.match(estilos, /\.material-page-location \.material-select-mode \.svg-icon \{ display: none; \}/);
 });

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import postcss from 'postcss';
 import { roteiroTemaConsignado } from './consignado-tema-harness.mjs';
 
 function contexto() {
@@ -46,8 +47,9 @@ test('tema do formulário reutiliza as mesmas cores do comprovante, sem regra gl
   assert.match(receipt, /cabecalho: '#48206D'.*principal: '#8550B5'/);
   const scoped = css.slice(css.indexOf('/* Mesma paleta do comprovante e da visualização'));
   assert.ok(scoped.includes('.dark-theme .consignment-transaction-backdrop'));
-  for (const bloco of scoped.split('}').filter(x => x.includes('{'))) {
-    const seletores = bloco.slice(0, bloco.indexOf('{')).replace(/\/\*[\s\S]*?\*\//g, '').trim().split(',');
-    for (const seletor of seletores) assert.ok(seletor.includes('.consignment-transaction-backdrop'), seletor);
-  }
+  postcss.parse(scoped).walkRules((regra) => {
+    for (const seletor of regra.selectors) assert.ok(seletor.includes('.consignment-transaction-backdrop'), seletor);
+  });
+  assert.match(css, /--transaction-action-fill: var\(--consignment-accent, #1687D9\)/);
+  assert.match(css, /--transaction-action-fill: var\(--consignment-strong, #0A1F44\)/);
 });
