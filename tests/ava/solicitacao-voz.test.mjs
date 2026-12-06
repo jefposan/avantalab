@@ -170,8 +170,8 @@ test('função oficial de voz fica sob preferência da conta e carregamento isol
   assert.match(officialApp, /solicitacaoVozAtiva: false/);
   assert.doesNotMatch(officialApp, /\['solicitacao_voz',\s*'10_Solicitacao_por_voz/);
   assert.match(officialApp, /mobile-voice-command-slot/);
-  assert.match(officialApp, /Deixe aqui suas sugestões/);
-  assert.match(officialApp, /mobile-suggestions-icon">\$\{svgIconEstavel\('lightbulb'\)\}/);
+  assert.match(officialApp, /class="mobile-atalho-sugestoes" onclick="abrirSugestoesVendas\(this\)" aria-label="Enviar sugestão" aria-haspopup="dialog"/);
+  assert.match(officialApp, /class="mobile-atalho-sugestoes"[^>]*>\s*<span aria-hidden="true">\?<\/span>/);
   assert.doesNotMatch(officialApp, /Dúvidas e Sugestões/);
   assert.match(officialApp, /state\.solicitacaoVozAtiva \? `<div class="mobile-voice-command-slot\$\{vozIndisponivel/);
   assert.match(officialApp, /carregarModuloSolicitacaoVozVendas/);
