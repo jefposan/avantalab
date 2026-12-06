@@ -1,5 +1,7 @@
-<!-- ava-version: 3.4.0.05 -->
-<!-- avantavendas-asset-revision: 225 -->
+<!-- ava-version: 3.4.0.06 -->
+<!-- avantavendas-asset-revision: 226 -->
+
+> Revisão 3.4.0.06-av226: em **Registrar pagamento**, **Valor pago** e **Desconto** exibem só um contorno de foco. Sem impacto operacional no preenchimento ou no calendário.
 
 > Revisão 3.4.0.05-av225: cadastro mostra Apple à esquerda e Google à direita. Nos apps com login local, **Criar cadastro** abre o formulário Web no próprio app, e **Entrar** retorna ao login local. Sem mudanças nas regras de criação de conta ou vínculo.
 

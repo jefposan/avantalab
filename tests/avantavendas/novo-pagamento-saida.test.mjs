@@ -55,6 +55,13 @@ test('na abertura com cliente, Valor pago recebe foco e seleção do valor intei
   assert.deepEqual(acoes, ['focus', 'select']);
 });
 
+test('campos monetários mostram foco somente no contorno compartilhado com R$', () => {
+  assert.equal(abrir.match(/class="payment-entry-money"/g)?.length, 2);
+  assert.match(css, /\.payment-entry-form \.transaction-field input:not\(\.payment-entry-money > input\):focus,/);
+  assert.match(css, /\.payment-entry-money > input \{[^}]*border: 0;[^}]*box-shadow: none/);
+  assert.match(css, /\.payment-entry-money:focus-within \{[^}]*border-color:[^}]*box-shadow: inset/);
+});
+
 test('formulário vazio fecha e limpa o rascunho sem confirmação extra', () => {
   const { ctx } = ambiente();
   ctx.solicitarSaidaNovoPagamentoCliente();

@@ -1,3 +1,9 @@
+## 3.4.0.06-av226 - 06/12/2026
+
+- Gestão Web e Web mobile: login e cadastro usam a mesma fileira compacta de acesso social, com Apple à esquerda e Google à direita, ícones e nomes. Preserva autenticação, SMS e termos.
+- Gestão Mobile: usa a URL versionada do logo no login e em Preparando acesso e renova somente o cache local da Gestão para não reutilizar a arte anterior.
+- AvantaVendas: Valor pago e Desconto mostram um único destaque externo ao receber foco em Registrar pagamento. Mantém a seleção inicial e o calendário.
+
 ## 3.4.0.05-av225 - 06/12/2026
 
 - Gestão e AvantaVendas: no cadastro Web/mobile, Apple e Google ficam lado a lado, nessa ordem, com seus ícones e área de toque preservada. Sem mudanças na autenticação, nos termos ou na validação por SMS.

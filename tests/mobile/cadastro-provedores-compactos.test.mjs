@@ -12,46 +12,62 @@ const assets = { apple: '/images/apple-logo-white.svg', google: '/images/google-
 const order = source => [...source.matchAll(/data-provedor="(apple|google)"/g)].map(match => match[1]);
 const bloco = (source, start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start) + start.length));
 
-function conferirCadastro(markup, reactStyle = false) {
+function conferirProvedores(markup, acao = 'Cadastrar com', reactStyle = false) {
   assert.deepEqual(order(markup), ['apple', 'google']);
   for (const [name, file] of Object.entries(assets)) {
     const label = name === 'apple' ? 'Apple' : 'Google';
     const part = markup.match(new RegExp('<button[^>]*data-provedor="' + name + '"[\\s\\S]*?<\\/button>'))?.[0];
     assert.ok(part);
     assert.ok(part.includes('type="button"'));
-    assert.ok(part.includes('aria-label="Cadastrar com ' + label + '"'));
+    const aria = reactStyle ? 'aria-label={`${acao} ' + label + '`}' : 'aria-label="' + acao + ' ' + label + '"';
+    assert.ok(part.includes(aria));
     assert.ok(part.includes(file));
     assert.match(part, new RegExp('>\\s*' + label + '\\s*<\\/span>'));
     if (reactStyle) assert.ok(part.includes('onClick={handle' + label + 'Login}'));
   }
 }
 
-test('Gestão React: só o cadastro muda e não oferece login social durante o SMS', () => {
-  const cadastro = react.slice(react.indexOf('<div className="avanta-cadastro-social">') - 55);
-  assert.match(cadastro, /!smsCadastroEnviado && \(/);
-  conferirCadastro(cadastro, true);
-  assert.match(cadastro, /disabled=\{authLoading\}/);
+test('Gestão React: mesma fileira no login e cadastro, preserva ações, bloqueio e SMS', () => {
+  const row = bloco(react, 'function BotoesSociaisAcesso(', 'function IconeVendas(');
+  conferirProvedores(row, 'Cadastrar com', true);
+  assert.match(row, /modo === 'cadastro' \? 'Cadastrar com' : 'Entrar com'/);
+  assert.equal([...row.matchAll(/disabled=\{authLoading\}/g)].length, 2);
+  assert.match(react, /<BotoesSociaisAcesso modo="login" authLoading=\{authLoading\}/);
+  assert.match(react, /!smsCadastroEnviado && \(\s*<BotoesSociaisAcesso modo="cadastro" authLoading=\{authLoading\}/);
 });
 
-test('Gestão mobile: CPF/empresa, termos e SMS não dependem da fileira social', () => {
-  const source = bloco(mobile, 'function telaCadastro() {', 'function telaSenha()');
-  const state = { cadastroTipoPerfil:'empresa', cadastro:{}, smsCadastroEnviado:false };
+test('Gestão mobile: login e cadastro usam a mesma fileira e preservam ações e SMS', () => {
+  const source = bloco(mobile, 'function botoesSociaisAcessoHtml(', 'function telaSenha()');
+  const state = { cadastroTipoPerfil:'empresa', cadastro:{}, smsCadastroEnviado:false, loginAcao:'', carregando:false };
   const empty = () => '';
   const context = vm.createContext({
-    state, normalizarTipoPerfil: value => value, seletorTipoPerfilHtml: empty, inputHtml: empty,
+    state, escapeHtml: value => value, iconeVisibilidadeSenhaMobile: empty,
+    normalizarTipoPerfil: value => value, seletorTipoPerfilHtml: empty, inputHtml: empty,
     opcoesDdiHtml: empty, formatarTelefoneCadastroMobile: empty, senhaInputHtml: empty, alertaHtml: empty,
   });
   vm.runInContext(source, context);
+  const login = context.telaLoginCampos();
+  conferirProvedores(login, 'Entrar com');
+  assert.match(login, /id="entrar"[^>]*>[\s\S]*id="entrar-apple"[\s\S]*id="entrar-google"/);
+  assert.match(login, /id="manter-conectado"/);
+  assert.match(login, /id="esqueci-senha"/);
+  for (const [provider, callback] of [['apple', 'entrarApple'], ['google', 'entrarGoogle']]) {
+    assert.ok(mobile.includes("bind('entrar-" + provider + "', " + callback + ")"));
+    assert.ok(mobile.includes("bind('cadastro-" + provider + "', " + callback + ")"));
+  }
   const signup = context.telaCadastro();
-  conferirCadastro(signup);
+  conferirProvedores(signup);
   assert.match(signup, /id="cadastro-termos-link"/);
   assert.match(signup, /id="cadastro-submi/);
   state.smsCadastroEnviado = true;
   const code = context.telaCadastro();
   assert.doesNotMatch(code, /avanta-cadastro-social/);
   assert.match(code, /id="cadastro-codigo"/);
-  assert.match(mobile, /bind\('cadastro-apple', entrarApple\)/);
-  assert.match(mobile, /bind\('cadastro-google', entrarGoogle\)/);
+  state.loginAcao = 'apple';
+  state.carregando = true;
+  const loading = context.botoesSociaisAcessoHtml(false);
+  assert.match(loading, /data-provedor="apple"[^>]* disabled>[\s\S]*Conectando\.\.\.<\/span>/);
+  assert.match(loading, /data-provedor="google"[^>]* disabled>/);
 });
 
 test('AvantaVendas: cadastro usa os callbacks de sempre e login/SMS são preservados', () => {
@@ -62,7 +78,7 @@ test('AvantaVendas: cadastro usa os callbacks de sempre e login/SMS são preserv
   const context = vm.createContext({ app: { querySelector: () => form }, modoLogin:'cadastro', cadastroEtapa:'form', loginSocialPendente:'' });
   vm.runInContext(source, context);
   context.adicionarBotoesGoogle();
-  conferirCadastro(markup);
+  conferirProvedores(markup);
   assert.match(markup, /onclick="entrarComApple\(\)"/);
   assert.match(markup, /onclick="entrarComGoogle\(\)"/);
   context.adicionarBotoesGoogle(); // sem duplicar ação ao renderizar novamente

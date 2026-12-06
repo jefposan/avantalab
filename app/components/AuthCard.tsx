@@ -113,6 +113,31 @@ interface AuthCardProps {
   reenviarCodigoRedefinirSenha: () => Promise<void>;
 }
 
+function BotoesSociaisAcesso({
+  modo, authLoading, handleAppleLogin, handleGoogleLogin,
+}: Pick<AuthCardProps, 'authLoading' | 'handleAppleLogin' | 'handleGoogleLogin'> & {
+  modo: AuthCardProps['modoAuth'];
+}) {
+  const acao = modo === 'cadastro' ? 'Cadastrar com' : 'Entrar com';
+
+  return (
+    <div className="avanta-cadastro-social">
+      <button type="button" data-provedor="apple" aria-label={`${acao} Apple`} onClick={handleAppleLogin} disabled={authLoading}>
+        <span className="avanta-cadastro-social__face">
+          <Image src="/images/apple-logo-white.svg" alt="" width={16} height={16} />
+          Apple
+        </span>
+      </button>
+      <button type="button" data-provedor="google" aria-label={`${acao} Google`} onClick={handleGoogleLogin} disabled={authLoading}>
+        <span className="avanta-cadastro-social__face">
+          <Image src="/images/google-logo.svg" alt="" width={16} height={16} />
+          Google
+        </span>
+      </button>
+    </div>
+  );
+}
+
 function IconeVendas({ nome }: { nome: string }) {
   return (
     <svg
@@ -540,8 +565,7 @@ export default function AuthCard({
     {authErro && <div className="text-center text-[13px] text-red-600">{authErro}</div>}
     {authMensagem && <div className="text-center text-[13px] text-emerald-700">{authMensagem}</div>}
     <button type="submit" disabled={authLoading} className="min-h-8 rounded-[10px] bg-[#1687D9] text-[13px] font-extrabold text-white disabled:opacity-60">{authLoading ? 'Entrando...' : 'Entrar'}</button>
-    <button type="button" onClick={handleGoogleLogin} disabled={authLoading} className="inline-flex min-h-8 items-center justify-center gap-2 rounded-[10px] border border-[#d9e0e4] bg-white text-[12px] font-extrabold text-[#334155] disabled:opacity-60"><span className="grid size-[18px] place-items-center rounded-full bg-[conic-gradient(from_-45deg,_#4285f4_0_25%,_#34a853_0_45%,_#fbbc05_0_68%,_#ea4335_0_100%)] text-[12px] font-black text-white">G</span>Continuar com Google</button>
-    <button type="button" onClick={handleAppleLogin} disabled={authLoading} className="inline-flex min-h-8 items-center justify-center gap-2 rounded-[10px] bg-[#111827] text-[12px] font-extrabold text-white shadow-sm transition hover:bg-[#030712] disabled:opacity-60"><span aria-hidden="true" className="text-[18px] leading-none"></span>Continuar com Apple</button>
+    <BotoesSociaisAcesso modo="login" authLoading={authLoading} handleAppleLogin={handleAppleLogin} handleGoogleLogin={handleGoogleLogin} />
     <p className="-mt-0.5 text-center text-[12px] text-[#737b83]">Não tem conta? <button type="button" onClick={() => setModoAuth('cadastro')} className="font-extrabold text-[#248b85]">Cadastre-se</button></p>
   </form>
   <div className="hidden">
@@ -690,7 +714,7 @@ export default function AuthCard({
     </div>
   )}
 
-  <div className="grid gap-2 lg:grid-cols-2">
+  <div className="grid gap-2">
     <button
       type="submit"
       disabled={authLoading}
@@ -698,27 +722,8 @@ export default function AuthCard({
     >
       {authLoading ? 'Entrando...' : 'Entrar'}
     </button>
-
-    <button
-      type="button"
-      onClick={handleGoogleLogin}
-      disabled={authLoading}
-      className="flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-300 bg-white/90 px-2 text-[11px] font-semibold text-slate-700 shadow-sm transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-70"
-    >
-      <img src="/images/google-logo.svg" alt="" className="h-4 w-4" />
-      <span>Conectar com Google</span>
-    </button>
+    <BotoesSociaisAcesso modo="login" authLoading={authLoading} handleAppleLogin={handleAppleLogin} handleGoogleLogin={handleGoogleLogin} />
   </div>
-
-  <button
-    type="button"
-    onClick={handleAppleLogin}
-    disabled={authLoading}
-    className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[#111827] px-3 text-[11px] font-semibold text-white shadow-sm transition hover:bg-[#030712] disabled:cursor-not-allowed disabled:opacity-70"
-  >
-    <span aria-hidden="true" className="text-base leading-none"></span>
-    <span>Continuar com Apple</span>
-  </button>
 
 </form>
 
@@ -1094,33 +1099,7 @@ export default function AuthCard({
                 </button>
 
                 {!smsCadastroEnviado && (
-                  <div className="avanta-cadastro-social">
-                    <button
-                      type="button"
-                      data-provedor="apple"
-                      aria-label="Cadastrar com Apple"
-                      onClick={handleAppleLogin}
-                      disabled={authLoading}
-                    >
-                      <span className="avanta-cadastro-social__face">
-                        <Image src="/images/apple-logo-white.svg" alt="" width={16} height={16} />
-                        Apple
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      data-provedor="google"
-                      aria-label="Cadastrar com Google"
-                      onClick={handleGoogleLogin}
-                      disabled={authLoading}
-                    >
-                      <span className="avanta-cadastro-social__face">
-                        <Image src="/images/google-logo.svg" alt="" width={16} height={16} />
-                        Google
-                      </span>
-                    </button>
-                  </div>
+                  <BotoesSociaisAcesso modo="cadastro" authLoading={authLoading} handleAppleLogin={handleAppleLogin} handleGoogleLogin={handleGoogleLogin} />
                 )}
 
                 <div className="text-center text-sm text-slate-600">

@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.05 -->
+<!-- ava-version: 3.4.0.06 -->
+
+> Revisão 3.4.0.06: Apple à esquerda e Google à direita, com ícone e nome, no login e no cadastro Web/PWA. O login e **Preparando acesso** usam o logo atualizado. Sem impacto operacional.
 
 > Revisão 3.4.0.05: cadastro Web/PWA da Gestão mostra Apple à esquerda e Google à direita. Nos apps com login local, **Criar cadastro** abre o formulário Web no próprio app, e **Entrar** retorna ao login local. Sem mudanças nas regras de criação de conta.
 

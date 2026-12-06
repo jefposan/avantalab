@@ -1,6 +1,6 @@
 {
-  "baseDeploymentId": "dpl_ERCs56dh6p4Pe6ao7BTuXHeG2ZuN",
-  "version": "3.4.0.05",
-  "scope": "Cadastro Web e Web mobile da Gestão e do AvantaVendas: Apple e Google compactos, lado a lado; rota direta e retorno ao login local para apps compatíveis. Preserva autenticação, permissões, termos e SMS. Não inclui pacotes nativos ou mudanças no banco.",
+  "baseDeploymentId": "dpl_HijBHUmvtqCb8WUNuZ4Pc27xeZVZ",
+  "version": "3.4.0.06",
+  "scope": "Gestão Web e Web mobile: Apple e Google compactos no login e cadastro e correção do cache do logo de acesso. AvantaVendas: contorno único nos campos Valor pago e Desconto. Sem pacotes nativos, PWA Saldão ou mudanças no banco. Candidato local.",
   "migrations": []
 }

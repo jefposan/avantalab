@@ -6,6 +6,10 @@
 
   if (!root) return;
 
+  var APP_VERSION = root.getAttribute('data-app-version') || '1.3.6';
+  var APP_VERSION_LABEL = 'AvantaLab Gest&atilde;o v' + APP_VERSION;
+  var MOBILE_ACCESS_LOGO = '/images/avantalab-positivo-com-slogan-20261110.webp?v=' + encodeURIComponent(APP_VERSION);
+
   // Flag da versão paga (espelha NEXT_PUBLIC_COBRANCA_ATIVA no web).
   var COBRANCA_ATIVA_MOBILE = root.getAttribute('data-cobranca-ativa') === 'true';
 
@@ -1343,9 +1347,6 @@
   function telaBase(conteudo) {
     return '<div class="mx-auto max-w-md px-4 py-5">' + conteudo + '</div>';
   }
-
-  var APP_VERSION = root.getAttribute('data-app-version') || '1.3.6';
-  var APP_VERSION_LABEL = 'AvantaLab Gest&atilde;o v' + APP_VERSION;
 
   function telaAvisoMobile(titulo, texto) {
     return (
@@ -12132,7 +12133,7 @@
   function cenaAcessoGestaoMobile(card, classeExtra) {
     return (
       '<section class="gestao-login-screen' + (classeExtra ? ' ' + classeExtra : '') + '">' +
-        '<div class="gestao-login-brand"><img src="/images/avantalab-positivo-com-slogan-20261110.webp" alt="AvantaLab — Do zero ao operacional" /></div>' +
+        '<div class="gestao-login-brand"><img src="' + MOBILE_ACCESS_LOGO + '" alt="AvantaLab — Do zero ao operacional" /></div>' +
         card +
       '</section>'
     );
@@ -12395,6 +12396,22 @@
     );
   }
 
+  function botoesSociaisAcessoHtml(cadastro) {
+    var prefixo = cadastro ? 'cadastro' : 'entrar';
+    var acao = cadastro ? 'Cadastrar com' : 'Entrar com';
+    var bloqueado = state.carregando ? ' disabled' : '';
+    return '<div class="avanta-cadastro-social">' +
+      [['apple', 'Apple', '/images/apple-logo-white.svg'], ['google', 'Google', '/images/google-logo.svg']]
+        .map(function (item) {
+          var rotulo = state.loginAcao === item[0] ? 'Conectando...' : item[1];
+          return '<button id="' + prefixo + '-' + item[0] + '" type="button" data-provedor="' + item[0] +
+            '" aria-label="' + acao + ' ' + item[1] + '"' + bloqueado + '>' +
+            '<span class="avanta-cadastro-social__face"><img src="' + item[2] + '" alt="" width="16" height="16">' +
+            rotulo + '</span></button>';
+        }).join('') +
+      '</div>';
+  }
+
   function telaLoginCampos() {
     var loginPorTelefone = state.loginTipo === 'telefone';
     var iconeContato = loginPorTelefone
@@ -12427,14 +12444,7 @@
         '<button id="entrar" type="button" class="gestao-login-submit">' +
           (state.loginAcao === 'senha' ? 'Entrando...' : 'Entrar') +
         '</button>' +
-        '<button id="entrar-google" type="button" class="gestao-google-login-button">' +
-          '<span class="gestao-google-login-mark" aria-hidden="true">G</span>' +
-          '<span>' + (state.loginAcao === 'google' ? 'Conectando...' : 'Continuar com Google') + '</span>' +
-        '</button>' +
-        '<button id="entrar-apple" type="button" class="gestao-apple-login-button">' +
-          '<span aria-hidden="true"></span>' +
-          '<span>' + (state.loginAcao === 'apple' ? 'Conectando...' : 'Continuar com Apple') + '</span>' +
-        '</button>' +
+        botoesSociaisAcessoHtml(false) +
         '<p class="gestao-login-register">Não tem conta? <button id="abrir-cadastro" type="button">Cadastre-se</button></p>'
     );
   }
@@ -12481,12 +12491,7 @@
             (state.carregando ? (state.smsCadastroEnviado ? 'Validando...' : 'Enviando...') : (state.smsCadastroEnviado ? 'Concluir cadastro' : 'Enviar c&oacute;digo por SMS')) +
           '</button>' +
         '</div>' +
-        (!state.smsCadastroEnviado
-          ? '<div class="avanta-cadastro-social">' +
-            '<button id="cadastro-apple" type="button" data-provedor="apple" aria-label="Cadastrar com Apple"><span class="avanta-cadastro-social__face"><img src="/images/apple-logo-white.svg" alt="" width="16" height="16">Apple</span></button>' +
-            '<button id="cadastro-google" type="button" data-provedor="google" aria-label="Cadastrar com Google"><span class="avanta-cadastro-social__face"><img src="/images/google-logo.svg" alt="" width="16" height="16">Google</span></button>' +
-            '</div>'
-          : '') +
+        (!state.smsCadastroEnviado ? botoesSociaisAcessoHtml(true) : '') +
         (state.smsCadastroEnviado ? '<button id="reenviar-cadastro" type="button" class="text-xs font-bold text-sky-700 underline">Reenviar codigo</button>' : '') +
         '<div class="text-center text-xs text-slate-600">Ja tem conta? <button id="voltar-login-cadastro" type="button" class="font-bold text-sky-700 underline">Entrar</button></div>' +
       '</div>'
@@ -19430,7 +19435,7 @@
           return Promise.all(
             keys
               .filter(function (key) {
-                return key.indexOf('avantalab-mobile-') === 0 && key !== 'avantalab-mobile-v301';
+                return key.indexOf('avantalab-mobile-') === 0 && key !== 'avantalab-mobile-v302';
               })
               .map(function (key) {
                 return caches.delete(key);
