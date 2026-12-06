@@ -1,4 +1,4 @@
-<!-- ava-version: 3.4.0.07 -->
+<!-- ava-version: 3.4.0.08 -->
 <!-- avantavendas-asset-revision: 227 -->
 
 > Revisão 3.4.0.07-av227: login e cadastro exibem Apple e Google lado a lado, com ícone e nome. **Entrar** mantém a aparência azul e o funcionamento de antes. Sem impacto operacional.

@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.07 -->
+<!-- ava-version: 3.4.0.08 -->
+
+> Revisão 3.4.0.08: correção restrita à Gestão Mobile, sem impacto operacional na Gestão Web desktop.
 
 > Revisão 3.4.0.07: conferência do visual de acesso, sem impacto operacional na Gestão Web desktop.
 

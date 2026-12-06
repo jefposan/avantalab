@@ -1,3 +1,7 @@
+## 3.4.0.08 - 06/12/2026
+
+- Gestão Mobile: sair limpa a sessão no aparelho antes de voltar ao login, inclusive se a revogação remota falhar, sem navegações concorrentes. O logout do AvantaVendas não foi alterado.
+
 ## 3.4.0.07-av227 - 06/12/2026
 
 - Gestão Mobile Web: restaura o fundo azul, o tamanho e os cantos arredondados do botão Entrar.

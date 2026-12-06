@@ -1,6 +1,6 @@
 {
   "baseDeploymentId": "dpl_FZxkke3jFNiePg45Byx4tAUrDKA8",
-  "version": "3.4.0.07",
-  "scope": "Gestão Mobile Web: restaura o botão Entrar azul. AvantaVendas Web: padroniza os botões Apple e Google no login, preservando o Entrar azul e o cadastro. Sem alterações de autenticação, banco ou binários das lojas.",
+  "version": "3.4.0.08",
+  "scope": "Gestão Mobile Web: corrige a volta ao login ao sair e restaura o botão Entrar azul. AvantaVendas Web: padroniza os botões Apple e Google no login, preservando o Entrar azul, o cadastro e a saída. Sem alterações no banco ou nos binários publicados.",
   "migrations": []
 }

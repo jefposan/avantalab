@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.07 -->
+<!-- ava-version: 3.4.0.08 -->
+
+> Revisão 3.4.0.08: **Sair** encerra a sessão no aparelho e leva ao login sem precisar fechar e reabrir o aplicativo.
 
 > Revisão 3.4.0.07: o botão **Entrar** volta a aparecer grande e azul no login Web mobile. Sem impacto operacional.
 

@@ -1148,7 +1148,11 @@
     } catch (error) {}
   }
 
+  var logoutManualEmCursoMobile = false;
+
   db.auth.onAuthStateChange(function (evento, sessao) {
+    // O logout explícito limpa a sessão antes de decidir o destino, uma só vez.
+    if (logoutManualEmCursoMobile) return;
     if (sessao && (evento === 'SIGNED_IN' || evento === 'TOKEN_REFRESHED')) {
       renovarSessaoPersistenteMobile();
     } else if (evento === 'SIGNED_OUT' && state.pronto && !recuperacaoSessaoMobilePromise &&
@@ -10176,17 +10180,40 @@
   }
 
   async function sair() {
+    if (logoutManualEmCursoMobile) return;
+    logoutManualEmCursoMobile = true;
+    state.cargaPerfilGeracao = (state.cargaPerfilGeracao || 0) + 1;
     invalidarCacheFinanceiroMobile();
-    if (ehLojaNativaMobile()) window.dispatchEvent(new CustomEvent('avantalab:close-native-modules'));
+    var nativo = ehLojaNativaMobile();
+    if (nativo) window.dispatchEvent(new CustomEvent('avantalab:close-native-modules'));
     var destinoLogout = destinoLogoutMobile();
     try {
-      await db.auth.signOut({ scope: 'local' });
+      var resultado = await promessaMobileComPrazo(db.auth.signOut({ scope: 'local' }), 5000);
+      if (resultado && resultado.error) throw resultado.error;
     } catch (erro) {
       // A limpeza local ainda deve acontecer para que o botão Sair nunca deixe
       // a pessoa presa na sessão caso a rede caia durante a revogação remota.
-      console.warn('Não foi possível encerrar a sessão remotamente:', erro);
+      if (!erro || erro.name !== 'AuthSessionMissingError') {
+        console.warn('Não foi possível encerrar a sessão remotamente.', erro && erro.name || 'Erro');
+      }
+    } finally {
+      limparSessaoLocalMobile();
+      limparLoginSocialPendenteMobile();
+      limparPreferenciaSessaoMobile();
     }
-    limparPreferenciaSessaoMobile();
+    var cap = window.Capacitor;
+    var entradaNativa = cap && cap.Plugins && cap.Plugins.NativeStartup;
+    // Verifica o método, não só o plugin: no Android, chamar um método não
+    // exportado por um binário antigo pode deixar a promessa sem resposta.
+    if (nativo && destinoLogout === '/mobile?entrar=1' && entradaNativa &&
+        typeof entradaNativa.returnToLocalLoginAfterLogout === 'function') {
+      try {
+        await entradaNativa.returnToLocalLoginAfterLogout();
+        return;
+      } catch (erro) {
+        // Os aplicativos já instalados voltam ao login no próprio WebView.
+      }
+    }
     window.location.replace(destinoLogout);
   }
 
