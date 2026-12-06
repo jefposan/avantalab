@@ -17074,12 +17074,22 @@
       limparAlertasAcessoMobile();
       render();
     });
-    bind('voltar-login-cadastro', function () {
+    function voltarLoginCadastroWeb() {
       state.telaAcesso = 'login';
       state.modoCadastro = false;
       state.smsCadastroEnviado = false;
       limparAlertasAcessoMobile();
       render();
+    }
+    bind('voltar-login-cadastro', function () {
+      var cap = window.Capacitor;
+      if (new URLSearchParams(window.location.search).get('cadastro_app') === '1' &&
+          cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform() &&
+          typeof cap.nativePromise === 'function') {
+        cap.nativePromise('NativeStartup', 'returnToLocalLogin', {}).catch(voltarLoginCadastroWeb);
+        return;
+      }
+      voltarLoginCadastroWeb();
     });
     bind('cadastro-submit', function () {
       if (state.smsCadastroEnviado) {

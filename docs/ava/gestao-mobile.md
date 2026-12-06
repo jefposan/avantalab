@@ -1,6 +1,6 @@
-<!-- ava-version: 3.4.0.04 -->
+<!-- ava-version: 3.4.0.05 -->
 
-> Revisão 3.4.0.04: cadastro Web/PWA da Gestão mostra Apple à esquerda e Google à direita. Sem impacto operacional na criação de conta.
+> Revisão 3.4.0.05: cadastro Web/PWA da Gestão mostra Apple à esquerda e Google à direita. Nos apps com login local, **Criar cadastro** abre o formulário Web no próprio app, e **Entrar** retorna ao login local. Sem mudanças nas regras de criação de conta.
 
 > Revisão 3.4.0. Ajustes no acesso e em Marketplaces Web, sem impacto operacional no aplicativo Gestão.
 

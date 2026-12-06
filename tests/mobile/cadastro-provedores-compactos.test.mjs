@@ -86,3 +86,29 @@ test('a fileira usa alvos de 44px, foco visível e a mesma escala para os dois p
   assert.match(ler('app/layout.tsx'), /import "\.\/components\/CadastroSocial\.css"/);
   for (const file of Object.values(assets)) assert.match(ler('public' + file), /<svg/);
 });
+
+test('URLs de cadastro abrem o formulário; somente o app pode retornar ao login embarcado', async () => {
+  const vendasMode = vendas.match(/^let modoLogin = .+;/m)[0];
+  for (const [search, expected] of [['?cadastro=1&cadastro_app=1', 'cadastro'], ['', 'entrar']]) {
+    assert.equal(vm.runInNewContext(vendasMode + '\nmodoLogin', { URLSearchParams, window: { location: { search } } }), expected);
+  }
+  assert.match(mobile, /parametrosLanding\.get\('cadastro'\) === '1'/);
+  const vendasReturn = bloco(vendas, 'function voltarParaLogin() {', 'function exibirLoginWebVendas()');
+  const mobileReturn = bloco(mobile, "    bind('voltar-login-cadastro',", "    bind('cadastro-submit',");
+  const awaitBridge = () => new Promise(resolve => setImmediate(resolve));
+  for (const [source, fallback] of [[vendasReturn, 'exibirLoginWebVendas'], [mobileReturn, 'voltarLoginCadastroWeb']]) {
+    for (const [native, fail] of [[false, false], [true, false], [true, true]]) {
+      const calls = [];
+      const window = { location: { search: '?cadastro=1&cadastro_app=1' }, Capacitor: {
+        isNativePlatform: () => native,
+        async nativePromise(plugin, action) { calls.push([plugin, action]); if (fail) throw new Error('Sem ponte'); },
+      } };
+      const ctx = { URLSearchParams, window, [fallback]: () => calls.push('web'), bind: (_name, fn) => fn() };
+      vm.runInNewContext(source + (fallback === 'exibirLoginWebVendas' ? '\nvoltarParaLogin();' : ''), ctx);
+      await awaitBridge();
+      const expected = native ? [['NativeStartup', 'returnToLocalLogin']] : [];
+      if (!native || fail) expected.push('web');
+      assert.deepEqual(calls, expected);
+    }
+  }
+});

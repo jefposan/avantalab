@@ -1,6 +1,7 @@
-<!-- ava-version: 3.4.0.04 -->
+<!-- ava-version: 3.4.0.05 -->
+<!-- avantavendas-asset-revision: 225 -->
 
-> Revisão 3.4.0.04-av224: cadastro mostra Apple à esquerda e Google à direita. Sem impacto operacional na criação de conta ou no vínculo.
+> Revisão 3.4.0.05-av225: cadastro mostra Apple à esquerda e Google à direita. Nos apps com login local, **Criar cadastro** abre o formulário Web no próprio app, e **Entrar** retorna ao login local. Sem mudanças nas regras de criação de conta ou vínculo.
 
 > Revisão 3.4.0-av222: Em **Registrar pagamento**, **Valor pago** abre selecionado se já houver cliente; em lançamento geral, selecione o cliente para receber o foco. Desconto fica ao lado; data e forma vêm antes do resumo. A data mantém o calendário de sempre. **X** e **Cancelar** confirmam o descarte quando o formulário foi preenchido; tocar fora não fecha.
 

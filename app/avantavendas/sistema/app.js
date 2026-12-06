@@ -158,7 +158,7 @@ let timerPreferenciasServidor = null;
 let salvamentoPreferenciasServidor = null;
 const loginLembradoVendas = carregarLoginLembradoVendas();
 let loginTipo = loginLembradoVendas.tipo;
-let modoLogin = 'entrar';
+let modoLogin = new URLSearchParams(window.location.search).get('cadastro') === '1' ? 'cadastro' : 'entrar';
 let cadastroEtapa = 'dados';
 let cadastroPendente = null;
 let loginRascunho = { contato: loginLembradoVendas.contato, senha: '', lembrar: loginLembradoVendas.lembrar };
@@ -3948,6 +3948,16 @@ function abrirCadastroConta() {
 }
 
 function voltarParaLogin() {
+  const cap = window.Capacitor;
+  if (new URLSearchParams(window.location.search).get('cadastro_app') === '1'
+    && cap?.isNativePlatform?.() && typeof cap.nativePromise === 'function') {
+    void cap.nativePromise('NativeStartup', 'returnToLocalLogin', {}).catch(exibirLoginWebVendas);
+    return;
+  }
+  exibirLoginWebVendas();
+}
+
+function exibirLoginWebVendas() {
   modoLogin = 'entrar';
   cadastroEtapa = 'dados';
   cadastroPendente = null;

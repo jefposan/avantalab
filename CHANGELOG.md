@@ -1,6 +1,7 @@
-## 3.4.0.04-av224 — 06/12/2026
+## 3.4.0.05-av225 - 06/12/2026
 
 - Gestão e AvantaVendas: no cadastro Web/mobile, Apple e Google ficam lado a lado, nessa ordem, com seus ícones e área de toque preservada. Sem mudanças na autenticação, nos termos ou na validação por SMS.
+- A rota direta abre o cadastro dentro dos próximos apps; **Entrar** volta à tela inicial local quando o aplicativo oferece essa função. Web e apps anteriores mantêm o retorno ao login atual.
 
 ## 3.4.0-av222 - 06/12/2026
 

@@ -1,6 +1,6 @@
-<!-- ava-version: 3.4.0.04 -->
+<!-- ava-version: 3.4.0.05 -->
 
-> Revisão 3.4.0.04: cadastro mostra Apple à esquerda e Google à direita. Sem impacto operacional no cadastro ou na validação por SMS.
+> Revisão 3.4.0.05: cadastro mostra Apple à esquerda e Google à direita. Sem impacto operacional no cadastro ou na validação por SMS.
 
 > Revisão 3.4.0. O acesso web mantém a marca inteira e o fundo estável; sem impacto operacional no login e no cadastro. Em Marketplaces, abra **Produtos cadastrados → Novo produto**, leia ou digite o EAN, revise a ficha por categoria e salve. Em **Novo anúncio**, selecione esse cadastro por nome, código ou EAN. No card do produto, **Editar cadastro** fica no cabeçalho, os resultados da pesquisa ficam junto do preço e as ações de consulta ficam em **Ficha do produto**. Estoques mostram total e saldo por estoque; abra as seções em Históricos para ler os registros. Em Publicação, use **Conferir análise** para consultar a moderação e **Preparar nas demais contas** para escolher contas sem anúncio vinculado. Na tabela por conta, **Ver motivo** expande a recusa abaixo da conta sem esconder a ação corretiva. Na venda expandida, use **Documento e etiqueta** para baixar ou imprimir; confira o líquido estimado em **Condições da compra**. **Atualizar** e **Mensagens e atendimento** ficam no cabeçalho de pós-venda.
 
