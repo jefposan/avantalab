@@ -9,6 +9,7 @@ const app = read('app/avantavendas/sistema/app.js');
 const css = read('app/avantavendas/sistema/styles.css');
 const gestao = read('app/mobile/page.tsx');
 const render = app.slice(app.indexOf('function renderMarcaAcesso()'), app.indexOf('function atualizarProgressoPreparacao('));
+const detectarNativo = app.slice(app.indexOf('function ehAplicativoNativoVendas()'), app.indexOf('function lerParametroOAuthVendas('));
 
 test('verificador exige recuperação OAuth e bloqueia reintrodução do botão visual', () => {
   const validator = read('scripts/verificar-acesso-mobile.mjs');
@@ -29,13 +30,28 @@ test('verificador exige recuperação OAuth e bloqueia reintrodução do botão 
 });
 
 test('preparação conserva progresso real e não oferece cancelamento visual em nenhum estado social', () => {
-  for (const pendente of [false, true]) for (const retorno of [false, true]) {
-    const context = { window: { __AVANTALAB_VENDAS_PROGRESSO__: { valor: 34, rotulo: 'Identificando seu acesso' } }, loginSocialPendente: pendente, processandoRetornoOAuthNativoVendas: retorno, escapeHtml: s => s };
+  for (const nativo of [false, true]) for (const pendente of [false, true]) for (const retorno of [false, true]) {
+    const context = {
+      window: {
+        Capacitor: nativo ? { isNativePlatform: () => true } : undefined,
+        __AVANTALAB_VENDAS_PROGRESSO__: { valor: 34, rotulo: 'Identificando seu acesso' },
+      },
+      document: {
+        getElementById: id => id === 'vendasAccessLoadingTemplate'
+          ? { innerHTML: '<span class="avanta-loading-pontos"></span>' }
+          : null,
+      },
+      loginSocialPendente: pendente,
+      processandoRetornoOAuthNativoVendas: retorno,
+      escapeHtml: s => s,
+    };
     vm.createContext(context);
-    vm.runInContext(render, context);
+    vm.runInContext(detectarNativo + render, context);
     const html = context.renderPreparandoAcesso();
     assert.match(html, /aria-busy="true"/);
-    assert.match(html, /Identificando seu acesso/);
+    assert.match(html, /class="avanta-loading-pontos"/);
+    assert.match(html, nativo ? /Iniciando o AvantaVendas/ : /Identificando seu acesso/);
+    if (nativo) assert.doesNotMatch(html, /Identificando seu acesso/);
     assert.match(html, /width:34%/);
     assert.match(html, />34%<\/b>/);
     assert.doesNotMatch(html, /<button|Cancelar|onclick/);
