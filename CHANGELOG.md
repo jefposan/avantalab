@@ -1,3 +1,7 @@
+## 3.4.0.25 - 07/12/2026
+
+- Anúncios Marketplace: Produtos cadastrados mantém a lista carregada ao recolher e expandir e ignora recargas de sincronizações em segundo plano. O botão Atualizar consulta os dados atuais.
+
 ## 3.4.0.23 - 07/12/2026
 
 - Anúncios Marketplace: libera a preparação de um novo anúncio após o encerramento do anterior e preserva a proteção contra duplicação.

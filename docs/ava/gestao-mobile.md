@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.23 -->
+<!-- ava-version: 3.4.0.25 -->
+
+> Revisão 3.4.0.25: Recarga da lista de Produtos cadastrados na Gestão Web, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.23: Ajuste na preparação de anúncios encerrados em Anúncios Marketplace, sem impacto operacional neste aplicativo.
 

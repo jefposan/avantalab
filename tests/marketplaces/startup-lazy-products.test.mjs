@@ -27,15 +27,22 @@ test('Produtos cadastrados lê só o número exato, sem estoque obrigatório nem
   assert.match(branch,/count:'exact',head:true/);assert.doesNotMatch(branch,/productAllocations|readProductInternalNotes|source_snapshot/);
 });
 
-test('lista pesada só inicia após expandir; rerender e recolher não repetem a mesma consulta',()=>{
+test('Produtos cadastrados carrega ao expandir e ignora recargas automáticas; Estoques continua reagindo',()=>{
   const path='app/marketplaces/ProductsStock.tsx',text=read(path),source=ts.createSourceFile(path,text,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let effect;
   function visit(node){if(ts.isCallExpression(node)&&node.expression.getText(source)==='useEffect'&&node.arguments[0]?.getText(source).includes('loadedListKey.current===key'))effect=node.arguments[0];ts.forEachChild(node,visit);}visit(source);
   let loads=0;const env={props:{noticeTarget:undefined},detailId:'',creating:false,busy:false,listVisible:false,companyId:'company',warehouseId:undefined,publicationFilter:'all',stockAccountId:'',query:'',page:1,refreshKey:0,noticeProduct:'',loadedListKey:{current:''},JSON,productSearchDelay:()=>0,setTimeout:fn=>{fn();return 1;},clearTimeout(){},load:()=>loads++};
   const run=bind(ts.transpileModule(`(${effect.getText(source)})`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText.replace(/;\s*$/,''),env);
   run();assert.equal(loads,0);env.listVisible=true;run();assert.equal(loads,1);run();assert.equal(loads,1);
-  env.listVisible=false;env.refreshKey++;run();assert.equal(loads,1);env.listVisible=true;run();assert.equal(loads,2);
-  env.noticeProduct='same-product';env.props.noticeTarget={key:'first'};run();assert.equal(loads,3);run();assert.equal(loads,3);
-  env.props.noticeTarget={key:'second'};run();assert.equal(loads,4,'nova tentativa do mesmo produto relê o cadastro');
+  assert.match(text,/const refreshKey = warehouseId \? props.refreshKey : 0/);
+  const stockEvents=text.slice(text.lastIndexOf('useEffect(() => {',text.indexOf('const refresh = (event: Event)')),text.indexOf('window.addEventListener(PRODUCT_STOCK_CHANGED'));
+  assert.match(stockEvents,/if \(!warehouseId\) return;/);
+  env.listVisible=false;run();assert.equal(loads,1);env.listVisible=true;run();assert.equal(loads,1);
+  env.query='ventilador';run();assert.equal(loads,2);
+  env.page=2;run();assert.equal(loads,3);
+  env.noticeProduct='same-product';env.props.noticeTarget={key:'first'};run();assert.equal(loads,4);run();assert.equal(loads,4);
+  env.props.noticeTarget={key:'second'};run();assert.equal(loads,5,'nova tentativa do mesmo produto relê o cadastro');
+  env.warehouseId='online';env.refreshKey=1;run();assert.equal(loads,6);
+  env.refreshKey++;run();assert.equal(loads,7);
   assert.match(text,/const listVisible = warehouseId \? props.listVisible !== false : expanded/);
   assert.match(text,/page: String\(page\), skipCount:'1'/);
 });

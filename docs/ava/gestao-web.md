@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.23 -->
+<!-- ava-version: 3.4.0.25 -->
+
+> Revisão 3.4.0.25: Em Produtos cadastrados, a lista é carregada ao expandir pela primeira vez. Use o botão Atualizar para consultar as mudanças feitas em segundo plano.
 
 > Revisão 3.4.0.23: Em Anúncios Marketplace, Preparar nas demais contas oferece contas do Mercado Livre cujo anúncio anterior está encerrado. O histórico fica disponível.
 

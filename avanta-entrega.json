@@ -1,6 +1,6 @@
 {
   "baseDeploymentId": "dpl_J2oiDYK6Uq6P4MqMvWnrzRjCXdzR",
-  "version": "3.4.0.23",
-  "scope": "Anúncios Marketplace: permite preparar novo anúncio após encerramento no Mercado Livre e preserva o histórico e a proteção de duplicidade.",
+  "version": "3.4.0.25",
+  "scope": "Anúncios Marketplace: manter Produtos cadastrados sem recargas em segundo plano",
   "migrations": []
 }
