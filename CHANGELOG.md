@@ -1,3 +1,7 @@
+## 3.4.0.31 - 07/12/2026
+
+- Anúncios Marketplace: permite servir a tela e as operações de anúncios pelo projeto independente, preservando o endereço, a sessão e as conexões existentes.
+
 ## 3.4.0.30 - 07/12/2026
 
 - Anúncios Marketplace: prepara a transferência criptografada das credenciais de conexão ao projeto independente, com o roteamento ainda desativado.

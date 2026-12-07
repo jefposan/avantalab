@@ -17,10 +17,16 @@ const semCachePwa = [
 
 const marketplaceOrigin = 'https://avanta-anuncios-marketplaces.vercel.app';
 const marketplaceRoutes = [
-  '/marketplaces/:path*',
-  '/api/modulos/marketplaces/:path*',
-  '/api/marketplaces/:path*',
-  '/marketplace-assets/_next/:path*',
+  { source: '/marketplaces', destination: marketplaceOrigin + '/marketplaces' },
+  {
+    // OAuth, AvantaPreços, IA e ajustes do Asaas continuam nos serviços compartilhados.
+    source: '/api/modulos/marketplaces/:operation((?!(?:precos|recebimento-pix|produtos/qualidade/ia|conexoes/(?:mercado-livre/(?:iniciar|callback|renovar)|magalu/(?:iniciar|callback)))(?:/|$)).+)',
+    destination: marketplaceOrigin + '/api/modulos/marketplaces/:operation',
+  },
+  {
+    source: '/marketplace-assets/_next/:path*',
+    destination: marketplaceOrigin + '/marketplace-assets/_next/:path*',
+  },
 ];
 
 const nextConfig: NextConfig = {
@@ -74,7 +80,7 @@ const nextConfig: NextConfig = {
       beforeFiles: process.env.NODE_ENV === 'production' ? [
         { source: '/mobile-app.js', destination: '/mobile-runtime/mobile-app.js' },
         ...(process.env.MARKETPLACE_WEB_INDEPENDENTE === '1'
-          ? marketplaceRoutes.map(source => ({ source, destination: marketplaceOrigin + source }))
+          ? marketplaceRoutes
           : []),
       ] : [],
       afterFiles: [],

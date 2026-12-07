@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.30 -->
+<!-- ava-version: 3.4.0.31 -->
+
+> Revisão 3.4.0.31: Anúncios Marketplace mantém o acesso pelo mesmo menu e preserva as conexões existentes, sem mudança no fluxo do usuário.
 
 > Revisão 3.4.0.30: preparação da transferência de conexões de Anúncios Marketplace, sem impacto operacional.
 
