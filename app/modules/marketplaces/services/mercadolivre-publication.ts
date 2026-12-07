@@ -15,7 +15,7 @@ import { lookupProfileCatalogByEan } from './profile-catalog';
 import { listingIdIsValid, objectValue, uuidIsValid } from './listing-model';
 import { getLocalProduct, importLocalListing, productCommand } from './local-products';
 import { productFromPreparation } from './local-product-model';
-import { packageDimensionsText, publicationPackageDimensions, productPackageDimensions, packageDimensionFields } from '../publication-shipping';
+import { publicationPackageIntegers, publicationPackageDimensions, productPackageDimensions, packageDimensionFields } from '../publication-shipping';
 import { estimatePublicationShipping, reviewPublicationShipping } from './mercadolivre-publication-shipping';
 
 const listingTypeIds = new Set(['free', 'gold_special', 'gold_pro']);
@@ -370,11 +370,11 @@ function publicationBody(form: PublicationForm, prepared: CatalogPreparation, mo
     const option = field.values.find((choice) => choice.id === value);
     attrs.push(option ? { id: field.id, value_id: option.id } : { id: field.id, value_name: value });
   }
-  const dimensions = publicationPackageDimensions(form, prepared);
-  if (form.shippingMode === 'me2' && packageDimensionsText(dimensions)) {
+  const dimensions = publicationPackageIntegers(publicationPackageDimensions(form, prepared));
+  if (form.shippingMode === 'me2' && dimensions) {
     for (const [key, id, unit] of packageDimensionFields) {
       const previous = attrs.findIndex(attribute => attribute.id === id);
-      const value = Math.ceil(dimensions![key]! * (unit === 'g' ? 1000 : 1));
+      const value = key === 'weightKg' ? dimensions.weightGrams : dimensions[key];
       const attribute = { id, value_name: `${value} ${unit}` };
       if (previous < 0) attrs.push(attribute);
       else attrs[previous] = attribute;
@@ -591,9 +591,24 @@ export async function validateMercadoLivrePublication(db: SupabaseClient, connec
     if(form.stock!==w.quantity)throw new MarketplaceError(409,'saldao_stock_changed','O saldo do Saldão mudou. Prepare o anúncio novamente.',{stock:'Use o saldo disponível atual do Saldão.'});
   }
   const model = await publicationModel(db, connection);
-  const body = publicationBody(form, prepared, model);
+  let body = publicationBody(form, prepared, model);
   // A validação do provedor é sem publicação e identifica requisitos condicionais da categoria.
-  const validation = objectValue(await mlRequest(db, connection, '/items/validate', 'POST', body));
+  const validate = async () => objectValue(await mlRequest(db, connection, '/items/validate', 'POST', body));
+  const validation = await validate().catch(error => {
+    const hasDimensions = form.shippingMode === 'me2' && publicationPackageIntegers(publicationPackageDimensions(form, prepared));
+    if (!hasDimensions || !(error instanceof MarketplaceError) || error.code !== 'invalid_fields'
+      || !error.fields?.packageDimensions || !error.details?.includes('(código: item.attribute.invalid.seller.package.dimensions)')) throw error;
+
+    // O FAQ do provedor indica números sem sufixo para esta recusa. Preserve as medidas.
+    const packageIds = new Set<string>(packageDimensionFields.map(([, id]) => id));
+    body = {
+      ...body,
+      attributes: body.attributes.map(attribute => packageIds.has(attribute.id) && 'value_name' in attribute
+        ? { ...attribute, value_name: attribute.value_name?.replace(/ (?:cm|g)$/, '') }
+        : attribute),
+    };
+    return validate();
+  });
   if (!form.freeShipping && Array.isArray(validation.warningCodes) && validation.warningCodes.some(code => String(code).includes('mandatory_free_shipping'))) throw new MarketplaceError(400, 'shipping_changed', 'O Mercado Livre passou a exigir frete grátis. Atualize a estimativa antes de publicar.', { freeShipping: 'Atualize o frete para conferir o custo obrigatório.' });
   return {form,prepared:{...prepared,product:prepared.product},body};
 }

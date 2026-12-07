@@ -109,15 +109,15 @@ test('Caixa aberta multiconta usa Saldão confirmado mesmo com Online zerado e c
  assert.equal(f.calls.filter(call=>call.method==='CREATE').length,1);assert.equal(f.calls.find(call=>call.method==='CREATE').form.stock,2);assert.equal(f.product.stock_quantity,0);assert.equal(f.product.publication_form.condition,'new');
 });
 
-test('destino com anúncio encerrado pode preparar e só troca a chave após confirmar o encerramento no ML',async()=>{
+for (const status of ['closed', 'deleted']) test(`destino ${status} só troca a chave após confirmação no ML`,async()=>{
  const f=fixture();
- f.product.links=[{connection_id:connectionId,provider_listing_id:f.item.id,provider:'mercado_livre',status:'closed'}];
+ f.product.links=[{connection_id:connectionId,provider_listing_id:f.item.id,provider:'mercado_livre',status}];
  const previous=await service.reserveDestinationKey(f.db,company,productId,connectionId);
  f.tables.marketplace_publications.push({empresa_id:company,connection_id:connectionId,idempotency_key:previous,status:'published',provider_listing_id:f.item.id});
  await service.reviewMultiDestination(f.db,company,connectionId,base);
  await assert.rejects(()=>service.reserveMercadoLivreDestinationKey(f.db,company,productId,connectionId),{code:'already_announced'});
  assert.equal(f.tables.marketplace_multi_publication_targets[0].request_key,previous);
- f.item.status='closed';
+ f.item.status=status;
  const replacement=await service.reserveMercadoLivreDestinationKey(f.db,company,productId,connectionId);
  assert.notEqual(replacement,previous);
  assert.equal(await service.reserveMercadoLivreDestinationKey(f.db,company,productId,connectionId),replacement);

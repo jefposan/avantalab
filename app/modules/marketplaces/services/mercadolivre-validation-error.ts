@@ -40,7 +40,7 @@ function safeDiagnostic(value: unknown): string {
 }
 
 function fieldsFor(cause: Record<string, unknown>, submitted: Record<string, unknown>): string[] {
-  if (cause.code === 'item.attribute.missing.seller.package.dimensions') return ['packageDimensions'];
+  if (cause.code === 'item.attribute.missing.seller.package.dimensions' || cause.code === 'item.attribute.invalid.seller.package.dimensions') return ['packageDimensions'];
   const references = Array.isArray(cause.references) ? cause.references.filter((ref): ref is string => typeof ref === 'string').slice(0, 20) : [];
   const context = [...references, typeof cause.code === 'string' ? cause.code : ''].join(' ');
   // Capturar IDs antes de remover os colchetes: sale_terms[WARRANTY_TIME],
@@ -73,6 +73,15 @@ function fieldsFor(cause: Record<string, unknown>, submitted: Record<string, unk
 }
 
 function clearReason(code: string, reason: string, targets: string[]) {
+  if (code === 'item.attribute.invalid.seller.package.dimensions') {
+    const dimensions = { height: 'altura', width: 'largura', length: 'comprimento', weight: 'peso' };
+    const fields = Object.entries(dimensions)
+      .filter(([field]) => new RegExp(`seller_package_${field}\\b`, 'i').test(reason))
+      .map(([, label]) => label);
+    const detail = fields.length ? ` (${fields.join(', ')})` : '';
+    const limit = /too small/i.test(reason) ? 'abaixo do mínimo aceito' : /too (?:big|large)/i.test(reason) ? 'acima do máximo aceito' : 'fora dos limites aceitos';
+    return `O Mercado Livre informou um valor ${limit} para a embalagem${detail}. Confira a caixa pronta para envio.`;
+  }
   if (targets.includes('packageDimensions')) return 'Informe altura, largura, comprimento e peso da embalagem pronta para envio.';
   if (targets.includes('warrantyTime') && /sale_term|warranty|unit|duration/i.test(`${code} ${reason}`)) {
     return /invalid_value|unit|format/i.test(`${code} ${reason}`) ? WARRANTY_TIME_HELP : 'Revise o prazo da garantia informado. Ele não foi aceito pelo Mercado Livre para este produto.';

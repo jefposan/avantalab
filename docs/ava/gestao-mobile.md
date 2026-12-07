@@ -1,4 +1,8 @@
-<!-- ava-version: 3.4.0.25 -->
+<!-- ava-version: 3.4.0.27 -->
+
+> Revisão 3.4.0.27: Revisão do atalho de embalagem na Gestão Web, sem impacto operacional neste aplicativo.
+
+> Revisão 3.4.0.26: Ajustes na publicação de Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.25: Recarga da lista de Produtos cadastrados na Gestão Web, sem impacto operacional neste aplicativo.
 

@@ -1,3 +1,11 @@
+## 3.4.0.27 - 07/12/2026
+
+- Anúncios Marketplace: abre os campos de embalagem pelo atalho da pendência e aguarda a correção para consultar o frete.
+
+## 3.4.0.26 - 07/12/2026
+
+- Anúncios Marketplace: padroniza as medidas enviadas na cotação e na publicação, direciona recusas de dimensões para a embalagem e revalida com os mesmos inteiros sem sufixos quando o Mercado Livre retorna erro de dimensões e permite nova tentativa após a confirmação de exclusão do anúncio anterior no Mercado Livre.
+
 ## 3.4.0.25 - 07/12/2026
 
 - Anúncios Marketplace: Produtos cadastrados mantém a lista carregada ao recolher e expandir e ignora recargas de sincronizações em segundo plano. O botão Atualizar consulta os dados atuais.

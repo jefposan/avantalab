@@ -104,8 +104,9 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
   const [shippingCostUnavailable, setShippingCostUnavailable] = useState(true);
   const [photoUploading,setPhotoUploading]=useState(false);
   const hasCancellableDraft = !!prepared || !!form.ean.trim() || !!searchDescription.trim() || !!form.productId || !!form.localProductId || !!form.copySource;
-  const reviewShipping = useCallback((patch: Partial<PublicationForm>, costUnavailable?: boolean) => {
+  const reviewShipping = useCallback((patch: Partial<PublicationForm>, costUnavailable?: boolean, missingPackaging?: boolean) => {
     setForm(current => ({ ...current, ...patch }));
+    if (missingPackaging || 'packageDimensions' in patch) setErrors(current => ({...current,packageDimensions:missingPackaging ? 'Informe altura, largura, comprimento e peso da embalagem pronta para envio.' : ''}));
     if (costUnavailable !== undefined) setShippingCostUnavailable(costUnavailable);
     if ('freeShipping' in patch) setMatched(false);
   }, []);
@@ -440,7 +441,8 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
           </div>
           <div className={styles.publicationIssueAction}><BotaoAcaoCompacto variante="primario" onClick={()=>{
             closePublicationResult();
-            multiRef.current?.focusIssue(group.accounts[0].accountId,group.field);
+            // O modal e a trava global de rolagem precisam liberar a página antes do salto.
+            requestAnimationFrame(() => multiRef.current?.focusIssue(group.accounts[0].accountId,group.field));
           }}>{group.action}</BotaoAcaoCompacto></div>
         </section>)}
         {otherOutcomes.length>0 && <ul className={styles.publicationOutcomeList}>
@@ -552,7 +554,7 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
             <MarketplaceSelect id="new-shippingMode" className={styles.catalogField} label="Forma de envio" value={form.shippingMode} options={copiedSelectionOptions(prepared.shippingModes,form.shippingMode,({me2:'Mercado Envios',me1:'Mercado Envios 1',custom:'Envio personalizado',not_specified:'A combinar'} as Record<string,string>)[form.shippingMode]||form.shippingMode,!!form.copySource).map((option) => ({ value: option.id, label: option.name }))} placeholder="Selecione" error={errors.shippingMode} onChange={(value) => change('shippingMode', value)} />
           </div>
         </div>
-        {!multiAccount&&<PublicationShipping companyId={companyId} accountId={accountId} reviewId={requestKey} form={form} disabled={preparing || publishing || !!publishedId} onReview={reviewShipping} error={errors.freeShipping} request={request} />}
+        {!multiAccount&&<PublicationShipping companyId={companyId} accountId={accountId} reviewId={requestKey} form={form} disabled={preparing || publishing || !!publishedId} onReview={reviewShipping} packagingPending={!!errors.packageDimensions} error={errors.freeShipping} request={request} />}
         <div className={`${styles.catalogWide} ${styles.preparationInlineFields}`}>
           <div className={styles.preparationConditionField}>
             <MarketplaceSelect id="new-condition" className={styles.catalogField} label="Condição"

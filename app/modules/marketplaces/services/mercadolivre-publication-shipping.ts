@@ -24,6 +24,8 @@ function sign(value: unknown) {
 export function reviewPublicationShipping(connection: SellerConnection, form: PublicationForm, prepared: CatalogPreparation) {
   if (form.shippingMode !== 'me2') return;
   let packageDimensionsRequired = false;
+  let costUnavailable = false;
+  const reviewRequired = () => new MarketplaceError(400, 'shipping_review_required', 'Confira as condições e o custo estimado do frete antes de publicar. Se alterou os dados ou a estimativa venceu, atualize a consulta.', { freeShipping: 'Atualize a estimativa e confirme as condições do frete.' });
   try {
     const [encoded, supplied, extra] = (form.shippingQuoteToken || '').split('.');
     if (!encoded || !supplied || extra || encoded.length > 12000) throw new Error('missing');
@@ -35,14 +37,15 @@ export function reviewPublicationShipping(connection: SellerConnection, form: Pu
       || value.context !== context(prepared) || typeof value.expires !== 'number' || value.expires <= Date.now()) throw new Error('stale');
     if (!['mandatory', 'optional', 'not_allowed'].includes(value.policy) || (value.policy === 'mandatory' && !form.freeShipping) || (value.policy === 'not_allowed' && form.freeShipping)) throw new Error('policy');
     packageDimensionsRequired = value.packageDimensionsRequired === true;
-    if (value.cost == null && form.acknowledgeUnavailableShippingCost !== true) throw new Error('cost');
+    costUnavailable = value.cost == null;
   } catch {
-    throw new MarketplaceError(400, 'shipping_review_required', 'Confira as condições e o custo estimado do frete antes de publicar. Se alterou os dados ou a estimativa venceu, atualize a consulta.', { freeShipping: 'Atualize a estimativa e confirme as condições do frete.' });
+    throw reviewRequired();
   }
   if (packageDimensionsRequired && !packageDimensionsText(publicationPackageDimensions(form, prepared))) {
     const message = 'Informe altura, largura, comprimento e peso da embalagem pronta para envio.';
     throw new MarketplaceError(400, 'invalid_fields', message, { packageDimensions: message });
   }
+  if (costUnavailable && form.acknowledgeUnavailableShippingCost !== true) throw reviewRequired();
 }
 
 /** Somente medidas da EMBALAGEM; nunca inferir a caixa a partir do tamanho do produto. */
@@ -72,7 +75,7 @@ export async function estimatePublicationShipping(db: SupabaseClient, connection
     const manual = form.packageDimensions && Object.values(form.packageDimensions).some(value => value != null);
     let dimensions = manual ? packageDimensionsText(form.packageDimensions) : packageDimensionsText(productPackageDimensions(prepared));
     if (dimensions) quote.dimensionsSource = manual ? 'manual' : 'product';
-    if (!dimensions && !manual) {
+    if (!dimensions && !manual && !quote.packageDimensionsRequired) {
       const preferences = objectValue(await mlRequest(db, connection, `/categories/${form.categoryId}/shipping_preferences`));
       const d = objectValue(preferences.dimensions);
       dimensions = packageDimensionsText({ height: d.height as number, width: d.width as number, length: d.length as number, weightKg: typeof d.weight === 'number' ? d.weight / 1000 : undefined });

@@ -107,3 +107,10 @@ test('interface mantém dados, destaca erros e oferece foco no campo ou caracter
   assert.match(failure,/if \(detail.code === 'invalid_fields'\) setRequestKey\(crypto.randomUUID\(\)\)/);
   assert.equal((failure.match(/setRequestKey\(/g)||[]).length,1,'só a recusa explícita pode renovar a tentativa');
 });
+
+test('recusa de altura inferior ao mínimo aponta para a embalagem e preserva o código', () => {
+  const code = 'item.attribute.invalid.seller.package.dimensions';
+  const result = diagnostic({ cause: [{ code, message: 'seller_package_height is too small' }] }, 400);
+  assert.match(result.fields.packageDimensions, /abaixo do mínimo aceito.*\(altura\)/);
+  assert.ok(result.details.includes(code));
+});

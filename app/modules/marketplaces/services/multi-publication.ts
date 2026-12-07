@@ -42,12 +42,12 @@ export async function reserveMercadoLivreDestinationKey(db: SupabaseClient, comp
  const { links } = await multiPublicationContext(db, company, productId);
  if (existingDestination(links, connectionId)) return key;
  const closed = links.find(link => link.connectionId === connectionId && link.provider === 'mercado_livre'
-   && link.listingId === previous.provider_listing_id && link.status === 'closed');
+   && link.listingId === previous.provider_listing_id && ['closed', 'deleted'].includes(link.status));
  if (!closed) return key;
 
  const connection = await loadConnection(db, company, connectionId);
  const current = normalizeListing(objectValue(await mlRequest(db, connection, `/items/${closed.listingId}`)), connection.seller_reference);
- if (current.id !== closed.listingId || (current.status !== 'closed' && !current.substatus.includes('deleted'))) {
+ if (current.id !== closed.listingId || (!['closed', 'deleted'].includes(current.status) && !current.substatus.includes('deleted'))) {
   throw new MarketplaceError(409, 'already_announced', 'O Mercado Livre ainda não confirmou que o anúncio anterior foi encerrado.');
  }
 

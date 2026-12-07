@@ -1,4 +1,8 @@
-<!-- ava-version: 3.4.0.25 -->
+<!-- ava-version: 3.4.0.27 -->
+
+> Revisão 3.4.0.27: Em Pendências da publicação, Conferir embalagem fecha o painel e abre os campos. A cotação aguarda o preenchimento de medidas obrigatórias.
+
+> Revisão 3.4.0.26: O Mercado Livre recebe dimensões da caixa em centímetros inteiros, arredondadas para cima na cotação e no envio, e o peso em gramas. Se uma medida for recusada, use Conferir embalagem para revisar a caixa pronta para envio. Nessa recusa, a pré-validação também testa os mesmos números inteiros sem sufixos.
 
 > Revisão 3.4.0.25: Em Produtos cadastrados, a lista é carregada ao expandir pela primeira vez. Use o botão Atualizar para consultar as mudanças feitas em segundo plano.
 

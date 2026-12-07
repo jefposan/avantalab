@@ -182,3 +182,25 @@ test('alterar preço atualiza as pendências ao editar, sem executar publicaçã
  assert.ok(h.calls.every(call=>['context','review'].includes(call.body.action)));
  h.unmount();
 });
+
+test('a embalagem da frigideira tem prioridade sobre o frete pendente e abre o editor compartilhado',async()=>{
+ const h=harness();
+ const outcomes=[];
+ h.props.form={...h.props.form,ean:'7702073037060',categoryId:'MLB9188'};
+ h.props.onReviewResult=(_summary,rows)=>outcomes.push(...rows);
+ const read=h.props.request;
+ h.props.request=async(path,body,signal)=>{
+  const result=await read(path,body,signal);
+  return body.action==='review'?{...result,errors:{packageDimensions:'Informe as medidas da embalagem.'}}:result;
+ };
+ await h.mount();await h.select(0);await h.select(1);await h.run();
+ h.nodes().find(node=>node.type==='input'&&node.props.type==='radio').props.onChange();
+ h.render();h.render();await h.run();
+ assert.ok(h.nodes().filter(node=>node.type==='shipping').every(node=>node.props.packagingPending));
+ await h.publish();
+ assert.equal(outcomes.length,2);
+ assert.ok(outcomes.every(row=>Object.keys(row.fields).join() === 'packageDimensions'));
+ assert.equal(h.focused.at(-1),'shared-packageDimensions');
+ assert.ok(!h.calls.some(call=>['preflight','begin_review','publish'].includes(call.body.action)));
+ h.unmount();
+});

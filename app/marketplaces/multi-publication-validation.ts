@@ -2,7 +2,7 @@ import type {CatalogPreparation,PublicationForm} from '@/app/modules/marketplace
 export type DestinationReview={form:PublicationForm;prepared:CatalogPreparation;errors:Record<string,string>;costUnavailable?:boolean;sourceKey?:string;draftKey?:string;reviewKey?:string;message?:string;status?:'published'|'updated'|'pending'|'failed'};
 export function destinationErrors(row:DestinationReview){
  const errors={...row.errors};
- if(row.form.shippingMode==='me2'){
+ if(row.form.shippingMode==='me2' && !errors.packageDimensions){
   if(!row.form.shippingQuoteToken)errors.freeShipping='Confira a estimativa de frete desta conta antes de publicar.';
   else if(row.costUnavailable&&!row.form.acknowledgeUnavailableShippingCost)errors.shippingAcknowledgement='Confirme a ciência do custo de envio indisponível ou atualize a estimativa.';
  }

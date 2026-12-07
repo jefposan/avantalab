@@ -3380,3 +3380,7 @@ GUIAS['gestao-web'] += ' Em Produtos cadastrados > Novo produto, leia o EAN, rev
 GUIAS['vendas'] += ' Divulgação rápida reúne 3, 5 ou 10 fotos e/ou vídeos, sem PDF, para escolher manualmente o destino. Se um PDF da Divulgação não carregar, tente novamente. Em Registrar pagamento, Valor pago abre selecionado após escolher o cliente; use X ou Cancelar para sair, com confirmação de descarte quando houver dados.';
 
 GUIAS['gestao-web'] += ' Em Produtos cadastrados, a lista é carregada na primeira expansão. Clique em Atualizar no cabeçalho do próprio painel para consultar mudanças recebidas em segundo plano.';
+
+GUIAS['gestao-web'] += ' Na cotação e publicação no Mercado Livre, as dimensões da embalagem são arredondadas para cima em centímetros e o peso é enviado em gramas. Se houver recusa por medida, use Conferir embalagem para revisar a caixa pronta para envio. A pré-validação pode testar os mesmos inteiros sem sufixos.';
+
+GUIAS['gestao-web'] += ' Em Pendências da publicação, Conferir embalagem leva aos campos. A cotação aguarda a correção das medidas obrigatórias.';

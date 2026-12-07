@@ -194,6 +194,7 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
     await button('Publicar').props.onClick();render();assert.equal(panel().props.aberto,true);
     all(panel().props.conteudo).find(node=>node.type==='button'&&node.props.children==='Preencher peso').props.onClick();
     render();assert.equal(panel().props.aberto,false);
+    frames.splice(0).forEach(fn=>fn());
     assert.deepEqual(chosen,[['0','packageDimensions']]);
     const countBefore = requests.length;
     multi.props.onPendingChange(rows);

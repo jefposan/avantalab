@@ -17,9 +17,19 @@ export function publicationShippingKey(form: Partial<PublicationForm>) {
     form.packageDimensions?.height, form.packageDimensions?.width, form.packageDimensions?.length, form.packageDimensions?.weightKg]);
 }
 
-export function packageDimensionsText(value: PackageDimensions | undefined): string | null {
+export function publicationPackageIntegers(value: PackageDimensions | undefined) {
   if (!value || ![value.height, value.width, value.length, value.weightKg].every(n => typeof n === 'number' && Number.isFinite(n) && n > 0 && n <= 10000)) return null;
-  return `${value.height}x${value.width}x${value.length},${Math.ceil(value.weightKg! * 1000)}`;
+  return {
+    height: Math.ceil(value.height!),
+    width: Math.ceil(value.width!),
+    length: Math.ceil(value.length!),
+    weightGrams: Math.max(1, Math.ceil(Number((value.weightKg! * 1000).toFixed(8)))),
+  };
+}
+
+export function packageDimensionsText(value: PackageDimensions | undefined): string | null {
+  const dimensions = publicationPackageIntegers(value);
+  return dimensions ? `${dimensions.height}x${dimensions.width}x${dimensions.length},${dimensions.weightGrams}` : null;
 }
 
 export function productPackageDimensions(prepared: Pick<CatalogPreparation, 'savedPackageDimensions'> & { product?: Pick<NonNullable<CatalogPreparation['product']>, 'attributes'> }): PackageDimensions | undefined {

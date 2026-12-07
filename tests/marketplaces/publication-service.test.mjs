@@ -31,7 +31,7 @@ const { publicationShippingKey, packageDimensionsText } = await import('../../ap
 hooks.deregister();
 
 const shippingForm = () => ({ ean, productId, categoryId, price: 160, stock: 1, listingType: 'gold_special', shippingMode: 'me2', condition: 'new', warrantyType: 'none', attributes: {}, packageDimensions: { height: 20, width: 30, length: 40, weightKg: 2 } });
-function shippingProvider({ policy = 'mandatory', cost = 58.75, currency = 'BRL', failPolicy = false, failCost = false, categoryDimensions = false } = {}) {
+function shippingProvider({ policy = 'mandatory', cost = 58.75, currency = 'BRL', failPolicy = false, failCost = false, categoryDimensions = false, logisticType = 'cross_docking' } = {}) {
   const base = provider(), calls = [];
   return { calls, fetch: async (input, options = {}) => {
     const url = new URL(input), path = url.pathname;
@@ -39,7 +39,7 @@ function shippingProvider({ policy = 'mandatory', cost = 58.75, currency = 'BRL'
     if (path.endsWith('/shipping_modes')) {
       assert.equal(options.method, 'POST'); assert.equal(options.headers['X-Format-New'], 'true'); assert.equal(options.headers['x-multichannel'], 'true');
       if (failPolicy) return Response.json({}, { status: 403 });
-      return Response.json({ channels: { marketplace: { available_modes: [{ mode: 'me2', shipping_attributes: { free_shipping: policy }, logistic_types: [{ type: 'cross_docking', default: true }] }] }, mshops: { available_modes: [{ mode: 'me2', shipping_attributes: { free_shipping: 'optional' } }] } } });
+      return Response.json({ channels: { marketplace: { available_modes: [{ mode: 'me2', shipping_attributes: { free_shipping: policy }, logistic_types: [{ type: logisticType, default: true }] }] }, mshops: { available_modes: [{ mode: 'me2', shipping_attributes: { free_shipping: 'optional' } }] } } });
     }
     if (path.endsWith('/shipping_options/free')) return failCost ? Response.json({}, { status: 403 }) : Response.json({ coverage: { all_country: { list_cost: cost, currency_id: currency } } });
     if (categoryDimensions && path === `/categories/${categoryId}/shipping_preferences`) return Response.json({ dimensions: { height: 10, width: 20, length: 30, weight: 1500 } });
@@ -59,6 +59,13 @@ for (const policy of ['mandatory', 'optional', 'not_allowed']) test(`frete ${pol
   reviewPublicationShipping(connection(), { ...form, freeShipping: quote.freeShipping, shippingQuoteToken: quote.token }, prepared);
   assert.equal(mock.calls.some(c => c.path === '/items' || c.path === '/items/validate'), false);
   for (const table of ['marketplace_products', 'marketplace_product_links', 'marketplace_publications']) assert.deepEqual(db.tables[table], []);
+}));
+
+test('estimativa de frete envia centímetros inteiros e peso em gramas', () => environment(async () => {
+  const db = database(), mock = shippingProvider(); globalThis.fetch = mock.fetch;
+  const form = { ...shippingForm(), packageDimensions: { height: 26.5, width: 34.5, length: 20, weightKg: 2.125 } };
+  await quoteMercadoLivrePublicationShipping(db, connection(), form);
+  assert.equal(mock.calls.find(c => c.path.endsWith('/shipping_options/free')).query.get('dimensions'), '27x35x20,2125');
 }));
 
 test('frete opcional desmarcado usa False; custo zero explícito não é indisponível', () => environment(async () => {
@@ -99,7 +106,7 @@ test('assinatura de frete rejeita outro preço, conta, empresa, embalagem, produ
 }));
 
 test('estimativa padrão de categoria é identificada; embalagem parcial não usa fallback silencioso', () => environment(async () => {
-  const db = database(), mock = shippingProvider({ categoryDimensions: true }); globalThis.fetch = mock.fetch;
+  const db = database(), mock = shippingProvider({ categoryDimensions: true, logisticType: 'drop_off' }); globalThis.fetch = mock.fetch;
   const form = { ...shippingForm(), packageDimensions: undefined }, quote = await quoteMercadoLivrePublicationShipping(db, connection(), form);
   assert.equal(quote.dimensionsSource, 'category'); assert.equal(mock.calls.find(c => c.path.endsWith('/shipping_options/free')).query.get('dimensions'), '10x20x30,1500');
   const partial = await quoteMercadoLivrePublicationShipping(db, connection(), { ...form, packageDimensions: { height: 10 } });
@@ -1010,14 +1017,34 @@ test('reabrir cadastro usa medidas salvas mesmo quando a ficha do Mercado Livre 
  assert.deepEqual(db.tables.marketplace_products[0],local);
 }));
 
-test('medidas padrão da categoria calculam frete, mas não satisfazem a exigência do cross docking', () => environment(async () => {
+test('cross docking sem embalagem real não usa medidas padrão nem consulta o custo', () => environment(async () => {
   const mock = shippingProvider({ categoryDimensions: true }), db = database(), account = connection();
   globalThis.fetch = mock.fetch;
   const form = { ...shippingForm(), packageDimensions: undefined };
   const quote = await quoteMercadoLivrePublicationShipping(db, account, form);
-  assert.equal(quote.dimensionsSource, 'category');
+  assert.equal(quote.dimensionsSource, null);
+  assert.equal(mock.calls.some(c => c.path.endsWith('/shipping_options/free')), false);
   assert.equal(quote.packageDimensionsRequired, true);
   const prepared = await prepareMercadoLivrePublication(db, account, form);
   assert.throws(() => reviewPublicationShipping(account, { ...form, freeShipping: quote.freeShipping, shippingQuoteToken: quote.token }, prepared),
     error => !!error.fields?.packageDimensions);
+}));
+
+test('recusa de embalagem testa números sem unidade e conserva o formato aceito para publicar', () => environment(async () => {
+  const mock = shippingProvider(), db = database();
+  const attempts = [];
+  globalThis.fetch = async (input, options) => {
+    if (new URL(input).pathname !== '/items/validate') return mock.fetch(input, options);
+    const values = JSON.parse(options.body).attributes.filter(a => a.id.startsWith('SELLER_PACKAGE_')).map(a => a.value_name);
+    attempts.push(values);
+    if (attempts.length === 1) {
+      return Response.json({ cause: [{ code: 'item.attribute.invalid.seller.package.dimensions', message: 'seller_package_height is too small' }] }, { status: 400 });
+    }
+    return Response.json({});
+  };
+  const form = { ...shippingForm(), packageDimensions: { height: 12.7, width: 8.5, length: 3, weightKg: 0.112 } };
+  const { body } = await validateMercadoLivrePublication(db, connection(), form);
+  assert.deepEqual(attempts, [['13 cm', '9 cm', '3 cm', '112 g'], ['13', '9', '3', '112']]);
+  assert.deepEqual(body.attributes.filter(a => a.id.startsWith('SELLER_PACKAGE_')).map(a => a.value_name), attempts[1]);
+  assert.equal(mock.calls.some(call => call.path === '/items' && call.method === 'POST'), false);
 }));
