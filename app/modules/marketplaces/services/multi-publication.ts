@@ -34,6 +34,31 @@ export async function reserveDestinationKey(db:SupabaseClient,company:string,pro
  if(stored.error||!stored.data)throw new MarketplaceError(503,'multi_publication_setup','Não foi possível conferir a tentativa desta conta.');
  return String(stored.data.request_key);
 }
+/** Uma publicação encerrada só libera outra tentativa após confirmação no provedor. */
+export async function reserveMercadoLivreDestinationKey(db: SupabaseClient, company: string, productId: string, connectionId: string) {
+ const key = await reserveDestinationKey(db, company, productId, connectionId);
+ const previous = await previousAttempt(db, company, connectionId, key);
+ if (previous?.status !== 'published' || !previous.provider_listing_id) return key;
+ const { links } = await multiPublicationContext(db, company, productId);
+ if (existingDestination(links, connectionId)) return key;
+ const closed = links.find(link => link.connectionId === connectionId && link.provider === 'mercado_livre'
+   && link.listingId === previous.provider_listing_id && link.status === 'closed');
+ if (!closed) return key;
+
+ const connection = await loadConnection(db, company, connectionId);
+ const current = normalizeListing(objectValue(await mlRequest(db, connection, `/items/${closed.listingId}`)), connection.seller_reference);
+ if (current.id !== closed.listingId || (current.status !== 'closed' && !current.substatus.includes('deleted'))) {
+  throw new MarketplaceError(409, 'already_announced', 'O Mercado Livre ainda não confirmou que o anúncio anterior foi encerrado.');
+ }
+
+ const replacementKey = crypto.randomUUID();
+ const { data, error } = await db.from('marketplace_multi_publication_targets').update({ request_key: replacementKey })
+   .eq('empresa_id', company).eq('product_id', productId).eq('connection_id', connectionId).eq('request_key', key)
+   .select('request_key').maybeSingle();
+ if (error) throw new MarketplaceError(503, 'multi_publication_setup', 'Não foi possível reservar uma nova tentativa nesta conta.');
+ if (data?.request_key) return String(data.request_key);
+ return reserveDestinationKey(db, company, productId, connectionId);
+}
 export async function reviewMultiDestination(db:SupabaseClient,company:string,connectionId:unknown,raw:unknown){
  const form=objectValue(raw) as unknown as PublicationForm;
  const context=await multiPublicationContext(db,company,form.localProductId);

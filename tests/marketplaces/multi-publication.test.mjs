@@ -34,6 +34,8 @@ test('EAN, estoque e conteúdo não variam por conta; somente preço é individu
  assert.notEqual(commercialPublicationKey(base),commercialPublicationKey({...base,price:50}));
  assert.equal(existingDestination([{connectionId,listingId:'MLB123',status:'paused',provider:'mercado_livre'}],connectionId),true);
  assert.equal(existingDestination([{connectionId,listingId:'MLB123',status:'deleted',provider:'mercado_livre'}],connectionId),false);
+ assert.equal(existingDestination([{connectionId,listingId:'MLB123',status:'closed',provider:'mercado_livre'}],connectionId),false);
+ assert.equal(existingDestination([{connectionId,listingId:'MLB123',status:'under_review',provider:'mercado_livre'}],connectionId),true);
 });
 test('migração aditiva protege tentativas entre abas sem expor tabela ou alterar saldo/histórico',async()=>{
  const db=new PGlite();try{
@@ -105,4 +107,20 @@ test('Caixa aberta multiconta usa Saldão confirmado mesmo com Online zerado e c
  f.tables.marketplace_warehouse_balances=[{empresa_id:company,product_id:productId,warehouse_id:warehouse,quantity:2,revision:3,confirmed_at:new Date().toISOString()}];
  await service.publishMultiDestination(f.db,company,actor,{batchKey:crypto.randomUUID(),connectionId,form:{...base,condition:'open_box',stock:2}});
  assert.equal(f.calls.filter(call=>call.method==='CREATE').length,1);assert.equal(f.calls.find(call=>call.method==='CREATE').form.stock,2);assert.equal(f.product.stock_quantity,0);assert.equal(f.product.publication_form.condition,'new');
+});
+
+test('destino com anúncio encerrado pode preparar e só troca a chave após confirmar o encerramento no ML',async()=>{
+ const f=fixture();
+ f.product.links=[{connection_id:connectionId,provider_listing_id:f.item.id,provider:'mercado_livre',status:'closed'}];
+ const previous=await service.reserveDestinationKey(f.db,company,productId,connectionId);
+ f.tables.marketplace_publications.push({empresa_id:company,connection_id:connectionId,idempotency_key:previous,status:'published',provider_listing_id:f.item.id});
+ await service.reviewMultiDestination(f.db,company,connectionId,base);
+ await assert.rejects(()=>service.reserveMercadoLivreDestinationKey(f.db,company,productId,connectionId),{code:'already_announced'});
+ assert.equal(f.tables.marketplace_multi_publication_targets[0].request_key,previous);
+ f.item.status='closed';
+ const replacement=await service.reserveMercadoLivreDestinationKey(f.db,company,productId,connectionId);
+ assert.notEqual(replacement,previous);
+ assert.equal(await service.reserveMercadoLivreDestinationKey(f.db,company,productId,connectionId),replacement);
+ assert.equal(f.tables.marketplace_publications[0].idempotency_key,previous);
+ assert.ok(f.calls.every(call=>call.method==='GET'));
 });

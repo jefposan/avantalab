@@ -6,7 +6,7 @@ import CampoMoeda from '@/app/components/CampoMoeda';
 import PublicationShipping,{ShippingDimensions} from './PublicationShipping';
 import {moedaDigitadaParaNumero} from '@/app/lib/formatters';
 import {publicationErrors,type PublicationForm} from '@/app/modules/marketplaces/services/catalog-publication';
-import {existingDestination,commercialPublicationKey,type PublicationDestination} from '@/app/modules/marketplaces/multi-publication';
+import {existingDestination,listingBlocksNewPublication,commercialPublicationKey,type PublicationDestination} from '@/app/modules/marketplaces/multi-publication';
 import {marketplaceClientRequest,type MarketplaceAccount} from './Anunciados';
 import {accountDisplayName} from './account-identification';
 import {destinationErrors,destinationFieldId,focusPublicationField,validateDestinations,type DestinationReview} from './multi-publication-validation';
@@ -40,7 +40,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
  const someSelectableAccountsSelected=selectableAccounts.some(account=>selected.includes(account.id));
  const selectAllRef=useRef<HTMLInputElement>(null);
  useEffect(()=>{if(selectAllRef.current)selectAllRef.current.indeterminate=someSelectableAccountsSelected&&!allSelectableAccountsSelected;},[someSelectableAccountsSelected,allSelectableAccountsSelected]);
- useEffect(()=>{const controller=new AbortController();setLoaded(false);setError('');void request('publicacao-multiconta',{action:'context',empresaId:companyId,productId:form.localProductId},controller.signal).then(data=>{if(!controller.signal.aborted){setLinks(data.links.filter((link:PublicationDestination)=>link.provider==='mercado_livre'&&link.status!=='deleted'));setLoaded(true);}}).catch(reason=>{if(!controller.signal.aborted)setError(reason instanceof Error?reason.message:'Não foi possível conferir anúncios vinculados.');});return()=>controller.abort();},[companyId,form.localProductId,request,refresh]);
+ useEffect(()=>{const controller=new AbortController();setLoaded(false);setError('');void request('publicacao-multiconta',{action:'context',empresaId:companyId,productId:form.localProductId},controller.signal).then(data=>{if(!controller.signal.aborted){setLinks(data.links.filter((link:PublicationDestination)=>link.provider==='mercado_livre'&&listingBlocksNewPublication(link)));setLoaded(true);}}).catch(reason=>{if(!controller.signal.aborted)setError(reason instanceof Error?reason.message:'Não foi possível conferir anúncios vinculados.');});return()=>controller.abort();},[companyId,form.localProductId,request,refresh]);
  useEffect(()=>{setReviews(current=>Object.fromEntries(Object.entries(current).filter(([,review])=>review.status==='published'||review.status==='pending')));setUpdateChoice('');},[signature]);
  function patch(id:string,change:Partial<PublicationForm>,costUnavailable?:boolean){setError('');setReviews(current=>{const row=current[id];if(!row||row.status==='published'||row.status==='pending')return current;const next={...row.form,...change};const errors={...row.errors};for(const key of Object.keys(change))delete errors[key];if('shippingQuoteToken'in change){delete errors.freeShipping;delete errors.shippingAcknowledgement;}return{...current,[id]:{...row,form:next,costUnavailable:costUnavailable??row.costUnavailable,status:undefined,message:undefined,errors:{...errors,...publicationErrors(next,row.prepared)}}};});}
  function choosePublicationMode(next:'same'|'different'){

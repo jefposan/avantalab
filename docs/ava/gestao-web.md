@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.19 -->
+<!-- ava-version: 3.4.0.23 -->
+
+> Revisão 3.4.0.23: Em Anúncios Marketplace, Preparar nas demais contas oferece contas do Mercado Livre cujo anúncio anterior está encerrado. O histórico fica disponível.
 
 > Revisão 3.4.0.19: continuidade visual e recuperação nos aplicativos nativos, sem impacto operacional na Gestão Web.
 

@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.19 -->
+<!-- ava-version: 3.4.0.23 -->
+
+> Revisão 3.4.0.23: Ajuste na preparação de anúncios encerrados em Anúncios Marketplace, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.19: no app compatível, **Preparando acesso** conserva o percentual durante a recuperação. Se a rede não estabilizar, use **Tentar novamente**. Voltar do cadastro ou sair leva ao login local sem uma nova preparação intermediária.
 

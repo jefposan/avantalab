@@ -1,5 +1,7 @@
-<!-- ava-version: 3.4.0.19 -->
+<!-- ava-version: 3.4.0.23 -->
 <!-- avantavendas-asset-revision: 238 -->
+
+> Revisão 3.4.0.23: Ajuste na preparação de anúncios encerrados em Anúncios Marketplace, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.19-av238: entrar conserva a tela de preparação e o percentual ao recuperar a conexão. **Configurações → Sair** e o retorno do cadastro exibem o login local sem uma preparação intermediária nos builds compatíveis.
 

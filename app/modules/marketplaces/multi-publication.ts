@@ -1,7 +1,13 @@
 import type {PublicationForm} from './services/catalog-publication';
 export type PublicationDestination={connectionId:string;listingId:string;status:string;provider:string};
 export type DestinationReview={form:PublicationForm;errors:Record<string,string>};
-export function existingDestination(links:PublicationDestination[],id:string){return links.some(link=>link.connectionId===id&&link.status!=='deleted');}
+export function listingBlocksNewPublication(link: PublicationDestination) {
+  return link.status !== 'deleted' && !(link.provider === 'mercado_livre' && link.status === 'closed');
+}
+
+export function existingDestination(links: PublicationDestination[], id: string) {
+  return links.some(link => link.connectionId === id && listingBlocksNewPublication(link));
+}
 /**
  * A publicação adicional nasce do cadastro local, não de outra ficha da conta.
  * Preço pode variar por destino; identificação, fotos e conteúdo são canônicos.

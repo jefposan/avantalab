@@ -1,6 +1,6 @@
 {
-  "baseDeploymentId": "dpl_DqzztdNzbCy8t5rRbf48F4WoLNDa",
-  "version": "3.4.0.19",
-  "scope": "Gestão Mobile e AvantaVendas: entrega web da integração de acesso dos apps. Preserva a cena de preparação e a atualização do progresso, sinaliza a prontidão do destino, evita duplicar a recuperação coordenada pelo app e liga o logout do AvantaVendas à entrada local em binários compatíveis. Mantém o fallback de versões antigas. Sem mudança de banco, PWA Saldão ou binários nativos.",
+  "baseDeploymentId": "dpl_J2oiDYK6Uq6P4MqMvWnrzRjCXdzR",
+  "version": "3.4.0.23",
+  "scope": "Anúncios Marketplace: permite preparar novo anúncio após encerramento no Mercado Livre e preserva o histórico e a proteção de duplicidade.",
   "migrations": []
 }

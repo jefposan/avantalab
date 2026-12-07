@@ -257,7 +257,7 @@ export function ProductDetail({ product, props, busy, onCommand, onStockBusy, on
       <StockSync companyId={companyId} productId={product.id} dark={props.dark} brand={props.brand} request={stockRequest} hint={stockDivergence(product.stock_quantity,product.links.filter(link=>!link.stock_warehouse_id))} onUpdated={onStockUpdated} onBusyChange={onStockBusy}/>
       <ProductLinkedListings showQuality={false} product={linkedProduct||product} accounts={accounts} canManage={canManage} busy={busy} dark={props.dark} brand={props.brand} request={request} onBusy={onStockBusy} onUpdated={onStockUpdated}/>
       {canManage && visibleLinks.length > 0 && remainingAccounts.length > 0 && <div className={`${styles.listingModeration} ${styles.productPublicationDestinations}`}>
-        <div><strong>Demais contas</strong><p>Sem anúncio vinculado neste produto</p>
+        <div><strong>Demais contas</strong><p>Sem anúncio aberto neste produto</p>
           <ul className={styles.otherPublicationAccounts}>{remainingAccounts.map(account => <li key={account.id}>{accountDisplayName(account)}</li>)}</ul>
         </div>
         <BotaoAcaoCompacto variante="primario" disabled={busy || preparationLocked || !historyLoaded} onClick={() => onPrepare(product.id, remainingAccounts[0].id, undefined, true)}>Preparar nas demais contas</BotaoAcaoCompacto>

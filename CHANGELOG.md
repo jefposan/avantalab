@@ -1,3 +1,7 @@
+## 3.4.0.23 - 07/12/2026
+
+- Anúncios Marketplace: libera a preparação de um novo anúncio após o encerramento do anterior e preserva a proteção contra duplicação.
+
 ## 3.4.0.19-av238 - 07/12/2026
 
 - Apps Gestão e AvantaVendas: mantém a cena de preparação durante a confirmação do acesso, sem reiniciar o percentual na reconexão; espera a tela final antes de revelar o conteúdo. Cadastro rápido e retorno ao login local evitam a preparação intermediária.

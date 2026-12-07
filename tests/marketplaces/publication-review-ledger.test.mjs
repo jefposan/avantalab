@@ -46,7 +46,7 @@ test('recusa e envio incerto ficam registrados por conta e uma resposta incerta 
       listingIdIsValid: value => typeof value === 'string' && value.startsWith('MLB'),
     };
     if (name.endsWith('/multi-publication')) return {
-      reserveDestinationKey: async () => attempt,
+      reserveMercadoLivreDestinationKey: async () => attempt,
       publishMultiDestination: async (_db,_tenant,_actor,{connectionId}) => {
         sends.push(connectionId);
         if (connectionId === 'cidy') throw new MarketplaceError(400,'invalid_fields','Valide a marca.',{},'moderations.seller.not_authorized');

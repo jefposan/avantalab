@@ -3,7 +3,7 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import type {PublicationReview, PublicationReviewStatus} from '../publication-review';
 import {MarketplaceError} from './management-access';
 import {uuidIsValid, objectValue, listingIdIsValid} from './listing-model';
-import {multiPublicationContext,publishMultiDestination,reserveDestinationKey,reviewMultiDestination} from './multi-publication';
+import {multiPublicationContext,publishMultiDestination,reserveMercadoLivreDestinationKey,reviewMultiDestination} from './multi-publication';
 import {loadConnection,mlRequest,saveListing} from './mercadolivre-management';
 import {validateMercadoLivrePublication} from './mercadolivre-publication';
 
@@ -81,7 +81,7 @@ export async function submitReviewedPublication(db: SupabaseClient, company: str
   const {product,account,row} = target;
   const form = input.form;
   const batchKey = input.batchKey;
-  const attemptKey = await reserveDestinationKey(db,company,product,account);
+  const attemptKey = await reserveMercadoLivreDestinationKey(db,company,product,account);
   const {data,error} = await db.from(table).update({status:'sending',form,batch_key:batchKey,attempt_key:attemptKey,
       message:'Enviando para o Mercado Livre.',details:'',field:null,destination:'verify',updated_at:new Date().toISOString()})
     .eq('empresa_id',company).eq('product_id',product).eq('connection_id',account).eq('updated_at',row.updated_at)
