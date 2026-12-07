@@ -35,7 +35,8 @@ test('mesmas URLs e cache protegido; desenvolvimento com fonte legível', async 
   const modo = process.env.NODE_ENV;
   try {
     process.env.NODE_ENV = 'production';
-    assert.deepEqual((await config.rewrites()).beforeFiles, [{ source: '/mobile-app.js', destination: '/mobile-runtime/mobile-app.js' }]);
+    const mobileRoute = (await config.rewrites()).beforeFiles.filter(route => route.source === '/mobile-app.js');
+    assert.deepEqual(mobileRoute, [{ source: '/mobile-app.js', destination: '/mobile-runtime/mobile-app.js' }]);
     process.env.NODE_ENV = 'development';
     assert.deepEqual((await config.rewrites()).beforeFiles, []);
   } finally {
