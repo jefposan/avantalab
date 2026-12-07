@@ -15,6 +15,14 @@ const semCachePwa = [
   },
 ];
 
+const marketplaceOrigin = 'https://avanta-anuncios-marketplaces.vercel.app';
+const marketplaceRoutes = [
+  '/marketplaces/:path*',
+  '/api/modulos/marketplaces/:path*',
+  '/api/marketplaces/:path*',
+  '/marketplace-assets/_next/:path*',
+];
+
 const nextConfig: NextConfig = {
   // PGlite é usado somente pela prévia local bloqueada em produção; mantém URLs/WASM nativos do Node.
   serverExternalPackages: ['@electric-sql/pglite'],
@@ -63,9 +71,12 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       // beforeFiles preserva URLs, bootstrap e SW; dev mantém fonte legível.
-      beforeFiles: process.env.NODE_ENV === 'production'
-        ? [{ source: '/mobile-app.js', destination: '/mobile-runtime/mobile-app.js' }]
-        : [],
+      beforeFiles: process.env.NODE_ENV === 'production' ? [
+        { source: '/mobile-app.js', destination: '/mobile-runtime/mobile-app.js' },
+        ...(process.env.MARKETPLACE_WEB_INDEPENDENTE === '1'
+          ? marketplaceRoutes.map(source => ({ source, destination: marketplaceOrigin + source }))
+          : []),
+      ] : [],
       afterFiles: [],
       fallback: [],
     };

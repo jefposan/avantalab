@@ -1,3 +1,7 @@
+## 3.4.0.30 - 07/12/2026
+
+- Anúncios Marketplace: prepara a transferência criptografada das credenciais de conexão ao projeto independente, com o roteamento ainda desativado.
+
 ## 3.4.0.29 - 07/12/2026
 
 - Saldão Aline: inclui o checkout Asaas para Pix e cartão no pacote, com pagamento público desativado.
