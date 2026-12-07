@@ -75,12 +75,13 @@ test('fila offline preserva pedido e pagamento locais sem exigir saldo do servid
 test('cabeçalho informa a rede offline e a fila real de sincronização', () => {
   assert.match(aplicacao, /function estaSemRedeVendas\(\)/);
   assert.match(aplicacao, /navigator\.onLine === false/);
-  assert.match(aplicacao, /function botaoPendenciasSincronizacaoVendas\(\)/);
-  assert.match(aplicacao, /abrirPendenciasSincronizacaoVendas\(\)/);
+  assert.match(aplicacao, /function avisoRedeOfflineVendas\(quantidade\)[\s\S]*?role="status"[\s\S]*?onclick="abrirPendenciasSincronizacaoVendas\(\)"/);
+  assert.match(aplicacao, /function botaoPendenciasSincronizacaoVendas\(semRede\)[\s\S]*?if \(semRede\) return '';[\s\S]*?onclick="abrirPendenciasSincronizacaoVendas\(\)"/);
+  assert.match(aplicacao, /avisoRedeOfflineVendas\(quantidadePendenciasSincronizacaoVendas\)[\s\S]*?botaoPendenciasSincronizacaoVendas\(semRede\)/);
   assert.match(aplicacao, /void atualizarIndicadoresSincronizacaoVendas\(\);/);
   assert.match(aplicacao, /window\.addEventListener\('offline', \(\) => \{[\s\S]*atualizarAcoesCabecalhoSistemaVendas\(\);[\s\S]*atualizarDisponibilidadeSolicitacaoVozVendas\(\);/);
   assert.doesNotMatch(aplicacao, /Modo offline restaurado\. As alterações serão enviadas/);
-  assert.match(estilos, /\.offline-header-indicator/);
+  assert.match(estilos, /\.connection-header-indicator/);
   assert.match(estilos, /\.sync-pending-header-button/);
 });
 
