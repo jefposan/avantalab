@@ -1,6 +1,6 @@
 {
-  "baseDeploymentId": "dpl_Fz3hGdeX8adaQT9NTMFxvxdnXLqr",
-  "version": "3.4.0.17",
-  "scope": "AvantaVendas Web: unifica o aviso offline e o contador de pendências, padroniza os cantos de 12 px nas ações internas e atualiza Novidades com contador de não lidas, 13 comunicados iniciais e publicação de comunicados gerais pelo /admin. A migração 20261206232000 já está registrada na produção; não aplicar novamente. Sem alterações no PWA Saldão ou em binários nativos.",
+  "baseDeploymentId": "dpl_DqzztdNzbCy8t5rRbf48F4WoLNDa",
+  "version": "3.4.0.19",
+  "scope": "Gestão Mobile e AvantaVendas: entrega web da integração de acesso dos apps. Preserva a cena de preparação e a atualização do progresso, sinaliza a prontidão do destino, evita duplicar a recuperação coordenada pelo app e liga o logout do AvantaVendas à entrada local em binários compatíveis. Mantém o fallback de versões antigas. Sem mudança de banco, PWA Saldão ou binários nativos.",
   "migrations": []
 }

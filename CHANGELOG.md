@@ -1,3 +1,11 @@
+## 3.4.0.19-av238 - 07/12/2026
+
+- Apps Gestão e AvantaVendas: mantém a cena de preparação durante a confirmação do acesso, sem reiniciar o percentual na reconexão; espera a tela final antes de revelar o conteúdo. Cadastro rápido e retorno ao login local evitam a preparação intermediária.
+
+## 3.4.0.18-av237 - 06/12/2026
+
+- Apps Gestão e AvantaVendas: preparação do acesso com bolinhas, texto fixo e percentual das tarefas reais. Ao sair no AvantaVendas, a ponte compatível retorna ao login local, com fallback para binários antigos.
+
 ## 3.4.0.17-av236 - 06/12/2026
 
 - Admin e AvantaVendas: o formulário Novidades Vendas publica comunicados gerais em Novidades e alimenta o contador de itens não lidos. Cada card exibe tipo, título, descrição e data.

@@ -1,4 +1,8 @@
-<!-- ava-version: 3.4.0.17 -->
+<!-- ava-version: 3.4.0.19 -->
+
+> Revisão 3.4.0.19: no app compatível, **Preparando acesso** conserva o percentual durante a recuperação. Se a rede não estabilizar, use **Tentar novamente**. Voltar do cadastro ou sair leva ao login local sem uma nova preparação intermediária.
+
+> Revisão 3.4.0.18: ao entrar pelo app nativo, **Preparando acesso** mantém as bolinhas, “Iniciando a Gestão Mobile” e a barra percentual até o conteúdo estar pronto. Sem lista de etapas; erros de conexão continuam com recuperação.
 
 > Revisão 3.4.0.17: publicação administrativa em Novidades do AvantaVendas, sem impacto operacional na Gestão.
 

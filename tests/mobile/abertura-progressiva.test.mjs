@@ -75,10 +75,11 @@ function renderizacaoReal(a, nativo = true) {
   const atributos = new Map([['data-app-version', 'teste-abertura']]), cenas = [];
   Object.assign(a.ctx, {
     root: { setAttribute: (k, v) => atributos.set(k, v), removeAttribute: k => atributos.delete(k), getAttribute: k => atributos.get(k),
+      querySelector: selector => selector === '.gestao-access-card' && cenas.at(-1)?.includes('class="gestao-access-card"') ? {} : null,
       set innerHTML(html) { cenas.push(html); } },
     URLSearchParams, previaConfirmacaoCelular: false,
     ehLojaNativaMobile: () => nativo, loginSocialMobileEmAndamento: () => false,
-    escapeHtml: v => String(v), configurarCamadaFundoChatIA() {}, removerChatIAOverlay() {},
+    escapeHtml: v => String(v), configurarCamadaFundoChatIA() {}, removerChatIAOverlay() {}, sincronizarProgressoAcessoMobile() {},
     ehFuncionarioPontoMobile: () => false,
     telaApp: () => '<main data-dashboard>Dashboard</main>',
     telaAvisoMobile: () => '<main data-erro>Erro de acesso</main>',
@@ -125,6 +126,7 @@ test('login, autorização lenta e perfil usam um único card padrão, seguido d
   assert.equal(ui.cenas.at(-1), '<main data-dashboard>Dashboard</main>');
   assert.equal(a.ctx.telaPreparacaoAcessoMobileVisivel(), false);
   secundarios.resolve(); await carga;
+  assert.equal(ui.cenas.filter(html => html.includes('class="gestao-access-card"')).length, 1, 'os mesmos pontos não são remontados');
   const transicoes = ui.cenas.filter((html, i) => i === 0 || html !== ui.cenas[i - 1]);
   assert.deepEqual(transicoes, [cardInicial, '<main data-dashboard>Dashboard</main>']);
   assert.doesNotMatch(fonte, /estruturaProgressivaMobileHtml|Preparando seu perfil…/);

@@ -106,7 +106,7 @@ export default function AvantaVendasPage() {
           as="script"
         />
       ))}
-      <div id="app" className="app-shell">
+      <div id="app" className="app-shell" data-avanta-access-state="loading">
         <section className="login-screen preparing-access-screen" data-vendas-bootstrap-inicial>
           <div className="access-brand-zone">
             <img

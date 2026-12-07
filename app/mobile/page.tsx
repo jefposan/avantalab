@@ -118,7 +118,7 @@ export default async function MobilePage({ searchParams }: { searchParams: Promi
         var etapa = document.getElementById('mobileAccessProgressLabel');
         if (barra) barra.style.width = progresso.valor + '%';
         if (texto) texto.textContent = progresso.valor + '%';
-        if (etapa) etapa.textContent = progresso.rotulo;
+        if (etapa && !window.Capacitor?.isNativePlatform?.()) etapa.textContent = progresso.rotulo;
       };
       window.__avantalabReiniciarProgressoMobile = function (rotulo) {
         progresso.grupos = {
@@ -148,7 +148,7 @@ export default async function MobilePage({ searchParams }: { searchParams: Promi
         window.location.replace('/mobile/recuperar?agora=' + Date.now());
       };
       window.__avantalabRecuperarAcessoMobile = function () {
-        if (oauthNativoEmAndamento()) return false;
+        if (window.__avantaNativeAccessCoordinator || oauthNativoEmAndamento()) return false;
         var agora = Date.now();
         var ultimaRecuperacao = 0;
         try { ultimaRecuperacao = Number(sessionStorage.getItem(chaveRecuperacao) || 0); } catch (error) {}
@@ -183,14 +183,14 @@ export default async function MobilePage({ searchParams }: { searchParams: Promi
         if (telaPreparacaoVisivel()) registrarFalhaGlobal('promessa_rejeitada', evento.reason);
       });
       window.__avantalabVerificarVersaoMobile = function () {
-        if (oauthNativoEmAndamento()) return;
+        if (oauthNativoEmAndamento() || (window.__avantaNativeAccessCoordinator && telaPreparacaoVisivel())) return;
         if (typeof window.fetch !== 'function') return;
         fetch('/mobile/versao?agora=' + Date.now(), { cache: 'no-store' })
           .then(function (resposta) { return resposta.ok ? resposta.json() : null; })
           .then(function (dados) {
             var versaoEncontrada = dados && String(dados.versao || '');
             if (!versaoEncontrada || versaoEncontrada === '${mobileAssetVersion}') return;
-            if (oauthNativoEmAndamento()) return;
+            if (oauthNativoEmAndamento() || (window.__avantaNativeAccessCoordinator && telaPreparacaoVisivel())) return;
             var ultima = 0;
             try { ultima = Number(sessionStorage.getItem(chaveRecargaVersao) || 0); } catch (error) {}
             if (ultima && Date.now() - ultima < 120000) return;
@@ -221,6 +221,7 @@ export default async function MobilePage({ searchParams }: { searchParams: Promi
       window.setInterval(function () {
         if (document.hidden) return;
         if (oauthNativoEmAndamento()) return;
+        if (window.__avantaNativeAccessCoordinator && telaPreparacaoVisivel()) return;
         var root = document.getElementById('mobile-root');
         if (!root || String(root.textContent || '').indexOf('Preparando acesso') < 0) return;
         var valorAtual = Number(progresso.valor || 0);
@@ -673,6 +674,7 @@ export default async function MobilePage({ searchParams }: { searchParams: Promi
         data-cobranca-ativa={cobrancaAtiva}
         data-app-version={APP_VERSION}
         data-avantalab-mobile-preparando="1"
+        data-avanta-access-state="loading"
       >
         {acessoDireto ? (
           <section

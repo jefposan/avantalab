@@ -12284,7 +12284,7 @@
         '<div class="gestao-access-card" role="status" aria-live="polite" aria-busy="true">' +
           renderLoadingPreparacaoMobile() +
           '<h1>Preparando acesso</h1>' +
-          '<p><span id="mobileAccessProgressLabel">' + escapeHtml(progresso.rotulo || 'Preparando recursos do aplicativo') + '</span></p>' +
+          '<p><span id="mobileAccessProgressLabel">' + escapeHtml(ehLojaNativaMobile() ? 'Iniciando a Gestão Mobile' : progresso.rotulo || 'Iniciando a Gestão Mobile') + '</span></p>' +
           '<div class="gestao-access-progress" aria-label="Carregando acesso"><i id="mobileAccessProgressBar" style="width:' + Number(progresso.valor || 5) + '%"></i></div>' +
           '<b id="mobileAccessProgressValue" class="gestao-access-progress-value">' + Number(progresso.valor || 5) + '%</b>' +
           (ehLojaNativaMobile() ? '' : '<button id="mobileAccessContinueButton" type="button" onclick="window.__avantalabConcluirAcessoMobile && window.__avantalabConcluirAcessoMobile()" class="mt-3 hidden h-10 w-full rounded-xl bg-cyan-700 px-4 text-xs font-black uppercase tracking-wide text-white">Continuar</button>') +
@@ -12373,7 +12373,7 @@
     var etapa = document.getElementById('mobileAccessProgressLabel');
     if (barra) barra.style.width = progresso.valor + '%';
     if (texto) texto.textContent = progresso.valor + '%';
-    if (etapa) etapa.textContent = progresso.rotulo;
+    if (etapa && !ehLojaNativaMobile()) etapa.textContent = progresso.rotulo;
   }
 
   function aguardarPinturaProgressoMobile(tempoVisivelMs) {
@@ -16934,17 +16934,21 @@
     // Autenticar não encerra a preparação: manter a mesma cena padrão até
     // confirmar o perfil. Depois dela, abrir a dashboard sem outra tela de espera.
     var preparacaoProgressiva = ehLojaNativaMobile() && state.autenticado && (!state.pronto || state.aberturaProgressiva);
-    if (state.pronto && !preparacaoProgressiva) root.removeAttribute('data-avantalab-mobile-preparando');
-    else root.setAttribute('data-avantalab-mobile-preparando', '1');
     if (!state.chatIAAberto) configurarCamadaFundoChatIA(false);
     removerChatIAOverlay();
     var telaAtual;
+    var preparandoCena = false;
+    function prepararCena() {
+      preparandoCena = true;
+      return telaCarregandoMobile();
+    }
     if (previaConfirmacaoCelular) telaAtual = telaTelefoneObrigatorioMobile(true);
-    else if (!state.pronto || preparacaoProgressiva || (state.carregando && loginSocialMobileEmAndamento())) telaAtual = telaCarregandoMobile();
+    else if (state.falhaAcesso && ehLojaNativaMobile()) telaAtual = telaAvisoMobile('Não foi possível concluir o acesso', state.falhaAcesso);
+    else if (!state.pronto || preparacaoProgressiva || (state.carregando && loginSocialMobileEmAndamento())) telaAtual = prepararCena();
     else if (state.falhaAcesso) telaAtual = telaAvisoMobile('Não foi possível concluir o acesso', state.falhaAcesso);
     else if (!state.autenticado) telaAtual = state.modoCriarPerfil ? telaLoginWrapper(telaCriarPerfilInicial(), 'Criar perfil financeiro', 'Informe os dados do seu primeiro perfil.') : telaLogin();
     else if (ehFuncionarioPontoMobile()) telaAtual = telaRedirecionandoPonto();
-    else if (state.empresa && state.dashboardPerfilLiberado !== state.empresa.id && !somenteModulosNoAppNativo()) telaAtual = telaCarregandoMobile();
+    else if (state.empresa && state.dashboardPerfilLiberado !== state.empresa.id && !somenteModulosNoAppNativo()) telaAtual = prepararCena();
     else if (state.validacaoTelefoneObrigatoria) telaAtual = telaTelefoneObrigatorioMobile(false);
     else if (somenteModulosNoAppNativo()) telaAtual = state.paywallSelecionando ? telaPaywallSelecaoMobile() : telaApp();
     else if (state.paywallCadastroCiclo) telaAtual = telaCadastroPerfilMobile('paywall');
@@ -16954,10 +16958,23 @@
     else if (deveExibirCadastroPerfilMobile()) telaAtual = telaCadastroPerfilMobile('lembrete');
     else if (state.cadastroPerfilEditando) telaAtual = telaCadastroPerfilMobile('edicao');
     else if (state.modoCriarPerfil) telaAtual = telaLoginWrapper(telaCriarPerfilInicial(), 'Criar perfil financeiro', 'Informe os dados do seu primeiro perfil.');
-    else if (!state.paywallVerificado) telaAtual = telaCarregandoMobile();
+    else if (!state.paywallVerificado) telaAtual = prepararCena();
     else telaAtual = telaApp();
     var bloquearCamadasProgressivas = preparacaoProgressiva;
+    if (preparandoCena) root.setAttribute('data-avantalab-mobile-preparando', '1');
+    else root.removeAttribute('data-avantalab-mobile-preparando');
+    if (ehLojaNativaMobile() && preparandoCena && telaAtual.indexOf('gestao-access-card') >= 0
+        && root.querySelector('.gestao-access-card') && !root.querySelector('#mobileAccessRetryButton')
+        && Boolean(root.querySelector('#cancelar-login-social-mobile')) === loginSocialMobileEmAndamento()
+        && !root.querySelector('#mobileAccessContinueButton')) {
+      // A mesma cena continua visível: conservar o nó e a fase da animação.
+      root.setAttribute('data-avanta-access-state', 'loading');
+      sincronizarProgressoAcessoMobile();
+      return;
+    }
     root.innerHTML = telaAtual + (bloquearCamadasProgressivas ? '' : (somenteModulosNoAppNativo() ? dialogoSistemaMobileHtml() : (state.chatIAAberto ? chatIAModalHtml() : '') + (state.mostrarPromptNotificacoes ? promptNotificacoesHtml() : '') + (state.tourAberto ? tourHtml() : '') + avisoAssinanteMobileHtml() + dialogoSistemaMobileHtml() + ativacaoVendasMobileHtml()));
+    root.setAttribute('data-avanta-access-state', preparandoCena ? 'loading'
+      : state.falhaAcesso ? 'error' : state.autenticado ? 'ready' : state.modoCadastro ? 'registration' : 'login');
     window.dispatchEvent(new CustomEvent('avantalab:theme-changed', {
       detail: { dark: Boolean(state.autenticado && state.darkMode) }
     }));
@@ -17118,7 +17135,12 @@
       if (new URLSearchParams(window.location.search).get('cadastro_app') === '1' &&
           cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform() &&
           typeof cap.nativePromise === 'function') {
-        cap.nativePromise('NativeStartup', 'returnToLocalLogin', {}).catch(voltarLoginCadastroWeb);
+        if (window.__avantaReturningToLocal) return;
+        window.__avantaReturningToLocal = true;
+        cap.nativePromise('NativeStartup', 'returnToLocalLogin', {}).catch(function () {
+          window.__avantaReturningToLocal = false;
+          voltarLoginCadastroWeb();
+        });
         return;
       }
       voltarLoginCadastroWeb();

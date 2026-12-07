@@ -116,7 +116,9 @@ export default function AvantaVendasBootstrap({
         const etapa = document.getElementById(etapaId);
         if (barra) barra.style.width = `${progresso.valor}%`;
         if (texto) texto.textContent = `${progresso.valor}%`;
-        if (etapa) etapa.textContent = progresso.rotulo;
+        if (etapa && (etapaId !== 'accessProgressLabel' || !janela.Capacitor?.isNativePlatform?.())) {
+          etapa.textContent = progresso.rotulo;
+        }
       }
     };
 

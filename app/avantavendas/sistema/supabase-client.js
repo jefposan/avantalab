@@ -357,15 +357,22 @@
     return data.user;
   }
 
-  async function signOut() {
+  async function signOut({ limparSessaoLocal = false } = {}) {
     geracaoIdentidadeSessao += 1;
     consultaUsuarioPendente = null;
     await cancelarAtualizacoesVinculo();
     await cancelarAtualizacoesCatalogo();
     // Revoga somente a sessão armazenada pelo AvantaVendas neste aparelho.
     // O mesmo usuário pode manter uma sessão independente no Gestão.
-    const { error } = await requireClient().auth.signOut({ scope: 'local' });
-    if (error) throw error;
+    try {
+      const { error } = await requireClient().auth.signOut({ scope: 'local' });
+      if (error) throw error;
+    } finally {
+      if (limparSessaoLocal) {
+        // Mesmo sem rede, a reabertura não pode restaurar a sessão encerrada.
+        try { localStorage.removeItem(vendasStorageKey); } catch { /* armazenamento indisponível */ }
+      }
+    }
   }
 
   async function cancelarAtualizacoesVinculo() {

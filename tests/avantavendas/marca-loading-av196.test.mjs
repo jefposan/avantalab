@@ -36,7 +36,7 @@ test('mobile utiliza exatamente a marcação do LoadingPontos oficial sem duplic
   const html = renderToStaticMarkup(React.createElement(exports.default));
   const app = read('app/avantavendas/sistema/app.js');
   const code = app.slice(app.indexOf('function renderMarcaAcesso()'), app.indexOf('function atualizarProgressoPreparacao('));
-  const context = vm.createContext({ document: { getElementById: id => id === 'vendasAccessLoadingTemplate' ? { innerHTML: html } : null }, window: { __AVANTALAB_VENDAS_PROGRESSO__: { valor: 34, rotulo: 'Validando sua sessão' } }, escapeHtml: s => s });
+  const context = vm.createContext({ document: { getElementById: id => id === 'vendasAccessLoadingTemplate' ? { innerHTML: html } : null }, window: { __AVANTALAB_VENDAS_PROGRESSO__: { valor: 34, rotulo: 'Validando sua sessão' } }, escapeHtml: s => s, ehAplicativoNativoVendas: () => true });
   vm.runInContext(code, context);
   assert.equal(context.renderLoadingPreparacaoVendas(), html);
   const preparing = context.renderPreparandoAcesso();
@@ -44,6 +44,7 @@ test('mobile utiliza exatamente a marcação do LoadingPontos oficial sem duplic
   assert.ok(preparing.includes(html));
   assert.match(preparing, /aria-live="polite" aria-busy="true"/);
   assert.match(preparing, />34%<\/b>/);
+  assert.match(preparing, /Iniciando o AvantaVendas/);
   assert.doesNotMatch(preparing, /class="loader"|<button|Cancelar/);
   assert.doesNotMatch(read('app/avantavendas/sistema/styles.css'), /@keyframes avanta-pontos-onda/);
   assert.match(read('app/layout.tsx'), /import "\.\/globals.css"/);

@@ -1,4 +1,8 @@
-<!-- ava-version: 3.4.0.17 -->
+<!-- ava-version: 3.4.0.19 -->
+
+> Revisão 3.4.0.19: continuidade visual e recuperação nos aplicativos nativos, sem impacto operacional na Gestão Web.
+
+> Revisão 3.4.0.18: preparação e saída dos apps nativos, sem impacto operacional na Gestão Web.
 
 > Revisão 3.4.0.17: publicação administrativa em Novidades do AvantaVendas, sem impacto operacional na Gestão.
 

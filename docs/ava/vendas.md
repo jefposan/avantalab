@@ -1,5 +1,9 @@
-<!-- ava-version: 3.4.0.17 -->
-<!-- avantavendas-asset-revision: 236 -->
+<!-- ava-version: 3.4.0.19 -->
+<!-- avantavendas-asset-revision: 238 -->
+
+> Revisão 3.4.0.19-av238: entrar conserva a tela de preparação e o percentual ao recuperar a conexão. **Configurações → Sair** e o retorno do cadastro exibem o login local sem uma preparação intermediária nos builds compatíveis.
+
+> Revisão 3.4.0.18-av237: no app nativo compatível, **Configurações → Sair** encerra a sessão deste aparelho e retorna ao login local. **Preparando acesso** usa bolinhas, “Iniciando o AvantaVendas” e barra percentual. A espera não exige um segundo clique; avisos de erro continuam disponíveis.
 
 > Revisão 3.4.0.17-av236: os comunicados gerais publicados em Novidades Vendas no painel administrativo aparecem no app em Novidades, com tipo, título, descrição e data. Entram no contador quando ainda não foram vistos.
 

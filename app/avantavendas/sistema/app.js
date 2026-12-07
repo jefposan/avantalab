@@ -2110,12 +2110,14 @@ function render() {
     limparDestaqueClientes();
     removerNavegacaoInferior();
     renderPreparandoAcessoEstavel();
+    app.setAttribute('data-avanta-access-state', 'loading');
     return;
   }
   if (!state.autenticado) {
     limparDestaqueClientes();
     removerNavegacaoInferior();
     app.innerHTML = state.usuarioSemAcesso ? renderSolicitarAcesso() : renderLogin();
+    app.setAttribute('data-avanta-access-state', state.usuarioSemAcesso ? 'ready' : modoLogin === 'cadastro' ? 'registration' : 'login');
     if (!state.usuarioSemAcesso) adicionarBotoesGoogle();
     if (!state.usuarioSemAcesso && avisoExclusaoContaPendente) {
       requestAnimationFrame(abrirAvisoExclusaoContaConcluida);
@@ -2127,6 +2129,7 @@ function render() {
     limparDestaqueClientes();
     removerNavegacaoInferior();
     app.innerHTML = renderPremiumVendasBloqueado();
+    app.setAttribute('data-avanta-access-state', 'ready');
     assinaturaSalaRenderizada = '';
     return;
   }
@@ -2134,6 +2137,7 @@ function render() {
     limparDestaqueClientes();
     removerNavegacaoInferior();
     app.innerHTML = renderModuloVendasDesativado();
+    app.setAttribute('data-avanta-access-state', 'ready');
     assinaturaSalaRenderizada = '';
     return;
   }
@@ -2192,6 +2196,7 @@ function render() {
   if (state.aba === 'clientes') requestAnimationFrame(configurarDestaqueClientes);
   else limparDestaqueClientes();
   prepararRolagemProdutosRelatorio(rankingAnterior);
+  app.setAttribute('data-avanta-access-state', 'ready');
   prepararArrasteSelecaoDivulgacao();
 }
 
@@ -2357,15 +2362,18 @@ function limitarAcessoWebVendas(promessa) {
 }
 
 function renderLoadingPreparacaoVendas() {
-  // O template é renderizado pelo próprio LoadingPontos oficial no servidor.
-  // Reutiliza sua marcação e o CSS global, sem cópia da animação no Vendas.
-  return (typeof document !== 'undefined' && document.getElementById('vendasAccessLoadingTemplate')?.innerHTML)
-    || '<span class="loader" aria-hidden="true"></span>';
+  // React pode montar o filho no próprio template após hidratar; nesse caso
+  // innerHTML (template.content) fica vazio, mas a instância oficial existe.
+  const template = document.getElementById('vendasAccessLoadingTemplate');
+  return template?.innerHTML || template?.firstElementChild?.outerHTML
+    || app.querySelector('.preparing-access-card .avanta-loading-pontos')?.outerHTML
+    || '';
 }
 
 function renderPreparandoAcesso() {
   const progresso = window.__AVANTALAB_VENDAS_PROGRESSO__ || { valor: 5, rotulo: 'Preparando recursos do aplicativo' };
-  return `<section class="login-screen preparing-access-screen">${renderMarcaAcesso()}<div class="preparing-access-card" role="status" aria-live="polite" aria-busy="true">${renderLoadingPreparacaoVendas()}<h1>Preparando acesso</h1><small id="accessProgressLabel">${escapeHtml(progresso.rotulo || 'Preparando recursos do aplicativo')}</small><div class="access-progress" aria-label="Carregando acesso"><i id="accessProgressBar" style="width:${Number(progresso.valor || 5)}%"></i></div><b id="accessProgressValue" class="access-progress-value">${Number(progresso.valor || 5)}%</b></div></section>`;
+  const rotulo = ehAplicativoNativoVendas() ? 'Iniciando o AvantaVendas' : progresso.rotulo || 'Iniciando o AvantaVendas';
+  return `<section class="login-screen preparing-access-screen">${renderMarcaAcesso()}<div class="preparing-access-card" role="status" aria-live="polite" aria-busy="true">${renderLoadingPreparacaoVendas()}<h1>Preparando acesso</h1><small id="accessProgressLabel">${escapeHtml(rotulo)}</small><div class="access-progress" aria-label="Carregando acesso"><i id="accessProgressBar" style="width:${Number(progresso.valor || 5)}%"></i></div><b id="accessProgressValue" class="access-progress-value">${Number(progresso.valor || 5)}%</b></div></section>`;
 }
 
 function atualizarProgressoPreparacao(grupo, concluido, total, rotulo) {
@@ -2391,7 +2399,7 @@ function sincronizarProgressoPreparacao() {
     const etapa = document.getElementById(etapaId);
     if (barra) barra.style.width = `${progresso.valor}%`;
     if (texto) texto.textContent = `${progresso.valor}%`;
-    if (etapa) etapa.textContent = progresso.rotulo;
+    if (etapa && (etapaId !== 'accessProgressLabel' || !ehAplicativoNativoVendas())) etapa.textContent = progresso.rotulo;
   });
 }
 
@@ -3598,9 +3606,13 @@ function abrirAcoesRapidas() {
 }
 
 async function sairSistema(destinoForcado = '') {
+  if (sairSistema.emCurso) return;
+  sairSistema.emCurso = true;
   if (document.getElementById('sheetBackdrop')?.__aoFecharDivulgacaoRapida) fecharSheet(null, true);
   revisaoContaVendasAtiva += 1;
   const destinoLogout = destinoForcado || (origemAcessoVendas() === 'gestao' ? '/?entrar=1' : '/avantavendas?entrar=1');
+  const voltarAoLoginLocal = !destinoForcado && destinoLogout === '/avantavendas?entrar=1'
+    && window.location.origin === 'https://vendas.avantalab.com.br' && ehAplicativoNativoVendas();
   if (timerVerificacaoAprovacao) window.clearInterval(timerVerificacaoAprovacao);
   if (timerAtualizacaoVinculo) window.clearTimeout(timerAtualizacaoVinculo);
   timerVerificacaoAprovacao = null;
@@ -3612,7 +3624,17 @@ async function sairSistema(destinoForcado = '') {
   void limparCacheVendas();
   limparAcessoOfflineVendas();
   await suspenderSincronizacaoPreferenciasVendas();
-  try { if (backendAtivo) await window.VendasDb.signOut(); } catch (error) { console.error(error); }
+  try {
+    if (backendAtivo) await window.VendasDb.signOut({ limparSessaoLocal: voltarAoLoginLocal });
+  } catch (error) {
+    console.warn('Não foi possível encerrar a sessão remotamente.', error?.name || 'Erro');
+  } finally {
+    if (voltarAoLoginLocal) {
+      limparPreferenciaSessaoVendas();
+      limparLoginSocialPendenteVendas();
+      try { localStorage.removeItem('avantalab.vendas_mobile.entrada_local_pkce'); } catch { /* armazenamento indisponível */ }
+    }
+  }
   try {
     Object.keys(sessionStorage).forEach((chave) => {
       if (chave.startsWith('avantalab_mobile_sistema_sessao_')) sessionStorage.removeItem(chave);
@@ -3632,7 +3654,15 @@ async function sairSistema(destinoForcado = '') {
   state.premiumVendasBloqueado = false;
   state.estadoAssinaturaVendas = null;
   try { sessionStorage.removeItem(ORIGEM_ACESSO_VENDAS_KEY); } catch { /* armazenamento indisponível */ }
-  render();
+  const entrada = window.Capacitor?.Plugins?.NativeStartup;
+  if (voltarAoLoginLocal && typeof entrada?.returnToLocalLoginAfterLogout === 'function') {
+    try {
+      const retorno = entrada.returnToLocalLoginAfterLogout();
+      if (window.__avantaNativeAccessCoordinator) await retorno;
+      else await comLimiteDeTempo(retorno, 'O login local não respondeu.', 2000);
+      return;
+    } catch { /* binários antigos conservam o login dentro do próprio WebView */ }
+  }
   window.location.replace(destinoLogout);
 }
 
@@ -3970,7 +4000,12 @@ function voltarParaLogin() {
   const cap = window.Capacitor;
   if (new URLSearchParams(window.location.search).get('cadastro_app') === '1'
     && cap?.isNativePlatform?.() && typeof cap.nativePromise === 'function') {
-    void cap.nativePromise('NativeStartup', 'returnToLocalLogin', {}).catch(exibirLoginWebVendas);
+    if (window.__avantaReturningToLocal) return;
+    window.__avantaReturningToLocal = true;
+    void cap.nativePromise('NativeStartup', 'returnToLocalLogin', {}).catch(() => {
+      window.__avantaReturningToLocal = false;
+      exibirLoginWebVendas();
+    });
     return;
   }
   exibirLoginWebVendas();
