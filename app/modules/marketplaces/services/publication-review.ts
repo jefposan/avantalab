@@ -81,11 +81,13 @@ export async function submitReviewedPublication(db: SupabaseClient, company: str
   const {product,account,row} = target;
   const form = input.form;
   const batchKey = input.batchKey;
-  const attemptKey = await reserveMercadoLivreDestinationKey(db,company,product,account);
-  const {data,error} = await db.from(table).update({status:'sending',form,batch_key:batchKey,attempt_key:attemptKey,
+  const reviewedListingId = row.status === 'published' && listingIdIsValid(row.listing_id) ? String(row.listing_id) : undefined;
+  const attemptKey = await reserveMercadoLivreDestinationKey(db,company,product,account,reviewedListingId);
+  const allowedStatuses = reviewedListingId ? ['published'] : ['not_sent','rejected','ready'];
+  const {data,error} = await db.from(table).update({status:'sending',form,batch_key:batchKey,attempt_key:attemptKey,listing_id:null,
       message:'Enviando para o Mercado Livre.',details:'',field:null,destination:'verify',updated_at:new Date().toISOString()})
     .eq('empresa_id',company).eq('product_id',product).eq('connection_id',account).eq('updated_at',row.updated_at)
-    .in('status',['not_sent','rejected','ready']).select('connection_id').maybeSingle();
+    .in('status',allowedStatuses).select('connection_id').maybeSingle();
   if (error || !data) throw new MarketplaceError(409,'publication_uncertain','Confira o resultado desta conta antes de repetir a publicação.');
 
   const save = async (values: Record<string, unknown>) => db.from(table).update({...values,updated_at:new Date().toISOString()})
@@ -101,8 +103,14 @@ export async function submitReviewedPublication(db: SupabaseClient, company: str
     const {data:attempt,error:auditError} = await db.from('marketplace_publications').select('provider_listing_id').eq('empresa_id',company)
       .eq('connection_id',account).eq('idempotency_key',attemptKey).maybeSingle();
     const outcome = stateAfterError(failure,attempt?.provider_listing_id || null);
-    if (auditError) outcome.status='uncertain';
-    await save(outcome);
+    if (!auditError && !attempt && failure instanceof MarketplaceError && failure.code === 'provider_429') {
+      // O registro da tentativa é obrigatório antes de POST /items.
+      await save({ ...outcome, status:'not_sent', destination:'product',
+        message:'O Mercado Livre limitou as consultas antes do envio. Aguarde um pouco e prepare a publicação novamente.' });
+    } else {
+      if (auditError) outcome.status='uncertain';
+      await save(outcome);
+    }
     throw failure;
   }
 }

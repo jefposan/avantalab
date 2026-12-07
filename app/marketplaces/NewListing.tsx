@@ -445,6 +445,13 @@ export default function NewListing({ multiAccountEnabled=false, companyId, brand
             requestAnimationFrame(() => multiRef.current?.focusIssue(group.accounts[0].accountId,group.field));
           }}>{group.action}</BotaoAcaoCompacto></div>
         </section>)}
+        {displayedOutcomes.some(row=>row.details) && <details>
+          <summary>Detalhes técnicos por conta</summary>
+          {displayedOutcomes.filter(row=>row.details).map(row=><section key={row.accountId}>
+            <strong>{row.account}</strong>
+            <p className={styles.publicationDiagnostic}>{row.details}</p>
+          </section>)}
+        </details>}
         {otherOutcomes.length>0 && <ul className={styles.publicationOutcomeList}>
           {otherOutcomes.map((row, index) => {
             const status = row.status==='Validado' ? 'Pronta' : row.status;

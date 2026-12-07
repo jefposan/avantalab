@@ -177,6 +177,7 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
     const rows = ['JEFF','ADRIANO','ALINE','CIDY'].map((account,index)=>({
       accountId:String(index),account,status:index===3?'Validado':'Não publicado',
       fields:index===3?{}:{packageDimensions:'Confira as medidas da caixa.'},
+      details:index===0?'HTTP 400 · validação da embalagem':undefined,
       packageDimensions:{height:10,width:20,length:30},
     }));
     const chosen=[];
@@ -188,7 +189,8 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
     await button('Publicar').props.onClick();render();
     assert.equal(panel().props.titulo,'Pendências da publicação');
     const content=all(panel().props.conteudo);
-    assert.equal(content.filter(node=>node.type==='section').length,1);
+    assert.ok(content.some(node=>node.props?.children==='Detalhes técnicos por conta'));
+    assert.ok(content.some(node=>node.props?.children==='HTTP 400 · validação da embalagem'));
     for(const label of ['JEFF','ADRIANO','ALINE','CIDY','Pronta'])assert.ok(content.some(node=>node.props?.children===label));
     panel().props.aoConfirmar();render();assert.equal(panel().props.aberto,false);
     await button('Publicar').props.onClick();render();assert.equal(panel().props.aberto,true);

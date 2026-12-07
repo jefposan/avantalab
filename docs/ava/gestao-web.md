@@ -1,4 +1,8 @@
-<!-- ava-version: 3.4.0.27 -->
+<!-- ava-version: 3.4.0.28 -->
+
+> Em Novo anúncio, Validar no Mercado Livre sem publicar confere as contas selecionadas. Em caso de recusa, abra Detalhes técnicos por conta no resultado.
+
+> Revisão 3.4.0.28: Se o Mercado Livre limitar as consultas antes de criar o anúncio, prepare a publicação novamente após aguardar. Se houver envio sem confirmação, confira a conta antes de repetir. Unidades equivalentes da embalagem são aceitas, como 3,8 kg e 3.800 g. Uma nova publicação após exclusão depende da confirmação do Mercado Livre.
 
 > Revisão 3.4.0.27: Em Pendências da publicação, Conferir embalagem fecha o painel e abre os campos. A cotação aguarda o preenchimento de medidas obrigatórias.
 

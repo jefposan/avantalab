@@ -38,3 +38,17 @@ test('fronteira API entrega diagnóstico tipado e não vaza exceção desconheci
   assert.equal(known.body.details,'Diagnóstico sanitizado');assert.equal(known.options.status,400);
   assert.doesNotMatch(JSON.stringify(exports.managementFailure(new Error('SECRET_INTERNAL_ERROR'))),/SECRET_INTERNAL_ERROR/);
 });
+
+test('conferência sem resposta distingue rede, prazo e resposta HTTP do envio real',async()=>{
+  const check={action:'review'};
+  await assert.rejects(client(async()=>{throw new TypeError('Failed to fetch');})('publicacao-multiconta',check),
+    {code:'publication_check_connection',message:/conferência dos dados.*Nenhum anúncio foi enviado/});
+  const timeout=Object.assign(new Error('timed out'),{name:'TimeoutError'});
+  await assert.rejects(client(async()=>{throw timeout;})('publicacao-multiconta',{action:'preflight'}),
+    {code:'publication_check_timeout',message:/tempo de espera.*validação final/});
+  await assert.rejects(client(async()=>new Response('Gateway timeout',{status:504}))('publicar/frete',{}),
+    {code:'publication_check_response',message:/consulta de frete.*HTTP 504/});
+  const refused=client(async()=>Response.json({code:'invalid_fields',message:'Confira a impedância.',fields:{'attribute:IMPEDANCE':'Revise a unidade.'},details:'HTTP 400'},{status:400}));
+  await assert.rejects(refused('publicacao-multiconta',{action:'preflight'}),
+    {code:'invalid_fields',message:'Confira a impedância.',fields:{'attribute:IMPEDANCE':'Revise a unidade.'},details:'HTTP 400'});
+});

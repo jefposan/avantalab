@@ -63,17 +63,32 @@ function ListingData({ item }: { item: ListingSnapshot }) {
 export async function marketplaceClientRequest(path: string, body?: unknown, signal?: AbortSignal, method?: string) {
   const { data } = await supabase.auth.getSession();
   if (!data.session?.access_token) throw new Error('Sua sessão expirou. Entre novamente no AvantaLab.');
+  const action = body && typeof body === 'object' && 'action' in body ? body.action : undefined;
+  const stage = path === 'publicacao-multiconta' && action === 'review' ? 'a conferência dos dados da conta'
+    : path === 'publicacao-multiconta' && action === 'preflight' ? 'a validação final dos dados no Mercado Livre'
+    : path === 'publicar/frete' ? 'a consulta de frete' : '';
   let response: Response;
   try {
     response = await fetch(`/api/modulos/marketplaces/${path}`, { method: method || (body ? 'POST' : 'GET'), cache: 'no-store', signal,
       headers: { Authorization: `Bearer ${data.session.access_token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
   } catch (failure) {
+    const reason = signal?.reason ?? failure;
+    if (stage && reason instanceof Error && reason.name === 'TimeoutError') {
+      throw Object.assign(new Error(`O tempo de espera terminou durante ${stage}. Nenhum anúncio foi enviado nesta etapa. Tente novamente.`), { code: 'publication_check_timeout' });
+    }
     if (signal?.aborted || (failure instanceof Error && failure.name === 'AbortError')) throw failure;
+    if (stage) {
+      throw Object.assign(new Error(`O navegador não recebeu resposta do AvantaLab durante ${stage}. Nenhum anúncio foi enviado nesta etapa. Tente novamente.`), { code: 'publication_check_connection' });
+    }
     throw new Error((method || (body ? 'POST' : 'GET')) === 'GET'
       ? 'Não foi possível conectar ao AvantaLab. Confira sua conexão e tente consultar novamente.'
       : 'Não recebemos a confirmação da operação. Confira o resultado na lista antes de repetir, pois a solicitação pode ter sido recebida.');
   }
   const payload = await response.json().catch(() => null);
+  if (stage && !payload?.message && (!response.ok || !payload)) {
+    throw Object.assign(new Error(`O AvantaLab não retornou o diagnóstico durante ${stage} (HTTP ${response.status}). Nenhum anúncio foi enviado nesta etapa.`),
+      { code: 'publication_check_response', details: `HTTP ${response.status}` });
+  }
   if (!response.ok || !payload) throw Object.assign(new Error(payload?.message || 'Não foi possível confirmar a resposta do sistema. Confira a lista antes de repetir a operação.'), { code: payload?.code, fields: payload?.fields, details: payload?.details });
   if(path==='anunciados/editar'&&method==='PATCH'&&body&&typeof body==='object'&&!payload.pending){
     const edit=body as {empresaId?:unknown;connectionId?:unknown;id?:unknown};

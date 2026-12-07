@@ -1,3 +1,4 @@
+import {packageDimensionFields,packageMeasureInBaseUnit} from './publication-shipping.ts';
 import type {PublicationForm} from './services/catalog-publication';
 export type PublicationDestination={connectionId:string;listingId:string;status:string;provider:string};
 export type DestinationReview={form:PublicationForm;errors:Record<string,string>};
@@ -32,7 +33,15 @@ export function sharedPublicationContent(form:Pick<PublicationForm,'description'
  }
  for(const attribute of product.attributes||[]){
   const expected=attribute.valueId||attribute.value;
-  if(expected&&form.attributes?.[attribute.id]&&form.attributes[attribute.id]!==expected)throw Error(attribute.id === 'BRAND'
+  const supplied=form.attributes?.[attribute.id];
+  if(!expected||!supplied||supplied===expected)continue;
+  const packageField=packageDimensionFields.find(([,id])=>id===attribute.id);
+  if(packageField&&!attribute.valueId){
+   const mass=packageField[0]==='weightKg';
+   const savedMeasure=packageMeasureInBaseUnit(expected,mass);
+   if(savedMeasure!==undefined&&savedMeasure===packageMeasureInBaseUnit(supplied,mass))continue;
+  }
+  throw Error(attribute.id === 'BRAND'
    ? 'A marca deve ser a mesma do cadastro.'
    : `A característica “${attribute.id}” deve ser a mesma do cadastro.`);
  }

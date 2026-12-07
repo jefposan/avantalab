@@ -204,3 +204,16 @@ test('a embalagem da frigideira tem prioridade sobre o frete pendente e abre o e
  assert.ok(!h.calls.some(call=>['preflight','begin_review','publish'].includes(call.body.action)));
  h.unmount();
 });
+
+test('validação no Mercado Livre consulta só as contas selecionadas e não cria nem atualiza anúncios',async()=>{
+ const h=harness(),result=[];
+ h.props.onReviewResult=(summary,rows)=>result.push({summary,rows});
+ await h.mount();await h.select(0);await h.run();
+ h.nodes().find(node=>node.type==='shipping').props.onReview({shippingQuoteToken:'proof'},false);h.render();
+ h.nodes().find(node=>node.type==='button'&&String(node.props.children).includes('Validar no Mercado Livre sem publicar')).props.onClick();
+ await h.settle();
+ assert.deepEqual(h.calls.filter(call=>call.body.action==='preflight').map(call=>call.body.connectionId),['a']);
+ assert.ok(!h.calls.some(call=>['begin_review','publish','update'].includes(call.body.action)));
+ assert.match(result[0].summary,/Nenhum anúncio foi enviado/);
+ h.unmount();
+});

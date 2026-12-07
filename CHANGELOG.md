@@ -1,3 +1,13 @@
+## 3.4.0.28 - 07/12/2026
+
+- Anúncios Marketplace: permite validar no Mercado Livre sem enviar anúncios e exibe o detalhe técnico por conta na janela de pendências.
+
+- Anúncios Marketplace: reconhece unidades equivalentes da embalagem e permite republicar após confirmar no Mercado Livre que o anúncio anterior foi encerrado ou excluído.
+
+- Anúncios Marketplace: identifica em qual etapa uma conferência ficou sem resposta e preserva os campos e motivos devolvidos pelo servidor.
+
+- Anúncios Marketplace: libera nova tentativa quando o limite do Mercado Livre ocorre antes do envio e a auditoria confirma que a criação não começou.
+
 ## 3.4.0.27 - 07/12/2026
 
 - Anúncios Marketplace: abre os campos de embalagem pelo atalho da pendência e aguarda a correção para consultar o frete.

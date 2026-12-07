@@ -30,6 +30,9 @@ test('EAN, estoque e conteúdo não variam por conta; somente preço é individu
  for(const patch of [{stock_quantity:null},{stock_quantity:0},{listing_stock_review_at:'2026-10-23'}])assert.throws(()=>sharedPublicationIdentity(base,{...product,...patch}));
  for(const patch of [{description:'Outra loja'},{pictureUrl:'https://example.com/outra.jpg'},{categoryId:'MLB999'},{warrantyTime:'1 ano'}])assert.throws(()=>sharedPublicationContent({...base,...patch},product));
  assert.throws(()=>sharedPublicationContent({...base,attributes:{BRAND:'Electrolux'}},{...product,attributes:[{id:'BRAND',value:'Kian'}]}),{message:'A marca deve ser a mesma do cadastro.'});
+ const boxed={...product,attributes:[{id:'SELLER_PACKAGE_WEIGHT',value:'3,8 kg'},{id:'SELLER_PACKAGE_WIDTH',value:'350 mm'}]};
+ assert.doesNotThrow(()=>sharedPublicationContent({...base,attributes:{SELLER_PACKAGE_WEIGHT:'3800 g',SELLER_PACKAGE_WIDTH:'35 cm'}},boxed));
+ assert.throws(()=>sharedPublicationContent({...base,attributes:{SELLER_PACKAGE_WEIGHT:'3810 g'}},boxed),/SELLER_PACKAGE_WEIGHT/);
  assert.doesNotThrow(()=>sharedPublicationIdentity({...base,price:50},product));
  assert.notEqual(commercialPublicationKey(base),commercialPublicationKey({...base,price:50}));
  assert.equal(existingDestination([{connectionId,listingId:'MLB123',status:'paused',provider:'mercado_livre'}],connectionId),true);
@@ -118,7 +121,7 @@ for (const status of ['closed', 'deleted']) test(`destino ${status} só troca a 
  await assert.rejects(()=>service.reserveMercadoLivreDestinationKey(f.db,company,productId,connectionId),{code:'already_announced'});
  assert.equal(f.tables.marketplace_multi_publication_targets[0].request_key,previous);
  f.item.status=status;
- const replacement=await service.reserveMercadoLivreDestinationKey(f.db,company,productId,connectionId);
+ const replacement=await service.reserveMercadoLivreDestinationKey(f.db,company,productId,connectionId,f.item.id);
  assert.notEqual(replacement,previous);
  assert.equal(await service.reserveMercadoLivreDestinationKey(f.db,company,productId,connectionId),replacement);
  assert.equal(f.tables.marketplace_publications[0].idempotency_key,previous);

@@ -3384,3 +3384,7 @@ GUIAS['gestao-web'] += ' Em Produtos cadastrados, a lista é carregada na primei
 GUIAS['gestao-web'] += ' Na cotação e publicação no Mercado Livre, as dimensões da embalagem são arredondadas para cima em centímetros e o peso é enviado em gramas. Se houver recusa por medida, use Conferir embalagem para revisar a caixa pronta para envio. A pré-validação pode testar os mesmos inteiros sem sufixos.';
 
 GUIAS['gestao-web'] += ' Em Pendências da publicação, Conferir embalagem leva aos campos. A cotação aguarda a correção das medidas obrigatórias.';
+
+GUIAS['gestao-web'] += ' Quando o limite de consultas do Mercado Livre interromper uma publicação antes do envio, aguarde e prepare novamente. Se estiver Aguardando confirmação, confira se o anúncio já existe antes de repetir. A preparação aceita medidas equivalentes em unidades diferentes e só permite republicar após confirmação de encerramento ou exclusão pelo Mercado Livre.';
+
+GUIAS['gestao-web'] += ' No Novo anúncio, Validar no Mercado Livre sem publicar confere as contas selecionadas. Abra Detalhes técnicos por conta no resultado de uma recusa.';

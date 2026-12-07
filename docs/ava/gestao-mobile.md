@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.27 -->
+<!-- ava-version: 3.4.0.28 -->
+
+> Revisão 3.4.0.28: Revisão das tentativas de publicação em Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.27: Revisão do atalho de embalagem na Gestão Web, sem impacto operacional neste aplicativo.
 

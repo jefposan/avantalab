@@ -1,6 +1,6 @@
 {
-  "baseDeploymentId": "dpl_6JsTm51nxKixSWh3huujZ5bJ1yEr",
-  "version": "3.4.0.27",
-  "scope": "Anúncios Marketplace: corrige as medidas na cotação e na publicação, direciona pendências aos campos e libera nova tentativa após exclusão confirmada.",
+  "baseDeploymentId": "dpl_4QxjAQrqRyJMaKJDoMSSiag7QptY",
+  "version": "3.4.0.28",
+  "scope": "Anúncios Marketplace: validação sem publicação, diagnóstico técnico por conta, medidas equivalentes e recuperação segura de tentativas.",
   "migrations": []
 }

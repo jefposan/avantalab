@@ -35,21 +35,26 @@ export async function reserveDestinationKey(db:SupabaseClient,company:string,pro
  return String(stored.data.request_key);
 }
 /** Uma publicação encerrada só libera outra tentativa após confirmação no provedor. */
-export async function reserveMercadoLivreDestinationKey(db: SupabaseClient, company: string, productId: string, connectionId: string) {
+export async function reserveMercadoLivreDestinationKey(db: SupabaseClient, company: string, productId: string, connectionId: string, reviewedListingId?: string) {
  const key = await reserveDestinationKey(db, company, productId, connectionId);
  const previous = await previousAttempt(db, company, connectionId, key);
- if (previous?.status !== 'published' || !previous.provider_listing_id) return key;
+ const previousListingId = previous?.status === 'published' ? previous.provider_listing_id : undefined;
+ const listingId = reviewedListingId || previousListingId;
+ if (!listingId) return key;
  const { links } = await multiPublicationContext(db, company, productId);
- if (existingDestination(links, connectionId)) return key;
  const closed = links.find(link => link.connectionId === connectionId && link.provider === 'mercado_livre'
-   && link.listingId === previous.provider_listing_id && ['closed', 'deleted'].includes(link.status));
- if (!closed) return key;
+   && link.listingId === listingId && ['closed', 'deleted'].includes(link.status));
+ if (existingDestination(links, connectionId) || !closed || (reviewedListingId && previous && previousListingId !== reviewedListingId)) {
+  if (reviewedListingId) throw new MarketplaceError(409, 'already_announced', 'Confira o anúncio anterior antes de enviar uma nova publicação.');
+  return key;
+ }
 
  const connection = await loadConnection(db, company, connectionId);
  const current = normalizeListing(objectValue(await mlRequest(db, connection, `/items/${closed.listingId}`)), connection.seller_reference);
  if (current.id !== closed.listingId || (!['closed', 'deleted'].includes(current.status) && !current.substatus.includes('deleted'))) {
   throw new MarketplaceError(409, 'already_announced', 'O Mercado Livre ainda não confirmou que o anúncio anterior foi encerrado.');
  }
+ if (!previousListingId) return key;
 
  const replacementKey = crypto.randomUUID();
  const { data, error } = await db.from('marketplace_multi_publication_targets').update({ request_key: replacementKey })

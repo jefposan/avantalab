@@ -32,17 +32,20 @@ export function packageDimensionsText(value: PackageDimensions | undefined): str
   return dimensions ? `${dimensions.height}x${dimensions.width}x${dimensions.length},${dimensions.weightGrams}` : null;
 }
 
+// Centímetros e quilos são as unidades internas da ficha.
+export function packageMeasureInBaseUnit(text: string, mass: boolean) {
+  const match = text.trim().match(/^(\d+(?:[.,]\d+)?)\s*(cm|mm|m|kg|g)$/i);
+  if (!match) return undefined;
+  const number = Number(match[1].replace(',', '.')), unit = match[2].toLowerCase();
+  if (!Number.isFinite(number) || number <= 0) return undefined;
+  if (mass) return unit === 'kg' ? number : unit === 'g' ? number / 1000 : undefined;
+  return unit === 'cm' ? number : unit === 'mm' ? number / 10 : unit === 'm' ? number * 100 : undefined;
+}
+
 export function productPackageDimensions(prepared: Pick<CatalogPreparation, 'savedPackageDimensions'> & { product?: Pick<NonNullable<CatalogPreparation['product']>, 'attributes'> }): PackageDimensions | undefined {
   const attributes = prepared.product?.attributes || [];
   const find = (id: string) => attributes.find(attribute => attribute.id === id);
-  const read = (id: string, mass = false) => {
-    const text = find(id)?.value || '';
-    const match = text.trim().match(/^(\d+(?:[.,]\d+)?)\s*(cm|mm|m|kg|g)$/i);
-    if (!match) return undefined;
-    const n = Number(match[1].replace(',', '.')), unit = match[2].toLowerCase();
-    if (mass) return unit === 'kg' ? n : unit === 'g' ? n / 1000 : undefined;
-    return unit === 'cm' ? n : unit === 'mm' ? n / 10 : unit === 'm' ? n * 100 : undefined;
-  };
+  const read = (id: string, mass = false) => packageMeasureInBaseUnit(find(id)?.value || '', mass);
   const result = { height: read('SELLER_PACKAGE_HEIGHT'), width: read('SELLER_PACKAGE_WIDTH'), length: read('SELLER_PACKAGE_LENGTH'), weightKg: read('SELLER_PACKAGE_WEIGHT', true) };
   if (packageDimensionsText(prepared.savedPackageDimensions)) return prepared.savedPackageDimensions;
   if (packageDimensionsText(result)) return result;
