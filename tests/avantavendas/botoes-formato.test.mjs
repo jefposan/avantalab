@@ -23,7 +23,7 @@ test('ações do AvantaVendas usam cantos de 12 px nas classes base e nos ajuste
     ':where(.vendas-shell-active) .primary', ':where(.vendas-shell-active) .secondary',
     ':where(.vendas-shell-active) .danger', ':where(.vendas-shell-active) .ghost',
     '.orders-title-actions > button.primary', '.order-exit-actions button',
-    '.client-search-submit', '.payment-search-submit', '.payment-edit-footer button',
+    '.client-search-submit', '.payment-search-submit', '.payment-order-button', '.payment-edit-footer button',
     '.date-filter .filter-button', '.divulgacao-page .divulgacao-refresh-button',
     '.material-selection-bar button', '.receipt-view-backdrop .order-share',
   ]) {
@@ -35,7 +35,6 @@ test('filtros, ícones circulares e botões de login conservam o formato própri
   for (const [selector, radius] of [
     ['.order-type-filters button', '999px'],
     ['.client-order-button', '999px'],
-    ['.payment-order-button', '999px'],
     ['.dashboard-stock-actions .dashboard-stock-search-toggle', '999px'],
     ['.product-refresh-button', '50%'],
     ['.login-submit', '10px'],
@@ -44,6 +43,14 @@ test('filtros, ícones circulares e botões de login conservam o formato própri
   ]) {
     assert.equal(radiusBySelector.get(selector), radius, selector);
   }
+});
+
+test('Pagamentos e Pedidos compartilham a ordenação de 12 px sem mudar seus filtros', () => {
+  assert.match(appSource, /<button type="button" class="payment-order-button" onclick="alternarOrdemPagamentos\(\)"/);
+  assert.match(appSource, /<label class="payment-order-button order-sort-control">/);
+  assert.match(appSource, /class="order-type-filters payment-type-filters"/);
+  assert.equal(radiusBySelector.get('.payment-order-button'), 'var(--vendas-raio-acao)');
+  assert.equal(radiusBySelector.get('.order-type-filters button'), '999px');
 });
 
 test('ações da barra de Divulgação têm face de 32 px, alvo de 44 px e Compartilhar em branco', () => {
@@ -81,6 +88,7 @@ test('Pedido e Pagamento compartilham a mesma altura visual e o mesmo alvo de to
   assert.equal(button['min-width'], '44px');
   assert.equal(button.background, 'transparent');
   assert.equal(face.inset, '8px 0');
+  assert.equal(face['border-radius'], 'var(--vendas-raio-acao)');
   assert.equal(parseInt(button['min-height']) - 2 * parseInt(face.inset), 32);
   assert.equal(face['pointer-events'], 'none');
   assert.ok(declarationsFor(scope + ' > button:focus-visible').outline);

@@ -1,6 +1,6 @@
 {
-  "baseDeploymentId": "dpl_FZxkke3jFNiePg45Byx4tAUrDKA8",
-  "version": "3.4.0.12",
-  "scope": "Gestão Mobile Web: preserva a correção da volta ao login ao sair e a restauração do Entrar azul. AvantaVendas Web: compacta Divulgação, baixa os botões da barra de seleção e usa texto branco em Compartilhar; padroniza o raio das ações internas e a altura dos botões de novo pedido e pagamento, aproximando o total do rodapé em Novo pedido. Sem alterações no banco ou nos binários publicados.",
+  "baseDeploymentId": "dpl_Fz3hGdeX8adaQT9NTMFxvxdnXLqr",
+  "version": "3.4.0.14",
+  "scope": "AvantaVendas Web: unifica o aviso de falta de internet com o contador de pendências quando aplicável e completa a padronização dos cantos de 12 px nas ações internas, incluindo a ordenação de Pedidos e Pagamentos. Sem alterações de banco ou binário nativo.",
   "migrations": []
 }

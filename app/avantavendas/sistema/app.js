@@ -1552,7 +1552,7 @@ const ICONES_SVG_ESTAVEIS = {
   cake: '<path d="M4 11h16v9H4zM3 20h18"/><path d="M7 11V8M12 11V6M17 11V8M7 5h0M12 3h0M17 5h0"/><path d="M4 14h16"/>',
   home: '<path d="m3 11 9-8 9 8"/><path d="M5 10v11h14V10M9 21v-7h6v7"/>',
   database: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
-  'network-off': '<path d="M3 8.8a13.2 13.2 0 0 1 15.3-1.3M6 12.3a8.6 8.6 0 0 1 5.4-1.9M10.5 16.2a2.5 2.5 0 0 1 1.5-.5"/><path d="m3 3 18 18"/><path d="m17.2 16.2 3.2 3.2M20.4 16.2 17.2 19.4"/>',
+  'network-alert': '<path d="M2 8.8a15.8 15.8 0 0 1 20 0M5 12.4a11 11 0 0 1 14 0M8.5 16a5.6 5.6 0 0 1 7 0"/><circle cx="12" cy="20" r="1.2" fill="currentColor" stroke="none"/>',
   download: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/>',
   'rotate-ccw': '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
   'user-x': '<path d="M15 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="m17 8 5 5M22 8l-5 5"/>',
@@ -1590,18 +1590,25 @@ function botaoAniversariosHojeVendas(aniversariantesHoje) {
   return `<button class="birthday-header-button" onclick="abrirAgendaAniversariantes()" aria-label="${quantidade} aniversário${quantidade === 1 ? '' : 's'} hoje">${svgIconEstavel('cake')}<i>${quantidade}</i></button>`;
 }
 
-function avisoRedeOfflineVendas() {
-  if (!estaSemRedeVendas()) return '';
-  return `<span class="offline-header-indicator" role="status" aria-label="Sem rede. O AvantaVendas está trabalhando offline." title="Sem rede — trabalhando offline">${svgIconEstavel('network-off')}</span>`;
+function avisoRedeOfflineVendas(quantidade) {
+  const icon = `<span class="connection-header-icon">${svgIconEstavel('network-alert')}<span class="connection-header-alert">!</span></span>`;
+  const contador = quantidade > 0
+    ? `<span class="connection-header-divider"></span><span class="connection-header-count">${quantidade > 99 ? '99+' : quantidade}</span><span class="connection-header-text">pendente${quantidade === 1 ? '' : 's'}</span>`
+    : '';
+  const face = `<span class="connection-header-face" aria-hidden="true">${icon}<span class="connection-header-text">Sem internet</span>${contador}</span>`;
+  if (!quantidade) return `<span class="connection-header-indicator" role="status" aria-label="Sem internet. O AvantaVendas está trabalhando offline." title="Sem internet">${face}</span>`;
+  const rotulo = `Sem internet. ${quantidade} alteraç${quantidade === 1 ? 'ão' : 'ões'} aguardando conexão. Ver pendências.`;
+  return `<button type="button" class="connection-header-indicator" onclick="abrirPendenciasSincronizacaoVendas()" aria-label="${rotulo}" title="${rotulo}">${face}</button>`;
 }
 
-function botaoPendenciasSincronizacaoVendas() {
+function botaoPendenciasSincronizacaoVendas(semRede) {
   if (!quantidadePendenciasSincronizacaoVendas) {
     if (!contaLeituraPendenteVendas || contaLeituraPendenteVendas !== contaVendasDoContextoAtual()) return '';
     return `<span class="sync-pending-header-button" role="status" aria-label="Atualização dos dados pendente. Os dados anteriores estão preservados." title="Atualização dos dados pendente — dados anteriores preservados">${svgIconEstavel('clock')}</span>`;
   }
+  if (semRede) return '';
   const quantidade = quantidadePendenciasSincronizacaoVendas;
-  const rotulo = `${quantidade} alteração${quantidade === 1 ? '' : 'ões'} aguardando sincronização`;
+  const rotulo = `${quantidade} alteraç${quantidade === 1 ? 'ão' : 'ões'} aguardando sincronização`;
   return `<button type="button" class="sync-pending-header-button" onclick="abrirPendenciasSincronizacaoVendas()" aria-label="${rotulo}" title="${rotulo}">${svgIconEstavel('database')}<i>${quantidade}</i></button>`;
 }
 
@@ -1611,7 +1618,8 @@ function botaoTrocaPerfilVendas() {
 }
 
 function acoesCabecalhoSistema(aniversariantesHoje, agendamentosHoje) {
-  return `${avisoRedeOfflineVendas()}${botaoPendenciasSincronizacaoVendas()}${botaoAgendamentosHojeVendas(agendamentosHoje)}${botaoAniversariosHojeVendas(aniversariantesHoje)}${botaoTrocaPerfilVendas()}`;
+  const semRede = estaSemRedeVendas();
+  return `${semRede ? avisoRedeOfflineVendas(quantidadePendenciasSincronizacaoVendas) : ''}${botaoPendenciasSincronizacaoVendas(semRede)}${botaoAgendamentosHojeVendas(agendamentosHoje)}${botaoAniversariosHojeVendas(aniversariantesHoje)}${botaoTrocaPerfilVendas()}`;
 }
 
 function atualizarAcoesCabecalhoSistemaVendas() {
@@ -3139,12 +3147,15 @@ async function abrirPendenciasSincronizacaoVendas() {
     toast('Não há alterações aguardando sincronização.');
     return;
   }
+  const semRede = estaSemRedeVendas();
+  const situacao = semRede ? 'aguardando conexão' : 'aguardando sincronização';
   const itens = pendencias
     .sort((primeira, segunda) => Number(primeira.atualizadoEm || 0) - Number(segunda.atualizadoEm || 0))
-    .map((pendencia) => `<article class="sync-pending-item"><span>${svgIconEstavel('database')}</span><div><b>${escapeHtml(rotuloPendenciaSincronizacaoVendas(pendencia))}</b><small>${escapeHtml(dataPendenciaSincronizacaoVendas(pendencia))} · aguardando conexão</small></div></article>`)
+    .map((pendencia) => `<article class="sync-pending-item"><span>${svgIconEstavel('database')}</span><div><b>${escapeHtml(rotuloPendenciaSincronizacaoVendas(pendencia))}</b><small>${escapeHtml(dataPendenciaSincronizacaoVendas(pendencia))} · ${situacao}</small></div></article>`)
     .join('');
   const quantidade = pendencias.length;
-  sheet(`<div class="sheet-header"><div><h2>Sincronização pendente</h2><p class="muted">${quantidade} alteração${quantidade === 1 ? '' : 'ões'} será${quantidade === 1 ? '' : 'ão'} enviada${quantidade === 1 ? '' : 's'} automaticamente quando houver conexão.</p></div><button class="close" onclick="fecharSheet()" aria-label="Fechar">×</button></div><div class="sync-pending-list">${itens}</div>`, 'sheet-backdrop-centered sync-pending-backdrop');
+  const resumo = `${quantidade} alteraç${quantidade === 1 ? 'ão' : 'ões'} ${situacao}.`;
+  sheet(`<div class="sheet-header"><div><h2>Sincronização pendente</h2><p class="muted">${resumo}</p></div><button class="close" onclick="fecharSheet()" aria-label="Fechar">×</button></div><div class="sync-pending-list">${itens}</div>`, 'sheet-backdrop-centered sync-pending-backdrop');
 }
 
 function cancelarSolicitacaoVozPendente(id) {

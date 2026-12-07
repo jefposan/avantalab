@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const fonte = readFileSync(new URL('../../app/avantavendas/sistema/app.js', import.meta.url), 'utf8');
 const estilos = readFileSync(new URL('../../app/avantavendas/sistema/styles.css', import.meta.url), 'utf8');
-const inicio = fonte.indexOf('function botaoTrocaPerfilVendas()');
+const inicio = fonte.indexOf('function avisoRedeOfflineVendas(');
 const fim = fonte.indexOf('function elementoRolagemPrincipalVendas(', inicio);
 assert.ok(inicio >= 0 && fim > inicio);
 function ambiente() {
@@ -14,8 +14,12 @@ function ambiente() {
   const ctx = vm.createContext({
     state: { contaVendasAtiva: { id: 'bora', nome: 'Bóra Bebidas' } },
     escapeHtml: escapar, escapeAttr: escapar, svgIcon: nome => `<svg data-icon="${nome}"></svg>`,
-    avisoRedeOfflineVendas: () => '<span class="offline">Offline</span>',
-    botaoPendenciasSincronizacaoVendas: () => '<button class="pendencias">Pendências</button>',
+    semRede: true,
+    estaSemRedeVendas: () => ctx.semRede,
+    quantidadePendenciasSincronizacaoVendas: 3,
+    contaLeituraPendenteVendas: null,
+    contaVendasDoContextoAtual: () => 'bora',
+    svgIconEstavel: nome => `<svg data-icon="${nome}"></svg>`,
     botaoAgendamentosHojeVendas: () => '<button class="agenda">Agenda</button>',
     botaoAniversariosHojeVendas: () => '<button class="aniversarios">Aniversários</button>',
     aniversariosHojeVendas: () => [], agendamentosHojeVendas: () => [],
@@ -37,7 +41,7 @@ test('cabeçalho padrão mostra exatamente um seletor em qualquer página autent
     assert.match(html, /Bóra Bebidas/);
     assert.match(html, /onclick="abrirContasVendas\(\)"/);
     assert.match(html, /Perfil atual: Bóra Bebidas/);
-    for (const acao of ['offline', 'pendencias', 'agenda', 'aniversarios']) assert.match(html, new RegExp(`class="${acao}"`));
+    for (const acao of ['connection-header-indicator', 'agenda', 'aniversarios']) assert.match(html, new RegExp(`class="${acao}"`));
   }
 });
 
@@ -96,4 +100,46 @@ test('cabeçalho mantém espaço responsivo, nome legível, foco e tema escuro',
   assert.match(estilos, /\.sales-profile-header-button span\s*\{[^}]*text-overflow: ellipsis/);
   assert.match(estilos, /\.sales-profile-header-button:focus-visible/);
   assert.match(estilos, /\.dark-theme \.sales-profile-header-button/);
+});
+
+test('sem internet e com fila mescla os avisos num único acionador com rótulo e contador', () => {
+  const { ctx } = ambiente();
+  for (const [quantidade, rotulo, contador] of [[1, '1 alteração', '1'], [3, '3 alterações', '3'], [110, '110 alterações', '99+']]) {
+    ctx.quantidadePendenciasSincronizacaoVendas = quantidade;
+    const html = ctx.acoesCabecalhoSistema([], []);
+    assert.equal(html.split('abrirPendenciasSincronizacaoVendas()').length - 1, 1);
+    assert.ok(html.includes(`aria-label="Sem internet. ${rotulo} aguardando conexão. Ver pendências."`));
+    assert.ok(html.includes(`class="connection-header-count">${contador}</span>`));
+    assert.match(html, /data-icon="network-alert"/);
+    assert.doesNotMatch(html, /sync-pending-header-button/);
+  }
+});
+
+test('reconectar mantém o atalho de pendências até a fila zerar', () => {
+  const { ctx } = ambiente();
+  ctx.semRede = false;
+  let html = ctx.acoesCabecalhoSistema([], []);
+  assert.doesNotMatch(html, /connection-header-indicator/);
+  assert.match(html, /<button[^>]+sync-pending-header-button[^>]+3 alterações aguardando sincronização/);
+  ctx.quantidadePendenciasSincronizacaoVendas = 0;
+  html = ctx.acoesCabecalhoSistema([], []);
+  assert.doesNotMatch(html, /connection-header-indicator|sync-pending-header-button/);
+});
+
+test('offline sem fila é apenas informativo e preserva alerta independente de leitura pendente', () => {
+  const { ctx } = ambiente();
+  ctx.quantidadePendenciasSincronizacaoVendas = 0;
+  ctx.contaLeituraPendenteVendas = 'bora';
+  const html = ctx.acoesCabecalhoSistema([], []);
+  assert.match(html, /<span class="connection-header-indicator" role="status"/);
+  assert.match(html, /<span class="sync-pending-header-button" role="status"[^>]*>.*data-icon="clock"/);
+  assert.doesNotMatch(html, /connection-header-count|abrirPendenciasSincronizacaoVendas/);
+});
+
+test('modo compacto é definido pelo espaço real do cabeçalho e preserva o contador', () => {
+  assert.match(estilos, /container: vendas-cabecalho \/ inline-size/);
+  assert.match(estilos, /@container vendas-cabecalho \(max-width: \d+px\)/);
+  assert.match(estilos, /\.connection-header-indicator[^{}]*\{[^}]*min-height: 44px/);
+  assert.match(estilos, /\.connection-header-face\s*\{[^}]*font-size: 11px/);
+  assert.doesNotMatch(estilos, /\.connection-header-count[^{}]*\{[^}]*display: none/);
 });

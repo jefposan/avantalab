@@ -1,4 +1,8 @@
-<!-- ava-version: 3.4.0.12 -->
+<!-- ava-version: 3.4.0.14 -->
+
+> Revisão 3.4.0.14: ajuste visual em Pagamentos e Pedidos do AvantaVendas, sem impacto operacional na Gestão Web.
+
+> Revisão 3.4.0.13: aviso de conexão e refinamento de botões do AvantaVendas, sem impacto operacional na Gestão Web.
 
 > Revisão 3.4.0.12: ajuste de espaçamento no AvantaVendas, sem impacto operacional na Gestão Web.
 

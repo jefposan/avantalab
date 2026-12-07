@@ -1,3 +1,12 @@
+## 3.4.0.14-av233 - 06/12/2026
+
+- AvantaVendas: usa cantos de 12 px nos controles de ordenação de Pagamentos e Pedidos. Preserva as pílulas dos filtros de situação e tipo.
+
+## 3.4.0.13-av232 - 06/12/2026
+
+- AvantaVendas: une o aviso Sem internet e o contador de alterações pendentes num único atalho quando os dois estados coexistem. Em espaços estreitos, mantém ícone e contador; a fila continua visível após reconectar até sincronizar.
+- Completa o raio de 12 px dos botões retangulares internos de ação. Preserva dimensões, cores, filtros em pílula, controles circulares, cards de navegação e botões de acesso.
+
 ## 3.4.0.12-av231 - 06/12/2026
 
 - AvantaVendas: aproxima o resumo do total dos botões de Novo pedido e libera espaço vertical para os itens inseridos.

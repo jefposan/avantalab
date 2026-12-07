@@ -1,5 +1,9 @@
-<!-- ava-version: 3.4.0.12 -->
-<!-- avantavendas-asset-revision: 231 -->
+<!-- ava-version: 3.4.0.14 -->
+<!-- avantavendas-asset-revision: 233 -->
+
+> Revisão 3.4.0.14-av233: controles de ordenação de Pagamentos e Pedidos com cantos de 12 px, sem impacto operacional.
+
+> Revisão 3.4.0.13-av232: quando estiver sem internet, o topo mostra Wi-Fi com exclamação. Se houver alterações aguardando conexão, o contador aparece no mesmo botão e abre a lista de pendências. Em telas estreitas ficam o ícone e o número. Reconectar não confirma o envio: a contagem permanece até sincronizar. Cantos de 12 px nos botões retangulares internos, sem impacto operacional.
 
 > Revisão 3.4.0.12-av231: o resumo do total de Novo pedido fica mais perto dos botões, com mais área para a lista de itens. Sem impacto operacional.
 
