@@ -665,7 +665,7 @@
     const pastasPermitidas = new Set(pastas.map((pasta) => pasta.id));
     return {
       conteudos: (conteudosRes.data || []).filter((conteudo) =>
-        conteudo.pagina === 'informacoes' || empresasComNovidades.has(conteudo.empresa_id)),
+        conteudo.pagina === 'informacoes' || conteudo.empresa_id === null || empresasComNovidades.has(conteudo.empresa_id)),
       divulgacaoPastas: pastas,
       divulgacaoMateriais: (materiaisRes.data || []).filter((material) => pastasPermitidas.has(material.pasta_id)),
     };

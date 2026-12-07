@@ -1,5 +1,9 @@
-<!-- ava-version: 3.4.0.14 -->
-<!-- avantavendas-asset-revision: 233 -->
+<!-- ava-version: 3.4.0.17 -->
+<!-- avantavendas-asset-revision: 236 -->
+
+> Revisão 3.4.0.17-av236: os comunicados gerais publicados em Novidades Vendas no painel administrativo aparecem no app em Novidades, com tipo, título, descrição e data. Entram no contador quando ainda não foram vistos.
+
+> Revisão 3.4.0.16-av235: o contador vermelho de publicações ainda não vistas acompanha o botão Novidades quando ele muda de posição. Ao abrir Novidades, as publicações exibidas são marcadas como vistas neste aparelho e perfil. A data fica no card de cada publicação. A tela reúne os comunicados do AvantaVendas e as publicações da empresa vinculada, em ordem cronológica inversa.
 
 > Revisão 3.4.0.14-av233: controles de ordenação de Pagamentos e Pedidos com cantos de 12 px, sem impacto operacional.
 

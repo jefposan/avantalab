@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { exigirAdmin } from '../../lib/admin-server';
 
-const TIPOS = ['versao', 'melhorias', 'atualizacoes', 'participe', 'orientacao', 'seguranca', 'dica'];
+const TIPOS_NOVIDADES = ['versao', 'inclusao', 'ajuste', 'correcao', 'melhoria', 'aviso', 'comunicado'];
+const TIPOS_INFORMACOES = ['versao', 'melhorias', 'atualizacoes', 'participe', 'orientacao', 'seguranca', 'dica'];
 
 function naoAutorizado() {
   return NextResponse.json({ erro: true, mensagem: 'Acesso não autorizado.' }, { status: 401 });
@@ -18,7 +19,8 @@ export async function GET(request: Request) {
     const { data, error } = await db
       .from('vendas_mobile_conteudos')
       .select('id, pagina, tipo, titulo, descricao, ativo, criado_em, atualizado_em')
-      .eq('pagina', 'informacoes')
+      .is('empresa_id', null)
+      .in('pagina', ['novidades', 'informacoes'])
       .order('criado_em', { ascending: false });
     if (tabelaPendente(error)) return NextResponse.json({ erro: false, conteudos: [], configuracaoPendente: true });
     if (error) throw error;
@@ -38,7 +40,8 @@ export async function POST(request: Request) {
     const tipo = String(corpo.tipo || '').trim();
     const titulo = String(corpo.titulo || '').trim();
     const descricao = String(corpo.descricao || '').trim();
-    if (pagina !== 'informacoes' || !TIPOS.includes(tipo) || !titulo || !descricao) {
+    const tipos = pagina === 'novidades' ? TIPOS_NOVIDADES : TIPOS_INFORMACOES;
+    if (!['novidades', 'informacoes'].includes(pagina) || !tipos.includes(tipo) || !titulo || !descricao) {
       return NextResponse.json({ erro: true, mensagem: 'Preencha tipo, título e descrição.' }, { status: 400 });
     }
     const { data, error } = await db
@@ -61,7 +64,8 @@ export async function DELETE(request: Request) {
     if (!autorizado) return naoAutorizado();
     const id = new URL(request.url).searchParams.get('id');
     if (!id) return NextResponse.json({ erro: true, mensagem: 'Conteúdo não informado.' }, { status: 400 });
-    const { error } = await db.from('vendas_mobile_conteudos').delete().eq('id', id).eq('pagina', 'informacoes');
+    const { error } = await db.from('vendas_mobile_conteudos')
+      .delete().eq('id', id).is('empresa_id', null).in('pagina', ['novidades', 'informacoes']);
     if (error) throw error;
     return NextResponse.json({ erro: false });
   } catch (error) {

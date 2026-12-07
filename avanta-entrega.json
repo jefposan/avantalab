@@ -1,6 +1,6 @@
 {
   "baseDeploymentId": "dpl_Fz3hGdeX8adaQT9NTMFxvxdnXLqr",
-  "version": "3.4.0.14",
-  "scope": "AvantaVendas Web: unifica o aviso de falta de internet com o contador de pendências quando aplicável e completa a padronização dos cantos de 12 px nas ações internas, incluindo a ordenação de Pedidos e Pagamentos. Sem alterações de banco ou binário nativo.",
+  "version": "3.4.0.17",
+  "scope": "AvantaVendas Web: unifica o aviso offline e o contador de pendências, padroniza os cantos de 12 px nas ações internas e atualiza Novidades com contador de não lidas, 13 comunicados iniciais e publicação de comunicados gerais pelo /admin. A migração 20261206232000 já está registrada na produção; não aplicar novamente. Sem alterações no PWA Saldão ou em binários nativos.",
   "migrations": []
 }

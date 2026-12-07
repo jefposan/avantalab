@@ -542,6 +542,7 @@ let ignorarCliqueSelecaoDivulgacaoAte = 0;
 const LIMITE_SELECAO_MATERIAIS_DIVULGACAO = 10;
 let divulgacaoAtualizando = false;
 let conteudosSecundariosCarregando = false;
+const novidadesVistasPorPerfil = new Map();
 let conteudosSecundariosCarregados = false;
 // Toda resposta assíncrona de uma conta só pode alterar a tela enquanto aquele
 // mesmo perfil continuar ativo. Isso impede que o catálogo ou os conteúdos do
@@ -1707,7 +1708,7 @@ function setAba(aba) {
   state.aba = aba;
   state.menuAberto = false;
   revisaoNavegacaoManual += 1;
-  if (aba === 'novidades' && !conteudosSecundariosCarregados) void carregarConteudosSecundariosVendas(true);
+  if (aba === 'novidades') void carregarConteudosSecundariosVendas(true);
   render();
   const rolagemSalva = Math.max(0, Number(rolagemPorAba[aba] || 0));
   requestAnimationFrame(() => {
@@ -2136,8 +2137,10 @@ function render() {
     assinaturaSalaRenderizada = '';
     return;
   }
+  if (state.aba === 'novidades' && !state.menuAberto) marcarNovidadesVistas();
   const assinaturaSalaAtual = state.menuAberto && salaEmLayoutCompacto ? assinaturaVisualSalaBotoes() : '';
   if (assinaturaSalaAtual && podePreservarSalaBotoes(assinaturaSalaAtual)) {
+    atualizarContadoresNovidades();
     sincronizarNavegacaoInferior();
     agendarGarantiaSalaBotoes();
     return;
@@ -2586,7 +2589,7 @@ function alternarSenhaCampoVendas(inputId, botao) {
 }
 
 function tab(idAba, icon, label) {
-  return `<button class="side-link ${state.aba === idAba ? 'active' : ''}" onclick="setAba('${idAba}')">${svgIcon(icon)}${label}</button>`;
+  return `<button class="side-link ${state.aba === idAba ? 'active' : ''}" onclick="setAba('${idAba}')">${svgIcon(icon)}${label}${renderContadorNovidades(idAba)}</button>`;
 }
 
 const SALA_BOTOES_PADRAO = [
@@ -2968,7 +2971,7 @@ function renderMenuMobile() {
     ${pendenciasVoz.length ? `<button type="button" class="mobile-voice-pending-notice" onclick="abrirPendenciasSolicitacaoVoz()" aria-label="${pendenciasVoz.length} solicitação${pendenciasVoz.length === 1 ? '' : 'ões'} por voz pendente${pendenciasVoz.length === 1 ? '' : 's'}">
       <span class="mobile-voice-pending-icon">${svgIconEstavel('mic')}</span><span><b>${pendenciasVoz.length} solicitação${pendenciasVoz.length === 1 ? '' : 'ões'} pendente${pendenciasVoz.length === 1 ? '' : 's'}</b><small>Toque para concluir ou cancelar</small></span><i aria-hidden="true">${pendenciasVoz.length}</i>
     </button>` : ''}
-    <div class="mobile-menu-grid-wrap${organizando ? ' is-organizing' : ''}"><div class="mobile-menu-organize-row"><span class="mobile-menu-organize-instruction" aria-live="polite" ${organizando ? '' : 'hidden'}>Segure e arraste. As setas também movem.</span><button type="button" class="mobile-menu-organize" onclick="alternarOrganizacaoSalaBotoes()" aria-label="${organizando ? 'Concluir organização da sala' : 'Organizar sala'}" title="${organizando ? 'Concluir' : 'Organizar sala'}">${iconeOrganizarSala(organizando)}</button></div><div class="mobile-menu-grid">${itens.map(([idAba, arquivo, label]) => `<button type="button" data-sala-botao="${idAba}" class="mobile-menu-card${organizando ? ' is-organizable' : ''}" ${organizando ? `aria-roledescription="item reordenável" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown" onpointerdown="iniciarArrasteSalaBotoes(event,'${idAba}')" onpointermove="moverArrasteSalaBotoes(event)" onpointerup="finalizarArrasteSalaBotoes(event)" onpointercancel="finalizarArrasteSalaBotoes(event)" onkeydown="moverSalaBotoesTeclado(event,'${idAba}')"` : `onclick="setAba('${idAba}')"`}><img src="./assets/menu/${arquivo}" alt="${label}" decoding="sync" fetchpriority="high" onerror="this.closest('.mobile-menu-card')?.classList.add('image-failed')" /><span class="mobile-menu-card-fallback" aria-hidden="true">${escapeHtml(label)}</span></button>`).join('')}</div></div>
+    <div class="mobile-menu-grid-wrap${organizando ? ' is-organizing' : ''}"><div class="mobile-menu-organize-row"><span class="mobile-menu-organize-instruction" aria-live="polite" ${organizando ? '' : 'hidden'}>Segure e arraste. As setas também movem.</span><button type="button" class="mobile-menu-organize" onclick="alternarOrganizacaoSalaBotoes()" aria-label="${organizando ? 'Concluir organização da sala' : 'Organizar sala'}" title="${organizando ? 'Concluir' : 'Organizar sala'}">${iconeOrganizarSala(organizando)}</button></div><div class="mobile-menu-grid">${itens.map(([idAba, arquivo, label]) => `<button type="button" data-sala-botao="${idAba}" class="mobile-menu-card${organizando ? ' is-organizable' : ''}" ${organizando ? `aria-roledescription="item reordenável" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown" onpointerdown="iniciarArrasteSalaBotoes(event,'${idAba}')" onpointermove="moverArrasteSalaBotoes(event)" onpointerup="finalizarArrasteSalaBotoes(event)" onpointercancel="finalizarArrasteSalaBotoes(event)" onkeydown="moverSalaBotoesTeclado(event,'${idAba}')"` : `onclick="setAba('${idAba}')"`}><img src="./assets/menu/${arquivo}" alt="${label}" decoding="sync" fetchpriority="high" onerror="this.closest('.mobile-menu-card')?.classList.add('image-failed')" /><span class="mobile-menu-card-fallback" aria-hidden="true">${escapeHtml(label)}</span>${renderContadorNovidades(idAba)}</button>`).join('')}</div></div>
     <div class="mobile-menu-assistance${state.solicitacaoVozAtiva ? ' has-voice-command' : ''}">
       <button type="button" class="mobile-ava-card" onclick="abrirChatIAVendas()">
         <span class="mobile-ava-logo" role="img" aria-label="Ava"></span>
@@ -4638,6 +4641,7 @@ async function carregarConteudosSecundariosVendas(renderizar = true) {
     const dados = await window.VendasDb.carregarConteudosSecundarios();
     if (!contextoContaVendasPermaneceAtual(revisaoContaAoIniciar, contaAoIniciar)) return;
     state.conteudosVendas = dados.conteudos || [];
+    atualizarContadoresNovidades();
     state.divulgacaoPastas = dados.divulgacaoPastas || [];
     state.divulgacaoMateriais = dados.divulgacaoMateriais || [];
     conteudosSecundariosCarregados = true;
@@ -6232,10 +6236,33 @@ const CONTEUDOS_INICIAIS_VENDAS = [
   { id: 'local-i4', pagina: 'informacoes', tipo: 'participe', titulo: 'Dicas e sugestões', descricao: 'Ajude a melhorar o aplicativo compartilhando sua experiência com nossa equipe.', criado_em: '2026-07-13T14:00:00-03:00' },
 ];
 
+const NOVIDADES_AVANTAVENDAS_DEZEMBRO_2026 = [
+  ['saida-segura', 'Mais proteção ao sair de um lançamento', 'Ao fechar um pedido, consignado ou pagamento com alterações pendentes, o AvantaVendas pede confirmação antes de descartar o preenchimento.'],
+  ['desconto-comprovante', 'Desconto em destaque no comprovante', 'Confira o desconto nos comprovantes de pedidos e pagamentos antes de compartilhar com o cliente.'],
+  ['historico-produto', 'Histórico de compras por produto', 'Em Relatórios, toque em um item de Produtos mais comprados para ver datas, quantidades, preços, última compra e intervalo médio.'],
+  ['recuperacao-acesso', 'Recuperação do acesso após queda de conexão', 'Se a tela já estiver aberta e a conexão falhar durante o acesso, use Tentar novamente quando a internet voltar.'],
+  ['precos-consignado', 'Atualize os preços de um consignado ativo', 'Use Atualizar preços, revise as diferenças e salve o pedido. As quantidades e bonificações são preservadas.'],
+  ['lancamentos-voz', 'Mais segurança nos lançamentos por voz', 'Confirme o produto ou o cliente quando houver dúvida. Se a conexão cair, o app tenta localizar o lançamento original.'],
+  ['relatorio-cliente', 'Relatório do cliente em PDF', 'Consulte compras, pagamentos, produtos e bonificações. Use Gerar PDF para baixar ou compartilhar.'],
+  ['clientes-consignado', 'Veja com quais clientes o produto está consignado', 'Em Estoque consignado, toque no produto para ver clientes e saldos. Toque no nome para abrir a ficha.'],
+  ['recebido-pagamento', 'Total recebido por forma de pagamento', 'Toque em Total recebido para detalhar valores por forma de pagamento no período selecionado.'],
+  ['painel-periodo', 'Filtre o painel pelo período que você escolher', 'Escolha as datas inicial e final. Consulte um único dia ou um intervalo de vários dias.'],
+  ['busca-telefone', 'Encontre clientes pelo telefone', 'Digite o número completo ou parte dele, com ou sem pontuação.'],
+  ['sku-unico', 'Evite cadastrar dois produtos com o mesmo SKU', 'O AvantaVendas avisa se o SKU já estiver em uso na conta durante cadastro, edição ou importação.'],
+  ['divulgacao-rapida', 'Divulgação rápida de materiais', 'Selecione até 10 materiais em Divulgação, toque em Preparar envio e use Compartilhar para enviá-los de uma vez pelo WhatsApp ou por outro app disponível. Se fechar a janela de compartilhamento, o envio continua pronto para uma nova tentativa.'],
+].map(([id, titulo, descricao]) => ({
+  id: `avantavendas-2026-12-${id}`,
+  pagina: 'novidades',
+  tipo: id === 'divulgacao-rapida' ? 'lancamento' : 'atualizacao',
+  titulo,
+  descricao,
+  criado_em: '2026-12-06T12:00:00-03:00',
+}));
+
 function apresentacaoTipoConteudoVendas(tipo) {
   const mapa = {
     inclusao: ['Inclusão', 'plus'], ajuste: ['Ajuste', 'settings'], correcao: ['Correção', 'settings'], melhoria: ['Melhoria', 'target'], aviso: ['Aviso', 'bell'], comunicado: ['Comunicado', 'megaphone'],
-    versao: ['Versão', 'info'], melhorias: ['Melhorias', 'target'], atualizacoes: ['Atualizações', 'bell'], participe: ['Participe', 'message-circle'], orientacao: ['Orientação', 'info'], seguranca: ['Segurança', 'lock'], dica: ['Dica', 'target'],
+    versao: ['Versão', 'info'], melhorias: ['Melhorias', 'target'], atualizacao: ['Atualização', 'bell'], atualizacoes: ['Atualizações', 'bell'], participe: ['Participe', 'message-circle'], orientacao: ['Orientação', 'info'], seguranca: ['Segurança', 'lock'], dica: ['Dica', 'target'],
     lancamento: ['Lançamento', 'package'], evento: ['Evento', 'calendar'], campanha: ['Campanha', 'megaphone'], promocao: ['Promoção', 'dollar'],
   };
   const dados = mapa[tipo] || [String(tipo || 'Conteúdo'), 'info'];
@@ -6244,18 +6271,93 @@ function apresentacaoTipoConteudoVendas(tipo) {
 
 function conteudosPaginaVendas(pagina) {
   const fonte = Array.isArray(state.conteudosVendas) ? state.conteudosVendas : CONTEUDOS_INICIAIS_VENDAS;
-  return fonte.filter((item) => item.pagina === pagina);
+  const conteudos = fonte.filter((item) => item.pagina === pagina);
+  if (pagina === 'novidades') {
+    conteudos.push(...NOVIDADES_AVANTAVENDAS_DEZEMBRO_2026);
+    conteudos.sort((a, b) => (Date.parse(b.criado_em) || 0) - (Date.parse(a.criado_em) || 0));
+  }
+  return conteudos;
+}
+
+function leituraNovidades() {
+  const usuario = state.usuario?.id;
+  const perfil = contaVendasDoContextoAtual() || state.acessoVendas?.empresa_id;
+  if (!usuario || !perfil) return null;
+  const chave = `avantalab.vendas.novidades_vistas:${usuario}:${perfil}`;
+  if (!novidadesVistasPorPerfil.has(chave)) {
+    let ids = [];
+    try {
+      const salvos = JSON.parse(localStorage.getItem(chave) || '[]');
+      if (Array.isArray(salvos)) ids = salvos;
+    } catch { /* armazenamento indisponível */ }
+    novidadesVistasPorPerfil.set(chave, new Set(ids));
+  }
+  const vistos = novidadesVistasPorPerfil.get(chave);
+  const pendentes = [...new Set(conteudosPaginaVendas('novidades').map((item) => item.id).filter(Boolean))]
+    .filter((id) => !vistos.has(id));
+  return { chave, vistos, pendentes };
+}
+
+function urlPreviaContadorNovidades() {
+  const url = new URL(window.location.href);
+  if (['localhost', '127.0.0.1'].includes(url.hostname) && url.searchParams.get('rever-novidades') === '1') return url;
+  return null;
+}
+
+function totalNovidadesNaoVistas() {
+  if (urlPreviaContadorNovidades()) return NOVIDADES_AVANTAVENDAS_DEZEMBRO_2026.length;
+  return leituraNovidades()?.pendentes.length || 0;
+}
+
+function marcarNovidadesVistas() {
+  if (!conteudosSecundariosCarregados && conteudosSecundariosCarregando) return;
+  const previa = urlPreviaContadorNovidades();
+  if (previa) {
+    previa.searchParams.delete('rever-novidades');
+    window.history.replaceState(window.history.state, '', previa);
+  }
+  const leitura = leituraNovidades();
+  if (!leitura?.pendentes.length) return;
+  leitura.pendentes.forEach((id) => leitura.vistos.add(id));
+  try {
+    localStorage.setItem(leitura.chave, JSON.stringify([...leitura.vistos]));
+  } catch { /* mantém as leituras da sessão */ }
+}
+
+function textoContadorNovidades(total) {
+  return total === 1 ? '1 novidade não lida' : `${total} novidades não lidas`;
+}
+
+function renderContadorNovidades(aba) {
+  if (aba !== 'novidades') return '';
+  const total = totalNovidadesNaoVistas();
+  return `<span class="novidades-contador" data-novidades-contador ${total ? '' : 'hidden'} role="img" aria-label="${textoContadorNovidades(total)}">${total > 99 ? '99+' : total}</span>`;
+}
+
+function atualizarContadoresNovidades() {
+  const contadores = app.querySelectorAll('[data-novidades-contador]');
+  if (!contadores.length) return;
+  const total = totalNovidadesNaoVistas();
+  contadores.forEach((contador) => {
+    contador.hidden = total === 0;
+    contador.textContent = total > 99 ? '99+' : String(total);
+    contador.setAttribute('aria-label', textoContadorNovidades(total));
+  });
 }
 
 function renderPublicacoes(tipo) {
   if (tipo === 'informacoes') return renderInformacoesVendas();
+  const cabecalho = '<div class="module-sticky-head"><div class="module-title"><h2>Novidades</h2></div></div>';
   if (!conteudosSecundariosCarregados && conteudosSecundariosCarregando) {
-    return `<section class="module-page publicacoes-page novidades-page"><div class="module-sticky-head"><div class="module-title"><div><h2>Novidades</h2><p>Lançamentos, eventos e comunicados da sua empresa.</p></div></div></div><article class="publication-empty material-local-loading" role="status" aria-live="polite"><span class="loader" aria-hidden="true"></span><h3>Carregando novidades</h3><p>As publicações aparecerão juntas assim que a atualização terminar.</p></article></section>`;
+    return `<section class="module-page publicacoes-page novidades-page">${cabecalho}<article class="publication-empty material-local-loading" role="status"><span class="loader" aria-hidden="true"></span><h3>Carregando novidades</h3></article></section>`;
   }
-  const novidades = conteudosPaginaVendas('novidades');
-  const cards = novidades.map((item, indice) => { const apresentacao = apresentacaoTipoConteudoVendas(item.tipo); return `<article class="update-card${indice === 0 ? ' featured' : ''}"><header><span>${svgIcon(apresentacao.icon)}</span><div><small>${escapeHtml(apresentacao.label)}</small><h3>${escapeHtml(item.titulo)}</h3></div><time>${dataCurtaBR(item.criado_em)}</time></header><p>${escapeHtml(item.descricao)}</p></article>`; }).join('');
+  const cards = conteudosPaginaVendas('novidades').map((item) => {
+    const apresentacao = apresentacaoTipoConteudoVendas(item.tipo);
+    const data = item.criado_em && dataCurtaBR(item.criado_em);
+    return `<article class="update-card"><header><small>${escapeHtml(apresentacao.label)}</small>${data ? `<time>${escapeHtml(data)}</time>` : ''}</header><h3>${escapeHtml(item.titulo)}</h3><p>${escapeHtml(item.descricao)}</p></article>`;
+  }).join('');
   const vazio = '<article class="publication-empty"><span>' + svgIcon('bell') + '</span><h3>Nenhuma novidade publicada</h3><p>As próximas atualizações aparecerão aqui.</p></article>';
-  return `<section class="module-page publicacoes-page novidades-page"><div class="module-sticky-head"><div class="module-title"><div><h2>Novidades</h2><p>Lançamentos, eventos e comunicados da sua empresa.</p></div></div></div><div class="updates-feed">${cards || vazio}<aside class="updates-future-note">${svgIcon('bell')}<p>As publicações desta área são cadastradas pela empresa à qual seu acesso está vinculado.</p></aside></div></section>`;
+  return `<section class="module-page publicacoes-page novidades-page">${cabecalho}<div class="updates-feed">${cards || vazio}</div></section>`;
 }
 
 function renderInformacoesVendas() {

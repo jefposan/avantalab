@@ -1,3 +1,11 @@
+## 3.4.0.17-av236 - 06/12/2026
+
+- Admin e AvantaVendas: o formulário Novidades Vendas publica comunicados gerais em Novidades e alimenta o contador de itens não lidos. Cada card exibe tipo, título, descrição e data.
+
+## 3.4.0.16-av235 - 06/12/2026
+
+- AvantaVendas: deixa a tela de Novidades mais leve e mostra no próprio botão a quantidade de publicações ainda não vistas, inclusive ao reorganizar a Sala de Botões. O contador fica sobre o canto superior direito, parcialmente fora do botão. As novidades mais recentes aparecem primeiro. Inclui o lote inicial de 13 comunicados do AvantaVendas.
+
 ## 3.4.0.14-av233 - 06/12/2026
 
 - AvantaVendas: usa cantos de 12 px nos controles de ordenação de Pagamentos e Pedidos. Preserva as pílulas dos filtros de situação e tipo.

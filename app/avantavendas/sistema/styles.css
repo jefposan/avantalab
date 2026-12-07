@@ -3826,6 +3826,73 @@ html.dark-theme:has(.login-screen) body {
   .order-editing-backdrop .sheet-header .consignment-price-refresh { order: 2; margin-left: auto; }
 }
 
+/* Novidades */
+.novidades-contador {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding-inline: 5px;
+  border-radius: 999px;
+  background: #c51b27;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  pointer-events: none;
+}
+.novidades-contador[hidden] { display: none; }
+.side-link .novidades-contador { margin-inline-start: auto; }
+.mobile-menu-card[data-sala-botao="novidades"] { position: relative; }
+.mobile-menu-card .novidades-contador {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: -6px;
+  inset-inline-end: -6px;
+  font-size: 12px;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.publicacoes-page.novidades-page { padding-top: 62px; }
+.publicacoes-page.novidades-page .module-sticky-head {
+  padding-block: 10px;
+  background: #f1f7fc;
+  box-shadow: none;
+}
+.novidades-page .update-card {
+  position: relative;
+  padding: 18px 16px 16px;
+  box-shadow: 0 2px 8px rgba(15,42,80,.05);
+}
+.novidades-page .update-card::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 16px;
+  width: 34px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: #1687d9;
+}
+.novidades-page .update-card > header {
+  min-height: 0;
+  padding: 0;
+  background: none;
+}
+.novidades-page .update-card header small,
+.novidades-page .update-card time { color: #526477; font-size: 11px; }
+.novidades-page .update-card header small { margin: 0; }
+.novidades-page .update-card h3 { margin-block: 8px 4px; font-size: 16px; }
+.novidades-page .update-card > p { padding: 0; font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; }
+.dark-theme .publicacoes-page.novidades-page .module-sticky-head { background: #17283b; }
+.dark-theme .novidades-page .update-card header small,
+.dark-theme .novidades-page .update-card time { color: #cbd5e1; }
+.dark-theme .mobile-menu-card .novidades-contador { box-shadow: 0 0 0 2px #172033; }
+
+@media (max-width: 760px) {
+  .publicacoes-page.novidades-page .updates-feed { grid-template-columns: minmax(0, 1fr); }
+  .vendas-shell-active .publicacoes-page.novidades-page { padding-top: 0; }
+}
+
 /* Mesma paleta do comprovante e da visualização, somente no rascunho consignado. */
 .consignment-transaction-backdrop .transaction-type-switch button.active,
 .consignment-transaction-backdrop .discount-mode button.active { color: #fff; background: var(--consignment-accent); box-shadow: 0 5px 12px color-mix(in srgb, var(--consignment-accent) 22%, transparent); }

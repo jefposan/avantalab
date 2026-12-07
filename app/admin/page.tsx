@@ -410,6 +410,7 @@ function statusClass(status: FeedbackStatus) {
 
 const tiposConteudoVendas: Record<ConteudoVendasPagina, { value: string; label: string; icon: IconName }[]> = {
   novidades: [
+    { value: 'versao', label: 'Versão', icon: 'content' },
     { value: 'inclusao', label: 'Inclusão', icon: 'check' },
     { value: 'ajuste', label: 'Ajuste', icon: 'settings' },
     { value: 'correcao', label: 'Correção', icon: 'refresh' },
@@ -448,7 +449,7 @@ export default function AdminPage() {
   const [conteudosVendasPendente, setConteudosVendasPendente] = useState(false);
   const [conteudoVendasSalvando, setConteudoVendasSalvando] = useState<ConteudoVendasPagina | null>(null);
   const [formulariosConteudoVendas, setFormulariosConteudoVendas] = useState<Record<ConteudoVendasPagina, ConteudoVendasForm>>({
-    novidades: { tipo: 'inclusao', titulo: '', descricao: '' },
+    novidades: { tipo: 'versao', titulo: '', descricao: '' },
     informacoes: { tipo: 'versao', titulo: '', descricao: '' },
   });
   const [loading, setLoading] = useState(false);
@@ -1343,7 +1344,7 @@ export default function AdminPage() {
   const navigation: { id: AdminView; label: string; icon: IconName }[] = [
     { id: 'avaliacoes', label: 'Avaliações', icon: 'inbox' },
     { id: 'disparos', label: 'Disparos', icon: 'send' },
-    { id: 'conteudo-vendas', label: 'Informações Vendas', icon: 'content' },
+    { id: 'conteudo-vendas', label: 'Novidades Vendas', icon: 'content' },
     { id: 'cupons', label: 'Cupons', icon: 'ticket' },
     { id: 'perfis', label: 'Perfis', icon: 'search' },
     { id: 'consumo', label: 'Consumo', icon: 'gauge' },
@@ -1360,7 +1361,7 @@ export default function AdminPage() {
       <article className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
         <header className={`p-4 text-white ${novidades ? 'bg-gradient-to-br from-cyan-800 to-sky-600' : 'bg-gradient-to-br from-slate-900 to-cyan-800'}`}>
           <div className="flex items-center gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15"><Icon name={novidades ? 'inbox' : 'content'} /></span><div><p className="text-[9px] font-black uppercase tracking-[0.18em] text-white/70">App Vendas</p><h2 className="text-lg font-black">{novidades ? 'Novidades' : 'Informações'}</h2></div></div>
-          <p className="mt-2 text-xs leading-relaxed text-white/80">{novidades ? 'Publicações sobre inclusões, ajustes e correções exibidas na página Novidades.' : 'Conteúdos sobre versões, melhorias e orientações exibidos na página Informações.'}</p>
+          <p className="mt-2 text-xs leading-relaxed text-white/80">{novidades ? 'Publicações gerais exibidas em Novidades no AvantaVendas.' : 'Conteúdos sobre versões, melhorias e orientações exibidos na página Informações.'}</p>
         </header>
         <div className="p-4">
           <label className="block text-[10px] font-black uppercase text-slate-500">Subtítulo / tipo</label>
@@ -1498,7 +1499,7 @@ export default function AdminPage() {
           {view === 'conteudo-vendas' && <div className="space-y-4">
             {conteudosVendasPendente && <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800">Execute a migração de conteúdos do Vendas no Supabase para ativar publicações e carregar o histórico inicial.</div>}
             <div className="mx-auto max-w-3xl">
-              {renderColunaConteudoVendas('informacoes')}
+              {renderColunaConteudoVendas('novidades')}
             </div>
           </div>}
 

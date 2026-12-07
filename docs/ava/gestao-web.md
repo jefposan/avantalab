@@ -1,4 +1,8 @@
-<!-- ava-version: 3.4.0.14 -->
+<!-- ava-version: 3.4.0.17 -->
+
+> Revisão 3.4.0.17: publicação administrativa em Novidades do AvantaVendas, sem impacto operacional na Gestão.
+
+> Revisão 3.4.0.16: tela e aviso de Novidades no AvantaVendas, sem impacto operacional na Gestão Web.
 
 > Revisão 3.4.0.14: ajuste visual em Pagamentos e Pedidos do AvantaVendas, sem impacto operacional na Gestão Web.
 
