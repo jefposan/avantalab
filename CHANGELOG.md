@@ -1,3 +1,9 @@
+## 3.4.0.29 - 07/12/2026
+
+- Saldão Aline: inclui o checkout Asaas para Pix e cartão no pacote, com pagamento público desativado.
+
+- Anúncios Marketplace: mantém a recusa original da embalagem quando a pré-validação testa outro formato e direciona erros de unidade para os campos de medidas.
+
 ## 3.4.0.28 - 07/12/2026
 
 - Anúncios Marketplace: permite validar no Mercado Livre sem enviar anúncios e exibe o detalhe técnico por conta na janela de pendências.

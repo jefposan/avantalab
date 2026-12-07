@@ -594,7 +594,7 @@ export async function validateMercadoLivrePublication(db: SupabaseClient, connec
   let body = publicationBody(form, prepared, model);
   // A validação do provedor é sem publicação e identifica requisitos condicionais da categoria.
   const validate = async () => objectValue(await mlRequest(db, connection, '/items/validate', 'POST', body));
-  const validation = await validate().catch(error => {
+  const validation = await validate().catch(async error => {
     const hasDimensions = form.shippingMode === 'me2' && publicationPackageIntegers(publicationPackageDimensions(form, prepared));
     if (!hasDimensions || !(error instanceof MarketplaceError) || error.code !== 'invalid_fields'
       || !error.fields?.packageDimensions || !error.details?.includes('(código: item.attribute.invalid.seller.package.dimensions)')) throw error;
@@ -607,7 +607,13 @@ export async function validateMercadoLivrePublication(db: SupabaseClient, connec
         ? { ...attribute, value_name: attribute.value_name?.replace(/ (?:cm|g)$/, '') }
         : attribute),
     };
-    return validate();
+    try {
+      return await validate();
+    } catch (retryError) {
+      const fallback = retryError instanceof MarketplaceError ? retryError.details || retryError.message : '';
+      const details = [error.details, fallback && `Teste sem unidades (também recusado):\n${fallback}`].filter(Boolean).join('\n\n');
+      throw new MarketplaceError(error.status, error.code, error.message, error.fields, details);
+    }
   });
   if (!form.freeShipping && Array.isArray(validation.warningCodes) && validation.warningCodes.some(code => String(code).includes('mandatory_free_shipping'))) throw new MarketplaceError(400, 'shipping_changed', 'O Mercado Livre passou a exigir frete grátis. Atualize a estimativa antes de publicar.', { freeShipping: 'Atualize o frete para conferir o custo obrigatório.' });
   return {form,prepared:{...prepared,product:prepared.product},body};

@@ -1048,3 +1048,23 @@ test('recusa de embalagem testa números sem unidade e conserva o formato aceito
   assert.deepEqual(body.attributes.filter(a => a.id.startsWith('SELLER_PACKAGE_')).map(a => a.value_name), attempts[1]);
   assert.equal(mock.calls.some(call => call.path === '/items' && call.method === 'POST'), false);
 }));
+
+test('segunda recusa de formato preserva o primeiro motivo e o campo da embalagem', () => environment(async () => {
+  const mock=shippingProvider(),db=database();
+  let count=0;
+  globalThis.fetch=async(input,options)=>{
+    if(new URL(input).pathname!=='/items/validate')return mock.fetch(input,options);
+    const cause=++count===1
+      ? {code:'item.attribute.invalid.seller.package.dimensions',message:'seller_package_height is too small'}
+      : {code:'item.attribute.invalid.format.seller.package.dimensions',message:'Only integers are accepted with cm and g units'};
+    return Response.json({cause:[cause]},{status:400});
+  };
+  const form={...shippingForm(),packageDimensions:{height:24,width:15,length:20,weightKg:1}};
+  await assert.rejects(validateMercadoLivrePublication(db,connection(),form),error=>{
+    assert.match(error.fields.packageDimensions,/altura/);
+    assert.match(error.details,/too small[\s\S]*invalid.format.seller.package.dimensions/);
+    return true;
+  });
+  assert.equal(count,2);
+  assert.equal(mock.calls.some(call=>call.path==='/items'&&call.method==='POST'),false);
+}));

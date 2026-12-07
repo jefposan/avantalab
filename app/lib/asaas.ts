@@ -38,6 +38,7 @@ type DadosClienteAsaas = {
   stateInscription?: string;
   municipalInscription?: string;
   externalReference?: string;
+  deleted?: boolean;
 };
 
 function normalizarSecret(valor: string | undefined) {
@@ -48,11 +49,15 @@ function normalizarSecret(valor: string | undefined) {
     .replace(/[^\x21-\x7E]/g, '');
 }
 
-async function asaasFetch<T = unknown>(caminho: string, init?: RequestInit): Promise<AsaasResposta<T>> {
-  const chave = apiKey();
+async function asaasFetch<T = unknown>(
+  caminho: string,
+  init?: RequestInit,
+  conexao?: { chave: string; url: string },
+): Promise<AsaasResposta<T>> {
+  const chave = conexao?.chave ?? apiKey();
   if (!chave) return { ok: false, status: 0, data: null, erro: 'ASAAS_API_KEY não configurada' };
   try {
-    const resp = await fetch(`${baseUrl(chave)}${caminho}`, {
+    const resp = await fetch(`${conexao?.url ?? baseUrl(chave)}${caminho}`, {
       ...init,
       headers: {
         'Content-Type': 'application/json',
@@ -110,6 +115,7 @@ export type AssinaturaAsaas = {
   billingType?: string;
   description?: string;
   externalReference?: string;
+  deleted?: boolean;
 };
 
 export type CobrancaAssinaturaAsaas = {
@@ -165,12 +171,15 @@ export function obterSaldoAsaas() {
 
 export type CobrancaAvulsaAsaas = {
   id: string;
+  customer?: string;
   status?: string;
   invoiceUrl?: string;
   dueDate?: string;
   value?: number;
   billingType?: string;
   externalReference?: string;
+  deleted?: boolean;
+  checkoutSession?: string;
 };
 
 // Cobrança única usada por produtos pré-pagos, sem criar assinatura recorrente.
@@ -190,4 +199,126 @@ export function criarCobrancaAvulsaAsaas(dados: {
 
 export function removerCobrancaAsaas(id: string) {
   return asaasFetch(`/payments/${id}`, { method: 'DELETE' });
+}
+
+
+export type AmbientePagamentoOfertasAsaas = 'sandbox' | 'producao';
+
+/** Credencial e endereço são sempre pareados. Não herda o Asaas das assinaturas. */
+export function criarConexaoPagamentoOfertasAsaas(ambiente: AmbientePagamentoOfertasAsaas, chaveConfigurada: string | undefined) {
+  const chave = normalizarSecret(chaveConfigurada);
+  const sandbox = ambiente === 'sandbox';
+  const prefixo = sandbox ? '$aact_hmlg_' : '$aact_prod_';
+  if (!chave.startsWith(prefixo)) {
+    throw new Error(sandbox ? 'Configure uma chave Asaas de homologação.' : 'Configure uma chave Asaas de produção.');
+  }
+
+  const conexao = { chave, url: sandbox ? 'https://api-sandbox.asaas.com/v3' : 'https://api.asaas.com/v3' };
+  const consulta = () => ({ method: 'GET', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10_000) } as const);
+  function caminhoPagamento(id: string) {
+    if (!/^pay_[a-zA-Z0-9_]+$/.test(id)) throw new Error('Identificador Asaas inválido.');
+    return `/payments/${id}`;
+  }
+
+  return {
+    async validarContaRecebedora(walletIdEsperado: string) {
+      const esperado = walletIdEsperado.trim().toLowerCase();
+      if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(esperado)) return 'carteira_invalida';
+
+      const carteiras = await asaasFetch<{ data: Array<{ id: string }> }>('/wallets/', consulta(), conexao);
+      if (!carteiras.ok || !Array.isArray(carteiras.data?.data)) return 'credencial_nao_validada';
+      if (!carteiras.data.data.some(carteira => typeof carteira?.id === 'string' && carteira.id.toLowerCase() === esperado)) return 'conta_divergente';
+
+      const cadastro = await asaasFetch<{ general: string }>('/myAccount/status/', consulta(), conexao);
+      if (!cadastro.ok || !cadastro.data?.general) return 'credencial_nao_validada';
+      return cadastro.data.general === 'APPROVED' ? 'validada' : 'cadastro_pendente';
+    },
+    async obterClienteDoPedido(referencia: string, cliente: { name: string; cpfCnpj: string }) {
+      const filtros = new URLSearchParams({ externalReference: referencia, limit: '2' });
+      const encontrado = await asaasFetch<{ data: Array<{ id: string; cpfCnpj?: string }>; hasMore?: boolean }>(
+        `/customers?${filtros}`, consulta(), conexao,
+      );
+      if (!encontrado.ok || !Array.isArray(encontrado.data?.data) || encontrado.data.hasMore ||
+          encontrado.data.data.length > 1) throw new Error('Cliente Asaas não identificado.');
+      const anterior = encontrado.data.data[0];
+      if (anterior) {
+        if (anterior.cpfCnpj !== cliente.cpfCnpj) throw new Error('Cliente Asaas divergente.');
+        return anterior.id;
+      }
+      const criado = await asaasFetch<{ id: string }>('/customers', {
+        ...consulta(), method: 'POST',
+        body: JSON.stringify({ ...cliente, externalReference: referencia, notificationDisabled: true }),
+      }, conexao);
+      if (!criado.ok || !criado.data?.id) throw new Error('Cliente Asaas indisponível.');
+      return criado.data.id;
+    },
+    criarCobranca(dados: { customer: string; value: number; dueDate: string; externalReference: string }) {
+      if (!/^cus_[a-zA-Z0-9_]+$/.test(dados.customer) || !Number.isFinite(dados.value) || dados.value <= 0) {
+        throw new Error('Cliente ou valor do Pix inválido.');
+      }
+      return asaasFetch<CobrancaAvulsaAsaas>('/payments', {
+        ...consulta(),
+        method: 'POST',
+        body: JSON.stringify({ ...dados, billingType: 'PIX', description: sandbox ? 'Saldão Aline — piloto de homologação' : 'Saldão Aline — pedido do catálogo' }),
+      }, conexao);
+    },
+    listarPorReferencia(referencia: string) {
+      const query = new URLSearchParams({ externalReference: referencia, limit: '2' });
+      return asaasFetch<{ data: CobrancaAvulsaAsaas[]; hasMore?: boolean }>(`/payments?${query}`, consulta(), conexao);
+    },
+    consultarCobranca(id: string) {
+      return asaasFetch<CobrancaAvulsaAsaas>(caminhoPagamento(id), consulta(), conexao);
+    },
+    criarCheckoutCartao(dados: {
+      referencia: string; nome: string; valorCentavos: number;
+      callback: { successUrl: string; cancelUrl: string; expiredUrl: string };
+    }) {
+      if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(dados.referencia) ||
+          !dados.nome.trim() || !Number.isSafeInteger(dados.valorCentavos) || dados.valorCentavos <= 0 ||
+          dados.valorCentavos > 999999999) throw new Error('Pedido inválido para checkout de cartão');
+      return asaasFetch<{ id: string; link?: string }>('/checkouts', {
+        ...consulta(),
+        method: 'POST',
+        body: JSON.stringify({
+          billingTypes: ['CREDIT_CARD'], chargeTypes: ['DETACHED'], minutesToExpire: 15,
+          externalReference: dados.referencia, callback: dados.callback,
+          items: [{ name: dados.nome.trim().slice(0, 30), quantity: 1, value: dados.valorCentavos / 100 }],
+        }),
+      }, conexao);
+    },
+    listarPagamentosDoCheckout(id: string) {
+      if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) throw new Error('Checkout inválido');
+      const query = new URLSearchParams({ checkoutSession: id, limit: '2' });
+      return asaasFetch<{ data: CobrancaAvulsaAsaas[]; hasMore?: boolean }>(`/payments?${query}`, consulta(), conexao);
+    },
+    cancelarCheckoutCartao(id: string) {
+      if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) throw new Error('Checkout inválido');
+      return asaasFetch<{ id: string; status: string }>(`/checkouts/${id}/cancel`, {
+        ...consulta(), method: 'POST',
+      }, conexao);
+    },
+    async removerPixVencido(id: string) {
+      const resultado = await asaasFetch<{ deleted?: boolean; id?: string }>(caminhoPagamento(id), {
+        ...consulta(),
+        method: 'DELETE',
+      }, conexao);
+      return resultado.ok && resultado.data?.deleted === true && resultado.data.id === id;
+    },
+    simularConfirmacao(id: string) {
+      if (!sandbox) throw new Error('A simulação só pode ser usada no Sandbox.');
+      const pagamento = caminhoPagamento(id).slice('/payments/'.length);
+      return asaasFetch<CobrancaAvulsaAsaas>(
+        `/sandbox/payment/${pagamento}/confirm`, { ...consulta(), method: 'POST' }, conexao,
+      );
+    },
+    obterQrCode(id: string) {
+      return asaasFetch<{ encodedImage: string; payload: string; expirationDate: string }>(
+        `${caminhoPagamento(id)}/pixQrCode`, consulta(), conexao,
+      );
+    },
+  };
+}
+
+export function criarConexaoPixAsaasSandbox(chave: string | undefined) {
+  return criarConexaoPagamentoOfertasAsaas('sandbox', chave);
 }

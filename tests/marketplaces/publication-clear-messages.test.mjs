@@ -33,7 +33,7 @@ test('fronteira API entrega diagnóstico tipado e não vaza exceção desconheci
   const source=readFileSync('app/modules/marketplaces/services/management-access.ts','utf8');
   const slice=source.slice(source.indexOf('export class MarketplaceError'),source.indexOf('export async function authorizeMarketplace'));
   const exports={};
-  vm.runInNewContext(ts.transpileModule(slice,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,Error,NextResponse:{json:(body,options)=>({body,options})}});
+  vm.runInNewContext(ts.transpileModule(slice,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,Error,Response:{json:(body,options)=>({body,options})}});
   const known=exports.managementFailure(new exports.MarketplaceError(400,'invalid_fields','Confira a garantia.',{warrantyTime:'Use 3 meses.'},'Diagnóstico sanitizado'));
   assert.equal(known.body.details,'Diagnóstico sanitizado');assert.equal(known.options.status,400);
   assert.doesNotMatch(JSON.stringify(exports.managementFailure(new Error('SECRET_INTERNAL_ERROR'))),/SECRET_INTERNAL_ERROR/);

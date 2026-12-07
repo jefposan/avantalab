@@ -1,0 +1,11 @@
+{
+  "name": "avanta-marketplace-validation-source",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "package": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.0"
+  }
+}

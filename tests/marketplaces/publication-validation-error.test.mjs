@@ -114,3 +114,8 @@ test('recusa de altura inferior ao mínimo aponta para a embalagem e preserva o 
   assert.match(result.fields.packageDimensions, /abaixo do mínimo aceito.*\(altura\)/);
   assert.ok(result.details.includes(code));
 });
+
+test('recusa de formato de medidas indica a embalagem e a conversão do sistema',()=>{
+  const result=diagnostic({cause:[{code:'item.attribute.invalid.format.seller.package.dimensions',message:'Invalid seller package format'}]},400);
+  assert.match(result.fields.packageDimensions,/centímetros.*gramas/);
+});

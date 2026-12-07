@@ -1,4 +1,8 @@
-<!-- ava-version: 3.4.0.28 -->
+<!-- ava-version: 3.4.0.29 -->
+
+> A inclusão do checkout Asaas desativado não altera a orientação operacional desta versão.
+
+> Revisão 3.4.0.29: Revisão do diagnóstico de medidas em Anúncios Marketplace, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.28: Revisão das tentativas de publicação em Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
 

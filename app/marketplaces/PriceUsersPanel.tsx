@@ -10,6 +10,8 @@ import PriceCalculationSettings, { type SettingsSaveStatus } from './PriceCalcul
 import type { PriceSettings } from '@/app/modules/marketplaces/price-settings';
 import type { PriceSettingsRequest } from './usePriceSettings';
 import styles from './marketplaces.module.css';
+import RecebimentoPixSettings from './RecebimentoPixSettings';
+import { OFFERS_COMPANY } from '@/app/modules/ofertas/catalog';
 
 type PriceUser = { id: string; user_id: string; nome: string; login: string; ativo: boolean; can_edit_stock?: boolean; can_register_sales?: boolean; created_at: string; updated_at: string };
 type Draft = { nome: string; login: string; senha: string; can_edit_stock: boolean; can_register_sales: boolean };
@@ -112,6 +114,7 @@ export default function PriceUsersPanel({ companyId, onClose, settings, settings
     <section className={styles.userModal}>
       <header className={styles.userModalHeader}><div className={styles.settingsTitle}><h2 id="price-users-title">Configurações do AvantaPreços</h2><span role="status">{settingsStatus === 'saving' ? 'Salvando…' : settingsStatus === 'saved' ? '✓ Salvo' : ''}</span></div><BotaoAcaoCompacto variante="discreto" somenteIcone disabled={settingsStatus === 'saving'} onClick={close} aria-label="Fechar configurações"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></BotaoAcaoCompacto></header>
       {settings ? <PriceCalculationSettings key={companyId} formId={settingsFormId} companyId={companyId} settings={settings} request={settingsRequest} onReload={onReloadSettings} onSaved={onSettingsSaved} onStatus={setSettingsStatus} onCanSave={setCanSaveSettings} appearance={{ temaEscuro: dark, corPrimaria: brand }} saveAppearance={saveAppearance} /> : <div role={settingsError ? 'alert' : 'status'}>{settingsError || 'Carregando configurações…'}{settingsError && <BotaoAcaoCompacto onClick={onReloadSettings}>Tentar novamente</BotaoAcaoCompacto>}</div>}
+      {companyId === OFFERS_COMPANY && <RecebimentoPixSettings companyId={companyId} request={settingsRequest} />}
       <section className={styles.priceUsersSector} aria-labelledby="price-users-section-title">
       <div className={styles.priceUsersHeading}><h3 id="price-users-section-title">Usuários da consulta <span>{users.length}</span></h3>{users.length > 1 && <nav aria-label="Páginas dos usuários" className={styles.priceUsersPagination}><BotaoAcaoCompacto somenteIcone aria-label="Usuário anterior" disabled={saving || loading || userEditDirty || userPage <= 1} onClick={() => changeUserPage(-1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg></BotaoAcaoCompacto><span role="status">{userPage} de {users.length}</span><BotaoAcaoCompacto somenteIcone aria-label="Próximo usuário" disabled={saving || loading || userEditDirty || userPage >= users.length} onClick={() => changeUserPage(1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></BotaoAcaoCompacto></nav>}</div>
       <p id="price-user-edit-scope" className={styles.help}>{editing ? `Editando somente: ${editing.nome} (${editing.login})` : 'Novo usuário — as opções abaixo pertencem somente ao novo acesso.'}</p>

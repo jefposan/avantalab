@@ -91,3 +91,61 @@ test('upgrade/downgrade atualiza pendências e cancelamento remove recorrência'
   assert.equal(remove.init.method, 'DELETE');
   assert.match(remove.url, /\/subscriptions\/sub_1$/);
 });
+
+test('o Pix de homologação usa apenas a chave e o host dedicados ao Saldão', async () => {
+  assert.throws(() => adapter.criarConexaoPixAsaasSandbox('$aact_prod_example'), /homologação/);
+  const pix = adapter.criarConexaoPixAsaasSandbox('$aact_hmlg_saldao_teste');
+  const ref = 'saldao-aline-piloto:pedido-1';
+  const inicio = calls.length;
+  await pix.criarCobranca({ customer: 'cus_1', value: 1, dueDate: '2026-12-08', externalReference: ref });
+  await pix.listarPorReferencia(ref);
+  await pix.obterQrCode('pay_1');
+  await pix.simularConfirmacao('pay_1');
+  await pix.consultarCobranca('pay_1');
+
+  const pixCalls = calls.slice(inicio);
+  assert.deepEqual(pixCalls.map(call => [call.init.method, new URL(call.url).pathname]), [
+    ['POST', '/v3/payments'],
+    ['GET', '/v3/payments'],
+    ['GET', '/v3/payments/pay_1/pixQrCode'],
+    ['POST', '/v3/sandbox/payment/pay_1/confirm'],
+    ['GET', '/v3/payments/pay_1'],
+  ]);
+  assert.equal(new URL(pixCalls[1].url).searchParams.get('externalReference'), ref);
+  for (const call of pixCalls) {
+    assert.equal(new URL(call.url).host, 'api-sandbox.asaas.com');
+    assert.equal(call.init.headers.access_token, '$aact_hmlg_saldao_teste');
+  }
+  assert.equal(pixCalls[0].body.billingType, 'PIX');
+  assert.equal(pixCalls[0].body.externalReference, ref);
+  assert.equal('split' in pixCalls[0].body, false);
+});
+
+test('a chave do lojista precisa identificar a carteira selecionada e estar aprovada', async (t) => {
+  const walletId = 'a1876203-97f8-4584-8405-deeef0f84bb3';
+  const outroWalletId = 'a1876203-97f8-4584-8405-deeef0f84bb4';
+  const pix = adapter.criarConexaoPixAsaasSandbox('$aact_hmlg_somente_loja');
+  let aprovacao = 'PENDING';
+  const chamadas = [];
+  t.mock.method(global, 'fetch', async (url, init) => {
+    const caminho = new URL(url).pathname;
+    chamadas.push(caminho);
+    assert.equal(init.headers.access_token, '$aact_hmlg_somente_loja');
+    return Response.json(caminho.endsWith('/wallets/') ? { data: [{ id: walletId }] } : { general: aprovacao });
+  });
+
+  assert.equal(await pix.validarContaRecebedora(outroWalletId), 'conta_divergente');
+  assert.deepEqual(chamadas, ['/v3/wallets/']);
+  assert.equal(await pix.validarContaRecebedora(walletId), 'cadastro_pendente');
+  aprovacao = 'APPROVED';
+  assert.equal(await pix.validarContaRecebedora(walletId), 'validada');
+});
+
+test('o recebedor de produção usa exclusivamente o host oficial e rejeita a chave Sandbox', async () => {
+  assert.throws(() => adapter.criarConexaoPagamentoOfertasAsaas('producao', '$aact_hmlg_fake'), /produção/);
+  const asaas = adapter.criarConexaoPagamentoOfertasAsaas('producao', '$aact_prod_fake');
+  assert.throws(() => asaas.simularConfirmacao('pay_teste'), /Sandbox/);
+  await asaas.consultarCobranca('pay_teste');
+  assert.equal(calls.at(-1).url, 'https://api.asaas.com/v3/payments/pay_teste');
+  assert.equal(calls.at(-1).init.headers.access_token, '$aact_prod_fake');
+});

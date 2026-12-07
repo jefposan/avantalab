@@ -1,4 +1,8 @@
-<!-- ava-version: 3.4.0.28 -->
+<!-- ava-version: 3.4.0.29 -->
+
+> A inclusão do checkout Asaas desativado não altera a orientação operacional desta versão.
+
+> Revisão 3.4.0.29: Nos campos Medidas da embalagem, digite apenas os números. Em caso de recusa de embalagem, Detalhes técnicos preserva a resposta inicial do Mercado Livre mesmo após testar outro formato.
 
 > Em Novo anúncio, Validar no Mercado Livre sem publicar confere as contas selecionadas. Em caso de recusa, abra Detalhes técnicos por conta no resultado.
 

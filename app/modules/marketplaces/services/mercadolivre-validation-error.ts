@@ -40,7 +40,7 @@ function safeDiagnostic(value: unknown): string {
 }
 
 function fieldsFor(cause: Record<string, unknown>, submitted: Record<string, unknown>): string[] {
-  if (cause.code === 'item.attribute.missing.seller.package.dimensions' || cause.code === 'item.attribute.invalid.seller.package.dimensions') return ['packageDimensions'];
+  if (cause.code === 'item.attribute.missing.seller.package.dimensions' || cause.code === 'item.attribute.invalid.seller.package.dimensions' || cause.code === 'item.attribute.invalid.format.seller.package.dimensions') return ['packageDimensions'];
   const references = Array.isArray(cause.references) ? cause.references.filter((ref): ref is string => typeof ref === 'string').slice(0, 20) : [];
   const context = [...references, typeof cause.code === 'string' ? cause.code : ''].join(' ');
   // Capturar IDs antes de remover os colchetes: sale_terms[WARRANTY_TIME],
@@ -73,6 +73,7 @@ function fieldsFor(cause: Record<string, unknown>, submitted: Record<string, unk
 }
 
 function clearReason(code: string, reason: string, targets: string[]) {
+  if (code === 'item.attribute.invalid.format.seller.package.dimensions') return 'O Mercado Livre exige medidas inteiras em centímetros e peso inteiro em gramas. O AvantaLab aplica essas unidades ao enviar.';
   if (code === 'item.attribute.invalid.seller.package.dimensions') {
     const dimensions = { height: 'altura', width: 'largura', length: 'comprimento', weight: 'peso' };
     const fields = Object.entries(dimensions)

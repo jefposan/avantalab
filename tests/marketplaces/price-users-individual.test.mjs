@@ -20,6 +20,8 @@ test('salvar mostra apenas espera, mantém editor e libera troca de usuário sem
     if(name.includes('cores-avanta'))return{corTextoSobreFundo:()=> '#fff'};
     if(name.includes('BotaoAcaoCompacto'))return{default:'button'};
     if(name.includes('CardExpandidoModal'))return{default:'modal'};
+    if(name==='@/app/modules/ofertas/catalog')return{OFFERS_COMPANY:'empresa-saldao'};
+    if(name==='./RecebimentoPixSettings')return{default:'recebimento-pix-settings'};
     if(name.includes('PriceCalculationSettings'))return{default:'settings'};
     return require(name);
   }});

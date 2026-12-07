@@ -3388,3 +3388,5 @@ GUIAS['gestao-web'] += ' Em Pendências da publicação, Conferir embalagem leva
 GUIAS['gestao-web'] += ' Quando o limite de consultas do Mercado Livre interromper uma publicação antes do envio, aguarde e prepare novamente. Se estiver Aguardando confirmação, confira se o anúncio já existe antes de repetir. A preparação aceita medidas equivalentes em unidades diferentes e só permite republicar após confirmação de encerramento ou exclusão pelo Mercado Livre.';
 
 GUIAS['gestao-web'] += ' No Novo anúncio, Validar no Mercado Livre sem publicar confere as contas selecionadas. Abra Detalhes técnicos por conta no resultado de uma recusa.';
+
+GUIAS['gestao-web'] += ' Em Medidas da embalagem, digite apenas o número na unidade do campo. Detalhes técnicos preserva a primeira recusa de embalagem do Mercado Livre.';
