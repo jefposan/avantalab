@@ -63,14 +63,14 @@ function database(products, { failAt = null, warehouses = [], balances = [], lin
       is(key,value) { call.nulls.push([key,value]); return this; },
       not(key,operator,value) { call.advertised=true; return this; },
       neq() { return this; }, or(value,options) { if(options?.referencedTable==='warehouse_balance')call.warehouseStatus={value,options};else call.publicationStatus={value,options}; return this; },
-      in(key,values) { if(!key.startsWith('publication_link.'))call.ids={key,values};return this; },
+      in(key,values) { if(key==='warehouse_balance.warehouse_id')call.warehouseIds=values;else if(!key.startsWith('publication_link.'))call.ids={key,values};return this; },
       order() { return this; }, range(a,b) { call.range=[a,b]; return this; },
       abortSignal(signal) { call.signal=signal; return this; },
       then(resolve) {
         if (failAt === call.range?.[0]) return Promise.resolve(resolve({data:null,error:{message:'Falha simulada'}}));
         const rows=table==='marketplace_connections'?connections:table==='marketplace_product_links'?links:table==='marketplace_warehouses'?warehouses:table==='marketplace_warehouse_balances'?balances:products;
         const nested=call.equals.filter(([k])=>k.startsWith('warehouse_balance.'));
-        let data = rows.filter(p => call.equals.filter(([k])=>!k.startsWith('warehouse_balance.')&&!k.startsWith('publication_link.')).every(([k,v])=>p[k]===v) && call.nulls.filter(([k])=>k!=='publication_link').every(([k,v])=>p[k]===v) && (!call.ids || call.ids.values.includes(p[call.ids.key])) && (!nested.length || balances.some(b=>b.product_id===p.id&&nested.every(([k,v])=>b[k.split('.')[1]]===v)&&call.greater.every(([k,v])=>b[k.split('.')[1]]>v)&&(!call.warehouseStatus||b.quantity>0||b.reserved_quantity>0))));
+        let data = rows.filter(p => call.equals.filter(([k])=>!k.startsWith('warehouse_balance.')&&!k.startsWith('publication_link.')).every(([k,v])=>p[k]===v) && call.nulls.filter(([k])=>k!=='publication_link').every(([k,v])=>p[k]===v) && (!call.ids || call.ids.values.includes(p[call.ids.key])) && (!nested.length || balances.some(b=>b.product_id===p.id&&(!call.warehouseIds||call.warehouseIds.includes(b.warehouse_id))&&nested.every(([k,v])=>b[k.split('.')[1]]===v)&&call.greater.every(([k,v])=>b[k.split('.')[1]]>v)&&(!call.warehouseStatus||b.quantity>0||b.reserved_quantity>0))));
         if(call.columns.includes('publication_link:'))data=data.filter(p=>{
           const selectedLinks=links.filter(l=>l.product_id===p.id&&l.empresa_id===p.empresa_id&&call.equals.filter(([k])=>k.startsWith('publication_link.')).every(([k,v])=>l[k.split('.')[1]]===v));
           const match=call.publicationStatus?productPublicationChannels(selectedLinks).length:selectedLinks.filter(l=>l.provider_listing_id.trim()).length;
@@ -146,6 +146,25 @@ test('serviço real isola empresa/arquivados, conta todos os encontrados e devol
   assert.ok(db.calls.filter(call=>call.table==='marketplace_products').every(call=>call.nulls.some(([k,v])=>k==='archived_at'&&v===null)));
   assert.ok(db.calls.every(call=>call.signal instanceof AbortSignal));
   assert.equal(db.calls.findLast(call=>call.table==='marketplace_product_links').ids.values.length,25);
+});
+
+test('Todos lista cada produto com saldo ou reserva uma vez e exclui estoques arquivados ou de outro perfil', async () => {
+  const online=crypto.randomUUID(), store=crypto.randomUUID(), archived=crypto.randomUUID(), foreign=crypto.randomUUID();
+  const products=['1','2','3','4','5'].map(id=>row(id));
+  const warehouses=[
+    {id:online,empresa_id:'empresa',name:'Online',archived_at:null,is_online:true},
+    {id:store,empresa_id:'empresa',name:'Saldão',archived_at:null,is_online:false},
+    {id:archived,empresa_id:'empresa',name:'Arquivo',archived_at:'2026-11-01',is_online:false},
+    {id:foreign,empresa_id:'outra',name:'Outra empresa',archived_at:null,is_online:true},
+  ];
+  const balance=(warehouse_id,product_id,quantity,reserved_quantity=0,empresa_id='empresa')=>({warehouse_id,product_id,quantity,reserved_quantity,empresa_id});
+  const balances=[balance(online,'1',2),balance(store,'1',3),balance(store,'2',0,1),balance(store,'3',0),balance(archived,'4',2),balance(foreign,'5',2,0,'outra')];
+  const db=database(products,{warehouses,balances});
+  const result=await listLocalProducts(db,'empresa','',1,undefined,'all');
+  assert.deepEqual(result.products.map(product=>product.id),['1','2']);
+  assert.equal(result.total,2);
+  const count=await listLocalProducts(db,'empresa','',1,undefined,'all','all',true);
+  assert.equal(count.total,2);
 });
 
 test('mesma lista completa é filtrada pelo estoque antes da busca/paginação e nunca mistura saldos ou perfis', async()=>{

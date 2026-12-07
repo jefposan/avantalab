@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.31 -->
+<!-- ava-version: 3.4.0.32 -->
+
+> Revisão 3.4.0.32: Na Gestão Web, use Todos no cabeçalho de Vendas para ver pedidos online e vendas diretas no mesmo período. Em Estoques, Todos reúne os produtos com saldo ou reserva. Ao escolher um estoque, as ações ficam abaixo da seleção.
 
 > Revisão 3.4.0.31: Anúncios Marketplace mantém o acesso pelo mesmo menu e preserva as conexões existentes, sem mudança no fluxo do usuário.
 

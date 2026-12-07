@@ -133,10 +133,14 @@ export async function listLocalProducts(db: SupabaseClient, empresaId: string, s
     if(account.error)throw new MarketplaceError(503,'products_database','Não foi possível conferir a conta.');
     if(!account.data?.length)throw new MarketplaceError(403,'invalid_account','A conta não pertence a este perfil.');
   }
-  if (warehouseId != null) {
-    if (!uuidIsValid(warehouseId)) throw new MarketplaceError(400, 'warehouse_missing', 'Selecione um estoque válido.');
-    if (!(await listWarehouses(db, empresaId)).some(w => w.id === warehouseId)) throw new MarketplaceError(404, 'warehouse_missing', 'Estoque não encontrado neste perfil.');
+  if (warehouseId != null && warehouseId !== 'all' && !uuidIsValid(warehouseId)) {
+    throw new MarketplaceError(400, 'warehouse_missing', 'Selecione um estoque válido.');
   }
+  const warehouseIds = warehouseId == null ? null : (await listWarehouses(db, empresaId)).map(warehouse => warehouse.id);
+  if (warehouseId != null && warehouseId !== 'all') {
+    if (!warehouseIds?.includes(warehouseId)) throw new MarketplaceError(404, 'warehouse_missing', 'Estoque não encontrado neste perfil.');
+  }
+  if (warehouseId === 'all' && !warehouseIds?.length) return { products: [], total: 0, page };
   const warehouseJoin = warehouseId != null ? ',warehouse_balance:marketplace_warehouse_balances!inner(warehouse_id,quantity,reserved_quantity)' : '';
   const stateKeys=Object.keys(PUBLICATION_STATES) as Array<keyof typeof PUBLICATION_STATES>;
   const higherStates=stateKeys.slice(0,stateKeys.indexOf(publicationFilter as keyof typeof PUBLICATION_STATES)).flatMap(key=>[...PUBLICATION_STATES[key].statuses]);
@@ -163,8 +167,18 @@ export async function listLocalProducts(db: SupabaseClient, empresaId: string, s
     }
     return publicationFilter !== 'unadvertised' ? scoped.not('publication_link', 'is', null) : scoped.is('publication_link', null);
   };
-  const scopeWarehouse = <T extends { eq: (key: string, value: string) => T; gt: (key: string, value: number) => T; or:(filter:string,options:{referencedTable:string})=>T }>(query: T): T => warehouseId != null
-    ? query.eq('warehouse_balance.empresa_id', empresaId).eq('warehouse_balance.warehouse_id', warehouseId).or('quantity.gt.0,reserved_quantity.gt.0',{referencedTable:'warehouse_balance'}) : query;
+  const scopeWarehouse = <T extends {
+    eq: (key: string, value: string) => T;
+    in: (key: string, values: string[]) => T;
+    or: (filter: string, options: { referencedTable: string }) => T;
+  }>(query: T): T => {
+    if (!warehouseId) return query;
+    const balances = query.eq('warehouse_balance.empresa_id', empresaId)
+      .or('quantity.gt.0,reserved_quantity.gt.0', { referencedTable: 'warehouse_balance' });
+    return warehouseId === 'all'
+      ? balances.in('warehouse_balance.warehouse_id', warehouseIds ?? [])
+      : balances.eq('warehouse_balance.warehouse_id', warehouseId);
+  };
   let orderedIds: string[] | null = null;
   if (term) {
     try {

@@ -20,6 +20,7 @@ type BaseProps = {
   tooltipPosition?: 'top' | 'bottom';
   leadingIcon?: ReactNode;
   detailAsBadge?: boolean;
+  fitOptions?: boolean;
 };
 
 type Props = BaseProps & (
@@ -28,7 +29,7 @@ type Props = BaseProps & (
 );
 
 export default function MarketplaceSelect(props: Props) {
-  const { id, label, ariaLabel, labelAction, options, placeholder, disabled = false, error, className = '', tooltipText, tooltipPosition = 'top', leadingIcon, detailAsBadge = false } = props;
+  const { id, label, ariaLabel, labelAction, options, placeholder, disabled = false, error, className = '', tooltipText, tooltipPosition = 'top', leadingIcon, detailAsBadge = false, fitOptions = false } = props;
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -104,7 +105,10 @@ export default function MarketplaceSelect(props: Props) {
       <span id={labelId} className={styles.selectLabel}>{label}</span>
       {labelAction}
     </div> : <span id={labelId} className={styles.selectLabel}>{label}</span>)}
-    <div className={styles.selectControl}>
+    <div className={`${styles.selectControl} ${fitOptions ? styles.selectFitControl : ''}`}>
+      {fitOptions && <span className={styles.selectSizer} aria-hidden="true">
+        {[placeholder, ...options.map(option => option.label)].map((text, index) => <span key={index}>{text}</span>)}
+      </span>}
       {tooltipText ? <Tooltip texto={tooltipText} posicao={tooltipPosition} wrapperClassName="w-full" desativado={visibleOpen}>{button}</Tooltip> : button}
       {visibleOpen && <div
         id={listId}

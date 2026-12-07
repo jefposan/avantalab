@@ -5,9 +5,9 @@ import vm from 'node:vm';
 import ts from 'typescript';
 const read=path=>readFileSync(new URL('../../'+path,import.meta.url),'utf8');
 const source=read('app/marketplaces/ProductsStock.tsx');
-test('pendência usa o mesmo controle real em um destino na linha dos estoques, sem duplicar navegação',()=>{
+test('pendência usa o mesmo controle real na área expandida dos estoques, sem duplicar navegação',()=>{
  const parent=read('app/marketplaces/WarehousesPanel.tsx');
- assert.match(parent,/warehouseNavigationRow[\s\S]*warehouseSelectorLine[\s\S]*ref=\{setNoticeNavigationHost\} className=\{styles.warehouseNoticeHost\}/);
+ assert.match(parent,/id="warehouses-content"[\s\S]*warehouseNavigationRow[\s\S]*ref=\{setNoticeNavigationHost\} className=\{styles.warehouseNoticeHost\}/);
  assert.match(parent,/noticeNavigationHost=\{noticeNavigationHost\}/);
  assert.match(parent,/onNoticeDismiss=\{dismissNotice\}/);
  assert.match(parent,/dismissNotice=useCallback\(\(\)=>setActiveNotice\(undefined\),\[\]\)/);

@@ -33,9 +33,19 @@ const tsconfig = JSON.parse(await readFile(join(output, 'tsconfig.json'), 'utf8'
 tsconfig.include = ['next-env.d.ts', '.next/types/**/*.ts', ...entryPoints];
 await writeFile(join(output, 'tsconfig.json'), JSON.stringify(tsconfig, null, 2) + '\n');
 
+const versionSource = await readFile(join(output, 'app/lib/version.ts'), 'utf8');
+const version = versionSource.match(/APP_VERSION\s*=\s*'([\d.]+)'/)?.[1];
+if (!version) throw new Error('Versão oficial indisponível para o pacote de Anúncios.');
+
 await writeFile(join(output, 'next.config.mjs'), `export default {
   assetPrefix: '/marketplace-assets',
   serverExternalPackages: ['@electric-sql/pglite'],
+  async headers() {
+    return [{
+      source: '/marketplaces',
+      headers: [{ key: 'X-Avanta-Marketplace-Version', value: '${version}' }],
+    }];
+  },
 };
 `);
 await writeFile(join(output, 'vercel.json'), JSON.stringify({

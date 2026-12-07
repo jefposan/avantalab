@@ -11,6 +11,8 @@ const require=createRequire(import.meta.url),read=p=>readFileSync(p,'utf8');
 test('Online e Saldão são históricos separados, sem confundir uma venda manual no estoque Online com pedido importado',()=>{
  const ml={id:'ml',provider:'mercado_livre'},magalu={id:'magalu',provider:'magalu'},manual={id:'manual',provider:'direct',directSale:{warehouseId:'saldao'}},manualOnline={id:'manual-online',provider:'direct',directSale:{warehouseId:'online'}};
  const all=[ml,magalu,manual,manualOnline];
+ assert.deepEqual(salesByView(all,'all'),all);
+ assert.deepEqual(salesByMarketplaces(salesByView(all,'all'),['mercado_livre','warehouse:saldao']),[ml,manual]);
  assert.deepEqual(salesByView(all,'online'),[ml,magalu]);
  assert.deepEqual(salesByView(all,'direct'),[manual,manualOnline]);
  assert.deepEqual(salesByMarketplaces(salesByView(all,'direct'),['warehouse:saldao']),[manual]);

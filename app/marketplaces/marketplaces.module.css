@@ -252,8 +252,7 @@
 .productPublicationRibbon[data-publication="paused"] {background:#875900;}
 .productPublicationRibbon[data-publication="review"] {background:#175d98;}
 .productPublicationRibbon[data-publication="disabled"] {background:#526071;}
-.stockPublicationFilter {width:166px;flex:none;}
-.stockAccountFilter {width:200px;max-width:100%;}
+.stockPublicationFilter {inline-size:max-content;max-inline-size:min(15rem,100%);flex:0 1 auto;}
 .stockPublicationFilter .selectTrigger {position:relative;min-height:32px;height:32px;font-size:13px;border-radius:10px;padding:0 10px;}
 .stockPublicationFilter .selectTrigger::after {content:'';position:absolute;inset:-6px 0;}
 .localProductOpen { border-color: var(--brand); }
@@ -572,6 +571,11 @@
 .selectLabel { color: #334155; font-size: 12px; font-weight: 700; }
 .selectControl { position: relative; min-width: 0; }
 .selectTrigger { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-width: 0; min-height: 44px; border: 1px solid #cbd5e1; border-radius: 12px; padding: 0 12px; color: #0f172a; background: #fff; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.selectFitControl {display:grid;grid-template-columns:minmax(0,1fr);}
+.selectFitControl > :is(button, .selectSizer) {grid-area:1 / 1;}
+.selectSizer {visibility:hidden;display:grid;height:0;overflow:hidden;padding-inline:10px 32px;font-size:13px;white-space:nowrap;}
+.selectSizer > span {grid-area:1 / 1;}
+.selectFitControl .selectOptionMain > span {min-width:0;overflow-wrap:anywhere;}
 .selectTrigger > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .selectTrigger:focus-visible, .selectList button:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 25%, transparent); outline-offset: 2px; }
 .selectTrigger[data-invalid="true"] { border-color: #b91c1c; }
@@ -998,18 +1002,17 @@
 .productNoticeNavigation { display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px 12px;max-width:100%;box-sizing:border-box;padding:4px 10px;border-radius:12px;background:color-mix(in srgb,currentColor 4%,transparent);font-size:13px; }
 .productNoticeNavigation > span { line-height:1.4; }
 .productNoticeNavigation button[data-av-action="compact"] { min-height:44px;padding:6px 0;border:0;background:transparent;color:inherit; }
-.warehouseSelectorLine { display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:4px 12px;width:fit-content;max-width:100%;box-sizing:border-box;margin-bottom:12px;padding:4px 10px;border-radius:12px;background:color-mix(in srgb,currentColor 4%,transparent);--warehouse-action-text:#334155; }
-.warehouseNavigationRow .warehouseSelectorLine { margin-bottom:0; }
-.dark .warehouseSelectorLine { --warehouse-action-text:#d8e1ec; }
-.warehouseTabs { display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:4px 6px;margin:0;min-width:0; }
-.warehouseTabs button[data-av-action="compact"] { min-height:44px;padding:6px 0;border:0;background:transparent; }
-.warehouseTabs button[data-av-action="compact"] > span { min-height:32px;border-radius:10px;background:var(--warehouse-pill);color:#142538;border-color:transparent; }
-.warehouseTabs button[data-av-action="compact"][aria-pressed="true"] > span { border-color:color-mix(in srgb,var(--warehouse-pill) 35%,#142538);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--warehouse-pill) 35%,#142538);font-weight:600; }
-.warehouseTabs small { font-size:10px; }
-.warehouseSelectedActions { display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:6px;margin:0;padding-inline-start:12px;border-inline-start:1px solid color-mix(in srgb,currentColor 18%,transparent); }
-.warehouseSelectorLine .warehouseSelectedActions { color:var(--warehouse-action-text); }
-.warehouseSelectedActions .warehouseManagementAction[data-av-action="compact"] > span { color:var(--warehouse-action-text);border-color:color-mix(in srgb,currentColor 24%,transparent); }
-.warehouseSelectedActions button[data-av-action="compact"], .warehouseDialogActions button[data-av-action="compact"], .warehouseDialog .userModalHeader button[data-av-action="compact"] { min-height:44px;padding:6px 0;border:0;background:transparent; }
+.warehouseTabs {display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0;}
+.warehouseTabs button[data-av-action="compact"][aria-pressed="true"] > span {background:var(--marketplace-brand,#003e73);color:var(--av-action-on-brand,#fff);border-color:transparent;}
+.warehouseTabs small {font-size:10px;}
+.warehouseSelectedActions {position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:1px 5px;width:max-content;max-width:100%;margin:6px 0 10px var(--warehouse-actions-left,0px);padding:0 8px;border:1px solid color-mix(in srgb,var(--brand) 30%,transparent);border-block-start:2px solid var(--brand);border-radius:8px;background:color-mix(in srgb,var(--brand) 6%,transparent);font-size:13px;}
+.warehouseSelectedActions::before {position:absolute;content:'';inset-block-end:100%;left:var(--warehouse-actions-stem,30px);width:2px;height:var(--warehouse-actions-line,12px);background:var(--brand);pointer-events:none;}
+.warehouseSelectedActions strong {padding-inline:4px;overflow-wrap:anywhere;}
+.warehouseSelectedActions button[data-av-action="compact"] > span {gap:5px;border-color:transparent;background:transparent;}
+.warehouseSelectedActions button[data-av-action="compact"]:hover > span {background:color-mix(in srgb,currentColor 8%,transparent);}
+.warehouseSelectedActions button svg {display:block;}
+@media(max-width:700px) { .warehouseSelectedActions {margin-inline-start:0;} .warehouseSelectedActions::before {display:none;} }
+.warehouseDialogActions button[data-av-action="compact"], .warehouseDialog .userModalHeader button[data-av-action="compact"] {min-height:44px;padding:6px 0;border:0;background:transparent;}
 .settingsModalScope .warehouseDialog { width:min(94vw,480px); }
 .warehouseDialogActions { display:flex;align-items:center;justify-content:flex-end;gap:8px; }
 /* Mesma face oficial de 32px para as ações dos cabeçalhos; alvo preservado. */

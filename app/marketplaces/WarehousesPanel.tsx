@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { corTextoSobreFundo } from '@/app/lib/cores-avanta';
+import { Icon } from '@/app/projetos/components/Icon';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import BotaoExpandirCard from '@/app/components/BotaoExpandirCard';
 import CardExpandidoModal from '@/app/components/CardExpandidoModal';
@@ -9,7 +10,7 @@ import MarketplaceSelect from './MarketplaceSelect';
 import type { ProductPublicationFilter } from '@/app/modules/marketplaces/local-product-publications';
 import { salesAccountAvailable } from '@/app/modules/marketplaces/magalu-sales-model';
 import { accountDisplayName } from './account-identification';
-import { warehousePillColor, type Warehouse } from '@/app/modules/marketplaces/warehouses';
+import type { Warehouse } from '@/app/modules/marketplaces/warehouses';
 import { panelCountText } from '@/app/modules/marketplaces/panel-count';
 import { marketplaceClientRequest } from './Anunciados';
 import ProductsStock, { type ProductListContext, type ProductListCount } from './ProductsStock';
@@ -54,7 +55,7 @@ export default function WarehousesPanel({ noticeTarget, companyId, canManage, da
       if (requestSignal.aborted || current !== generation.current || !alive.current) return null;
       if (!Array.isArray(data.warehouses)) throw new Error('Não foi possível confirmar a lista de estoques.');
       const rows = data.warehouses as Warehouse[];
-      setWarehouses(rows); setSelected(id => rows.some(w => w.id === id) ? id : rows[0]?.id || ''); setCatalogRefresh(value => value + 1);
+      setWarehouses(rows); setSelected(id => id === 'all' || rows.some(w => w.id === id) ? id : rows[0]?.id || ''); setCatalogRefresh(value => value + 1);
       return rows;
     } catch (failure) {
       if (!signal?.aborted && current === generation.current && alive.current) setError(failure instanceof Error ? failure.message : 'Não foi possível consultar os estoques.');
@@ -120,6 +121,30 @@ export default function WarehousesPanel({ noticeTarget, companyId, canManage, da
     } finally { lock.current = false; if (alive.current) setSaving(false); }
   }
   const selectedWarehouse = warehouses.find(w => w.id === selected);
+  const canListStock = !!selectedWarehouse || selected === 'all';
+  const header = useRef<HTMLDivElement>(null);
+  const actions = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = header.current;
+    const bar = actions.current;
+    const tab = row?.querySelector('[aria-pressed="true"]');
+    if (!row || !bar || !tab) return;
+    function align() {
+      if (!row || !bar || !tab) return;
+      const bounds = row.getBoundingClientRect();
+      const selectedTab = tab.getBoundingClientRect();
+      const center = selectedTab.left + selectedTab.width / 2 - bounds.left;
+      const left = Math.max(0, Math.min(center - 30, bounds.width - bar.offsetWidth));
+      bar.style.setProperty('--warehouse-actions-left', `${left}px`);
+      bar.style.setProperty('--warehouse-actions-stem', `${center - left}px`);
+      bar.style.setProperty('--warehouse-actions-line', `${Math.max(0, bar.getBoundingClientRect().top - selectedTab.bottom + 6)}px`);
+    }
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(row);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [selectedWarehouse, canManage]);
   const consumedNotice=useRef('');
   const noticeReloadAttempt=useRef('');
   const [activeNotice,setActiveNotice]=useState<NoticeTarget>();
@@ -143,30 +168,39 @@ export default function WarehousesPanel({ noticeTarget, companyId, canManage, da
   const currentWarehouseCount = warehouseCount?.scope === stockScope ? warehouseCount : null;
   const stockCount = panelCountText(currentWarehouseCount?.total ?? (!warehouses.length && !loading ? 0 : null), loading || (!!selected && (!currentWarehouseCount || currentWarehouseCount.loading)), !!error || (!!currentWarehouseCount && !currentWarehouseCount.loading && currentWarehouseCount.total == null));
   return <section data-marketplace-notice-result={noticeFailure?.key} data-marketplace-notice-error={noticeFailure?.error} data-marketplace-page-card="" className={`${styles.panel} ${styles.listingsPanel}`} aria-labelledby="warehouses-title" style={{ '--brand': brand, '--av-action-on-brand': corTextoSobreFundo(brand) } as CSSProperties}>
-    <div className={`${styles.panelHeading} ${!open ? styles.panelHeadingCollapsed : ''}`}><h2 id="warehouses-title" tabIndex={-1}>Estoques · {stockCount}</h2><div className={styles.panelHeadingActions}>
+    <div ref={header} className={`${styles.panelHeading} ${!open ? styles.panelHeadingCollapsed : ''}`}>
+      <div className={styles.salesTitleAndView}>
+        <h2 id="warehouses-title" tabIndex={-1}>Estoques · {stockCount}</h2>
+        <div className={styles.warehouseTabs} role="group" aria-label="Estoques disponíveis">
+          <BotaoAcaoCompacto aria-pressed={selected === 'all'} disabled={saving || listLocked} onClick={() => setSelected('all')}>Todos</BotaoAcaoCompacto>
+          {warehouses.map(w => <BotaoAcaoCompacto key={w.id} aria-pressed={selected === w.id} disabled={saving || listLocked} onClick={() => setSelected(w.id)}>{w.name}{w.is_online && w.name.toLowerCase() !== 'online' && <small>Online</small>}</BotaoAcaoCompacto>)}
+        </div>
+      </div>
+      <div className={styles.panelHeadingActions}>
       {reorderHandle}
-      <MarketplaceSelect label="" ariaLabel="Conta dos produtos em estoque" placeholder="Todas as contas" className={`${styles.stockPublicationFilter} ${styles.stockAccountFilter}`} value={accountId} disabled={saving || listLocked} onChange={value=>{setListCount(null);setAccountSelection({companyId,value});}} options={[{value:'',label:'Todas as contas'},...filterAccounts.map(account=>({value:account.id,label:accountDisplayName(account)}))]} />
-      <MarketplaceSelect label="" ariaLabel="Filtrar produtos por publicação" placeholder="Todos" className={styles.stockPublicationFilter} value={publicationFilter} disabled={saving || listLocked} onChange={value => setPublicationFilter(value as ProductPublicationFilter)} options={[{ value: 'all', label: 'Todos' }, { value: 'advertised', label: 'Anunciado' }, { value: 'paused', label: 'Pausado' }, { value: 'review', label: 'Em análise' }, { value: 'disabled', label: 'Desativado' }, { value: 'unadvertised', label: 'Sem anúncio' }]} />
+      <MarketplaceSelect label="" ariaLabel="Conta dos produtos em estoque" fitOptions placeholder="Todas as contas" className={styles.stockPublicationFilter} value={accountId} disabled={saving || listLocked} onChange={value=>{setListCount(null);setAccountSelection({companyId,value});}} options={[{value:'',label:'Todas as contas'},...filterAccounts.map(account=>({value:account.id,label:accountDisplayName(account)}))]} />
+      <MarketplaceSelect label="" ariaLabel="Filtrar produtos por publicação" fitOptions placeholder="Todos" className={styles.stockPublicationFilter} value={publicationFilter} disabled={saving || listLocked} onChange={value => setPublicationFilter(value as ProductPublicationFilter)} options={[{ value: 'all', label: 'Todos' }, { value: 'advertised', label: 'Anunciado' }, { value: 'paused', label: 'Pausado' }, { value: 'review', label: 'Em análise' }, { value: 'disabled', label: 'Desativado' }, { value: 'unadvertised', label: 'Sem anúncio' }]} />
       {canManage && <BotaoAcaoCompacto disabled={saving || listLocked} onClick={() => openEditor()}>Criar estoque</BotaoAcaoCompacto>}
       <BotaoAcaoCompacto disabled={loading || saving || listLocked} onClick={() => void checkPending()}>Atualizar</BotaoAcaoCompacto>
       <BotaoExpandirCard variante="painel" somenteIcone modo="lista" contexto="estoques" controlsId="warehouses-content" expandido={open} corPrimaria={brand} darkMode={dark} onClick={() => setOpen(v => !v)} />
     </div></div>
+    {canManage && selectedWarehouse && <div ref={actions} className={styles.warehouseSelectedActions} role="group" aria-label={`Ações do estoque ${selectedWarehouse.name}`}>
+      <strong>{selectedWarehouse.name}</strong>
+      <BotaoAcaoCompacto variante="discreto" disabled={saving || listLocked} onClick={() => openEditor(selectedWarehouse)}><span aria-hidden="true"><Icon name="edit" size={15} /></span>Renomear</BotaoAcaoCompacto>
+      {!selectedWarehouse.is_online && <>
+        <BotaoAcaoCompacto variante="discreto" disabled={saving || listLocked} onClick={() => setConfirmation({ action: 'online', warehouseId: selectedWarehouse.id, name: selectedWarehouse.name })}><span aria-hidden="true"><Icon name="storefront" size={15} /></span>Usar online</BotaoAcaoCompacto>
+        <BotaoAcaoCompacto variante="destrutivo" disabled={saving || listLocked} onClick={() => setConfirmation({ action: 'archive', warehouseId: selectedWarehouse.id, name: selectedWarehouse.name })}><span aria-hidden="true"><Icon name="archive" size={15} /></span>Arquivar</BotaoAcaoCompacto>
+      </>}
+    </div>}
     <div id="warehouses-content" hidden={!open} aria-busy={loading || saving}>
       {loading && <p className={styles.help} role="status">Carregando estoques…</p>}
       <div className={styles.warehouseNavigationRow}>
-      <div className={styles.warehouseSelectorLine} role="group" aria-label="Seleção e ações dos estoques">
-      <div className={`${styles.warehouseTabs} ${styles.panelHeadingActions}`} role="group" aria-label="Estoques disponíveis">{warehouses.map(w => <BotaoAcaoCompacto key={w.id} aria-pressed={selected === w.id} disabled={saving || listLocked} onClick={() => setSelected(w.id)} style={{ '--warehouse-pill': warehousePillColor(w.id) } as CSSProperties}>{selected === w.id && <span aria-hidden="true">✓</span>}{w.name}{w.is_online && w.name.toLowerCase() !== 'online' && <small>Online</small>}</BotaoAcaoCompacto>)}</div>
-      {canManage && selectedWarehouse && <div className={`${styles.warehouseSelectedActions} ${styles.panelHeadingActions}`} role="group" aria-label={`Ações do estoque ${selectedWarehouse.name}`}>
-        <BotaoAcaoCompacto className={styles.warehouseManagementAction} disabled={saving || listLocked} onClick={() => openEditor(selectedWarehouse)}>Renomear</BotaoAcaoCompacto>
-        {!selectedWarehouse.is_online && <><BotaoAcaoCompacto className={styles.warehouseManagementAction} disabled={saving || listLocked} onClick={() => setConfirmation({ action: 'online', warehouseId: selectedWarehouse.id, name: selectedWarehouse.name })}>Usar online</BotaoAcaoCompacto><BotaoAcaoCompacto variante="destrutivo" disabled={saving || listLocked} onClick={() => setConfirmation({ action: 'archive', warehouseId: selectedWarehouse.id, name: selectedWarehouse.name })}>Arquivar</BotaoAcaoCompacto></>}
-      </div>}
-      </div>
       <div ref={setSearchNavigationHost} className={styles.warehouseSearchHost} />
       <div ref={setNoticeNavigationHost} className={styles.warehouseNoticeHost} />
       </div>
       {listLocked && <p className={styles.help}>Conclua a operação em andamento antes de trocar de estoque.</p>}
-      {selectedWarehouse && <p className={styles.help} role="status">Produtos listados · {panelCountText(currentCount?.total ?? null, !currentCount || currentCount.loading, !!currentCount && !currentCount.loading && currentCount.total == null)}</p>}
-      {selectedWarehouse && <ProductsStock key={`${selectedWarehouse.id}-${publicationFilter}-${accountId}`} {...productContext} noticeTarget={selectedWarehouse.is_online ? activeNotice : undefined} noticeNavigationHost={noticeNavigationHost} searchNavigationHost={searchNavigationHost} onNoticeDismiss={dismissNotice} stockAccountId={accountId} listVisible={open} publicationFilter={publicationFilter} companyId={companyId} warehouse={selectedWarehouse} canManage={canManage} dark={dark} brand={brand} refreshKey={catalogRefresh} request={request} onInteractionLockChange={setListLocked} onCountChange={receiveCount} />}
+      {canListStock && <p className={styles.help} role="status">Produtos listados · {panelCountText(currentCount?.total ?? null, !currentCount || currentCount.loading, !!currentCount && !currentCount.loading && currentCount.total == null)}</p>}
+      {canListStock && <ProductsStock key={`${selected}-${publicationFilter}-${accountId}`} {...productContext} noticeTarget={selectedWarehouse?.is_online ? activeNotice : undefined} noticeNavigationHost={noticeNavigationHost} searchNavigationHost={searchNavigationHost} onNoticeDismiss={dismissNotice} stockAccountId={accountId} listVisible={open} publicationFilter={publicationFilter} companyId={companyId} warehouse={selectedWarehouse} allWarehouses={selected === 'all'} canManage={canManage} dark={dark} brand={brand} refreshKey={catalogRefresh} request={request} onInteractionLockChange={setListLocked} onCountChange={receiveCount} />}
       {!loading && !error && !warehouses.length && <p>Nenhum estoque criado. Clique em Criar estoque para cadastrar o primeiro.</p>}
     </div>
     {error && <p className={styles.connectionMessage} role="alert">{error}</p>}

@@ -1,3 +1,7 @@
+## 3.4.0.32 - 07/12/2026
+
+- Anúncios Marketplace: inclui Todos em Vendas e Estoques, mantém a seleção visível com o card recolhido e vincula as ações de estoque ao botão selecionado. Os filtros de Estoques se adaptam aos nomes até a largura máxima.
+
 ## 3.4.0.31 - 07/12/2026
 
 - Anúncios Marketplace: permite servir a tela e as operações de anúncios pelo projeto independente, preservando o endereço, a sessão e as conexões existentes.

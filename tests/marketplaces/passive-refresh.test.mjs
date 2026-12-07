@@ -66,10 +66,10 @@ test('eventos automáticos não propagam refreshKey às listas; popup continua n
   assert.match(listings, /if \(!controller.signal.aborted && !silent\) setLoading\(false\)/);
   assert.match(listings, /loadListRef.current\(true,true\)/);
 });
-test('somente vendas online autorizam aplicação periódica na lista; saldão fica estável', async()=>{
+test('Todos e Online autorizam atualização periódica, e o Saldão fica estável', async()=>{
  let online=true;const visible=[],latest=[];
  const reader=createPassiveRefresh({read:async()=>({id:'sale'}),onLatest:v=>latest.push(v),onVisible:v=>visible.push(v),onLoading(){},onError(){},backgroundVisible:()=>online});
  await reader.background();assert.equal(visible.length,1);online=false;await reader.background();assert.equal(visible.length,1);assert.equal(latest.length,2);await reader.manual();assert.equal(visible.length,2);
- const client=readFileSync('app/marketplaces/MarketplacesClient.tsx','utf8');assert.match(client,/backgroundVisible: \(\) => salesViewRef.current === 'online'/);
+ const client=readFileSync('app/marketplaces/MarketplacesClient.tsx','utf8');assert.match(client,/backgroundVisible: \(\) => salesViewRef.current !== 'direct'/);
  const monitor=readFileSync('app/components/MarketplaceLiveMonitor.tsx','utf8');assert.match(monitor,/refreshInventory = manual \|\| !inventoryLoaded/);assert.match(monitor,/scope=sales/);assert.match(client,/if \(detail.refreshInventory !== false\) setInventorySnapshot/);
 });

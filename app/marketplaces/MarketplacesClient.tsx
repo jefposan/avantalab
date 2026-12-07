@@ -457,12 +457,23 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
 
   const connectedAccounts = accounts.filter(publicationAccountAvailable);
   const salesAccounts = accounts.filter(salesAccountAvailable);
-  const availableSalesMarketplaces = useMemo(() => salesView === 'online' ? SALES_MARKETPLACES.filter(option =>
-    accounts.some(account => salesAccountAvailable(account) && (account.provider ?? 'mercado_livre') === option.value)
-    || sales.some(sale => saleMarketplace(sale) === option.value)
-  ) : [...new Map(sales.filter(s=>s.directSale).map(s=>[`warehouse:${s.directSale!.warehouseId}`,{value:`warehouse:${s.directSale!.warehouseId}` as SalesMarketplace,label:s.directSale!.warehouseName}])).values()], [accounts, sales, salesView]);
+  const availableSalesMarketplaces = useMemo(() => {
+    const channels = salesView === 'direct' ? [] : SALES_MARKETPLACES.filter(option =>
+      accounts.some(account => salesAccountAvailable(account) && (account.provider ?? 'mercado_livre') === option.value)
+      || sales.some(sale => saleMarketplace(sale) === option.value)
+    );
+    const stocks = new Map<SalesMarketplace, { value: SalesMarketplace; label: string }>();
+    if (salesView !== 'online') {
+      for (const sale of sales) {
+        if (!sale.directSale) continue;
+        const value: SalesMarketplace = `warehouse:${sale.directSale.warehouseId}`;
+        stocks.set(value, { value, label: sale.directSale.warehouseName });
+      }
+    }
+    return [...channels, ...stocks.values()];
+  }, [accounts, sales, salesView]);
   const selectedSalesMarketplaces = useMemo(() => salesMarketplaces.filter(value => availableSalesMarketplaces.some(option => option.value === value)), [salesMarketplaces, availableSalesMarketplaces]);
-  const filteredSalesAccounts = salesView === 'online' ? salesAccounts.filter(account => !selectedSalesMarketplaces.length || selectedSalesMarketplaces.includes(account.provider === 'magalu' ? 'magalu' : 'mercado_livre')) : [];
+  const filteredSalesAccounts = salesView !== 'direct' ? salesAccounts.filter(account => !selectedSalesMarketplaces.length || selectedSalesMarketplaces.includes(account.provider === 'magalu' ? 'magalu' : 'mercado_livre')) : [];
   const marketplaceAccounts = accountsForMarketplace(accounts, marketplace);
   const displayedAccounts = accountsForMarketplace(accounts.filter(account => ['connected','expired','attention','disconnected'].includes(account.status)), marketplace)
     .sort((first, second) => Number(first.status === 'disconnected') - Number(second.status === 'disconnected'));
@@ -500,7 +511,7 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
     if (!podeConsultarPrimeiraTela) return;
     let leiturasVendas = 0;
     const reader = createPassiveRefresh<SalesData>({
-      backgroundVisible: () => salesViewRef.current === 'online',
+      backgroundVisible: () => salesViewRef.current !== 'direct',
       read: signal => {
         const fase = leiturasVendas++;
         const params = new URLSearchParams({ empresaId: companyId, scope: 'all' });

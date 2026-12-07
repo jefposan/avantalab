@@ -1,10 +1,11 @@
 import type { MarketplaceSale } from './services/mercadolivre-sales';
 
 export type SalesMarketplace = 'mercado_livre' | 'magalu' | `warehouse:${string}`;
-export type SalesView = 'online' | 'direct';
+export type SalesView = 'all' | 'online' | 'direct';
 
 /** Canal da venda, não o estoque: uma venda manual do Online continua direta. */
 export function salesByView<T extends Pick<MarketplaceSale, 'provider' | 'directSale'>>(sales: T[], view: SalesView): T[] {
+  if (view === 'all') return sales;
   return sales.filter(sale => view === 'direct' ? sale.provider === 'direct' : sale.provider !== 'direct');
 }
 

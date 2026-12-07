@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.31 -->
+<!-- ava-version: 3.4.0.32 -->
+
+> Revisão 3.4.0.32: Seletores de Vendas e Estoques da Gestão Web revisados, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.31: Anúncios Marketplace mantém o acesso pelo mesmo menu e preserva as conexões existentes, sem mudança no fluxo do usuário.
 

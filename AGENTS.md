@@ -77,6 +77,18 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - Preservar teclado, foco, cancelamento e `prefers-reduced-motion` em toda nova
   aplicação do padrão.
 
+## Publicação independente de Anúncios Marketplace
+
+- Alterações exclusivas da tela e das operações de Anúncios Marketplace devem
+  ser publicadas somente no projeto Vercel `avanta-anuncios-marketplaces`.
+  Essa é a regra padrão para publicações autorizadas do módulo, mesmo quando o
+  responsável não repetir o destino. Preparar o pacote com
+  `node services/marketplace-web/package-build.mjs`, partir da main oficial,
+  conferir a identificação do snapshot e verificar o domínio oficial após o deploy.
+- Publicar a Gestão somente quando a entrega envolver roteamento, OAuth, rotinas
+  agendadas ou outro serviço compartilhado que continue executando nesse
+  projeto. Confirmar que a publicação isolada não enfileirou um build da Gestão.
+
 ## Comunicação de publicação
 
 - A identificação deve aparecer na lista/detalhe visível da Vercel, não apenas em metadados personalizados. Em pacotes isolados, criar um snapshot Git local da entrega com mensagem `VERSÃO — Módulo: resumo`, sem alterar ou publicar o Git da raiz. Enviar a identificação Git reconhecida pelo provedor e conferir o retorno. `avantaVersion`/`avantaSummary` sozinhos não atendem este requisito.
