@@ -41,6 +41,8 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
   const [draft, setDraft] = useState<Draft>(empty);
   const [aiSearch, setAiSearch] = useState<{ ean: string; ticket: unknown }>();
   const [aiFacts, setAiFacts] = useState<SuggestedFact[]>([]);
+  const [aiCategory, setAiCategory] = useState<{ id: string; name: string; path?: string }>();
+  const [aiCategoryFieldIds, setAiCategoryFieldIds] = useState<string[]>([]);
   const [aiPendingFields, setAiPendingFields] = useState<Array<{ id: string; name: string; required: boolean }>>([]);
   const [eanDialog, setEanDialog] = useState<'loading' | 'not_found'>();
   const showAi = !eanDialog && Boolean(aiSearch && aiSearch.ean === draft.ean && !draft.catalogProductId);
@@ -108,24 +110,37 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
     const controller = new AbortController();
     active.current = controller;
     setLoading(true);
-    setFeedback('Pesquisando os campos em branco…');
+    setFeedback('Consultando a categoria e os campos em branco…');
     setAiPendingFields([]);
     try {
       const response = await request('produtos/qualidade/ia', {
         mode: 'registration', empresaId: companyId, ean: aiSearch.ean, name: draft.name, categoryId: draft.categoryId, connectionId: accountId, registrationTicket: aiSearch.ticket,
         filledFieldIds: [...draft.attributes.filter(item => item.value.trim()).map(item => item.id),
           ...(draft.name.trim() ? ['NAME'] : []), ...(draft.description.trim() ? ['DESCRIPTION'] : [])],
-      }, AbortSignal.any([controller.signal, AbortSignal.timeout(85_000)]));
+      }, AbortSignal.any([controller.signal, AbortSignal.timeout(115_000)]));
       if (controller.signal.aborted || response.ean !== aiSearch.ean || !Array.isArray(response.facts)) return;
+      const suggested = response.categorySuggestion as { id: string; name: string; path?: string } | undefined;
+      const suggestedSchema = response.categorySchema as CatalogPreparation | undefined;
+      if (draft.categoryId && suggestedSchema?.categoryId === draft.categoryId) setSchema(suggestedSchema);
+      if (!draft.categoryId && suggested && suggestedSchema?.categoryId === suggested.id) {
+        setAiCategory(suggested);
+        setSchema(suggestedSchema);
+        setCategoryOptions(Array.isArray(response.categoryOptions) ? response.categoryOptions : [suggested]);
+        patch({ categoryId: suggested.id });
+      }
+      if (Array.isArray(response.categoryFieldIds)) setAiCategoryFieldIds(previous => [...new Set([...previous, ...response.categoryFieldIds])]);
+      const missingCategory = !draft.categoryId && !suggested;
+      const categoryNotice = missingCategory ? ' Escolha a categoria para conferir os campos obrigatórios.' : '';
       const facts = response.facts as SuggestedFact[];
       if (Array.isArray(response.pendingFields)) setAiPendingFields(response.pendingFields);
       if (!facts.length) {
-        setFeedback(response.pendingFields?.length === 0 ? 'Os campos pesquisáveis já estão preenchidos.' : 'A IA não confirmou dados para este EAN. Complete a ficha manualmente.');
+        setFeedback(suggested ? 'Categoria sugerida. Confira a categoria e complete os campos em branco.'
+          : (response.pendingFields?.length === 0 ? 'Os campos pesquisáveis já estão preenchidos.' : 'A IA não confirmou dados para este EAN.') + categoryNotice);
         return;
       }
       const applied = facts.filter(fact => fact.field === 'NAME' ? !draft.name.trim()
         : fact.field === 'DESCRIPTION' ? !draft.description.trim() : !draft.attributes.some(item => item.id === fact.field && item.value.trim()));
-      if (!applied.length) { setFeedback('Os dados confirmados já estão na ficha.'); return; }
+      if (!applied.length) { setFeedback('Os dados confirmados já estão na ficha.' + categoryNotice); return; }
       const description = applied.find(fact => fact.field === 'DESCRIPTION')?.value;
       const attributes = applied.filter(fact => !['NAME','DESCRIPTION'].includes(fact.field));
       setDraft(current => ({
@@ -135,7 +150,7 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
         attributes: [...current.attributes.filter(item => !attributes.some(fact => fact.field === item.id)), ...attributes.map(fact => ({ id: fact.field, name: fact.name, value: fact.value, valueId: fact.valueId }))],
       }));
       setAiFacts(previous => [...new Map([...previous, ...applied].map(fact => [fact.field, fact])).values()]);
-      setFeedback(`${applied.length} ${applied.length === 1 ? 'campo preenchido' : 'campos preenchidos'}. Revise antes de salvar.`);
+      setFeedback(`${applied.length} ${applied.length === 1 ? 'campo preenchido' : 'campos preenchidos'}. ${suggested ? 'Revise a categoria e os dados' : 'Revise os dados'} antes de salvar.` + categoryNotice);
     } catch (error) {
       if (!controller.signal.aborted) setFeedback(error instanceof Error ? error.message : 'Não foi possível consultar a IA.');
     } finally {
@@ -192,6 +207,15 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
         if (result.categoryId !== selection || result.blockingIssues?.some(issue => ['category_unavailable', 'attributes_unavailable', 'category_not_allowed'].includes(issue.code))) {
           throw new Error(result.blockingIssues?.[0]?.message || 'Não foi possível confirmar os campos desta categoria.');
         }
+        if (draft.categoryId !== selection) {
+          const currentFields = new Set([...(result.requiredAttributes || []), ...(result.optionalAttributes || [])].map(field => field.id));
+          const unrelated = new Set(aiFacts.filter(fact => aiCategoryFieldIds.includes(fact.field) && !currentFields.has(fact.field)).map(fact => fact.field));
+          setDraft(current => ({ ...current, attributes: current.attributes.filter(item =>
+            !unrelated.has(item.id) || aiFacts.find(fact => fact.field === item.id)?.value !== item.value) }));
+          setAiFacts(previous => previous.filter(fact => !unrelated.has(fact.field)));
+          setAiCategory(undefined);
+          setAiPendingFields([]);
+        }
         setSchema(result);
         if (categoryBrowserOpen && currentCategory?.selectable && currentCategory.id === selection) {
           const option = { id: selection, name: currentCategory.name, path: categoryTrail.slice(1).map(level => level.name).join(' → ') };
@@ -220,7 +244,7 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
         } else setFeedback(result.notice || 'Selecione a ficha correspondente.');
         return;
       }
-      setAiFacts([]); setAiPendingFields([]);
+      setAiFacts([]); setAiCategory(undefined); setAiCategoryFieldIds([]); setAiPendingFields([]);
       const product = result.product;
       const box = productPackageDimensions(result);
       const confirmedEan = code || validEan(result.ean) || '';
@@ -295,7 +319,7 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
           <h4>Identificar o produto</h4>
           <div className={showAi ? styles.newProductEanWithAi : styles.newProductEan}>
             <label className={styles.catalogField}>Nome ou EAN<input ref={eanInput} inputMode={armed ? "numeric" : "search"} autoComplete="off" maxLength={120} readOnly={catalogLocked} value={identification} onChange={event => {
-              setAiSearch(undefined); setAiFacts([]); setAiPendingFields([]);
+              setAiSearch(undefined); setAiFacts([]); setAiCategory(undefined); setAiCategoryFieldIds([]); setAiPendingFields([]);
               const value = event.target.value;
               setIdentification(value);
               const ean = /^[0-9\s.-]+$/.test(value) ? value.replace(/\D/g, '').slice(0,14) : '';
@@ -308,7 +332,7 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
               if (event.key === 'Escape') setArmed(false);
             }} /></label>
             {catalogLocked ? <BotaoAcaoCompacto onClick={() => {
-              setIdentification(''); setDraft(empty); setAiSearch(undefined); setAiFacts([]); setAiPendingFields([]); setSchema(undefined); setOfficialAttributes([]); setOfficialText({ description: false, pictures: false }); setCategoryOptions(undefined); setFeedback(''); setManual(false);
+              setIdentification(''); setDraft(empty); setAiSearch(undefined); setAiFacts([]); setAiCategory(undefined); setAiCategoryFieldIds([]); setAiPendingFields([]); setSchema(undefined); setOfficialAttributes([]); setOfficialText({ description: false, pictures: false }); setCategoryOptions(undefined); setFeedback(''); setManual(false);
               requestAnimationFrame(() => eanInput.current?.focus());
             }}>Consultar outro produto</BotaoAcaoCompacto> : <BotaoAcaoCompacto variante="primario" aria-pressed={armed} onClick={() => {
               setArmed(true); eanInput.current?.focus(); eanInput.current?.select();
@@ -352,6 +376,11 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
           <ul>{aiPendingFields.map(field => <li key={field.id}>{field.name}{field.required ? ' · obrigatório para publicar' : ''}</li>)}</ul>
         </details>}
         <h4>Ficha para publicação · Mercado Livre</h4>
+        {aiCategory?.id === draft.categoryId && aiCategory && <aside className={styles.registrationSources} aria-label="Categoria sugerida">
+          <h4>Categoria sugerida</h4>
+          <p>{aiCategory.path || aiCategory.name}</p>
+          <p className={styles.help}>Confira a categoria antes de salvar. Você pode trocar a seleção abaixo.</p>
+        </aside>}
         <div className={styles.newProductEan}>
           {categoryOptions?.length
             ? <MarketplaceSelect label="Categoria" value={draft.categoryId} options={categoryOptions.map(option => ({value:option.id,label:option.path || option.name}))} placeholder="Selecione" disabled={busy} onChange={id=>void lookup('category',id)} />

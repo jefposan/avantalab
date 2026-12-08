@@ -28,13 +28,13 @@ function preparationIssue(error: unknown, code: string, denied: string, unavaila
 
 type PreparationInput = { includeInactiveForRegistration?: boolean; eanSearchQuery?: unknown; ean?: unknown; query?: unknown; productId?: unknown; categoryId?: unknown };
 /** Sugestões oficiais pelo nome, com caminho completo para escolha humana. */
-export async function searchPublicationCategories(db: SupabaseClient, connection: SellerConnection, input: unknown) {
+export async function searchPublicationCategories(db: SupabaseClient, connection: SellerConnection, input: unknown, finalOnly = false) {
   const query = safeText(input, 220);
   if (query.length < 3) throw new MarketplaceError(400, 'category_query_short', 'Digite pelo menos três caracteres.');
-  const response = await mlRequest(db, connection, `/sites/MLB/domain_discovery/search?${new URLSearchParams({ q: query, limit: '8', target: 'core' })}`);
+  const response = await mlRequest(db, connection, `/sites/MLB/domain_discovery/search?${new URLSearchParams({ q: query, limit: finalOnly ? '4' : '8', target: 'core' })}`);
   if (!Array.isArray(response)) throw new MarketplaceError(503, 'category_search_unavailable', 'Não foi possível consultar as categorias.');
   const candidates = new Map<string, string>();
-  for (const entry of response.slice(0, 8)) {
+  for (const entry of response.slice(0, finalOnly ? 4 : 8)) {
     const row = objectValue(entry);
     const id = safeText(row.category_id, 30);
     const name = safeText(row.category_name, 120);
@@ -43,8 +43,11 @@ export async function searchPublicationCategories(db: SupabaseClient, connection
   return Promise.all([...candidates].map(async ([id, name]) => {
     try {
       const detail = objectValue(await mlRequest(db, connection, `/categories/${id}`));
-      return objectValue(detail.settings).listing_allowed === false ? null : categoryDisplay(id, name, detail);
-    } catch { return categoryDisplay(id, name, null); }
+      const settings = objectValue(detail.settings);
+      if (settings.listing_allowed === false || (finalOnly && (settings.listing_allowed !== true ||
+          settings.status === 'disabled' || !Array.isArray(detail.children_categories) || detail.children_categories.length > 0))) return null;
+      return categoryDisplay(id, name, detail);
+    } catch { return finalOnly ? null : categoryDisplay(id, name, null); }
   })).then(results => results.filter(option => option !== null));
 }
 

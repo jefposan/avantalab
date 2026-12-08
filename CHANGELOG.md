@@ -1,3 +1,7 @@
+## 3.4.0.65 - 08/12/2026
+
+- Preencher com IA sugere a categoria, carrega os campos obrigatórios e preenche informações confirmadas para revisão antes de salvar.
+
 ## 3.4.0.64 - 08/12/2026
 
 - Preenchimento por IA identifica primeiro os campos vazios, prioriza os obrigatórios e exibe os que ficaram sem confirmação.

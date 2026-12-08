@@ -1,13 +1,13 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { validEan, safeText } from './catalog-publication';
+import { validEan, safeText, type CatalogPreparation } from './catalog-publication';
 import { MarketplaceError } from './management-access';
 import { openMarketplaceSecret, type SealedMarketplaceSecret } from './secret-vault';
 import { researchQualityFacts, type QualityResearchUsage } from './quality-web-research';
 import { object, type ContentAttribute } from '../listing-content';
-import { loadConnection } from './mercadolivre-management';
-import { registrationMarketplaceFields } from './mercadolivre-publication';
+import { loadConnection, type SellerConnection } from './mercadolivre-management';
+import { registrationMarketplaceFields, searchPublicationCategories } from './mercadolivre-publication';
 import { packageDimensionFields, packageMeasureInBaseUnit } from '../publication-shipping';
 import type { QualityFact } from '../quality-ai';
 
@@ -42,6 +42,19 @@ function packageFacts(fact: QualityFact): QualityFact[] {
   });
 }
 
+const schemaUnavailable = (schema: CatalogPreparation) => schema.blockingIssues?.some(issue =>
+  ['category_unavailable','attributes_unavailable','category_not_allowed'].includes(issue.code));
+
+async function registrationCategory(db: SupabaseClient, connection: SellerConnection, categoryId: string, name: string, ean: string) {
+  const options = !categoryId && name ? await searchPublicationCategories(db, connection, name, true) : [];
+  const proposal = !categoryId ? options[0] : undefined;
+  const selected = categoryId || proposal?.id;
+  if (!selected) return { options };
+  const schema = await registrationMarketplaceFields(db, connection, selected, ean);
+  if (schemaUnavailable(schema) || schema.categoryId !== selected) return { options };
+  return { options, proposal, schema };
+}
+
 export async function researchRegistrationDraft(db: SupabaseClient, company: string, actor: string, body: Record<string, unknown>) {
   const ean = validEan(body.ean);
   let ticket: Record<string, unknown> = {};
@@ -54,38 +67,14 @@ export async function researchRegistrationDraft(db: SupabaseClient, company: str
   const apiKey = process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY_AVA;
   if (!apiKey) throw new MarketplaceError(503, 'ai_configuration', 'A pesquisa com IA ainda não está configurada.');
   const categoryId = safeText(body.categoryId, 30);
-  const baseFields = fields.map(attribute);
-  const fixedFields = new Set([...baseFields.map(field => field.id), ...packageDimensionFields.map(([, id]) => id)]);
-  const excluded = /(?:^GTIN|^EAN|PACKAGE|WARRANTY|SHIPPING|ITEM_CONDITION|PRICE|STOCK|CERTIF|SELLER_SKU)/i;
-  let wanted = baseFields;
-  let cacheable = !categoryId;
-  if (/^MLB[0-9]{1,20}$/.test(categoryId) && body.connectionId) {
-    try {
-      const connection = await loadConnection(db, company, body.connectionId);
-      const schema = await registrationMarketplaceFields(db, connection, categoryId, ean);
-      const categoryFields = [...(schema.requiredAttributes || []), ...(schema.optionalAttributes || [])];
-      const additional = categoryFields.filter(field => !fixedFields.has(field.id) && !excluded.test(field.id));
-      cacheable = !schema.blockingIssues?.some(issue => ['category_unavailable','attributes_unavailable','category_not_allowed'].includes(issue.code));
-      const required = new Set(schema.requiredAttributes?.map(field => field.id));
-      const fittedFields = baseFields.map(field => {
-        const categoryField = categoryFields.find(item => item.id === field.id);
-        return { ...field, required: required.has(field.id), options: categoryField?.values || [], units: categoryField && 'units' in categoryField && Array.isArray(categoryField.units) ? categoryField.units : [] };
-      });
-      wanted = [...fittedFields, ...new Map(additional.map(field => [field.id, {
-        ...attribute([field.id, field.name]), required: required.has(field.id), options: field.values, units: 'units' in field && Array.isArray(field.units) ? field.units : [],
-      }])).values()];
-
-    } catch { /* A ficha básica ainda pode ser pesquisada se a categoria estiver indisponível. */ }
-  }
+  const name = safeText(body.name, 220);
   const filled = new Set((Array.isArray(body.filledFieldIds) ? body.filledFieldIds : [])
     .filter((id): id is string => typeof id === 'string' && /^[A-Z0-9_]{1,100}$/.test(id)));
-  if (safeText(body.name, 220)) filled.add('NAME');
+  if (name) filled.add('NAME');
   if (packageDimensionFields.slice(0, 3).every(([, id]) => filled.has(id))) filled.add('PACKAGE_DIMENSIONS');
   if (filled.has(packageDimensionFields[3][1])) filled.add('PACKAGE_WEIGHT');
-  wanted = wanted.filter(field => !filled.has(field.id)).sort((first, second) => Number(second.required) - Number(first.required));
-  if (!wanted.length) return { ean, facts: [], pendingFields: [], usage: null, cached: false };
-  const fingerprint = createHash('sha256').update(JSON.stringify(wanted.map(({id, name, required, options, units}) => ({id, name, required, options, units})))).digest('hex');
-  const profile = `ficha-tecnica-3:${categoryId}:${fingerprint}`;
+  const fingerprint = createHash('sha256').update(JSON.stringify([name, [...filled].sort()])).digest('hex');
+  const profile = `ficha-tecnica-4:${categoryId}:${fingerprint}`;
   const { data, error } = await db.rpc('marketplace_registration_ai_claim', { p_company: company, p_ean: ean, p_profile: profile });
   const claim = object(data);
   if (error) throw new MarketplaceError(503, 'ai_budget', 'Não foi possível confirmar a cota da pesquisa.');
@@ -93,13 +82,55 @@ export async function researchRegistrationDraft(db: SupabaseClient, company: str
   if (claim.status === 'limited') throw new MarketplaceError(429, 'ai_budget', 'O limite diário de consultas com IA foi atingido.');
   if (claim.status !== 'claimed') throw new MarketplaceError(409, 'ai_busy', 'Aguarde antes de repetir a pesquisa deste EAN.');
 
-  let usage: QualityResearchUsage | null = null;
-  let discovered;
-  try {
-    discovered = await researchQualityFacts(apiKey, { ean, name: safeText(body.name, 220), requireExactEan: true }, wanted, metering => { usage = metering; });
-  } catch {
-    throw new MarketplaceError(503, 'ai_unavailable', 'Não foi possível validar as fontes da pesquisa. Os campos continuam disponíveis para edição.');
+  const usage = { inputTokens: 0, outputTokens: 0, webCalls: 0 };
+  const recordUsage = (metering: QualityResearchUsage | null) => {
+    if (!metering) return;
+    usage.inputTokens += metering.inputTokens;
+    usage.outputTokens += metering.outputTokens;
+    usage.webCalls += metering.webCalls;
+  };
+  let identified: QualityFact[] = [];
+  const needsIdentification = !categoryId && !name && Boolean(body.connectionId);
+  if (needsIdentification) {
+    try {
+      identified = await researchQualityFacts(apiKey, { ean, name: '', requireExactEan: true },
+        [attribute(['NAME','Nome do produto'])], recordUsage, { webCalls: 1, timeoutMs: 18000 });
+    } catch { /* Continua a ficha técnica pelo EAN quando a identificação inicial não retorna. */ }
   }
+  const identityFact = identified.find(fact => fact.field === 'NAME' && safeText(fact.value, 220));
+  const productName = name || safeText(identityFact?.value, 220);
+  let category: Awaited<ReturnType<typeof registrationCategory>> | undefined;
+  if (body.connectionId && (categoryId || productName)) {
+    try {
+      const connection = await loadConnection(db, company, body.connectionId);
+      category = await registrationCategory(db, connection, categoryId, productName, ean);
+    } catch { /* Pesquisa os dados gerais se o catálogo de categorias não responder. */ }
+  }
+
+  const baseFields = fields.map(attribute);
+  const schema = category?.schema;
+  const categoryFields = [...(schema?.requiredAttributes || []), ...(schema?.optionalAttributes || [])];
+  const required = new Set(schema?.requiredAttributes?.map(field => field.id));
+  const fixedFields = new Set([...baseFields.map(field => field.id), ...packageDimensionFields.map(([, id]) => id)]);
+  const excluded = /(?:^GTIN|^EAN|PACKAGE|WARRANTY|SHIPPING|ITEM_CONDITION|EMPTY_GTIN_REASON|GRADING|PRICE|STOCK|CERTIF|SELLER_SKU)/i;
+  const additional = categoryFields.filter(field => !fixedFields.has(field.id) && !excluded.test(field.id));
+  const options = new Map(categoryFields.map(field => [field.id, field]));
+  const wanted = [...baseFields, ...new Map(additional.map(field => [field.id, attribute([field.id, field.name])])).values()]
+    .filter(field => !filled.has(field.id))
+    .map(field => {
+      const categoryField = options.get(field.id);
+      return { ...field, required: required.has(field.id), options: categoryField?.values || [],
+        units: categoryField && 'units' in categoryField && Array.isArray(categoryField.units) ? categoryField.units : [] };
+    }).sort((first, second) => Number(second.required) - Number(first.required));
+
+  let discovered: QualityFact[] = [];
+  try {
+    discovered = await researchQualityFacts(apiKey, { ean, name: productName, requireExactEan: true }, wanted, recordUsage,
+      needsIdentification ? { webCalls: 3, timeoutMs: 35000 } : undefined);
+  } catch {
+    if (!category?.proposal && !identified.length) throw new MarketplaceError(503, 'ai_unavailable', 'Não foi possível validar as fontes da pesquisa. Os campos continuam disponíveis para edição.');
+  }
+  if (identityFact) discovered = [identityFact, ...discovered.filter(fact => fact.field !== 'NAME')];
   const normalize = (value: string) => value.trim().toLocaleLowerCase('pt-BR').replace(/\s+/g, '').replace(/(\d),(?=\d)/g, '$1.');
   const facts = wanted.flatMap(({ id, name, options }) => {
     const candidates = discovered.filter(fact => fact.field === id);
@@ -114,8 +145,10 @@ export async function researchRegistrationDraft(db: SupabaseClient, company: str
   if (packageDimensionFields.slice(0, 3).every(([, id]) => available.has(id))) available.add('PACKAGE_DIMENSIONS');
   if (available.has(packageDimensionFields[3][1])) available.add('PACKAGE_WEIGHT');
   const pendingFields = wanted.filter(field => !available.has(field.id)).map(field => ({ id: field.id, name: field.name, required: field.required }));
-  const result = { ean, profile, facts: facts.filter(fact => !filled.has(fact.field)), pendingFields, usage, cached: false };
-  if (facts.length && cacheable) {
+  const result = { ean, profile, facts: facts.filter(fact => !filled.has(fact.field)), pendingFields, usage,
+    categorySuggestion: category?.proposal, categoryOptions: category?.options, categorySchema: schema,
+    categoryFieldIds: additional.map(field => field.id), cached: false };
+  if (facts.length || category?.proposal) {
     const { error: saveError } = await db.from('marketplace_registration_ai').update({ result }).eq('empresa_id', company).eq('ean', ean).eq('job_id', claim.jobId);
     if (saveError) throw new MarketplaceError(503, 'ai_cache', 'Não foi possível confirmar a pesquisa concluída.');
   }

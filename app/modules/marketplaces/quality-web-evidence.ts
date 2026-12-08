@@ -10,7 +10,7 @@ const obj=(v:unknown):Record<string,unknown>=>v&&typeof v==='object'&&!Array.isA
 export type QualityWebCandidate={field:string;value:string;source_url:string;evidence:string};
 export type QualityIdentity={name:string;ean:string|null;brand?:string;model?:string;requireExactEan?:boolean};
 /** Verifica a página lida, não apenas a URL declarada pelo modelo. Sem JS ou inferências. */
-export function verifyQualityWebFacts(html:string,input:QualityIdentity,candidates:QualityWebCandidate[],url:string):QualityFact[]{
+export function verifyQualityWebFacts(html:string,input:QualityIdentity,candidates:QualityWebCandidate[],url:string, includeVerifiedTitle=false):QualityFact[]{
  const canonical=sourceUrl(url);if(!canonical||html.length>2_000_000)return [];
  let title='',visible='',structured='';const products:Record<string,unknown>[]=[];
  const tables:Node[]=[];
@@ -63,6 +63,7 @@ export function verifyQualityWebFacts(html:string,input:QualityIdentity,candidat
  function add(field:string,value:string,evidence:string){
   tableFacts.push({key:`table-${tableFacts.length}`,field,name:field,value,evidence,source:`Fonte consultada: ${new URL(canonical!).hostname}`,sourceUrl:canonical!});
  }
+ if (includeVerifiedTitle && title.trim().length >= 8 && title.trim().length <= 220) add('NAME',title.trim(),title.trim());
  for(const table of tables){
   const entries=rows(table);
   const codes:string[]=entries.find(row=>/^(codigo de barras|ean|gtin)(?:\s|$)/.test(words(row.label)))?.value.match(/\b\d{13}\b/g)||[];

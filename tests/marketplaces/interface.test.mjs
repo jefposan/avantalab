@@ -536,6 +536,7 @@ test('cadastro da Oster percorre a árvore simulada e carrega os campos da categ
   const lookup = runInNewContext(lookupSource + '\nlookup', {
     AbortController, AbortSignal, accountId:'account', companyId:'company', disabled:false, active:{current:null}, draft:{ean}, identification:ean, validEan:value=>value===ean?ean:null,
     categoryBrowserOpen:true, currentCategory:air, categoryTrail:trail,
+    aiFacts:[], aiCategoryFieldIds:[], setDraft(){}, setAiFacts(){}, setAiCategory(){}, setAiPendingFields(){},
     setRetryUntil(){}, setLoading(){}, setArmed(){}, setFeedback(){},
     async request(endpoint, body) {
       assert.equal(endpoint, 'preparar');

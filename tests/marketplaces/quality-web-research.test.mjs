@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {registerHooks,stripTypeScriptTypes} from 'node:module';
 import {runInNewContext} from 'node:vm';
@@ -94,4 +95,57 @@ test('cadastro envia todos os campos solicitados e informa os obrigatórios em u
   assert.deepEqual(await researchQualityFacts('fake',{name:'Oster OFRT780',ean:'7898700216080',requireExactEan:true},fields,()=>{}),[]);
   assert.equal(requests,1);
  } finally { globalThis.fetch=previous; delete globalThis.qualityTestPages; }
+});
+
+test('um clique identifica a Oster, sugere a categoria e pesquisa os campos obrigatórios', async () => {
+ const ean='7898700216080', company='perfil', actor='gestor';
+ const productName='Fritadeira Oven Fryer 12L Oster 3 em 1';
+ const suggested={id:'MLB456045',name:'De Ar',path:'Eletrodomésticos → Fritadeiras → De Ar'};
+ const schema={categoryId:suggested.id,requiredAttributes:[{id:'BRAND',name:'Marca',values:[]},{id:'MODEL',name:'Modelo',values:[]}],optionalAttributes:[{id:'VOLTAGE',name:'Voltagem',values:[{id:'127-id',name:'127V'}]},{id:'POWER',name:'Potência',values:[]}]};
+ const service=readFileSync('app/modules/marketplaces/services/registration-ai.ts','utf8')
+   .replace(/^import .*$/gm,'').replace('export async function','async function');
+ const calls=[];
+ const fact=(field,value)=>({field,value,sourceUrl:url,evidence:value,key:field,name:field});
+ const researchRegistrationDraft=runInNewContext(stripTypeScriptTypes(service)+'\nresearchRegistrationDraft',{
+  createHash, packageDimensionFields, packageMeasureInBaseUnit, process:{env:{OPENAI_API_KEY:'fake'}},
+  validEan:value=>value===ean?value:null, safeText:value=>String(value??'').trim(), object:value=>value,
+  openMarketplaceSecret:()=>JSON.stringify({purpose:'registration-ai',ean,company,actor,expiresAt:Date.now()+30000}),
+  async loadConnection(){return {id:'connection'};},
+  async searchPublicationCategories(_db,_connection,name,finalOnly){
+   assert.equal(name,productName);assert.equal(finalOnly,true);calls.push('categoria');return [suggested];
+  },
+  async registrationMarketplaceFields(_db,_connection,id,code){
+   assert.equal(id,suggested.id);assert.equal(code,ean);calls.push('campos');return schema;
+  },
+  async researchQualityFacts(_key,identity,fields,record,budget){
+   assert.equal(identity.ean,ean);
+   record({inputTokens:100,outputTokens:50,webCalls:1});
+   if(!identity.name){
+    assert.equal(budget.webCalls,1);
+    calls.push('identificação');
+    return [fact('NAME',productName)];
+   }
+   assert.equal(budget.webCalls,3);
+   assert.equal(identity.name,productName);
+   assert.equal(fields[0].id,'MODEL');
+   assert.equal(fields[0].required,true);
+   assert.ok(!fields.some(field=>field.id==='BRAND'),'marca já digitada');
+   calls.push('ficha');
+   return [fact('MODEL','OFRT780-127'),fact('VOLTAGE','127V'),fact('POWER','1800W')];
+  },
+ });
+ const request={
+  async rpc(){return {data:{status:'claimed',jobId:'job'}};},
+  from(name){
+   assert.equal(name,'marketplace_registration_ai');
+   return {update(){return this;},eq(){return this;}};
+  },
+ };
+ const result=await researchRegistrationDraft(request,company,actor,{ean,connectionId:'connection',filledFieldIds:['BRAND']});
+ assert.deepEqual(calls,['identificação','categoria','campos','ficha']);
+ assert.equal(result.categorySuggestion.id,suggested.id);
+ assert.equal(result.categorySchema.requiredAttributes.length,2);
+ assert.equal(result.facts.find(field=>field.field==='VOLTAGE').valueId,'127-id');
+ assert.equal(result.facts.find(field=>field.field==='NAME').value,productName);
+ assert.equal(result.usage.webCalls,2);
 });

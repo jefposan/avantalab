@@ -3445,3 +3445,5 @@ GUIAS['gestao-web'] += ' Em Produtos cadastrados, pesquise por nome ou EAN. Em N
 GUIAS['gestao-web'] += ' Em Novo produto, Preencher com IA pesquisa especificações, características da categoria selecionada e medidas da embalagem individual. Revise os campos aplicados e as fontes antes de salvar. Campos preenchidos são preservados.';
 
 GUIAS['gestao-web'] += ' Preencher com IA identifica os campos vazios primeiro e prioriza os obrigatórios da categoria escolhida. Abra Campos sem confirmação para conferir o que precisa de revisão ou preenchimento manual.';
+
+GUIAS['gestao-web'] += ' Em Novo produto, Preencher com IA também sugere uma categoria quando nenhuma foi escolhida, carrega os campos e aplica dados confirmados. Confira Categoria sugerida e os campos antes de salvar.';
