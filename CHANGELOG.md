@@ -1,3 +1,26 @@
+## 3.4.0.50 - 08/12/2026
+
+- Sincroniza custo e referência entre AvantaPreços e Anúncios Marketplace e recalcula a margem nas telas abertas.
+
+## 3.4.0.49 - 08/12/2026
+
+- Anúncios Marketplace: mostra custo, taxas, frete, líquido e lucro estimado por conta em Anunciados.
+
+## 3.4.0.48 - 08/12/2026
+
+- Anúncios Marketplace: reorganiza o card de produtos, exibe e permite editar o custo unitário e agrupa os preços sugeridos.
+- AvantaPreços: impede que o clique no lápis envie o formulário antes de editar o valor.
+- AvantaPreços: alinha custo unitário e preço de referência na ficha do produto.
+- Anúncios Marketplace: destaca o líquido estimado por conta e avisa sobre prejuízo ou margem de até 5% antes de publicar.
+
+## 3.4.0.47 - 08/12/2026
+
+- AvantaPreços: salva o custo unitário na ficha depois da leitura do EAN. O mesmo valor alimenta a estimativa de lucro por conta em Anúncios Marketplace.
+
+## 3.4.0.46 - 08/12/2026
+
+- Anúncios Marketplace: cadastra o custo unitário e mostra por conta o líquido e o lucro ou prejuízo estimado antes de anunciar.
+
 ## 3.4.0.45 - 08/12/2026
 
 - Anúncios Marketplace: alinha os botões de conferência e pré-validação na mesma linha e diferencia as cores.

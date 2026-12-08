@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import { formatarMoeda } from '@/app/lib/formatters';
 import type { PublicationForm } from '@/app/modules/marketplaces/services/catalog-publication';
-import { publicationShippingKey, type PublicationShippingQuote } from '@/app/modules/marketplaces/publication-shipping';
+import { LOW_PUBLICATION_MARGIN_PERCENT, estimatePublicationProfit, publicationMarginStatus, publicationShippingKey, type PublicationShippingQuote } from '@/app/modules/marketplaces/publication-shipping';
 import { marketplaceClientRequest } from './Anunciados';
 import styles from './marketplaces.module.css';
 
@@ -17,8 +17,12 @@ export function ShippingDimensions({ id, dimensions, disabled, onChange }: {
   return <details><summary id={id}>Medidas da embalagem</summary><p className={styles.help}>Use as medidas da embalagem pronta para envio.</p><div className={styles.shippingDimensions}>{([{ key: 'height', label: 'Altura (cm)' }, { key: 'width', label: 'Largura (cm)' }, { key: 'length', label: 'Comprimento (cm)' }, { key: 'weightKg', label: 'Peso (kg)' }] as const).map(field => <label className={styles.catalogField} key={field.key}>{field.label}<input type="number" min="0.001" step="any" inputMode="decimal" value={dimensions?.[field.key] ?? ''} disabled={disabled} onChange={event => onChange({ ...dimensions, [field.key]: event.target.value === '' ? undefined : Number(event.target.value) })} /></label>)}</div></details>;
 }
 
-type Props = { shared?: boolean; packagingPending?: boolean; accountName?: string; idPrefix?: string; companyId: string; accountId: string; reviewId?: string; form: PublicationForm; disabled: boolean; onReview: (patch: Partial<PublicationForm>, costUnavailable?: boolean, missingPackaging?: boolean) => void; error?: string; request?: typeof marketplaceClientRequest };
-export default function PublicationShipping({ shared = false, packagingPending = false, accountName, idPrefix = 'new', companyId, accountId, reviewId = '', form, disabled, onReview, error, request = marketplaceClientRequest }: Props) {
+function formatProfitCents(cents: number | null) {
+  return cents == null ? 'A confirmar' : formatarMoeda(cents / 100);
+}
+
+type Props = { unitCostCents?: number | null; shared?: boolean; packagingPending?: boolean; accountName?: string; idPrefix?: string; companyId: string; accountId: string; reviewId?: string; form: PublicationForm; disabled: boolean; onReview: (patch: Partial<PublicationForm>, costUnavailable?: boolean, missingPackaging?: boolean) => void; error?: string; request?: typeof marketplaceClientRequest };
+export default function PublicationShipping({ unitCostCents, shared = false, packagingPending = false, accountName, idPrefix = 'new', companyId, accountId, reviewId = '', form, disabled, onReview, error, request = marketplaceClientRequest }: Props) {
   const [result, setResult] = useState<{ key: string; quote?: PublicationShippingQuote; error?: string } | null>(null);
   const [retry, setRetry] = useState(0);
   const onReviewRef=useRef(onReview);onReviewRef.current=onReview;
@@ -26,6 +30,14 @@ export default function PublicationShipping({ shared = false, packagingPending =
   const eligible = form.shippingMode === 'me2' && !!form.productId && !!form.categoryId && form.price > 0 && !!form.listingType && !!form.condition;
   const current = result?.key === key ? result : null;
   const quote = current?.quote;
+  const quotedProfit = quote?.profitability;
+  const profitability = quotedProfit && unitCostCents !== undefined
+    ? estimatePublicationProfit(form.price, unitCostCents,
+      quotedProfit.feeCents == null ? null : quotedProfit.feeCents / 100,
+      quotedProfit.freightCents == null ? null : quotedProfit.freightCents / 100)
+    : quotedProfit;
+  const netCannotCoverFees = profitability?.profitCents == null && (profitability?.netAfterFeesCents ?? 0) < 0;
+  const marginStatus = netCannotCoverFees ? 'loss' : publicationMarginStatus(form.price, profitability?.profitCents ?? null);
   const mandatory = quote?.policy === 'mandatory';
   useEffect(() => {
     if (disabled || packagingPending || !eligible || (result?.key === key && result.quote)) return;
@@ -60,6 +72,26 @@ export default function PublicationShipping({ shared = false, packagingPending =
           <small>{mandatory ? 'Obrigatório pelo Mercado Livre' : quote?.policy === 'not_allowed' ? 'Não disponível nesta modalidade' : quote?.policy === 'optional' ? 'Opcional nesta conta e categoria' : 'Aguardando confirmação do Mercado Livre'}</small></div>
         <div><small>Custo estimado para você · por unidade</small><strong className={quote && quote.sellerCost == null ? styles.shippingWarning : undefined} aria-live="polite">{quote ? quote.sellerCost == null ? (quote.packageDimensionsRequired && !quote.dimensionsSource ? 'Aguardando medidas' : 'Indisponível') : formatarMoeda(quote.sellerCost) : eligible && !packagingPending && !current?.error ? 'Consultando…' : 'A consultar'}</strong></div>
       </div>
+      {profitability && <section className={styles.publicationProfit} aria-label="Resultado estimado por unidade">
+        <strong>Resultado estimado por unidade</strong>
+        <dl>
+          <div><dt>Preço de venda</dt><dd>{formatarMoeda(form.price)}</dd></div>
+          <div><dt>Taxas do Mercado Livre</dt><dd>{formatProfitCents(profitability.feeCents)}</dd></div>
+          <div><dt>Frete do vendedor</dt><dd>{formatProfitCents(profitability.freightCents)}</dd></div>
+          <div><dt>Custo unitário</dt><dd>{formatProfitCents(profitability.unitCostCents)}</dd></div>
+        </dl>
+        <p className={styles.publicationNet}>Líquido após taxas e frete <strong>{formatProfitCents(profitability.netAfterFeesCents)}</strong></p>
+        {netCannotCoverFees ? <div className={styles.publicationMargin} data-margin="loss" role="status">
+          <strong>Líquido negativo</strong>
+          <p>O preço de venda fica abaixo das taxas e do frete. Ajuste o preço ou retire esta conta da publicação.</p>
+        </div> : profitability.profitCents == null ? <p className={styles.help}>
+          {profitability.unitCostCents == null ? 'Informe o custo unitário em Editar cadastro para estimar o lucro.' : 'Aguardando a taxa e o frete para calcular o lucro.'}
+        </p> : <div className={styles.publicationMargin} data-margin={marginStatus} role="status">
+          <strong>{marginStatus === 'loss' ? 'Prejuízo estimado' : marginStatus === 'low' ? 'Margem baixa' : 'Lucro líquido estimado'} · {formatProfitCents(profitability.profitCents)}</strong>
+          {marginStatus === 'loss' && <p>O líquido fica abaixo do custo do produto. Ajuste o preço ou retire esta conta da publicação.</p>}
+          {marginStatus === 'low' && <p>O lucro fica em até {LOW_PUBLICATION_MARGIN_PERCENT}% do preço de venda. Revise o preço ou retire esta conta da publicação.</p>}
+        </div>}
+      </section>}
       {!eligible && <p className={styles.help}>Preencha preço, tipo de anúncio e condição para consultar o frete.</p>}
       {(current?.error || quote?.notice || error) && <p className={current?.error || error ? styles.shippingWarning : undefined} role="status">{current?.error || quote?.notice || error}</p>}
       {quote?.packageDimensionsRequired && (quote.dimensionsSource === 'category' || !quote.dimensionsSource) && <p className={styles.shippingWarning} role="status">O Mercado Livre exige altura, largura, comprimento e peso da embalagem antes de publicar nesta conta.</p>}

@@ -34,3 +34,19 @@ export function shouldDismissMarketplaceDetail(event: Event, companyId: string, 
 export function notifyProductStockChanged(companyId: string, options?: {passive?:boolean}) {
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(PRODUCT_STOCK_CHANGED, { detail: { companyId, ...options } }));
 }
+
+export const PRODUCT_PRICING_INVALIDATED = 'avanta:marketplace-pricing-invalidated';
+export type ProductPricingInvalidation = { companyId: string; productId: string };
+export function invalidateProductPricing(companyId: string, productId: string) {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent<ProductPricingInvalidation>(PRODUCT_PRICING_INVALIDATED, {
+      detail: { companyId, productId },
+    }));
+  }
+}
+
+export const LISTING_PRICING_INVALIDATED = 'avanta:marketplace-listing-pricing-invalidated';
+export type ListingPricingInvalidation = { companyId: string; connectionId: string; listingId: string };
+export function invalidateListingPricing(detail: ListingPricingInvalidation) {
+  window.dispatchEvent(new CustomEvent(LISTING_PRICING_INVALIDATED, { detail }));
+}

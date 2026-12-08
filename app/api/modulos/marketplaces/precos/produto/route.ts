@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { authorizePriceConsultation } from '@/app/modules/marketplaces/services/price-access';
+import { editLocalProductCost } from '@/app/modules/marketplaces/services/local-products';
+import { authorizePriceConsultation, canManagePriceProductCost } from '@/app/modules/marketplaces/services/price-access';
 import { managementFailure, MarketplaceError } from '@/app/modules/marketplaces/services/management-access';
 import { consultLocalPrice, editLocalReference } from '@/app/modules/marketplaces/services/local-price-consultation';
 import { researchLocalProductPrice } from '@/app/modules/marketplaces/services/local-product-price-research';
@@ -16,19 +17,25 @@ export async function GET(request: Request) {
 }
 export async function POST(request: Request) {
   try {
-    const body = await request.json(), { db, empresaId, usuario } = await authorizePriceConsultation(request, body.empresaId);
-    return NextResponse.json({ result: await consultLocalPrice(db, empresaId, usuario.id, body) }, { headers: { 'Cache-Control': 'no-store' } });
+    const body = await request.json(), { db, empresaId, usuario, perfil } = await authorizePriceConsultation(request, body.empresaId);
+    const result = await consultLocalPrice(db, empresaId, usuario.id, body, canManagePriceProductCost(perfil));
+    return NextResponse.json({ result }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return managementFailure(error); }
 }
 export async function PATCH(request: Request) {
   try {
-    const body = await request.json(), { db, empresaId, usuario } = await authorizePriceConsultation(request, body.empresaId);
-    let notice: string;
+    const body = await request.json(), { db, empresaId, usuario, perfil } = await authorizePriceConsultation(request, body.empresaId);
+    const canManageCost = canManagePriceProductCost(perfil);
+    if (body.action === 'edit_cost') {
+      if (!canManageCost) throw new MarketplaceError(403, 'forbidden', 'Seu perfil não permite editar o custo do produto.');
+      const cost = await editLocalProductCost(db, empresaId, body);
+      return NextResponse.json({ cost }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     let research: {status:string;message:string}|undefined;
-    if (body.action === 'research') { research = await researchLocalProductPrice(db, empresaId, usuario.id, body, request.signal); notice = research.message; }
-    else if (body.action === 'edit') { await editLocalReference(db, empresaId, usuario.id, body); notice = 'Referência do cadastro atualizada. Estoque e anúncios preservados.'; }
+    if (body.action === 'research') { research = await researchLocalProductPrice(db, empresaId, usuario.id, body, request.signal); }
+    else if (body.action === 'edit') { await editLocalReference(db, empresaId, usuario.id, body); }
     else throw new MarketplaceError(400, 'invalid_action', 'Selecione a atualização do preço.');
-    const result = await consultLocalPrice(db, empresaId, usuario.id, { productId: body.productId });
-    return NextResponse.json({ result: result ? { ...result, notice } : null, ...(research ? {research} : {}) }, { headers: { 'Cache-Control': 'no-store' } });
+    const result = await consultLocalPrice(db, empresaId, usuario.id, { productId: body.productId }, canManageCost);
+    return NextResponse.json({ result: result && research ? { ...result, notice: research.message } : result, ...(research ? {research} : {}) }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return managementFailure(error); }
 }

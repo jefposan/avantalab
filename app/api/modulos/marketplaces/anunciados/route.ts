@@ -11,7 +11,7 @@ export const runtime = 'nodejs';
 export async function GET(request: Request) {
   try {
     const params = new URL(request.url).searchParams;
-    const { db, empresaId } = await authorizeMarketplace(request, params.get('empresaId'));
+    const { db, empresaId, vinculo } = await authorizeMarketplace(request, params.get('empresaId'));
     const connectionId = params.get('connectionId');
     const allAccounts = params.get('scope') === 'all';
     if (!allAccounts && !uuidIsValid(connectionId)) throw new MarketplaceError(400, 'select_account', 'Selecione uma conta.');
@@ -32,7 +32,8 @@ export async function GET(request: Request) {
         p_status:(provider==='mercado_livre'&&status==='review_publication')||['active','paused','closed','under_review','inactive','deleted'].includes(status)?status:'',p_order:dateOrder(params.get('order')),p_page:page,p_count_only:countOnly,p_listing:(params.get('listingId')||'').slice(0,200),...(quality?{p_quality:quality}:{})}).abortSignal(request.signal);
       if(result.error)throw new MarketplaceError(503,'grouped_listings_unavailable','Não foi possível carregar os anúncios agrupados. Os dados existentes foram preservados; tente novamente.');
       const payload=result.data as {groups:ListingGroup[];total:number;listingTotal:number;page:number};
-      const referenced=await withListingPriceReferences(db,empresaId,payload.groups,request.signal);
+      const canViewCost = provider === 'mercado_livre' && ['gestor_master', 'administrador', 'operador_completo'].includes(vinculo?.perfil || '');
+      const referenced=await withListingPriceReferences(db,empresaId,payload.groups,request.signal,canViewCost);
       const reviews=await readPublicationReviews(db,empresaId,provider==='mercado_livre'?referenced.flatMap(group=>group.productId?[group.productId]:[]):[],request.signal);
       const groups=referenced.map(group=>({...group,publicationReviews:group.productId?reviews.get(group.productId):undefined}));
       return NextResponse.json({...payload,groups,listings:groups.flatMap(group=>group.listings)},{headers:{'Cache-Control':'no-store'}});

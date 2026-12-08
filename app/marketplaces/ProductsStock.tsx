@@ -1,5 +1,5 @@
 'use client';
-import { MARKETPLACE_DETAIL_NAVIGATION, shouldDismissMarketplaceDetail, PRODUCT_REFERENCE_CHANGED, notifyProductReferenceChanged, notifyProductStockChanged } from './product-stock-events';
+import { MARKETPLACE_DETAIL_NAVIGATION, shouldDismissMarketplaceDetail, PRODUCT_PRICING_INVALIDATED, type ProductPricingInvalidation, PRODUCT_REFERENCE_CHANGED, notifyProductReferenceChanged, notifyProductStockChanged } from './product-stock-events';
 import StockSync from './StockSync';
 import { NOTICE_OPENING_CANCEL, reportMarketplaceNoticeOpening } from './notice-opening';
 import NewProductRegistration from './NewProductRegistration';
@@ -93,18 +93,24 @@ export function LocalProductHeader({ product, expanded, canManage, busy, dark, b
       <div className={styles.localProductMetadata}><span>{product.sku}</span><span>EAN: {product.ean || 'Não informado'}</span></div>
       <QualitySummary links={product.links.filter(l=>l.provider==='mercado_livre'&&!['closed','deleted','excluded','unpublished','cancelled','canceled'].includes(l.status)).map(l=>({connectionId:l.connection_id,id:l.provider_listing_id}))}/>
       <div className={styles.localProductChannels} aria-label="Marketplaces com publicação ativa">{channels.length ? channels.map(channel => <Tooltip key={channel.provider} texto={`${channel.name}: ${channel.total} anúncio(s) ativo(s).`}><span className={styles.localProductChannel} data-provider={channel.provider} aria-label={`${channel.name}, ${channel.total} anúncio(s) ativo(s)`}>{channel.name}</span></Tooltip>) : <span className={styles.localProductUnpublished}>{product.links.length ? 'Sem anúncio ativo' : 'Sem publicação'}</span>}</div>
-    </div>
-    <div className={styles.localProductFinancial}>
       <div className={styles.localProductNumbers} role="group" aria-label="Estoque do produto">
-        <span className={styles.productSummaryLabel}>Estoque</span>
         <div className={styles.productStockBalances}>{product.allocations?.length ? product.allocations.map(w=><span key={w.warehouseId} data-selected={warehouse?.id===w.warehouseId || undefined}>{w.name}: {w.quantity ?? 0} un.{!!w.reservedQuantity&&` · ${w.reservedQuantity} reservado(s)`}</span>) : <span>{warehouse?.name || 'Online'}: {displayedQuantity ?? 0} un.</span>}</div>
         {product.listing_stock_review_at && product.links.some(l=>!['closed','deleted','excluded','unpublished','cancelled','canceled'].includes(l.status.trim().toLowerCase())) ? <Tooltip texto="Use Confirmar saldo nos detalhes do produto."><span className={styles.productStockPending} role="status"><Icon name="alert" size={14} aria-hidden="true"/>Estoque a confirmar</span></Tooltip> : (displayedQuantity??product.stock_quantity)===0&&<span className={styles.productStockPending} role="status">Sem estoque</span>}
         <StockSync badge companyId={product.empresa_id} productId={product.id} dark={dark} brand={brand} request={stockRequest||syncRequest} hint={product.stock_quantity==null?'':stockDivergence(product.stock_quantity,product.links.filter(link=>!link.stock_warehouse_id))}/>
       </div>
+    </div>
+    <div className={styles.localProductFinancial}>
       <div className={styles.localProductPricing} role="group" aria-label="Preços sugeridos do produto">
-        <span className={styles.productSummaryLabel}>Preços sugeridos</span>
+        <span className={styles.productSummaryLabel}>{canManage ? 'Referência e custo' : 'Referência'}</span>
+        <div className={styles.localProductPriceInputs} data-with-cost={canManage}>
         <ReferencePriceEditor key={`${product.revision}:${expanded}`} product={product} canEdit={canManage} disabled={busy} onSave={onCommand} researching={researching} onResearch={() => onCommand({ action: 'refresh_price', productId: product.id, revision: product.revision })} />
-        <ProductSalePrices reference={product.price_cents} percentages={percentages} />
+          {canManage && <ReferencePriceEditor key={`cost:${product.revision}:${expanded}`} product={product}
+            field="cost" canEdit={product.unit_cost_cents !== undefined} disabled={busy} onSave={onCommand} />}
+        </div>
+        <fieldset className={styles.localProductSuggested}>
+          <legend>Preços sugeridos</legend>
+          <ProductSalePrices reference={product.price_cents} percentages={percentages} />
+        </fieldset>
       </div>
     </div>
     <div className={styles.localProductPriceActions}>{showPrepareAnnouncement && <BotaoAcaoCompacto className={styles.localProductPrepareButton} variante="primario" disabled={busy || preparationDisabled} onClick={onPrepareAnnouncement}>Preparar anúncio</BotaoAcaoCompacto>}<BotaoExpandirCard variante="painel" destaque modo="lista" contexto={`produto ${product.name}`} controlsId={`${detailPrefix}-${product.id}`} expandido={expanded} corPrimaria={brand} darkMode={dark} desabilitado={busy} onClick={onToggle} /></div>
@@ -117,17 +123,19 @@ function ProductFields({ product, disabled, onSave, onCancel, idPrefix = 'local'
   const [ean, setEan] = useState(product?.ean || '');
   const [description, setDescription] = useState(product?.description || '');
   const [price, setPrice] = useState(product?.price_cents ? formatarMoedaDigitada(String(product.price_cents)) : '');
+  const [unitCost, setUnitCost] = useState(product?.unit_cost_cents == null ? '' : formatarMoedaDigitada(String(product.unit_cost_cents)));
   const [pictures, setPictures] = useState((product?.pictures || []).join('\n'));
   const [category, setCategory] = useState(product?.category_id || '');
   const [attributes, setAttributes] = useState(() => (product?.attributes || []).map(attribute => ({ id: attribute.id, name: attribute.name, value: attribute.value })));
   const [requestKey] = useState(() => crypto.randomUUID());
   const prefix = `${idPrefix}-${product?.id || 'new'}`;
-  return <form className={styles.localForm} onSubmit={event => { event.preventDefault(); onSave({ action: product ? 'editor_update' : 'create', requestKey, productId: product?.id, revision: product?.revision, name, sku, ean, description, price: price ? moedaDigitadaParaNumero(price) : null, pictures: pictures.split('\n').map(url => url.trim()).filter(Boolean), categoryId: category, attributes }); }}>
+  return <form className={styles.localForm} onSubmit={event => { event.preventDefault(); onSave({ action: product ? 'editor_update' : 'create', requestKey, productId: product?.id, revision: product?.revision, name, sku, ean, description, price: price ? moedaDigitadaParaNumero(price) : null, unitCost: unitCost ? moedaDigitadaParaNumero(unitCost) : null, pictures: pictures.split('\n').map(url => url.trim()).filter(Boolean), categoryId: category, attributes }); }}>
     <div className={styles.catalogFields}>
       <label className={`${styles.catalogField} ${styles.catalogWide}`} htmlFor={`${prefix}-name`}>Nome do produto<input id={`${prefix}-name`} required maxLength={220} value={name} disabled={disabled} onChange={event => setName(event.target.value)} /></label>
       <label className={styles.catalogField} htmlFor={`${prefix}-sku`}>Código interno (SKU)<input id={`${prefix}-sku`} maxLength={80} value={sku} disabled={disabled || !!product} placeholder="Gerado automaticamente se vazio" onChange={event => setSku(event.target.value)} /></label>
       <label className={styles.catalogField} htmlFor={`${prefix}-ean`}>EAN / GTIN (opcional)<input id={`${prefix}-ean`} inputMode="numeric" maxLength={14} value={ean} disabled={disabled} onChange={event => setEan(event.target.value.replace(/\D/g, ''))} /></label>
       <label className={styles.catalogField} htmlFor={`${prefix}-price`}>Preço de referência (opcional)<CampoMoeda id={`${prefix}-price`} value={price} disabled={disabled} onChange={setPrice} /></label>
+      <label className={styles.catalogField} htmlFor={`${prefix}-unit-cost`}>Custo unitário<CampoMoeda id={`${prefix}-unit-cost`} value={unitCost} disabled={disabled} onChange={setUnitCost} /></label>
       <label className={styles.catalogField} htmlFor={`${prefix}-category`}>Categoria do Mercado Livre (opcional)<input id={`${prefix}-category`} maxLength={30} placeholder="Ex.: MLB1234" value={category} disabled={disabled} onChange={event => setCategory(event.target.value.toUpperCase())} /></label>
       <label className={`${styles.catalogField} ${styles.catalogWide}`} htmlFor={`${prefix}-description`}>Descrição<textarea id={`${prefix}-description`} rows={4} maxLength={50000} value={description} disabled={disabled} onChange={event => setDescription(event.target.value)} /></label>
       <label className={`${styles.catalogField} ${styles.catalogWide}`} htmlFor={`${prefix}-pictures`}>Fotos — um endereço HTTPS por linha<textarea id={`${prefix}-pictures`} rows={3} value={pictures} disabled={disabled} onChange={event => setPictures(event.target.value)} /></label>
@@ -217,7 +225,7 @@ export function ProductDetail({ product, props, busy, onCommand, onStockBusy, on
         />}
       </div>}
     </header>
-    <dl className={styles.productSummaryFacts}><div><dt>Código interno</dt><dd>{product.sku}</dd></div><div><dt>EAN / GTIN</dt><dd>{product.ean || 'Não informado'}</dd></div><div><dt>Preço de referência</dt><dd>{product.price_cents ? formatarMoeda(product.price_cents / 100) : 'Não informado'}</dd></div><div><dt>Categoria</dt><dd>{product.category_id || 'Ainda não cadastrada'}</dd></div></dl>
+    <dl className={styles.productSummaryFacts} data-with-cost={canManage}><div><dt>Código interno</dt><dd>{product.sku}</dd></div><div><dt>EAN / GTIN</dt><dd>{product.ean || 'Não informado'}</dd></div><div><dt>Preço de referência</dt><dd>{product.price_cents ? formatarMoeda(product.price_cents / 100) : 'Não informado'}</dd></div>{canManage && <div><dt>Custo unitário</dt><dd>{product.unit_cost_cents == null ? 'Não informado' : formatarMoeda(product.unit_cost_cents / 100)}</dd></div>}<div><dt>Categoria</dt><dd>{product.category_id || 'Ainda não cadastrada'}</dd></div></dl>
     <PriceResearchDetails placement="reference" key={`${product.id}:${product.revision}`} dark={props.dark} brand={props.brand} loadResearch={async()=>{const data=await stockRequest('/api/modulos/marketplaces/precos/produto',{method:'POST',body:JSON.stringify({empresaId:companyId,productId:product.id})}) as {result?:{marketResearch?:import('@/app/modules/marketplaces/market-price-research').MarketPriceResearch}};return data.result?.marketResearch||null;}}/>
 
     {editing && <ProductFields idPrefix={fieldPrefix} product={product} disabled={busy} onSave={onCommand} onCancel={() => setEditing(false)} />}
@@ -282,6 +290,8 @@ export default function ProductsStock(props: ListProps) {
   const detailPrefix = warehouseId ? `local-detail-warehouse-${warehouseId}` : 'local-detail';
   const request = props.request ?? marketplaceClientRequest;
   const [products, setProducts] = useState<LocalProduct[]>([]);
+  const visibleProducts = useRef(products);
+  visibleProducts.current = products;
   const [total, setTotal] = useState(0);
   const [countLoading, setCountLoading] = useState(true);
   const [countFailed, setCountFailed] = useState(false);
@@ -447,6 +457,26 @@ export default function ProductsStock(props: ListProps) {
     window.addEventListener(PRODUCT_REFERENCE_CHANGED, referenceChanged);
     return () => window.removeEventListener(PRODUCT_REFERENCE_CHANGED, referenceChanged);
   }, [companyId]);
+  useEffect(() => {
+    const pending = new Map<string, AbortController>();
+    const changed = (event: Event) => {
+      const detail = (event as CustomEvent<ProductPricingInvalidation>).detail;
+      if (detail?.companyId !== companyId || !visibleProducts.current.some(product => product.id === detail.productId)) return;
+      pending.get(detail.productId)?.abort();
+      const controller = new AbortController();
+      pending.set(detail.productId, controller);
+      void request(`produtos?${new URLSearchParams({ empresaId: companyId, productId: detail.productId })}`, undefined, controller.signal)
+        .then(({ product }: { product?: LocalProduct }) => {
+          if (controller.signal.aborted || product?.id !== detail.productId || product.empresa_id !== companyId) return;
+          setProducts(rows => rows.map(row => row.id === product.id && row.revision <= product.revision
+            ? { ...row, price_cents: product.price_cents, unit_cost_cents: product.unit_cost_cents, revision: product.revision } : row));
+        }).catch(() => {}).finally(() => {
+          if (pending.get(detail.productId) === controller) pending.delete(detail.productId);
+        });
+    };
+    window.addEventListener(PRODUCT_PRICING_INVALIDATED, changed);
+    return () => { window.removeEventListener(PRODUCT_PRICING_INVALIDATED, changed); pending.forEach(controller => controller.abort()); };
+  }, [companyId, request]);
   useImperativeHandle(props.searchRef, () => ({ focusSearch() {
     setExpanded(true);
     requestAnimationFrame(() => {
@@ -486,6 +516,16 @@ export default function ProductsStock(props: ListProps) {
           if (active.current) setMessage(`${recovered} produto(s) com fotos recuperadas${cursor ? ' · Recuperando os próximos…' : '.'}`);
         } while (cursor && active.current);
         if (active.current) setMessage(`${recovered} produto(s) com fotos recuperadas. Fotos existentes preservadas; preços e estoque não foram alterados.${pending ? ` ${pending} cadastro(s) continuam sem fotos recuperáveis. Consulte a origem e tente novamente.` : ''}`);
+      } else if (command.action === 'edit_cost') {
+        const saved = await request('produtos', { ...command, empresaId: companyId });
+        if (!active.current) return;
+        const updateCost = (row: LocalProduct) => row.id === command.productId
+          ? { ...row, unit_cost_cents: saved.unitCostCents, revision: saved.localProductRevision } : row;
+        const product = products.find(row => row.id === command.productId);
+        setProducts(rows => rows.map(updateCost));
+        if (product) notifyProductReferenceChanged(companyId, updateCost(product));
+        setMessage('Custo atualizado no cadastro.');
+        return;
       } else if (command.action === 'refresh_price') {
         const result = await request('produtos/preco', { ...command, empresaId: companyId, requestKey: command.requestKey || crypto.randomUUID() }, AbortSignal.timeout(125_000));
         if (!active.current) return;

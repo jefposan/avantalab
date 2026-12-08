@@ -6,7 +6,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } fr
 import CampoBusca from '@/app/components/CampoBusca';
 import { reportMarketplaceNoticeOpening } from './notice-opening';
 import type { NoticeTarget } from '@/app/modules/marketplaces/notice-navigation';
-import { MARKETPLACE_DETAIL_NAVIGATION, shouldDismissMarketplaceDetail, notifyProductStockChanged, PRODUCT_LISTINGS_REMOVED, PRODUCT_REFERENCE_CHANGED, CATALOG_CONTENT_CHANGED, LISTING_CONFIRMED, notifyListingConfirmed } from './product-stock-events';
+import { MARKETPLACE_DETAIL_NAVIGATION, shouldDismissMarketplaceDetail, notifyProductStockChanged, PRODUCT_LISTINGS_REMOVED, LISTING_PRICING_INVALIDATED, type ListingPricingInvalidation, PRODUCT_PRICING_INVALIDATED, type ProductPricingInvalidation, PRODUCT_REFERENCE_CHANGED, CATALOG_CONTENT_CHANGED, LISTING_CONFIRMED, notifyListingConfirmed } from './product-stock-events';
 import {createListingConfirmationTracker,mergeConfirmedListings,mergeConfirmedGroups,type ListingConfirmation} from './listing-confirmation';
 import BotaoExpandirCard from '@/app/components/BotaoExpandirCard';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
@@ -44,6 +44,7 @@ import type { MarketplaceAccountsResult } from './account-reader';
 import { marketplaceListingEmptyMessage, marketplaceListingEmptyOutcome } from './catalog-feedback';
 import PublicationReviewPanel,{publicationReviewLabels} from './PublicationReviewPanel';
 import type {PublicationReview} from '@/app/modules/marketplaces/publication-review';
+import AnnouncedAccountProfit, { announcedProfitColumns } from './AnnouncedAccountProfit';
 import ListingGroupHeader from './ListingGroupHeader';
 import {unlinkedListingGroups,type ListingGroup} from '@/app/modules/marketplaces/listing-groups';
 
@@ -123,14 +124,38 @@ export default function Anunciados({ noticeTarget, companyId, percentages=null, 
   const [rowsAccountId, setRowsAccountId] = useState('');
   useEffect(()=>{
     const changed=(event:Event)=>{
-      const detail=(event as CustomEvent<{companyId:string;product:{id:string;empresa_id:string;price_cents:number|null}}>).detail;
+      const detail=(event as CustomEvent<{companyId:string;product:{id:string;empresa_id:string;price_cents:number|null;unit_cost_cents?:number|null}}>).detail;
       if(detail?.companyId!==companyId||detail.product?.empresa_id!==companyId)return;
       const cents=detail.product.price_cents,referencePriceCents=typeof cents==='number'&&Number.isSafeInteger(cents)&&cents>0?cents:null;
-      setListingGroups(groups=>groups.map(group=>group.productId===detail.product.id?{...group,referencePriceCents}:group));
+      setListingGroups(groups=>groups.map(group=>group.productId===detail.product.id?{...group,referencePriceCents,...(detail.product.unit_cost_cents !== undefined ? {unitCostCents:detail.product.unit_cost_cents} : {})}:group));
     };
     window.addEventListener(PRODUCT_REFERENCE_CHANGED,changed);
     return()=>window.removeEventListener(PRODUCT_REFERENCE_CHANGED,changed);
   },[companyId]);
+  useEffect(() => {
+    const changed = (event: Event) => {
+      const detail = (event as CustomEvent<ProductPricingInvalidation>).detail;
+      if (detail?.companyId === companyId && listingGroups.some(group => group.productId === detail.productId)) {
+        void loadListRef.current(false, true);
+      }
+    };
+    window.addEventListener(PRODUCT_PRICING_INVALIDATED, changed);
+    return () => window.removeEventListener(PRODUCT_PRICING_INVALIDATED, changed);
+  }, [companyId, listingGroups]);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const changed = (event: Event) => {
+      const detail = (event as CustomEvent<ListingPricingInvalidation>).detail;
+      if (detail?.companyId !== companyId || (accountId && detail.connectionId !== accountId)) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => void loadListRef.current(false, true), 120);
+    };
+    window.addEventListener(LISTING_PRICING_INVALIDATED, changed);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener(LISTING_PRICING_INVALIDATED, changed);
+    };
+  }, [companyId, accountId]);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
   const [order, setOrder] = useState<DateOrder>('desc');
@@ -386,7 +411,9 @@ export default function Anunciados({ noticeTarget, companyId, percentages=null, 
 
 
 
-  const renderListing=({ snapshot: item, status: rowStatus, operationalStatus, operations, connectionId }: Row) => {
+  const showProfitColumns = canManage && marketplace === 'mercado_livre';
+  const listingColumnCount = showProfitColumns ? 10 : 5;
+  const renderListing=({ snapshot: item, status: rowStatus, operationalStatus, operations, connectionId }: Row, unitCostCents: number | null) => {
           const sourceAccountId = connectionId || accountId;
           const itemKey=listingRowKey(marketplace,sourceAccountId,item.id);
           const sourceAccount = scopedAccounts.find(candidate => candidate.id === sourceAccountId);
@@ -396,9 +423,14 @@ export default function Anunciados({ noticeTarget, companyId, percentages=null, 
           </div>;
           return <Fragment key={itemKey}><tr className={styles.listingRow} data-marketplace-detail={`announced:${itemKey}`} id={`listing-header-${itemKey}`}>
           <th scope="row" title={item.title} className={expanded === itemKey && editing ? styles.editingListingTitle : undefined}><div className={styles.announcedAccountIdentity}><strong>{accountDisplayName(sourceAccount)}</strong>{expanded===itemKey&&<><small className={styles.editingListingLabel}>Em edição</small><small>{item.title}</small></>}</div></th>
-          <td><strong className={styles.announcedStatus} data-state={rowStatus}>{statusNames[rowStatus] || rowStatus}</strong>{operations?.count ? <><small>{operations.count} pedido(s) em andamento</small><small>{operations.labels.join(' / ')}</small></> : null}{item.stock===0&&<small>Sem estoque</small>}</td><td>{money(item.price, item.currency)}</td><td>{item.id}</td>
+          <td><strong className={styles.announcedStatus} data-state={rowStatus}>{statusNames[rowStatus] || rowStatus}</strong>{operations?.count ? <><small>{operations.count} pedido(s) em andamento</small><small>{operations.labels.join(' / ')}</small></> : null}{item.stock===0&&<small>Sem estoque</small>}</td><td className={styles.announcedAmount}>{money(item.price, item.currency)}</td>
+          {showProfitColumns && (item.currency === 'BRL' && ['active', 'paused'].includes(operationalStatus || rowStatus)
+            ? <AnnouncedAccountProfit listing={item} unitCostCents={unitCostCents} />
+            : announcedProfitColumns.map(label => <td key={label}>—</td>))}
+          <td>{item.id}</td>
           <td className={styles.listingActions}><div className={styles.announcedRowActions}><BotaoAcaoCompacto variante="primario" ref={(button) => { if (button) editButtons.current.set(itemKey, button); else editButtons.current.delete(itemKey); }} aria-label={`Editar anúncio: ${item.title}`} title="Editar anúncio" aria-expanded={expanded === itemKey} aria-controls={`details-${itemKey}`} disabled={acting} onClick={() => openEditing(itemKey)}><Icon name="edit" size={18} />Editar</BotaoAcaoCompacto>{item.permalink&&<a className={styles.announcedListingLink} href={item.permalink} target="_blank" rel="noopener noreferrer"><span>{marketplace==='mercado_livre'?'Abrir no ML':'Abrir no marketplace'} ↗</span></a>}</div></td>
-        </tr>{expanded === itemKey && <tr id={`details-${itemKey}`} data-marketplace-detail={`announced:${itemKey}`}><td colSpan={5}><DetalhesRolaveis cabecalhoId={`listing-header-${itemKey}`} rotulo={`Detalhes do anúncio ${item.title}`}><div className={styles.listingDetails}>
+        </tr>
+        {expanded === itemKey && <tr id={`details-${itemKey}`} data-marketplace-detail={`announced:${itemKey}`}><td colSpan={listingColumnCount}><DetalhesRolaveis cabecalhoId={`listing-header-${itemKey}`} rotulo={`Detalhes do anúncio ${item.title}`}><div className={styles.listingDetails}>
           {editing ? <>{copyingListing?.id === item.id && <div id={`listing-copy-${item.id}`} className={styles.listingCopy}>
             <MarketplaceAccountPicker label="Conta de destino" value={copyTargetId} options={scopedAccounts.filter((candidate) => candidate.status === 'connected' && candidate.id !== sourceAccountId).map((candidate) => ({ id: candidate.id, name: accountDisplayName(candidate), detail: accountReferenceDetail(candidate) }))} placeholder="Selecione outra conta conectada" disabled={acting} onChange={setCopyTargetId} />
             <div className={styles.actionBar}><button type="button" onClick={() => { setCopyingListing(null); setCopyTargetId(''); }}>Cancelar</button><button type="button" className={styles.primary} disabled={!copyTargetId || acting} onClick={() => { onPublishInAnotherAccount(sourceAccountId, item.id, copyTargetId); setCopyingListing(null); setCopyTargetId(''); }}>Preparar publicação</button></div>
@@ -444,9 +476,13 @@ export default function Anunciados({ noticeTarget, companyId, percentages=null, 
           {groupOpen&&<div id={detailsId}>
             <div className={styles.announcedSharedStock}><span>Estoque Online compartilhado<small>Mesmo saldo para todas as contas · não somar</small></span><div className={styles.announcedSharedStockActions}><strong>{group.stockQuantity===0?(group.stockPending?'0 un. · confirmar saldo zero':'Sem estoque · 0 un.'):group.stockPending?'Conferir saldo local':`${group.stockQuantity} un.`}</strong>{canManage&&group.productId&&marketplace==='mercado_livre'&&<BotaoAcaoCompacto disabled={acting} onClick={()=>{const source=group.listings.find(row=>!['closed','deleted'].includes(row.operationalStatus||row.status))||group.listings[0];if(acting||!source)return;setGroupReview({companyId,productId:group.productId!,sourceConnectionId:source.connectionId,sourceId:source.snapshot.id});}}>Editar todos os anúncios</BotaoAcaoCompacto>}</div></div>
             <div className={styles.tableScroll} role="region" tabIndex={0} aria-label={`Anúncios de ${group.title}, role horizontalmente para ver todas as colunas`}>
-              <table className={styles.listingTable}><caption className={styles.srOnly}>Contas e anúncios de {group.title}</caption><colgroup><col style={{width:'24%'}}/><col style={{width:'17%'}}/><col style={{width:'17%'}}/><col style={{width:'22%'}}/><col style={{ width: 210 }}/></colgroup>
-              <thead><tr>{['Conta','Situação','Preço','Anúncio','Ações'].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
-              <tbody>{group.listings.map(renderListing)}
+              <table className={`${styles.listingTable} ${showProfitColumns ? styles.announcedProfitTable : ''}`}>
+                <caption className={styles.srOnly}>Contas e anúncios de {group.title}</caption>
+                <colgroup>{showProfitColumns
+                  ? [94, 88, 105, 98, 88, 88, 100, 108, 123, 144].map((width, index) => <col key={index} style={{width}} />)
+                  : ['24%', '17%', '17%', '22%', 210].map((width, index) => <col key={index} style={{width}} />)}</colgroup>
+                <thead><tr>{['Conta','Situação',showProfitColumns?'Valor da venda':'Preço',...(showProfitColumns?announcedProfitColumns:[]),'Anúncio','Ações'].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
+              <tbody>{group.listings.map(row => renderListing(row, group.unitCostCents ?? null))}
                 {group.publicationReviews?.filter(review => !group.listings.some(row => row.connectionId === review.connectionId && review.status === 'published')).map(review => {
                   const reasonId = `publication-reason-${group.key}-${review.connectionId}`;
                   const reasonOpen = openReviewReason === reasonId;
@@ -465,11 +501,12 @@ export default function Anunciados({ noticeTarget, companyId, percentages=null, 
                       </th>
                       <td><strong className={styles.announcedStatus} data-state={review.status}>{publicationReviewLabels[review.status]}</strong></td>
                       <td>—</td>
+                      {showProfitColumns && announcedProfitColumns.map(label => <td key={label}>—</td>)}
                       <td>{review.listingId || '—'}</td>
                       <td className={styles.listingActions}>{group.productId && <div className={styles.announcedRowActions}><BotaoAcaoCompacto disabled={acting} onClick={() => setPublicationReview({companyId, productId:group.productId!, review})}>{review.destination === 'account' ? 'Conferir conta' : review.destination === 'product' ? (review.status === 'ready' ? 'Preparar nesta conta' : 'Corrigir cadastro') : review.listingId ? 'Conferir anúncio' : 'Verificar resultado'}</BotaoAcaoCompacto></div>}</td>
                     </tr>
                     {messages.length > 0 && <tr id={reasonId} hidden={!reasonOpen} className={styles.publicationReasonRow}>
-                      <td colSpan={5}><div className={styles.publicationReason}>
+                      <td colSpan={listingColumnCount}><div className={styles.publicationReason}>
                         <strong>Mensagem do Mercado Livre</strong>
                         {messages.map(message => <p key={message}>{message}</p>)}
                       </div></td>
@@ -478,6 +515,7 @@ export default function Anunciados({ noticeTarget, companyId, percentages=null, 
                 })}
               </tbody></table>
             </div>
+            {showProfitColumns && <p className={styles.announcedProfitNote}>Valores estimados por unidade. Líquido = preço menos taxas e frete. Lucro = líquido menos custo.</p>}
           </div>}
         </section>;
       })}

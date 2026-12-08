@@ -11,7 +11,7 @@ import { readPersistedReference } from './price-persistence';
 import {readProductMarketResearch} from './mercadolivre-market-prices';
 
 /** Primeiro o cadastro canônico; consultar um EAN existente não pesquisa nem soma estoque. */
-export async function consultLocalPrice(db: SupabaseClient, companyId: string, actor: string, input: { ean?: unknown; productId?: unknown }): Promise<PriceConsultationResult | null> {
+export async function consultLocalPrice(db: SupabaseClient, companyId: string, actor: string, input: { ean?: unknown; productId?: unknown }, includeCost = false): Promise<PriceConsultationResult | null> {
   let id = input.productId;
   if (!id) {
     const ean = validEan(input.ean);
@@ -47,10 +47,10 @@ export async function consultLocalPrice(db: SupabaseClient, companyId: string, a
   }
   const marketResearch=await readProductMarketResearch(db,companyId,product.id)||historyResearch;
   const researchSources=objectValue(product.publication_form).web_research_sources;
-  return { status: 'found', ...(marketResearch?{marketResearch}:{}), ean: product.ean, query: null, localProductId: product.id, localProductRevision: product.revision, historyId,
+  return { status: 'found', ...(includeCost && product.unit_cost_cents !== undefined ? { unitCostCents: product.unit_cost_cents } : {}), ...(marketResearch?{marketResearch}:{}), ean: product.ean, query: null, localProductId: product.id, localProductRevision: product.revision, historyId,
     product: { id: `LOCAL:${product.id}`, name: product.name, description: product.description, image: product.pictures[0] || null, attributes: product.attributes, sources:(Array.isArray(researchSources)?researchSources:[]).slice(0,20).map(sourceUrl).filter((url):url is string=>Boolean(url)) }, prices,
     referenceStatus: prices ? 'saved' : 'missing',
-    ...(prices ? { sample: { count: 1, minimum: prices.market, maximum: prices.market, source: 'local_reference' as const } } : {}), notice: prices ? 'Referência salva no cadastro e conferida no servidor. Nenhuma pesquisa externa ou entrada de estoque foi feita.' : 'Produto cadastrado sem preço. Informe uma referência manual ou use Atualizar preço para pesquisar novamente.' };
+    ...(prices ? { sample: { count: 1, minimum: prices.market, maximum: prices.market, source: 'local_reference' as const } } : { notice: 'Produto cadastrado sem preço. Informe uma referência manual ou use Atualizar preço para pesquisar novamente.' }) };
 }
 
 export async function editLocalReference(db: SupabaseClient, companyId: string, actor: string, raw: unknown) {

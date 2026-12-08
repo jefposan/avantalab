@@ -11,9 +11,16 @@ import { productAllocations, listWarehouses } from './warehouses';
 import { readProductInternalNotes } from './product-internal-notes';
 import { publicationFilterValue, PUBLICATION_PROVIDERS, PUBLICATION_STATUS_QUERY, PUBLICATION_STATES, publicationStatusesQuery } from '../local-product-publications';
 import {productListingUrl} from '../product-listing-update';
+import { toCents } from '../sales-financial';
 import { readPersistedReference } from './price-persistence';
 
-const columns = 'id,empresa_id,sku,name,ean,description,pictures,category_id,catalog_product_id,attributes,publication_form,price_cents,stock_quantity,stock_confirmed_at,listing_stock_review_at,revision,created_at,updated_at';
+const columns = 'id,empresa_id,sku,name,ean,description,pictures,category_id,catalog_product_id,attributes,publication_form,price_cents,unit_cost_cents,stock_quantity,stock_confirmed_at,listing_stock_review_at,revision,created_at,updated_at';
+
+const columnsBeforeUnitCost = columns.replace(',unit_cost_cents', '');
+
+function missingUnitCostColumn(error: { code: string; message: string } | null) {
+  return error?.code === '42703' && error.message.includes('unit_cost_cents');
+}
 
 function editableAttributes(raw: unknown, ean: string | null) {
   if (!Array.isArray(raw) || raw.length > 100) throw new MarketplaceError(400, 'invalid_attributes', 'Use até 100 características válidas.');
@@ -33,6 +40,33 @@ function editableAttributes(raw: unknown, ean: string | null) {
   });
 }
 
+function productUnitCost(value: unknown) {
+  if (value === undefined || value === null) return value;
+  const cents = toCents(value);
+  if (cents === null || cents > 9_999_999_999) {
+    throw new MarketplaceError(400, 'invalid_unit_cost', 'Informe um custo unitário válido em reais.');
+  }
+  return cents;
+}
+
+export async function editLocalProductCost(db: SupabaseClient, empresaId: string, raw: Record<string, unknown>) {
+  const { productId, revision } = raw;
+  if (!uuidIsValid(productId) || typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1) {
+    throw new MarketplaceError(400, 'invalid_product', 'Reabra o produto antes de salvar o custo.');
+  }
+  if (raw.unitCost !== null && typeof raw.unitCost !== 'number') {
+    throw new MarketplaceError(400, 'invalid_unit_cost', 'Informe um custo unitário válido em reais.');
+  }
+  const unitCost = productUnitCost(raw.unitCost);
+  const { data, error } = await db.from('marketplace_products')
+    .update({ unit_cost_cents: unitCost, revision: revision + 1, updated_at: new Date().toISOString() })
+    .eq('empresa_id', empresaId).eq('id', productId).eq('revision', revision).is('archived_at', null)
+    .select('revision,unit_cost_cents').maybeSingle();
+  if (error) throw new MarketplaceError(503, 'products_database', 'Não foi possível salvar o custo unitário.');
+  if (!data) throw new MarketplaceError(409, 'product_conflict', 'O cadastro mudou. Reabra o produto antes de alterar o custo.');
+  return { localProductRevision: data.revision as number, unitCostCents: data.unit_cost_cents as number | null };
+}
+
 async function saveLocalProductEditor(db: SupabaseClient, empresaId: string, actor: string, raw: Record<string, unknown>) {
   const values = localProductData(raw);
   if (!values.name || values.invalidEan) throw new MarketplaceError(400, 'invalid_product', values.invalidEan ? 'Confira o EAN informado ou deixe em branco.' : 'Informe o nome do produto.');
@@ -43,14 +77,18 @@ async function saveLocalProductEditor(db: SupabaseClient, empresaId: string, act
   const attributes = editableAttributes(raw.attributes, values.ean);
   const packagingWarning = checkSavedPackage(attributes);
   if (packagingWarning) throw new MarketplaceError(400, 'invalid_fields', packagingWarning, { packageDimensions: packagingWarning });
-  const result = await db.rpc('marketplace_product_editor_save', {
-    p_empresa_id: empresaId,
-    p_actor_id: actor,
-    p_product_id: raw.productId,
-    p_revision: raw.revision,
-    p_data: { name: values.name, sku: values.sku, ean: values.ean || '', description: values.description, pictures: values.pictures, category_id: values.category_id, price_cents: values.price_cents, attributes },
-    p_request_key: raw.requestKey,
-  });
+  const unitCost = productUnitCost(raw.unitCost);
+  const fields = { name: values.name, sku: values.sku, ean: values.ean || '', description: values.description,
+    pictures: values.pictures, category_id: values.category_id, price_cents: values.price_cents, attributes };
+  const scope = { p_empresa_id: empresaId, p_actor_id: actor, p_request_key: raw.requestKey };
+  const result = unitCost === undefined
+    ? await db.rpc('marketplace_product_editor_save', {
+      ...scope, p_product_id: raw.productId, p_revision: raw.revision, p_data: fields,
+    })
+    : await db.rpc('marketplace_product_save_with_cost', {
+      ...scope, p_action: 'editor_update', p_data: {...fields, product_id: raw.productId, revision: raw.revision},
+      p_unit_cost_cents: unitCost,
+    });
   if (result.error) {
     if (result.error.code === '23505' && result.error.message.includes('marketplace_products_active_ean')) throw new MarketplaceError(409, 'duplicate_ean', 'Este EAN já existe na base da empresa. Abra o produto existente; nenhum novo cadastro foi criado.');
     throw new MarketplaceError(result.error.code === 'P0001' ? 409 : 503, result.error.code === 'P0001' ? 'product_conflict' : 'products_database', result.error.code === 'P0001' ? result.error.message : 'Não foi possível salvar o cadastro. Recarregue para conferir.');
@@ -60,7 +98,7 @@ async function saveLocalProductEditor(db: SupabaseClient, empresaId: string, act
   return saved;
 }
 
-export async function productCommand(db: SupabaseClient, empresaId: string, actor: string, action: string, data: unknown, requestKey: unknown) {
+export async function productCommand(db: SupabaseClient, empresaId: string, actor: string, action: string, data: unknown, requestKey: unknown, unitCost?: number | null) {
   if (!uuidIsValid(requestKey)) throw new MarketplaceError(400, 'invalid_request', 'Atualize o formulário e tente novamente.');
   // Publicar em outra conta não é cadastrar outro produto nem confirmar outro saldo.
   if (action === 'draft') {
@@ -81,7 +119,10 @@ export async function productCommand(db: SupabaseClient, empresaId: string, acto
       data = { ...payload, price_cents: saved.price_cents };
     }
   }
-  const result = await db.rpc('marketplace_product_command', { p_empresa_id: empresaId, p_actor_id: actor, p_action: action, p_data: data, p_request_key: requestKey });
+  const args = { p_empresa_id: empresaId, p_actor_id: actor, p_action: action, p_data: data, p_request_key: requestKey };
+  const result = action === 'create' && unitCost !== undefined
+    ? await db.rpc('marketplace_product_save_with_cost', {...args, p_unit_cost_cents: unitCost})
+    : await db.rpc('marketplace_product_command', args);
   if (result.error) {
     if (result.error.code === '23505' && result.error.message.includes('marketplace_products_active_ean')) throw new MarketplaceError(409, 'duplicate_ean', 'Este EAN já existe na base da empresa. Abra o produto existente; nenhum novo cadastro foi criado.');
     if (result.error.code === 'P0001') throw new MarketplaceError(409, 'product_conflict', result.error.message);
@@ -96,10 +137,13 @@ export async function productCommand(db: SupabaseClient, empresaId: string, acto
 
 export async function getLocalProduct(db: SupabaseClient, empresaId: string, id: unknown): Promise<LocalProduct> {
   if (!uuidIsValid(id)) throw new MarketplaceError(400, 'invalid_product', 'Produto inválido.');
-  const { data, error } = await db.from('marketplace_products').select(columns).eq('empresa_id', empresaId).eq('id', id).is('archived_at', null).maybeSingle();
+  const read = (fields: string) => db.from('marketplace_products').select(fields)
+    .eq('empresa_id', empresaId).eq('id', id).is('archived_at', null).maybeSingle();
+  const result = await read(columns);
+  const { data, error } = missingUnitCostColumn(result.error) ? await read(columnsBeforeUnitCost) : result;
   if (error) throw new MarketplaceError(503, 'products_database', 'Não foi possível consultar o cadastro.');
   if (!data) throw new MarketplaceError(404, 'product_missing', 'Produto não encontrado nesta empresa.');
-  return { ...data, links: [] } as LocalProduct;
+  return { ...(data as unknown as Omit<LocalProduct, 'links'>), links: [] };
 }
 
 /** Abertura exata pela pendência conserva a mesma gestão de anúncios/saldos da lista. */
@@ -205,10 +249,16 @@ export async function listLocalProducts(db: SupabaseClient, empresaId: string, s
     if(error || count == null) throw new MarketplaceError(503,'products_count','Não foi possível conferir o total de produtos.');
     return {products:[],total:count,page};
   }
-  let query = scopePublication(scopeWarehouse(db.from('marketplace_products').select(columns + warehouseJoin + publicationJoin, skipCount ? {} : { count: 'exact' }).eq('empresa_id', empresaId).is('archived_at', null)));
-  if (orderedIds) query = query.in('id', orderedIds.slice((page - 1) * 25, page * 25));
-  else query = query.order('created_at', { ascending: false }).order('id').range((page - 1) * 25, page * 25 - 1);
-  const { data, error, count } = await query.abortSignal(searchSignal);
+  const readPage = (fields: string) => {
+    let query = scopePublication(scopeWarehouse(db.from('marketplace_products')
+      .select(fields + warehouseJoin + publicationJoin, skipCount ? {} : { count: 'exact' })
+      .eq('empresa_id', empresaId).is('archived_at', null)));
+    if (orderedIds) query = query.in('id', orderedIds.slice((page - 1) * 25, page * 25));
+    else query = query.order('created_at', { ascending: false }).order('id').range((page - 1) * 25, page * 25 - 1);
+    return query.abortSignal(searchSignal);
+  };
+  const pageResult = await readPage(columns);
+  const { data, error, count } = missingUnitCostColumn(pageResult.error) ? await readPage(columnsBeforeUnitCost) : pageResult;
   if (error) throw new MarketplaceError(503, 'products_database', 'Não foi possível carregar produtos e estoque.');
   const rawRows = (data || []) as unknown as Array<Omit<LocalProduct, 'links'>>;
   const rows = orderedIds ? [...rawRows].sort((a, b) => orderedIds!.indexOf(a.id) - orderedIds!.indexOf(b.id)) : rawRows;
@@ -268,6 +318,7 @@ export async function recoverLocalProductPictures(db: SupabaseClient, companyId:
 
 export async function manageLocalProduct(db: SupabaseClient, empresaId: string, actor: string, raw: unknown) {
   const input = objectValue(raw), action = input.action;
+  if (action === 'edit_cost') return editLocalProductCost(db, empresaId, input);
   if (action === 'editor_update') return saveLocalProductEditor(db, empresaId, actor, input);
   if(action==='choose_import_product'){
     if(!uuidIsValid(input.productId)||!uuidIsValid(input.connectionId)||!uuidIsValid(input.requestKey)||typeof input.listingId!=='string'||!input.listingId||input.listingId.length>200)throw new MarketplaceError(400,'invalid_product','Selecione o cadastro local para conferir o estoque.');
@@ -337,5 +388,5 @@ export async function manageLocalProduct(db: SupabaseClient, empresaId: string, 
     if (!uuidIsValid(input.targetId) || !Number.isSafeInteger(input.targetRevision) || input.sameProduct !== true) throw new MarketplaceError(400, 'confirm_product', 'Confirme que os anúncios são do mesmo produto físico.');
     data.target_id = input.targetId; data.target_revision = input.targetRevision;
   }
-  return productCommand(db, empresaId, actor, String(action), data, input.requestKey);
+  return productCommand(db, empresaId, actor, String(action), data, input.requestKey, action === 'create' ? productUnitCost(input.unitCost) : undefined);
 }

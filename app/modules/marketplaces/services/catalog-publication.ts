@@ -23,6 +23,7 @@ export type CatalogPreparation = {
   localProductId?: string;
   localProductRevision?:number;
   referencePriceCents?:number|null;
+  unitCostCents?: number | null;
   query?: string;
   gtins?: string[];
   product?: CatalogCandidate & { attributes: CatalogAttribute[]; pictures: string[]; officialCatalogPictures?: string[]; description: string };

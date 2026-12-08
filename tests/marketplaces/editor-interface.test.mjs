@@ -35,7 +35,7 @@ test('navegação explícita pode recolher edição; atualização automática p
 test('os campos editáveis, incluindo tipo e taxa do anúncio, antecedem o EAN na mesma lista expandida', () => {
   const row = page.split('{expanded === itemKey && <tr')[1];
   assert.ok(row.includes('<ListingEditor') && row.includes('<ListingData item={item} /></ListingEditor>'));
-  assert.match(page,/group\.listings\.map\(renderListing\)/);
+  assert.match(page,/group\.listings\.map\(row\s*=>\s*renderListing\(row,\s*group\.unitCostCents[^)]*\)\)/);
   assert.match(form, /<dl>[\s\S]*EDIT_FIELDS\.map[\s\S]*\{children\}[\s\S]*<\/dl>/);
   assert.doesNotMatch(form, /editorPanel|editorFields|<h3/);
 });

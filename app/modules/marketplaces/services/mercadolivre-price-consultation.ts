@@ -41,6 +41,7 @@ export type PriceConsultationResult = {
   historyId?: string;
   localProductId?: string;
   localProductRevision?: number;
+  unitCostCents?: number | null;
   referenceStatus?: 'saved' | 'missing' | 'preserved';
   consultedAt?: string;
   notice?: string;

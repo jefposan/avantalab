@@ -40,6 +40,6 @@ export function createPassiveRefresh<T>(options: {
 }
 
 /** O horário da consulta muda mesmo sem alteração do anúncio. */
-export function listingDisplaySignature(data: { listings: Array<{ snapshot: { syncedAt?: string | null } }>; total: number }) {
-  return JSON.stringify({ total: data.total, listings: data.listings.map(row => ({ ...row, snapshot: { ...row.snapshot, syncedAt: undefined } })) });
+export function listingDisplaySignature(data: { listings: Array<{ snapshot: { syncedAt?: string | null } }>; total: number; groups?: Array<{ key: string; unitCostCents?: number | null }> }) {
+  return JSON.stringify({ total: data.total, costs: data.groups?.map(group => [group.key, group.unitCostCents]), listings: data.listings.map(row => ({ ...row, snapshot: { ...row.snapshot, syncedAt: undefined } })) });
 }

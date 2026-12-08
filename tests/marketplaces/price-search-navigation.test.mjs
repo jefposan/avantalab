@@ -133,3 +133,15 @@ test('visualizar estoque mostra seleção e quantidade específica; voltar prese
  const html=renderFixture.render().html;assert.match(html,/Visualizar produtos/);assert.match(html,/SALDÃO: 4 un\./);assert.match(html,/Produto com saldo/);
  const f=fixture();f.env.resultFromCatalog=true;f.env.catalogWarehouseId=scope;f.back();assert.equal(f.env.catalogWarehouseId,scope);f.catalog();assert.equal(f.states.catalogWarehouseId,'all');
 });
+
+test('resultado do EAN mostra custo ao lado do preço de referência apenas com acesso', () => {
+ const result = {
+  status: 'found', localProductId: 'product', localProductRevision: 2, ean: '7908103790527',
+  product: { id: 'product', name: 'Produto de teste', description: 'Ficha de teste' },
+ };
+ const render = data => createSearchRenderFixture({resultDetailsOpen:true, result:data}).render().html;
+ const allowed = render({...result, unitCostCents:11000});
+ assert.match(allowed, /EAN 7908103790527[\s\S]*Características[\s\S]*Preço de referência[\s\S]*Custo unitário[\s\S]*Editar custo unitário/);
+ assert.match(allowed, /R\$\s*110,00/);
+ assert.doesNotMatch(render(result), /Editar custo unitário/);
+});

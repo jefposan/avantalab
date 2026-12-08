@@ -1,3 +1,4 @@
+import { toCents } from './sales-financial.ts';
 import type { CatalogPreparation, PublicationForm } from './services/catalog-publication.ts';
 
 export type PackageDimensions = { height?: number; width?: number; length?: number; weightKg?: number };
@@ -6,8 +7,36 @@ export type PublicationShippingQuote = {
   freeShipping: boolean; sellerCost: number | null;
   dimensionsSource: 'manual' | 'product' | 'category' | null;
   packageDimensionsRequired?: boolean;
+  profitability?: {
+    unitCostCents: number | null;
+    feeCents: number | null;
+    freightCents: number | null;
+    netAfterFeesCents: number | null;
+    profitCents: number | null;
+  };
   notice: string; checkedAt: string; expiresAt: string; token?: string;
 };
+
+export function estimatePublicationProfit(
+  price: number, unitCostCents: number | null, fee: number | null, sellerFreight: number | null,
+): NonNullable<PublicationShippingQuote['profitability']> {
+  const saleCents = toCents(price);
+  const feeCents = toCents(fee);
+  const freightCents = toCents(sellerFreight);
+  const netAfterFeesCents = saleCents == null || feeCents == null || freightCents == null
+    ? null : saleCents - feeCents - freightCents;
+  return {unitCostCents, feeCents, freightCents, netAfterFeesCents,
+    profitCents: netAfterFeesCents == null || unitCostCents == null ? null : netAfterFeesCents - unitCostCents};
+}
+
+export const LOW_PUBLICATION_MARGIN_PERCENT = 5;
+
+export function publicationMarginStatus(price: number, profitCents: number | null) {
+  const priceCents = toCents(price);
+  if (profitCents == null || !priceCents) return 'unknown';
+  if (profitCents < 0) return 'loss';
+  return profitCents * 100 <= priceCents * LOW_PUBLICATION_MARGIN_PERCENT ? 'low' : 'positive';
+}
 
 /** Somente os dados que afetam a consulta; não contém sessão nem descrição. */
 export function publicationShippingKey(form: Partial<PublicationForm>) {

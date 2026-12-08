@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import ts from 'typescript';
-import { publicationShippingKey } from '../../app/modules/marketplaces/publication-shipping.ts';
+import * as publicationShipping from '../../app/modules/marketplaces/publication-shipping.ts';
 const require = createRequire(import.meta.url);
 const all = node => Array.isArray(node) ? node.flatMap(all) : node && typeof node === 'object' ? [node, ...all(node.props?.children)] : [];
 function harness() {
@@ -18,7 +18,7 @@ function harness() {
     setTimeout(fn, delay) { const id = ++timerId; timers.set(id, { fn, delay }); return id; }, clearTimeout(id) { timers.delete(id); },
     require(name) {
       if (name === 'react') return { useRef(value){const i=cursor++;return states[i]??={current:value};}, useState(initial) { const i = cursor++; if (!(i in states)) states[i] = initial; return [states[i], next => states[i] = typeof next === 'function' ? next(states[i]) : next]; }, useEffect(fn, deps) { const i = effectCursor++, old = effectStates[i]; if (!old || deps.some((dep, n) => !Object.is(dep, old.deps[n]))) { pending.push(() => { old?.cleanup?.(); effectStates[i] = { deps, cleanup: fn() }; }); } } };
-      if (name.includes('publication-shipping')) return { publicationShippingKey };
+      if (name.includes('publication-shipping')) return publicationShipping;
       if (name.includes('BotaoAcaoCompacto')) return { default: 'button' };
       if (name.includes('formatters')) return { formatarMoeda: n => `R$ ${n.toFixed(2).replace('.', ',')}` };
       if (name.endsWith('.module.css')) return { default: new Proxy({}, { get: (_, key) => key }) };
@@ -70,4 +70,17 @@ test('renderização de outra conta não aborta frete; recusa não causa loop e 
  initial.reject(Error('Frete temporariamente indisponível'));await new Promise(setImmediate);h.render();h.render();assert.equal(h.requests.length,1);assert.ok(h.nodes().some(n=>n.props?.children==='Frete temporariamente indisponível'));
  const retry=h.nodes().find(n=>n.type==='button'&&n.props.children==='Atualizar estimativa');retry.props.onClick();h.render();h.start();await h.resolveQuote(h.requests[1]);
  h.props.reviewId='nova-revisao';h.render();h.start();assert.equal(h.requests.length,3);h.unmount();
+});
+
+test('o custo salvo recalcula o lucro da preparação aberta sem solicitar novo frete', async () => {
+  const h = harness();
+  h.props.unitCostCents = 10000;
+  h.render();
+  h.start();
+  await h.resolveQuote(h.requests[0], { profitability: publicationShipping.estimatePublicationProfit(198, 10000, 20, 10) });
+  assert.ok(JSON.stringify(h.render()).includes('R$ 68,00'));
+  h.props.unitCostCents = 17000;
+  assert.ok(JSON.stringify(h.render()).includes('R$ -2,00'));
+  assert.equal(h.requests.length, 1);
+  h.unmount();
 });

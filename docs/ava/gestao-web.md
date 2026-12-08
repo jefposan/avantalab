@@ -1,4 +1,14 @@
-<!-- ava-version: 3.4.0.45 -->
+<!-- ava-version: 3.4.0.50 -->
+
+> Revisão 3.4.0.50: Em Anunciados, expanda o produto para comparar o valor da venda, custo, taxas, frete, líquido e lucro estimados por conta. Custo e referência salvos sincronizam entre telas abertas.
+
+> Em Produtos cadastrados, o card exibe Referência e Custo unitário acima dos Preços sugeridos. Use o lápis para editar o custo ou consulte o valor nos detalhes do cadastro.
+
+> Revisão 3.4.0.48: Em Novo anúncio, confira o líquido após taxas e frete por conta. Prejuízo e margem de até 5% pedem revisão do preço ou da seleção de contas.
+
+> Revisão 3.4.0.47: No AvantaPreços, após bipar, informe o Custo unitário ao lado do Preço de referência e selecione Salvar custo. O cadastro e a estimativa por conta em Anúncios Marketplace usam esse valor.
+
+> Revisão 3.4.0.46: Informe o custo unitário em Novo produto ou Editar cadastro. Em Novo anúncio, cada conta com cotação de Mercado Envios mostra o líquido após taxas e frete e o lucro ou prejuízo após descontar o custo do produto.
 
 > Revisão 3.4.0.45: Revalidar contas aparece em azul e Validar no Mercado Livre sem publicar em vermelho, lado a lado na preparação do anúncio.
 
@@ -2291,7 +2301,7 @@ Revisão 3.2.0.98: pesquisa explícita também verifica a oferta principal Amazo
 > terminar. Sem impacto operacional na seleção, revisão ou publicação.
 
 > Revisão 1.50.0: **Novo anúncio** oferece **Ou pesquise por nome, marca ou
-> modelo**, abaixo do EAN. Digite ao menos 3 caracteres e use **Buscar produto**
+> modelo**, ao lado de Preço de referência. Digite ao menos 3 caracteres e use **Buscar produto**
 > ou Enter. Escolha a ficha em **Produto encontrado**, mesmo se houver uma só.
 > A busca por descrição consulta o catálogo ativo do Mercado Livre, não a web
 > nem os produtos do perfil. Com EAN único válido, o código é preenchido e

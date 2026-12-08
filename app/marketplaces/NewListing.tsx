@@ -17,6 +17,7 @@ import ModalConfirmacao from '@/app/components/ModalConfirmacao';
 import CarregamentoDadosModulo from '@/app/components/CarregamentoDadosModulo';
 import MarketplaceAccountPicker from './MarketplaceAccountPicker';
 import MarketplaceSelect from './MarketplaceSelect';
+import { PRODUCT_PRICING_INVALIDATED, PRODUCT_REFERENCE_CHANGED, type ProductPricingInvalidation } from './product-stock-events';
 import PublicationShipping from './PublicationShipping';
 import { packageDimensionFields, packageMeasureInBaseUnit, productPackageDimensions } from '@/app/modules/marketplaces/publication-shipping';
 import PublicationOptionalAttributes from './PublicationOptionalAttributes';
@@ -116,6 +117,41 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
   const [sharedDraft, setSharedDraft] = useState<{ dimensions: PublicationForm['packageDimensions'] }>();
   const [packageDraftChanged, setPackageDraftChanged] = useState(false);
   const [contentSaved, setContentSaved] = useState(false);
+  const pricingProductId = form.localProductId;
+  useEffect(() => {
+    if (!pricingProductId) return;
+    let pending: AbortController | undefined;
+    const changed = (event: Event) => {
+      const detail = (event as CustomEvent<ProductPricingInvalidation>).detail;
+      if (detail?.companyId !== companyId || detail.productId !== pricingProductId) return;
+      pending?.abort();
+      const controller = new AbortController();
+      pending = controller;
+      const query = new URLSearchParams({ empresaId: companyId, productId: pricingProductId });
+      void request(`produtos?${query}`, undefined, controller.signal)
+        .then(({ product }) => {
+          if (controller.signal.aborted || product?.id !== pricingProductId || product.empresa_id !== companyId) return;
+          setPrepared(current => current && (current.localProductRevision ?? 0) <= product.revision
+            ? { ...current, referencePriceCents: product.price_cents, unitCostCents: product.unit_cost_cents }
+            : current);
+        }).catch(() => {});
+    };
+    const saved = (event: Event) => {
+      const detail = (event as CustomEvent<{ companyId: string; product: { id: string; price_cents: number | null; unit_cost_cents?: number | null; revision: number } }>).detail;
+      if (detail?.companyId !== companyId || detail.product?.id !== pricingProductId) return;
+      const product = detail.product;
+      setPrepared(current => current && (current.localProductRevision ?? 0) <= product.revision
+        ? { ...current, referencePriceCents: product.price_cents, unitCostCents: product.unit_cost_cents ?? null }
+        : current);
+    };
+    window.addEventListener(PRODUCT_PRICING_INVALIDATED, changed);
+    window.addEventListener(PRODUCT_REFERENCE_CHANGED, saved);
+    return () => {
+      window.removeEventListener(PRODUCT_PRICING_INVALIDATED, changed);
+      window.removeEventListener(PRODUCT_REFERENCE_CHANGED, saved);
+      pending?.abort();
+    };
+  }, [companyId, pricingProductId, request]);
   const savedContentKey = form.localProductId && prepared?.localProductRevision
     ? `${form.localProductId}:${prepared.localProductRevision}` : '';
   useEffect(() => {
@@ -676,7 +712,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
             <MarketplaceSelect id="new-shippingMode" className={styles.catalogField} label="Forma de envio" value={form.shippingMode} options={copiedSelectionOptions(prepared.shippingModes,form.shippingMode,({me2:'Mercado Envios',me1:'Mercado Envios 1',custom:'Envio personalizado',not_specified:'A combinar'} as Record<string,string>)[form.shippingMode]||form.shippingMode,!!form.copySource).map((option) => ({ value: option.id, label: option.name }))} placeholder="Selecione" error={errors.shippingMode} onChange={(value) => change('shippingMode', value)} />
           </div>
         </div>
-        {!multiAccount&&<PublicationShipping companyId={companyId} accountId={accountId} reviewId={requestKey} form={form} disabled={preparing || publishing || !!publishedId} onReview={reviewShipping} packagingPending={!!errors.packageDimensions} error={errors.freeShipping} request={request} />}
+        {!multiAccount&&<PublicationShipping unitCostCents={prepared.unitCostCents} companyId={companyId} accountId={accountId} reviewId={requestKey} form={form} disabled={preparing || publishing || !!publishedId} onReview={reviewShipping} packagingPending={!!errors.packageDimensions} error={errors.freeShipping} request={request} />}
         <div className={`${styles.catalogWide} ${styles.preparationInlineFields}`}>
           <div className={styles.preparationConditionField}>
             <MarketplaceSelect id="new-condition" className={styles.catalogField} label="Condição"
@@ -701,7 +737,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
         </div>
         {errors.match && <p id="catalog-match-error" className={styles.catalogMatchError} role="alert">{errors.match}</p>}
       </div>
-      {multiAccount&&<MultiAccountPublication key={reviewDestination?.accountId ?? 'multiconta'} ref={multiRef} newAccountsOnly={!!newAccountsProduct && newAccountsProduct === form.localProductId} onlyConnectionId={reviewDestination?.productId===form.localProductId?reviewDestination?.accountId:undefined} companyId={companyId} form={form} productRevision={prepared.localProductRevision} accounts={accounts} confirmed={matched} disabled={preparing} onBusyChange={setPublishing} onPendingChange={setLivePending} onPackageDraftChange={setPackageDraftChanged} onSharedPackageEdit={dimensions=>setSharedDraft({dimensions})} onReviewResult={recordReview} onCompleted={summary=>{completePreparation();setPublicationSummary(summary);setPublicationSucceeded(true);onPublished();}} sourceConnectionId={form.copySource?.connectionId} sourceListingId={form.copySource?.listingId} request={request}/>}
+      {multiAccount&&<MultiAccountPublication key={reviewDestination?.accountId ?? 'multiconta'} ref={multiRef} newAccountsOnly={!!newAccountsProduct && newAccountsProduct === form.localProductId} onlyConnectionId={reviewDestination?.productId===form.localProductId?reviewDestination?.accountId:undefined} companyId={companyId} form={form} unitCostCents={prepared.unitCostCents} productRevision={prepared.localProductRevision} accounts={accounts} confirmed={matched} disabled={preparing} onBusyChange={setPublishing} onPendingChange={setLivePending} onPackageDraftChange={setPackageDraftChanged} onSharedPackageEdit={dimensions=>setSharedDraft({dimensions})} onReviewResult={recordReview} onCompleted={summary=>{completePreparation();setPublicationSummary(summary);setPublicationSucceeded(true);onPublished();}} sourceConnectionId={form.copySource?.connectionId} sourceListingId={form.copySource?.listingId} request={request}/>}
       {publishedId && connectedAccounts.filter((account) => account.id !== accountId).length > 0 && <div className={styles.publishAnotherAccount}>
         <MarketplaceAccountPicker label="Publicar esta ficha em outra conta" value={copyTargetId} options={connectedAccounts.filter((account) => account.id !== accountId).map((account) => ({ id: account.id, name: accountDisplayName(account), detail: accountReferenceDetail(account) }))} placeholder="Selecione a conta de destino" disabled={preparing || publishing} onChange={setCopyTargetId} />
         <button type="button" disabled={!copyTargetId || preparing || publishing} onClick={() => void prepareForAnotherAccount()}>Preparar em outra conta</button>

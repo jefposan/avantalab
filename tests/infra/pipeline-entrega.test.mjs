@@ -175,7 +175,7 @@ test('upload simulado conserva build remoto, identificação visível e preview 
     if (args[0] === 'deploy') return { stdout: 'https://fixture-pipeline.vercel.app' };
     if (args[1].startsWith('/v6/')) return { stdout: JSON.stringify({ deployments: [] }) };
     if (args[1].startsWith('/v9/')) return { stdout: JSON.stringify({ resourceConfig: { buildMachineType: 'basic' }, buildCommand: null }) };
-    return { stdout: JSON.stringify({ id: 'dpl_simulado', readyState: 'BUILDING', meta: { githubCommitMessage: resumo } }) };
+    return { stdout: JSON.stringify({ id: 'dpl_simulado', projectId: 'prj_AiYSXppfsqysQ4z0khaxb7EOFJP3', readyState: 'BUILDING', meta: { githubCommitMessage: resumo } }) };
   };
   const recibo = await publicar({ pasta, cli: 'vercel-simulado', executar });
   assert.equal(recibo.estado, 'BUILDING');

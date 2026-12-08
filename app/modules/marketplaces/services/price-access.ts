@@ -23,6 +23,10 @@ async function requestUser(request: Request): Promise<{ user: User; db: Supabase
   return { user: data.user, db };
 }
 
+export function canManagePriceProductCost(perfil: string) {
+  return ['gestor_master', 'administrador', 'operador_completo'].includes(perfil);
+}
+
 async function activeModule(db: SupabaseClient, empresaId: string) {
   const { data, error } = await db.from('empresa_modulos').select('ativo,expira_em').eq('empresa_id', empresaId).eq('modulo_id', 'marketplaces').maybeSingle();
   if (error) throw new MarketplaceError(503, 'database', 'Não foi possível validar o acesso ao AvantaPreços.');

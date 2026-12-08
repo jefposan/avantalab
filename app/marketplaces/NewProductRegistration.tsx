@@ -14,12 +14,12 @@ import styles from './marketplaces.module.css';
 
 type Attribute = NonNullable<CatalogPreparation['product']>['attributes'][number];
 type Draft = {
-  name: string; sku: string; ean: string; description: string; pictures: string; price: string;
+  name: string; sku: string; ean: string; description: string; pictures: string; price: string; unitCost: string;
   categoryId: string; catalogProductId: string; attributes: Attribute[];
   condition: string; warrantyType: string; warrantyTime: string; shippingMode: string; listingType: string;
 };
 const empty: Draft = {
-  name: '', sku: '', ean: '', description: '', pictures: '', price: '', categoryId: '', catalogProductId: '', attributes: [],
+  name: '', sku: '', ean: '', description: '', pictures: '', price: '', unitCost: '', categoryId: '', catalogProductId: '', attributes: [],
   condition: '', warrantyType: '', warrantyTime: '', shippingMode: '', listingType: '',
 };
 const dimensions = ['Altura da embalagem', 'Largura da embalagem', 'Comprimento da embalagem', 'Peso da embalagem'];
@@ -147,6 +147,7 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
       if (warning) { setFeedback(warning); return; }
       const {condition, warrantyTime, warrantyType, shippingMode, listingType} = draft;
       onSave({...draft, action:'create', requestKey, price: draft.price ? moedaDigitadaParaNumero(draft.price) : null,
+        unitCost: draft.unitCost ? moedaDigitadaParaNumero(draft.unitCost) : null,
         pictures: draft.pictures.split('\n').map(url => url.trim()).filter(Boolean),
         publicationDefaults: {condition, warrantyTime, warrantyType, shippingMode, listingType}});
     }}>
@@ -181,6 +182,7 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
           {basics.map(([id,label]) => <label key={id} className={styles.catalogField}>{label}<input value={attribute(id)?.value || ''} onChange={event => changeAttribute(id,label,event.target.value)} /></label>)}
           {field('Código interno (opcional)','sku',80)}
           <label className={styles.catalogField}>Preço de referência<CampoMoeda value={draft.price} onChange={price => patch({price})} /></label>
+          <label className={styles.catalogField}>Custo unitário<CampoMoeda value={draft.unitCost} onChange={unitCost => patch({unitCost})} /></label>
           {pick('Condição','condition',schema?.conditions?.length ? schema.conditions : [{id:'new',name:'Novo'},{id:'used',name:'Usado'},{id:'refurbished',name:'Recondicionado'},{id:'open_box',name:'Caixa aberta'}])}
         </div>
         <h4>Ficha para publicação · Mercado Livre</h4>

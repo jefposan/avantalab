@@ -1,4 +1,12 @@
-<!-- ava-version: 3.4.0.45 -->
+<!-- ava-version: 3.4.0.50 -->
+
+> Revisão 3.4.0.50: Estimativa de lucro por conta em Anunciados Marketplace Web, sem impacto operacional neste aplicativo.
+
+> Revisão 3.4.0.48: Alertas de margem na preparação Web de Anúncios Marketplace, sem impacto operacional neste aplicativo.
+
+> Revisão 3.4.0.47: No AvantaPreços, após bipar, informe o Custo unitário ao lado do Preço de referência e selecione Salvar custo. O cadastro e a estimativa por conta em Anúncios Marketplace usam esse valor.
+
+> Revisão 3.4.0.46: Custo unitário e resultado estimado na preparação de Anúncios Marketplace Web, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.45: Ajuste visual de Anúncios Marketplace Web, sem impacto operacional neste aplicativo.
 

@@ -78,8 +78,8 @@ test('produto expandido separa cadastro, estoque, publicação e históricos sem
 test('referência usa pílula reservada, guarda leitura/edição no mesmo espaço e mantém permissões',()=>{
   const product={id:'produto',name:'Produto',price_cents:20000};
   const html=render(ReferencePriceEditor,{product,disabled:false,canEdit:true,onSave:noop});
-  assert.match(html,/class="referencePriceShell"><span class="referencePrice"/);
-  assert.match(html,/Referência:/);assert.match(html,/200,00/);
+  assert.match(html,/class="referencePriceShell" data-price-field="reference"><span class="referencePrice"/);
+  assert.match(html,/Referência/);assert.match(html,/200,00/);
   assert.match(html,/aria-label="Editar preço de referência de Produto"/);
   assert.doesNotMatch(html,/<input|<form/);
   assert.doesNotMatch(render(ReferencePriceEditor,{product,disabled:false,canEdit:false,onSave:noop}),/<button/);
@@ -94,11 +94,12 @@ test('referência usa pílula reservada, guarda leitura/edição no mesmo espaç
 });
 test('card compacto preserva ações, separa estoque e referência/sugestões e exibe só canais confirmados',()=>{
   const link=(provider,status,id)=>({id,connection_id:id,provider,provider_listing_id:id,status});
-  const product={id:'produto',name:'Nome completo do produto',sku:'SKU-1',ean:'7891129598607',description:'Descrição longa fica nos detalhes',pictures:[],price_cents:20000,stock_quantity:0,revision:1,links:[link('mercado_livre','active','a'),link('mercado_livre','paused','b'),link('magalu','PUBLISHED','c'),link('shopee','draft','d')]};
+  const product={id:'produto',name:'Nome completo do produto',sku:'SKU-1',ean:'7891129598607',description:'Descrição longa fica nos detalhes',pictures:[],price_cents:20000,unit_cost_cents:12000,stock_quantity:0,revision:1,links:[link('mercado_livre','active','a'),link('mercado_livre','paused','b'),link('magalu','PUBLISHED','c'),link('shopee','draft','d')]};
   const props={product,expanded:false,canManage:true,busy:false,dark:false,brand:'#003E73',percentages:{minimum:50,medium:70,ideal:90},onToggle:noop,onCommand:noop};
   const html=render(LocalProductHeader,props);
-  assert.match(html,/class="localProductFinancial"><div class="localProductNumbers"/);
-  assert.ok(html.indexOf('Referência:')<html.indexOf('aria-label="Preços de venda"'));
+  assert.match(html,/class="localProductSummary"[\s\S]*class="localProductNumbers"[\s\S]*class="localProductFinancial"/);
+  assert.match(html,/Custo unitário[\s\S]*120,00[\s\S]*<legend>Preços sugeridos<\/legend>/);
+  assert.ok(html.indexOf('Referência')<html.indexOf('aria-label="Preços de venda"'));
   assert.match(html,/Online: 0 un\./);assert.match(html,/aria-label="Estoque do produto"/);assert.match(html,/aria-label="Preços sugeridos do produto"/);assert.doesNotMatch(html,/Descrição longa|anúncios vinculados|data-provider="shopee"/);
   assert.equal((html.match(/data-provider="mercado_livre"/g)||[]).length,1,html);
   assert.match(html,/data-provider="magalu"/);assert.doesNotMatch(html,/1 pausado/);

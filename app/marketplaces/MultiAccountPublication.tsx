@@ -25,8 +25,8 @@ export type AccountPublicationOutcome = {
 };
 export type MultiAccountPublicationHandle={publish:()=>Promise<void>; focusPackaging:(id:string)=>void; focusIssue:(id:string,field:string)=>void; packageDimensionsToSave:()=>PublicationForm['packageDimensions']; reviewFailedAccounts:(ids:string[])=>void};
 type Review=DestinationReview;
-type Props={newAccountsOnly?:boolean;onlyConnectionId?:string;companyId:string;form:PublicationForm;productRevision?:number;accounts:MarketplaceAccount[];confirmed:boolean;disabled:boolean;onBusyChange:(busy:boolean)=>void;onCompleted:(summary:string)=>void;onReviewResult:(summary:string, outcomes:AccountPublicationOutcome[])=>void;onPendingChange?:(outcomes:AccountPublicationOutcome[])=>void;onPackageDraftChange?:(changed:boolean)=>void;onSharedPackageEdit?:(dimensions:PublicationForm['packageDimensions'])=>void;sourceConnectionId?:string;sourceListingId?:string;request?:typeof marketplaceClientRequest};
-export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAccountPublication({newAccountsOnly=false,onlyConnectionId,companyId,form,productRevision,accounts,confirmed,disabled,onBusyChange,onCompleted,onReviewResult,onPendingChange,onPackageDraftChange,onSharedPackageEdit,sourceConnectionId,sourceListingId,request=marketplaceClientRequest},ref){
+type Props={newAccountsOnly?:boolean;onlyConnectionId?:string;companyId:string;form:PublicationForm;unitCostCents?:number|null;productRevision?:number;accounts:MarketplaceAccount[];confirmed:boolean;disabled:boolean;onBusyChange:(busy:boolean)=>void;onCompleted:(summary:string)=>void;onReviewResult:(summary:string, outcomes:AccountPublicationOutcome[])=>void;onPendingChange?:(outcomes:AccountPublicationOutcome[])=>void;onPackageDraftChange?:(changed:boolean)=>void;onSharedPackageEdit?:(dimensions:PublicationForm['packageDimensions'])=>void;sourceConnectionId?:string;sourceListingId?:string;request?:typeof marketplaceClientRequest};
+export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAccountPublication({newAccountsOnly=false,onlyConnectionId,companyId,form,unitCostCents,productRevision,accounts,confirmed,disabled,onBusyChange,onCompleted,onReviewResult,onPendingChange,onPackageDraftChange,onSharedPackageEdit,sourceConnectionId,sourceListingId,request=marketplaceClientRequest},ref){
  const [links,setLinks]=useState<PublicationDestination[]>([]),[loaded,setLoaded]=useState(false),[error,setError]=useState(''),[selected,setSelected]=useState<string[]>(()=>onlyConnectionId?[onlyConnectionId]:[]),[reviews,setReviews]=useState<Record<string,Review>>({}),[publicationMode,setPublicationMode]=useState<'same'|'different'|''>(''),[updateChoice,setUpdateChoice]=useState(''),[busy,setBusy]=useState(false),[results,setResults]=useState<Record<string,string>>({}),[refresh,setRefresh]=useState(0);
  const packageScope = JSON.stringify([form.localProductId, form.productId, productRevision, form.packageDimensions]);
  const [shippingOverrides,setShippingOverrides]=useState<Pick<PublicationForm,'freeShipping'|'packageDimensions'> & {scope?:string}>({});
@@ -313,11 +313,14 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
       return <section key={id} id={`destination-${id}-review`} tabIndex={-1} className={styles.multiAccountReview} aria-label={`Revisão de ${accountName}`}>
         <h4 className={styles.multiAccountReviewHeading}>{accountName}</h4>
         {current ? <>
-          <PublicationShipping shared idPrefix={`destination-${id}`} companyId={companyId} accountId={id}
+          <PublicationShipping unitCostCents={unitCostCents} shared idPrefix={`destination-${id}`} companyId={companyId} accountId={id}
             reviewId={`${batch.current}:${current.reviewKey||''}`} form={current.form} disabled={busy||disabled||validating} packagingPending={!!current.errors.packageDimensions}
             onReview={(change,costUnavailable,missingPackaging)=>patch(id,change,costUnavailable,missingPackaging)} request={request}/>
           {!!errors.length && <ul className={styles.catalogErrors}>{errors.map(([field,message])=><li key={field}>{message}</li>)}</ul>}
-        </> : <p role="status">{results[id]||'Aguardando validação automática…'}</p>}
+        </> : <>
+          <p role="status">{results[id]||'Aguardando validação automática…'}</p>
+
+        </>}
       </section>;
     })}
   </>}
@@ -327,7 +330,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
     <label className={styles.catalogField}>Preço nesta conta<CampoMoeda id={`destination-${id}-price`} value={row.form.price>0?row.form.price.toFixed(2).replace('.',','):''} aria-invalid={!!row.errors.price} aria-describedby={row.errors.price?`destination-${id}-error-price`:undefined} disabled={busy||disabled||validating} onChange={value=>patch(id,{price:moedaDigitadaParaNumero(value)??0,shippingQuoteToken:undefined,acknowledgeUnavailableShippingCost:false})}/></label>
    </div><p className={styles.help}>Fotos, descrição, ficha, garantia, tipo, modalidade de envio e condição seguem o formulário principal.</p>{Object.keys(destinationErrors(row)).length>0&&<ul className={styles.catalogErrors} aria-label={`Pendências de ${accountDisplayName(account)}`}>{Object.entries(destinationErrors(row)).map(([key,message])=><li key={key}><span id={`destination-${id}-error-${key}`}>{message}</span> <Tooltip texto="Leva ao campo relacionado a esta pendência."><BotaoAcaoCompacto variante="discreto" disabled={busy||disabled||validating} onClick={()=>focusField(id,key)}>Conferir cadastro</BotaoAcaoCompacto></Tooltip></li>)}</ul>}</>}
    {technical[id]&&<details><summary>Detalhes técnicos (última tentativa)</summary><p className={styles.publicationDiagnostic}>{technical[id]}</p></details>}
-   {!row.status?.match(/published|pending/)&&<PublicationShipping idPrefix={`destination-${id}`} companyId={companyId} accountId={id} reviewId={`${batch.current}:${row.reviewKey||''}`} form={row.form} disabled={busy||disabled||validating} packagingPending={!!row.errors.packageDimensions} onReview={(change,costUnavailable,missingPackaging)=>patch(id,change,costUnavailable,missingPackaging)} request={request}/>}
+   {!row.status?.match(/published|pending/)&&<PublicationShipping unitCostCents={unitCostCents} idPrefix={`destination-${id}`} companyId={companyId} accountId={id} reviewId={`${batch.current}:${row.reviewKey||''}`} form={row.form} disabled={busy||disabled||validating} packagingPending={!!row.errors.packageDimensions} onReview={(change,costUnavailable,missingPackaging)=>patch(id,change,costUnavailable,missingPackaging)} request={request}/>}
   </section>;})}
   {!newAccountsOnly&&!onlyConnectionId&&lockedLinks.length>0&&<fieldset className={styles.multiUpdateChoice}><legend>Preço nos anúncios já publicados</legend><p className={styles.help}>{baseline.current!==commercialPublicationKey(form)?'O preço foi alterado. ':''}O conteúdo existente será preservado. Atualizar o preço é uma decisão separada.</p>
    <label className={styles.multiAccountOption}><input type="radio" name={`existing-${form.localProductId}`} value="no" checked={updateChoice==='no'} disabled={busy||disabled} onChange={()=>setUpdateChoice('no')}/>Somente publicar nas novas contas; manter os existentes</label>

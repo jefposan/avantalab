@@ -440,12 +440,15 @@ export async function prepareMercadoLivrePublication(db: SupabaseClient, connect
     if (!uuidIsValid(sourceRef.connectionId) || !listingIdIsValid(sourceRef.listingId)) throw new MarketplaceError(400, 'invalid_copy_source', 'A origem da cópia é inválida. Prepare o anúncio novamente.');
     const source = await loadConnection(db, connection.empresa_id, sourceRef.connectionId);
     let referencePriceCents:number|null|undefined;
+    let unitCostCents:number|null|undefined;
     if(form.localProductId!=null){
-      referencePriceCents=(await getLocalProduct(db,connection.empresa_id,form.localProductId)).price_cents;
+      const local = await getLocalProduct(db, connection.empresa_id, form.localProductId);
+      referencePriceCents = local.price_cents;
+      unitCostCents = local.unit_cost_cents;
       const link=await db.from('marketplace_product_links').select('id').eq('empresa_id',connection.empresa_id).eq('product_id',form.localProductId).eq('connection_id',source.id).eq('provider_listing_id',sourceRef.listingId).maybeSingle();
       if(link.error||!link.data)throw new MarketplaceError(409,'invalid_copy_source','O anúncio de origem não está vinculado a este produto. Prepare novamente.');
     }
-    return {...(await prepareMercadoLivreListingCopy(db, source, connection, sourceRef.listingId, { categoryId: form.categoryId,allowSameAccount:form.localProductId!=null })).result,...(form.localProductId!=null?{localProductId:String(form.localProductId),referencePriceCents}:{})};
+    return {...(await prepareMercadoLivreListingCopy(db, source, connection, sourceRef.listingId, { categoryId: form.categoryId,allowSameAccount:form.localProductId!=null })).result,...(form.localProductId!=null?{localProductId:String(form.localProductId),referencePriceCents,unitCostCents}:{})};
   }
   const result = await prepareMercadoLivreCatalog(db, connection, form);
   if (!result.ean || !result.product || productPackageDimensions(result)) return result;
@@ -528,7 +531,7 @@ export async function prepareLocalProductPublication(db: SupabaseClient, connect
     result = { status: 'found', ean, product, localProductId: local.id, categories: categoryId ? [categoryDisplay(categoryId, '', null)] : [],
       blockingIssues: [{ code: error.code, message: error.message }], notice: 'Dados locais carregados. Tente validar novamente as opções da conta antes de publicar.' };
   }
-  result = { ...result, localProductId: local.id,localProductRevision:local.revision,referencePriceCents:local.price_cents, savedPackageDimensions: productPackageDimensions({ product: { ...product, attributes: local.attributes } }) };
+  result = { ...result, localProductId: local.id,localProductRevision:local.revision,referencePriceCents:local.price_cents, unitCostCents:local.unit_cost_cents, savedPackageDimensions: productPackageDimensions({ product: { ...product, attributes: local.attributes } }) };
   const defaultOnlinePriceCents=suggestedPriceCents(local.price_cents,(await readPriceSettings(db,connection.empresa_id)).percentages)?.ideal || 0;
   const savedAttributes = local.publication_form.attributes || {};
   const otherProductDraft = local.attributes.some(attribute => {

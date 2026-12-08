@@ -15,7 +15,7 @@ test('consulta_precos vê edição manual e pesquisa ativa; revisão e carregame
  assert.match(button(fixture({savingPrice:true})),/disabled/);
  assert.match(fixture({result:{...result,prices:undefined}}),/Editar preço de referência/);
  const missing=fixture({result:{...result,prices:undefined,referenceStatus:'missing'}});assert.match(missing,/Produto cadastrado sem preço/);assert.match(missing,/Edite o Preço de referência/);assert.doesNotMatch(missing,/Referência salva e conferida/);
- assert.match(fixture({result:{...result,referenceStatus:'saved'}}),/Referência salva e conferida no servidor/);
+ assert.doesNotMatch(fixture({result:{...result,referenceStatus:'saved',sample:{source:'local_reference'}}}),/Referência salva e conferida no servidor|Valor salvo no cadastro do produto/);
  assert.match(fixture({result:{...result,referenceStatus:'preserved'}}),/Referência anterior preservada/);
 });
 
@@ -58,7 +58,7 @@ test('referência única: lápis abre valor atual, Escape descarta rascunho e at
  const all=n=>Array.isArray(n)?n.flatMap(all):n&&typeof n==='object'?[n,...all(n.props?.children)]:[];
  const find=(tree,predicate)=>{const found=all(tree).find(predicate);assert.ok(found);return found;};
  let view=fixture.render();assert.doesNotMatch(view.html,/id="history-market-price"/);assert.doesNotMatch(view.html,/Atualizar cálculos|Ajustar preço médio/);
- find(view.tree,n=>n.props?.['aria-label']==='Editar preço de referência').props.onClick();
+ find(view.tree,n=>n.props?.['aria-label']==='Editar preço de referência').props.onClick({ preventDefault() {} });
  view=fixture.render();let input=find(view.tree,n=>n.props?.id==='history-market-price');assert.equal(input.props.value,'200,00');
  input.props.onChange('250,00');assert.equal(fixture.state.marketPriceDraft,'250,00');assert.equal(fixture.state.result.prices.market,200,'digitar não confirma nem recalcula valores por conta própria');
  view=fixture.render();input=find(view.tree,n=>n.props?.id==='history-market-price');input.props.onKeyDown({key:'Escape'});assert.equal(fixture.state.editingReference,false);assert.equal(fixture.state.marketPriceDraft,'200,00');

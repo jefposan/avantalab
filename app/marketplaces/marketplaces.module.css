@@ -1684,3 +1684,105 @@
 .cancellationNoticeNext { display: grid; gap: 3px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
 .cancellationNoticeDetails summary { min-height: 44px; align-content: center; font-weight: 600; cursor: pointer; }
 .cancellationNoticeDetails p { margin: 0 0 6px; }
+
+
+.publicationProfit { display:grid;gap:6px;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent);padding-top:10px; }
+.publicationProfit dl { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0; }
+.publicationProfit dl > div { min-width:0; }
+.publicationProfit dt { font-size:12px; }
+.publicationProfit dd { margin:0;font-weight:600; }
+.publicationProfit p { margin:0; }
+
+.publicationNet, .publicationMargin {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+.publicationNet { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.publicationMargin[data-margin="loss"] { color: light-dark(#a51d25, #ffb3b8); background: light-dark(#ffeaec, #46242e); }
+.publicationMargin[data-margin="low"] { color: light-dark(#774700, #ffda8b); background: light-dark(#fff1d3, #42341e); }
+.publicationMargin p { margin-top: 4px; }
+
+/* Produtos cadastrados: estoque junto à identificação e preços em um bloco compacto. */
+.localProductHeading {
+  grid-template-columns: 56px minmax(170px, 1fr) minmax(275px, 1.35fr) auto;
+  gap: 8px 12px;
+  padding-block: 9px;
+}
+.localProductHeading .localProductNumbers { gap: 3px; }
+.localProductHeading .productStockBalances { gap: 4px; }
+.localProductHeading .productStockBalances > span {
+  padding: 1px 6px; border-radius: 7px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+.localProductHeading .localProductFinancial { display: block; }
+.localProductHeading .localProductPricing { gap: 4px; padding: 6px 9px; }
+.localProductPriceInputs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.localProductPriceInputs[data-with-cost="true"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.localProductPriceInputs [data-price-field="cost"] > .referencePrice {
+  color: #304c67; background: #e8f1f9; border-color: #c1d3e6;
+}
+.dark .localProductPriceInputs [data-price-field="cost"] > .referencePrice {
+  color: #dbeafe; background: #233a54; border-color: #4a6683;
+}
+.localProductPriceInputs :is(.referencePrice,.referencePriceEditor) { border-radius: 10px; }
+.localProductPriceInputs .referencePriceWithResearch { grid-template-columns: auto minmax(0,1fr) 21px 27px; }
+.localProductPriceInputs .referencePrice button { display: grid; place-items: center; padding-inline: 2px; }
+.localProductPriceInputs .referencePriceResearch { width: 27px; min-width: 27px; }
+.localProductSuggested {
+  min-width: 0; margin: 0; padding: 0 4px 4px; border-radius: 10px;
+  border: 1px solid color-mix(in srgb,currentColor 15%,transparent);
+  background: var(--surface,#fff);
+}
+.dark .localProductSuggested { background: #172335; }
+.localProductSuggested legend { padding-inline: 5px; font-size: 11px; color: #566d87; }
+.dark .localProductSuggested legend { color: #b8c5d7; }
+.localProductSuggested .productSalePrices { width: 100%; gap: 4px; text-align: center; }
+.localProductSuggested .productSalePrices > div { text-align: center; }
+.localProductHeading .localProductPriceActions { gap: 2px; }
+.productSummaryFacts[data-with-cost="true"] { grid-template-columns: repeat(5,minmax(0,1fr)); }
+@container (max-width: 1070px) {
+  .localProductHeading { grid-template-columns: 56px minmax(0,1fr) auto; }
+  .localProductHeading .localProductFinancial { grid-column: 2; grid-row: 2; }
+}
+@container (max-width: 620px) {
+  .localProductHeading { grid-template-columns: 42px minmax(0,1fr); padding: 8px 10px; }
+  .localProductHeading .localProductFinancial { grid-column: 1/-1; grid-row: auto; }
+  .localProductPriceInputs .referencePrice > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .localProductPriceActions { flex-direction: row; flex-wrap: wrap; }
+}
+@container (max-width: 410px) {
+  .localProductPriceInputs[data-with-cost="true"] { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width:760px) {
+  .productSummaryFacts[data-with-cost="true"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+
+.announcedGroup .announcedProfitTable, .announcedProfitTable { min-width: 1118px; }
+.announcedProfitTable :is(th, td) { padding-inline: 8px; }
+.announcedProfitTable .listingRow > :is(th, td) { padding-block: 4px; }
+.announcedProfitTable .announcedAmount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.announcedProfitTable thead th:nth-child(n+3):nth-child(-n+8) { text-align: right; }
+.announcedProfitTable .listingActions { position: static; }
+.announcedMargin { display: inline-block; color: #086847; font-weight: 650; }
+.announcedMargin small { margin: 1px 0 0; color: inherit; }
+.announcedMargin[data-margin="loss"] { color: #b42318; }
+.announcedMargin[data-margin="low"] { color: #805000; }
+.dark .announcedMargin { color: #86e6b3; }
+.dark .announcedMargin[data-margin="loss"] { color: #fda4af; }
+.dark .announcedMargin[data-margin="low"] { color: #ffda8b; }
+.announcedProfitNote { margin: 8px 0 0; font-size: 12px; color: #526681; }
+.dark .announcedProfitNote { color: #b8c5d7; }
+.announcedProfitTable .announcedRowActions {
+  display: grid; justify-content: center; gap: 2px;
+}
+.announcedProfitTable .announcedRowActions > :is(button, .announcedListingLink) { width: 116px; }
+.announcedProfitTable .announcedRowActions > :is(button, .announcedListingLink) > span { width: 100%; justify-content: center; }
+@media (pointer: fine) {
+  .announcedProfitTable .announcedRowActions > :is(button, .announcedListingLink) {
+    min-height: 30px; height: 30px; padding-block: 0;
+  }
+  .announcedProfitTable .announcedRowActions > :is(button, .announcedListingLink) > span {
+    min-height: 26px; height: 26px; font-size: 12px;
+  }
+}
