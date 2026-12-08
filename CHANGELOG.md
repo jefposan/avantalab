@@ -1,3 +1,7 @@
+## 3.4.0.60 - 08/12/2026
+
+- Remove o atalho de busca por nome da ficha de Novo produto. A lista de Produtos cadastrados aceita nome e EAN.
+
 ## 3.4.0.59 - 08/12/2026
 
 - Novo produto permite navegar pela árvore de categorias do Mercado Livre e carregar os campos da categoria escolhida.

@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.59 -->
+<!-- ava-version: 3.4.0.60 -->
+
+> Revisão 3.4.0.60: Em Produtos cadastrados, procure por nome ou EAN. Em Novo produto, informe um EAN para consultar a ficha.
 
 > Revisão 3.4.0.59: Em Novo produto, use Navegar por categorias para avançar ou voltar pela árvore do Mercado Livre. Em uma categoria final que aceita anúncios, use Usar esta categoria para carregar os campos.
 

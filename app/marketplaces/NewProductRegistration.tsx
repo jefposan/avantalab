@@ -67,7 +67,6 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
   }, [retryUntil]);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState('');
-  const [fallbackQuery, setFallbackQuery] = useState('');
   const [armed, setArmed] = useState(false);
   const [requestKey] = useState(() => crypto.randomUUID());
   const active = useRef<AbortController | null>(null);
@@ -152,7 +151,7 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
     }
   }
 
-  async function lookup(operation: 'ean' | 'category' | 'categories', selection = '', code = draft.ean, searchByName = '') {
+  async function lookup(operation: 'ean' | 'category' | 'categories', selection = '', code = draft.ean) {
     if (!accountId || disabled || active.current || (operation === 'ean' && Date.now() < retryUntil)) return;
     setRetryUntil(0);
     if (operation === 'ean') setAiSearch(undefined);
@@ -163,7 +162,7 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
     if (operation === 'ean') setEanDialog('loading');
     const input = operation === 'categories' ? { categorySearch: draft.name }
       : operation === 'category' ? { registrationCategory: selection, ean: draft.ean }
-      : { ean: code, productId: selection || undefined, eanSearchQuery: searchByName || undefined, registrationLookup: true };
+      : { ean: code, productId: selection || undefined, registrationLookup: true };
     try {
       const response = await request('preparar', { empresaId: companyId, connectionId: accountId, ...input }, AbortSignal.any([controller.signal, AbortSignal.timeout(50_000)]));
       if (controller.signal.aborted) return;
@@ -188,7 +187,6 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
       }
       if (!result.product || result.status !== 'found') {
         setCandidates(result.candidates);
-        setFallbackQuery(searchByName);
         if (!result.candidates?.length) {
           setManual(true);
           if (response.registrationTicket) setAiSearch({ ean: code, ticket: response.registrationTicket });
@@ -305,10 +303,6 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
         <h4>{catalogLocked ? 'Dados do catálogo do Mercado Livre' : 'Dados do produto'}</h4>
         <div className={styles.catalogFields}>
           {field('Nome do produto','name',220)}
-          {validEan(draft.ean) && !schema?.product && draft.name.trim().length >= 3 && <BotaoAcaoCompacto
-            disabled={!accountId} onClick={() => void lookup('ean', '', draft.ean, draft.name)}>
-            Buscar ficha pelo nome
-          </BotaoAcaoCompacto>}
           {basics.map(([id,label]) => <label key={id} className={styles.catalogField}>{label}<input value={attribute(id)?.value || ''} readOnly={officialAttributes.includes(id)} onChange={event => changeAttribute(id,label,event.target.value)} /></label>)}
           {field('Código interno (opcional)','sku',80)}
           <label className={styles.catalogField}>Preço de referência<CampoMoeda value={draft.price} onChange={price => patch({price})} /></label>
@@ -394,6 +388,6 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
       carregando={eanDialog === 'loading'} mostrarProgresso centralizarTexto ocultarCancelar
       textoConfirmar="OK" corPrimaria={brand} darkMode={dark} variante="primaria"
       aoCancelar={() => setEanDialog(undefined)} aoConfirmar={() => setEanDialog(undefined)} />
-    <CatalogCandidateChooser aberto={!!candidates?.length} ean={draft.ean} candidates={candidates || []} dark={dark} onClose={() => setCandidates(undefined)} onChoose={id => { setCandidates(undefined); void lookup('ean',id,draft.ean,fallbackQuery); }} />
+    <CatalogCandidateChooser aberto={!!candidates?.length} ean={draft.ean} candidates={candidates || []} dark={dark} onClose={() => setCandidates(undefined)} onChoose={id => { setCandidates(undefined); void lookup('ean',id,draft.ean); }} />
   </section>;
 }
