@@ -72,26 +72,25 @@ const packageAxes = [
 ] as const;
 
 export function packageFitWarning(attributes: MeasuredAttribute[], dimensions?: PackageDimensions) {
+  const measured = (id: string) => packageMeasureInBaseUnit(attributes.find(attribute => attribute.id === id)?.value || '', false);
+  const width = measured('WIDTH');
+  const length = measured('LENGTH');
+  const boxWidth = dimensions?.width;
+  const boxLength = dimensions?.length;
+  // A caixa pode usar outra orientação da base. Isso não muda os eixos
+  // declarados pelo vendedor ou fabricante no envio ao Mercado Livre.
+  const fitsRotated = width != null && length != null && boxWidth != null && boxLength != null
+    && boxWidth >= length && boxLength >= width;
   const below = packageAxes.flatMap(([key, id, label]) => {
-    const product = packageMeasureInBaseUnit(attributes.find(attribute => attribute.id === id)?.value || '', false);
+    if (key !== 'height' && fitsRotated) return [];
+    const product = measured(id);
     const box = dimensions?.[key];
     return product != null && box != null && box < product
-      ? [`${label}: ${Math.ceil(product)} cm ou mais`] : [];
+      ? [label + ': ' + Math.ceil(product) + ' cm ou mais'] : [];
   });
   return below.length
-    ? `A embalagem informada é menor que o produto na ficha. Confira a embalagem pronta para envio. Pela ficha: ${below.join(' · ')}.`
+    ? 'A embalagem informada é menor que o produto na ficha. Confira a embalagem pronta para envio. Pela ficha: ' + below.join(' · ') + '.'
     : '';
-}
-
-/** Na ficha por EAN, só troca os eixos se houver evidência de inversão. */
-export function orientCatalogPackage(dimensions: PackageDimensions | undefined, attributes: MeasuredAttribute[]) {
-  if (!dimensions || dimensions.width == null || dimensions.length == null) return dimensions;
-  const width = packageMeasureInBaseUnit(attributes.find(attribute => attribute.id === 'WIDTH')?.value || '', false);
-  const length = packageMeasureInBaseUnit(attributes.find(attribute => attribute.id === 'LENGTH')?.value || '', false);
-  if (width == null || length == null) return dimensions;
-  if (dimensions.width >= width && dimensions.length >= length) return dimensions;
-  if (dimensions.length < width || dimensions.width < length) return dimensions;
-  return { ...dimensions, width: dimensions.length, length: dimensions.width };
 }
 
 export function checkSavedPackage(attributes: MeasuredAttribute[]) {

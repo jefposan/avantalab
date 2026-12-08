@@ -585,7 +585,7 @@ export async function quoteMercadoLivrePublicationShipping(db: SupabaseClient, c
   return estimatePublicationShipping(db, connection, form, prepared, body);
 }
 
-export async function validateMercadoLivrePublication(db: SupabaseClient, connection: SellerConnection, raw: unknown) {
+export async function validateMercadoLivrePublication(db: SupabaseClient, connection: SellerConnection, raw: unknown, evidence?: { singleAttempt: boolean; packageSent: (attributes: Array<{ id: string; value_name?: string }>) => void }) {
   const form = parsePublicationForm(raw);
   const prepared = await prepareMercadoLivrePublication(db, connection, form);
   if (prepared.status !== 'found' || !prepared.product || !prepared.categoryId) throw new MarketplaceError(409, 'catalog_changed', 'O produto ou a categoria não estão mais disponíveis. Consulte o EAN novamente.');
@@ -601,8 +601,14 @@ export async function validateMercadoLivrePublication(db: SupabaseClient, connec
   const model = await publicationModel(db, connection);
   let body = publicationBody(form, prepared, model);
   // A validação do provedor é sem publicação e identifica requisitos condicionais da categoria.
-  const validate = async () => objectValue(await mlRequest(db, connection, '/items/validate', 'POST', body));
+  const validate = async () => {
+    const packageIds = new Set<string>(packageDimensionFields.map(([, id]) => id));
+    evidence?.packageSent(body.attributes.filter(attribute => packageIds.has(attribute.id))
+      .map(({ id, value_name }) => ({ id, value_name })));
+    return objectValue(await mlRequest(db, connection, '/items/validate', 'POST', body, undefined, undefined, evidence?.singleAttempt));
+  };
   const validation = await validate().catch(async error => {
+    if (evidence?.singleAttempt) throw error;
     const hasDimensions = form.shippingMode === 'me2' && publicationPackageIntegers(publicationPackageDimensions(form, prepared));
     if (!hasDimensions || !(error instanceof MarketplaceError) || error.code !== 'invalid_fields'
       || !error.fields?.packageDimensions || !error.details?.includes('(código: item.attribute.invalid.seller.package.dimensions)')) throw error;

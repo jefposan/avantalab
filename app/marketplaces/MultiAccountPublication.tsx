@@ -157,9 +157,11 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
   try{
    if (targets.length) {
     const preflightFailures = new Map<string, Error & { fields?: Record<string,string>; details?: string }>();
+    const preflightDetails = new Map<string,string>();
     await validateDestinations(targets, new AbortController().signal,
-      (id, signal)=>request('publicacao-multiconta',{action:'preflight',empresaId:companyId,connectionId:id,form:reviews[id].form},signal),
-      (id, _value, failure)=>{
+      (id, signal)=>request('publicacao-multiconta',{action:'preflight',empresaId:companyId,connectionId:id,form:reviews[id].form,...(validateOnly?{validationOnly:true}:{})},signal),
+      (id, value, failure)=>{
+        if(typeof value?.details==='string' && value.details) preflightDetails.set(id,value.details);
         if(failure) preflightFailures.set(id, failure instanceof Error ? failure : new Error('Não foi possível validar esta conta.'));
       }, true);
     if(preflightFailures.size){
@@ -181,7 +183,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
      return;
     }
     if(validateOnly){
-     for(const id of targets)addOutcome(id,'Validado','Ficha aceita na validação do Mercado Livre.');
+     for(const id of targets)addOutcome(id,'Validado','Ficha aceita na validação do Mercado Livre.',undefined,preflightDetails.get(id));
      onReviewResult('Validação concluída. Nenhum anúncio foi enviado.',outcomes);
      return;
     }

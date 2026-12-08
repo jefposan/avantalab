@@ -27,9 +27,22 @@ export async function POST(request:Request){
   if(body.action==='preflight'){
    const review=await reviewMultiDestination(db,empresaId,body.connectionId,body.form);
    const connection=await loadConnection(db,empresaId,body.connectionId);
-   const validated=await validateMercadoLivrePublication(db,connection,review.form);
-   reviewPublicationShipping(connection,validated.form,validated.prepared);
-   return NextResponse.json({status:'validated'},{headers:{'Cache-Control':'no-store'}});
+   let details = '';
+   try {
+    const validated=await validateMercadoLivrePublication(db,connection,review.form,body.validationOnly === true ? {
+     singleAttempt:true,
+     packageSent(attributes) {
+      if (attributes.length) details = 'Embalagem na solicitação ao Mercado Livre:\n' + JSON.stringify(attributes);
+     },
+    } : undefined);
+    reviewPublicationShipping(connection,validated.form,validated.prepared);
+    return NextResponse.json({status:'validated',details},{headers:{'Cache-Control':'no-store'}});
+   } catch(error) {
+    if (details && error instanceof MarketplaceError && error.details) {
+     throw new MarketplaceError(error.status,error.code,error.message,error.fields,error.details+'\n\n'+details);
+    }
+    throw error;
+   }
   }
   const result=body.action==='begin_review'?await beginPublicationReview(db,empresaId,body)
    :body.action==='revalidate_review'?await revalidatePublicationReview(db,empresaId,body)

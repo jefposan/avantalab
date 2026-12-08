@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.37 -->
+<!-- ava-version: 3.4.0.38 -->
+
+> Revisão 3.4.0.38: Revisão da pré-validação de Anúncios Marketplace Web, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.37. Filtro de pedidos no webhook Pix do Saldão Aline, sem impacto operacional.
 

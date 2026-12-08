@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.37 -->
+<!-- ava-version: 3.4.0.38 -->
+
+> Revisão 3.4.0.38: A verificação de embalagem admite rotação da base. A pré-validação avulsa mostra os atributos de embalagem enviados em Detalhes técnicos por conta.
 
 > Revisão 3.4.0.37. Filtro de pedidos no webhook Pix do Saldão Aline, sem impacto operacional.
 

@@ -1,3 +1,7 @@
+## 3.4.0.38 - 08/12/2026
+
+- Anúncios Marketplace: preserva os eixos da embalagem ao importar a ficha e verifica se o produto cabe girado na base. A pré-validação avulsa exibe os atributos enviados, sem retentativa automática.
+
 ## 3.4.0.37 - 08/12/2026
 
 - Saldão Aline: restringe o webhook oficial do Pix aos pedidos Pix do Saldão, para ignorar eventos associados a pagamentos com cartão.

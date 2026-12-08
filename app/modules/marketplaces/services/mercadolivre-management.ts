@@ -94,7 +94,7 @@ async function accessToken(db: SupabaseClient, initial: SellerConnection, force 
   throw new MarketplaceError(409, 'refresh_busy', 'A conexão está sendo renovada. Aguarde alguns segundos.');
 }
 
-export async function mlRequest(db: SupabaseClient, connection: SellerConnection, path: string, method = 'GET', body?: unknown, options?: { xml: string }, diagnostic?:{signal:AbortSignal;observe:(evidence:MLReadDiagnostic)=>void}): Promise<unknown> {
+export async function mlRequest(db: SupabaseClient, connection: SellerConnection, path: string, method = 'GET', body?: unknown, options?: { xml: string }, diagnostic?:{signal:AbortSignal;observe:(evidence:MLReadDiagnostic)=>void}, singleAttempt = false): Promise<unknown> {
   if (!path.startsWith('/') || path.startsWith('//')) throw new Error('Invalid API path');
   if(diagnostic&&(method!=='GET'||body!==undefined||options!==undefined))throw new Error('Diagnóstico permite somente GET sem corpo.');
   diagnostic?.signal.throwIfAborted();
@@ -109,7 +109,7 @@ export async function mlRequest(db: SupabaseClient, connection: SellerConnection
       throw new MarketplaceError(503, method === 'GET' ? 'provider_unavailable' : 'mutation_uncertain', method === 'GET' ? 'Mercado Livre indisponível. Tente novamente.' : 'A resposta do Mercado Livre não chegou. Atualize a lista antes de repetir a ação.');
     }
     if(diagnostic)diagnostic.observe(await readMLDiagnosticEvidence(response,path,token));
-    if (response.status === 401 && attempt === 0) { token = await accessToken(db, connection, true); continue; }
+    if (response.status === 401 && attempt === 0 && !singleAttempt) { token = await accessToken(db, connection, true); continue; }
     if (!response.ok) {
       if (isFiscalPath(path)) throw fiscalProviderProblem(response.status, await response.json().catch(() => null), response.headers.get('x-request-id') || response.headers.get('x-correlation-id'));
       if (method === 'GET' && response.status === 403 && path.startsWith('/post-purchase/')) {

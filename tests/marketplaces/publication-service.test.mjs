@@ -1093,9 +1093,12 @@ test('Kian AQ-100 mantém 1 kg no cadastro e usa 1000 g no frete, na pré-valida
     ean: '7899710028120',
     stock_quantity: 1,
     attributes: [
-      { id: 'SELLER_PACKAGE_HEIGHT', name: 'Altura da embalagem', value: '23 cm' },
-      { id: 'SELLER_PACKAGE_WIDTH', name: 'Largura da embalagem', value: '20 cm' },
-      { id: 'SELLER_PACKAGE_LENGTH', name: 'Comprimento da embalagem', value: '14 cm' },
+      { id: 'HEIGHT', name: 'Altura', value: '22.5 cm' },
+      { id: 'WIDTH', name: 'Largura', value: '19.5 cm' },
+      { id: 'LENGTH', name: 'Comprimento', value: '13.5 cm' },
+      { id: 'SELLER_PACKAGE_HEIGHT', name: 'Altura da embalagem', value: '23.1 cm' },
+      { id: 'SELLER_PACKAGE_WIDTH', name: 'Largura da embalagem', value: '14.2 cm' },
+      { id: 'SELLER_PACKAGE_LENGTH', name: 'Comprimento da embalagem', value: '19.8 cm' },
       { id: 'SELLER_PACKAGE_WEIGHT', name: 'Peso da embalagem', value: '1 kg' },
     ],
   });
@@ -1104,18 +1107,36 @@ test('Kian AQ-100 mantém 1 kg no cadastro e usa 1000 g no frete, na pré-valida
   globalThis.fetch = mock.fetch;
   const { form } = await prepareLocalProductPublication(db, connection(), local.id);
   const edited = { ...form, attributes: { ...form.attributes, SELLER_PACKAGE_WEIGHT: '1000 g' } };
-  assert.deepEqual(form.packageDimensions, { height: 23, width: 20, length: 14, weightKg: 1 });
+  assert.deepEqual(form.packageDimensions, { height: 23.1, width: 14.2, length: 19.8, weightKg: 1 });
   await validateMercadoLivrePublication(db, connection(), edited);
   assert.equal(mock.calls.some(call => call.path === '/items' && call.method === 'POST'), false);
   await publishMercadoLivreCatalog(db, connection(), 'actor', crypto.randomUUID(), edited);
   for (const path of ['/items/validate', '/items']) {
     const request = mock.calls.find(call => call.path === path && call.method === 'POST');
-    assert.deepEqual(request?.body.attributes.filter(attr => attr.id === 'SELLER_PACKAGE_WEIGHT'),
-      [{ id: 'SELLER_PACKAGE_WEIGHT', value_name: '1000 g' }]);
+    assert.deepEqual(request?.body.attributes.filter(attr => attr.id.startsWith('SELLER_PACKAGE_')), [
+      { id: 'SELLER_PACKAGE_HEIGHT', value_name: '24 cm' },
+      { id: 'SELLER_PACKAGE_WIDTH', value_name: '15 cm' },
+      { id: 'SELLER_PACKAGE_LENGTH', value_name: '20 cm' },
+      { id: 'SELLER_PACKAGE_WEIGHT', value_name: '1000 g' },
+    ]);
   }
   const shipping = mock.calls.find(call => call.path.endsWith('/shipping_options/free'));
-  assert.equal(shipping?.query.get('dimensions'), '23x20x14,1000');
+  assert.equal(shipping?.query.get('dimensions'), '24x15x20,1000');
   const saved = db.tables.marketplace_products.find(product => product.id === local.id);
   assert.equal(saved.attributes.find(attribute => attribute.id === 'SELLER_PACKAGE_WEIGHT').value, '1 kg');
   assert.equal(saved.stock_quantity, 1);
+}));
+
+
+test('pré-validação avulsa captura a embalagem enviada e não repete uma recusa', () => environment(async () => {
+ const mock=shippingProvider(), db=database(), observed=[];
+ globalThis.fetch=async(input,options)=>{
+  if(new URL(input).pathname!=='/items/validate') return mock.fetch(input,options);
+  return Response.json({cause:[{code:'item.attribute.invalid.seller.package.dimensions',message:'seller_package_height is too small'}]},{status:400});
+ };
+ await assert.rejects(validateMercadoLivrePublication(db,connection(),shippingForm(),{
+  singleAttempt:true, packageSent(attributes){ observed.push(attributes); },
+ }), {code:'invalid_fields'});
+ assert.equal(observed.length,1);
+ assert.deepEqual(observed[0].map(attribute=>attribute.value_name),['20 cm','30 cm','40 cm','2000 g']);
 }));
