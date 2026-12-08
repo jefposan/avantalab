@@ -3437,3 +3437,5 @@ for (const ambiente of ['gestao-web', 'gestao-mobile'] as const) {
 GUIAS['gestao-web'] += ' Em Anúncios Marketplace, leia o EAN em Produtos cadastrados → Novo produto e salve a ficha. Clique em Preparar anúncio no produto salvo para abrir Novo anúncio.';
 
 GUIAS['gestao-web'] += ' Em Novo produto, aguarde a consulta por EAN. Se o pop-up informar ficha não localizada, clique em OK e complete o cadastro manual ou use Preencher com IA quando disponível.';
+
+GUIAS['gestao-web'] += ' Em Novo produto, Navegar por categorias abre a árvore do Mercado Livre. Avance pelos grupos ou use Voltar um nível. Use Usar esta categoria para carregar os campos do nível final.';

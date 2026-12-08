@@ -1,3 +1,7 @@
+## 3.4.0.59 - 08/12/2026
+
+- Novo produto permite navegar pela árvore de categorias do Mercado Livre e carregar os campos da categoria escolhida.
+
 ## 3.4.0.58 - 08/12/2026
 
 - Consulta por EAN em Novo produto usa o pop-up padrão e avisa no mesmo card quando a ficha não é localizada.

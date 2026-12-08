@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { authorizeMarketplace, managementFailure } from '@/app/modules/marketplaces/services/management-access';
 import { loadConnection } from '@/app/modules/marketplaces/services/mercadolivre-management';
-import { prepareMercadoLivreCatalog, prepareMercadoLivrePublication, searchPublicationCategories, registrationMarketplaceFields } from '@/app/modules/marketplaces/services/mercadolivre-publication';
+import { prepareMercadoLivreCatalog, prepareMercadoLivrePublication, searchPublicationCategories, registrationMarketplaceFields, browsePublicationCategories } from '@/app/modules/marketplaces/services/mercadolivre-publication';
 
 import { readPreviousRegistrationDraft } from '@/app/modules/marketplaces/services/registration-ean-draft';
 
@@ -16,6 +16,10 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { db, empresaId, usuario } = await authorizeMarketplace(request, body.empresaId, 'manage');
     const connection = await loadConnection(db, empresaId, body.connectionId);
+    if (body.categoryParent !== undefined) {
+      const level = await browsePublicationCategories(db, connection, body.categoryParent);
+      return NextResponse.json({ level }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     if (body.categorySearch !== undefined) {
       const categories = await searchPublicationCategories(db, connection, body.categorySearch);
       return NextResponse.json({ categories }, { headers: { 'Cache-Control': 'no-store' } });

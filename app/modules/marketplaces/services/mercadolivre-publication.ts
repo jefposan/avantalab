@@ -48,6 +48,29 @@ export async function searchPublicationCategories(db: SupabaseClient, connection
   })).then(results => results.filter(option => option !== null));
 }
 
+export async function browsePublicationCategories(db: SupabaseClient, connection: SellerConnection, parent: unknown) {
+  if (typeof parent !== 'string' || (parent !== '' && !/^MLB[0-9]{1,20}$/.test(parent))) {
+    throw new MarketplaceError(400, 'invalid_category', 'Categoria inválida.');
+  }
+  const result = await mlRequest(db, connection, parent ? `/categories/${parent}` : '/sites/MLB/categories');
+  const detail = objectValue(result);
+  const children = parent ? detail.children_categories : result;
+  if (!Array.isArray(children) || (parent && detail.id !== parent)) {
+    throw new MarketplaceError(503, 'category_tree_unavailable', 'Não foi possível consultar este nível de categorias.');
+  }
+  const options = children.map(entry => {
+    const row = objectValue(entry);
+    return { id: safeText(row.id, 30), name: safeText(row.name, 120) };
+  }).filter(row => /^MLB[0-9]{1,20}$/.test(row.id) && row.name);
+  const settings = objectValue(detail.settings);
+  return {
+    id: parent,
+    name: parent ? safeText(detail.name, 120) : 'Todas as categorias',
+    options,
+    selectable: Boolean(parent && children.length === 0 && settings.listing_allowed === true && settings.status !== 'disabled'),
+  };
+}
+
 type CopySeed = { product: NonNullable<CatalogPreparation['product']>; categoryId: string; source?: NonNullable<PublicationForm['copySource']>; localProductId?: string };
 
 export async function prepareMercadoLivreCatalog(db: SupabaseClient, connection: SellerConnection, input: PreparationInput): Promise<CatalogPreparation> {

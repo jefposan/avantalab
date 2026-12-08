@@ -13,6 +13,12 @@ import MarketplaceSelect from './MarketplaceSelect';
 import CatalogCandidateChooser from './CatalogCandidateChooser';
 import styles from './marketplaces.module.css';
 
+type CategoryLevel = {
+  id: string;
+  name: string;
+  options: Array<{ id: string; name: string }>;
+  selectable: boolean;
+};
 type SuggestedFact = { field: string; name: string; value: string; sourceUrl: string };
 type Attribute = NonNullable<CatalogPreparation['product']>['attributes'][number];
 type Draft = {
@@ -43,6 +49,10 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
   const [schema, setSchema] = useState<CatalogPreparation>();
   const [candidates, setCandidates] = useState<CatalogPreparation['candidates']>();
   const [categoryOptions, setCategoryOptions] = useState<CatalogPreparation['categories']>();
+  const [categoryBrowserOpen, setCategoryBrowserOpen] = useState(false);
+  const [categoryTrail, setCategoryTrail] = useState<CategoryLevel[]>([]);
+  const [categoryError, setCategoryError] = useState('');
+  const currentCategory = categoryTrail.at(-1);
   const [retryUntil, setRetryUntil] = useState(0);
   const [now, setNow] = useState(0);
   const remaining = Math.max(0, Math.ceil((retryUntil - now) / 1000));
@@ -122,6 +132,26 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
     }
   }
 
+  async function browseCategory(parent: string) {
+    if (!accountId || disabled || active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    setCategoryError('');
+    setLoading(true);
+    try {
+      const response = await request('preparar', { empresaId: companyId, connectionId: accountId, categoryParent: parent },
+        AbortSignal.any([controller.signal, AbortSignal.timeout(25_000)]));
+      if (controller.signal.aborted) return;
+      const level = response.level as CategoryLevel;
+      setCategoryTrail(trail => parent ? [...trail, level] : [level]);
+    } catch (error) {
+      if (!controller.signal.aborted) setCategoryError(error instanceof Error ? error.message : 'Não foi possível carregar as categorias.');
+    } finally {
+      if (active.current === controller) active.current = null;
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }
+
   async function lookup(operation: 'ean' | 'category' | 'categories', selection = '', code = draft.ean, searchByName = '') {
     if (!accountId || disabled || active.current || (operation === 'ean' && Date.now() < retryUntil)) return;
     setRetryUntil(0);
@@ -148,6 +178,11 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
           throw new Error(result.blockingIssues?.[0]?.message || 'Não foi possível confirmar os campos desta categoria.');
         }
         setSchema(result);
+        if (categoryBrowserOpen && currentCategory?.selectable && currentCategory.id === selection) {
+          const option = { id: selection, name: currentCategory.name, path: categoryTrail.slice(1).map(level => level.name).join(' → ') };
+          setCategoryOptions(options => [...(options || []).filter(item => item.id !== selection), option]);
+          setCategoryBrowserOpen(false);
+        }
         patch({categoryId: selection});
         return;
       }
@@ -192,6 +227,7 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
       setFeedback('Ficha localizada. Revise os dados e complete os campos que faltam.');
     } catch (error) {
       if (controller.signal.aborted) return;
+      if (operation === 'category' && categoryBrowserOpen) setCategoryError(error instanceof Error ? error.message : 'Não foi possível carregar os campos.');
       if (operation === 'ean') setManual(true);
       const seconds = (error as { retryAfterSeconds?: number } | null)?.retryAfterSeconds;
       if (operation === 'ean' && seconds && seconds > 0) {
@@ -292,8 +328,27 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
             ? <MarketplaceSelect label="Categoria" value={draft.categoryId} options={categoryOptions.map(option => ({value:option.id,label:option.path || option.name}))} placeholder="Selecione" disabled={busy} onChange={id=>void lookup('category',id)} />
             : field('Código da categoria','categoryId',30)}
           <BotaoAcaoCompacto disabled={!accountId || draft.name.trim().length < 3} onClick={() => void lookup('categories')}>Buscar categoria</BotaoAcaoCompacto>
+          <BotaoAcaoCompacto disabled={!accountId} aria-expanded={categoryBrowserOpen} aria-controls="registration-category-tree" onClick={() => {
+            setCategoryBrowserOpen(open => !open);
+            if (!categoryBrowserOpen && !categoryTrail.length) void browseCategory('');
+          }}>Navegar por categorias</BotaoAcaoCompacto>
           <BotaoAcaoCompacto disabled={!accountId || !/^MLB\d+$/.test(draft.categoryId)} onClick={() => void lookup('category',draft.categoryId)}>Carregar campos</BotaoAcaoCompacto>
         </div>
+        {categoryBrowserOpen && <section id="registration-category-tree" className={styles.productDetailDisclosures} aria-label="Navegar por categorias" aria-busy={loading}>
+          <h4>{categoryTrail.map(level => level.name).join(' → ') || 'Todas as categorias'}</h4>
+          {categoryError && <p role="alert">{categoryError}</p>}
+          {loading && <p role="status">Carregando categorias ou campos…</p>}
+          {categoryTrail.length > 1 && <BotaoAcaoCompacto onClick={() => {
+            setCategoryTrail(trail => trail.slice(0, -1));
+            setCategoryError('');
+          }}>‹ Voltar um nível</BotaoAcaoCompacto>}
+          {currentCategory?.options.length ? <MarketplaceSelect label="Abrir categoria" value="" placeholder="Selecione para avançar"
+            options={currentCategory.options.map(option => ({ value: option.id, label: option.name }))}
+            disabled={busy} onChange={id => void browseCategory(id)} />
+          : currentCategory?.selectable ? <BotaoAcaoCompacto variante="primario" onClick={() => void lookup('category', currentCategory.id)}>Usar esta categoria</BotaoAcaoCompacto>
+          : currentCategory ? <p role="status">Esta categoria não aceita anúncios.</p>
+          : !loading && <BotaoAcaoCompacto onClick={() => void browseCategory('')}>Tentar novamente</BotaoAcaoCompacto>}
+        </section>}
         <div className={styles.productDetailDisclosures}>
           <details open={manual || undefined}><summary>Descrição e fotos</summary><div className={styles.catalogFields}>
             <label className={styles.catalogField}>Descrição<textarea rows={5} maxLength={50000} readOnly={officialText.description} value={draft.description} onChange={event => patch({description:event.target.value})} /></label>

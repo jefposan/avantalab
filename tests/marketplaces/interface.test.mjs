@@ -499,3 +499,58 @@ test('preenchimento com IA só é oferecido após resposta sem ficha para o EAN 
   assert.match(ui, /\{showAi && <BotaoAcaoCompacto[^>]*?variante="primario"/);
   assert.match(api, /ean && result\.status === 'not_found' && !result\.candidates\?\.length/);
 });
+
+test('cadastro da Oster percorre a árvore simulada e carrega os campos da categoria final', async () => {
+  const service = read('app/modules/marketplaces/services/mercadolivre-publication.ts');
+  const browse = stripTypeScriptTypes(service.slice(service.indexOf('export async function browsePublicationCategories'), service.indexOf('type CopySeed')).replace('export async', 'async'));
+  const row = (id, name) => ({ id, name });
+  const nodes = [row('MLB1','Eletrodomésticos'), row('MLB2','Fritadeiras'), row('MLB3','De Ar'), row('MLB4','De Óleo')];
+  const response = {
+    '/sites/MLB/categories': [nodes[0]],
+    '/categories/MLB1': { ...nodes[0], children_categories: [nodes[1]], settings: { listing_allowed: true } },
+    '/categories/MLB2': { ...nodes[1], children_categories: nodes.slice(2), settings: { listing_allowed: false } },
+    '/categories/MLB3': { ...nodes[2], children_categories: [], settings: { listing_allowed: true } },
+    '/categories/MLB4': { ...nodes[3], children_categories: [], settings: { listing_allowed: false } },
+  };
+  const loadLevel = runInNewContext(browse + '\nbrowsePublicationCategories', {
+    mlRequest: async (_db, _connection, path) => response[path],
+    objectValue: value => value && typeof value === 'object' ? value : {},
+    safeText: (value, max) => typeof value === 'string' ? value.slice(0, max) : '',
+  });
+  const home = await loadLevel(null, null, '');
+  const appliance = await loadLevel(null, null, home.options[0].id);
+  const fryers = await loadLevel(null, null, appliance.options[0].id);
+  const oil = await loadLevel(null, null, fryers.options[1].id);
+  const trail = [home, appliance, fryers, oil].slice(0, -1);
+  const air = await loadLevel(null, null, trail.at(-1).options[0].id);
+  trail.push(air);
+  assert.equal(appliance.selectable, false);
+  assert.equal(oil.selectable, false);
+  assert.equal(air.selectable, true);
+
+  const registration = read('app/marketplaces/NewProductRegistration.tsx');
+  const lookupSource = stripTypeScriptTypes(registration.slice(registration.indexOf('  async function lookup('), registration.indexOf('  const attribute =')));
+  const ean = '7898700216080';
+  const requiredAttributes = ['BRAND','MODEL','VOLTAGE','POWER','CAPACITY'].map(id => ({ id }));
+  let schema, selected, closed = false;
+  const lookup = runInNewContext(lookupSource + '\nlookup', {
+    AbortController, AbortSignal, accountId:'account', companyId:'company', disabled:false, active:{current:null}, draft:{ean},
+    categoryBrowserOpen:true, currentCategory:air, categoryTrail:trail,
+    setRetryUntil(){}, setLoading(){}, setArmed(){}, setFeedback(){},
+    async request(endpoint, body) {
+      assert.equal(endpoint, 'preparar');
+      assert.equal(body.ean, ean);
+      assert.equal(body.registrationCategory, air.id);
+      return { result: { categoryId: air.id, requiredAttributes } };
+    },
+    setSchema(value){ schema = value; },
+    setCategoryOptions(update){ assert.equal(update([])[0].path, 'Eletrodomésticos → Fritadeiras → De Ar'); },
+    setCategoryBrowserOpen(open){ closed = !open; },
+    patch(value){ selected = value.categoryId; },
+  });
+  await lookup('category', air.id);
+  assert.equal(selected, air.id);
+  assert.equal(schema.requiredAttributes, requiredAttributes);
+  assert.equal(closed, true);
+  assert.match(registration, /schema\?\.requiredAttributes/);
+});
