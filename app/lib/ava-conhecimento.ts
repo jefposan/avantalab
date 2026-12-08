@@ -3443,3 +3443,5 @@ GUIAS['gestao-web'] += ' Em Novo produto, Navegar por categorias abre a árvore 
 GUIAS['gestao-web'] += ' Em Produtos cadastrados, pesquise por nome ou EAN. Em Novo produto, digite nome ou EAN no mesmo campo e use Pesquisar e preencher. Na busca por nome, escolha a ficha correspondente.';
 
 GUIAS['gestao-web'] += ' Em Novo produto, Preencher com IA pesquisa especificações, características da categoria selecionada e medidas da embalagem individual. Revise os campos aplicados e as fontes antes de salvar. Campos preenchidos são preservados.';
+
+GUIAS['gestao-web'] += ' Preencher com IA identifica os campos vazios primeiro e prioriza os obrigatórios da categoria escolhida. Abra Campos sem confirmação para conferir o que precisa de revisão ou preenchimento manual.';

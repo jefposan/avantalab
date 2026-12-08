@@ -71,3 +71,27 @@ test('ficha da Oster recupera medidas individuais e alinha modelo e tensão ao E
  assert.equal(packageFacts({...values.PACKAGE_WEIGHT,evidence:'Peso da embalagem master 8,45 Kg'}).length,0);
  assert.deepEqual(get('7899882311471'),{});
 });
+
+test('cadastro envia todos os campos solicitados e informa os obrigatórios em uma consulta', async () => {
+ const previous=globalThis.fetch;
+ const fields=Array.from({length:38},(_,i)=>({id:`FIELD_${i}`,name:`Campo ${i}`,type:'string',required:i===0,options:[],units:[]}));
+ let requests=0;
+ globalThis.qualityTestPages=new Map();
+ globalThis.fetch=async(_target,options)=>{
+  requests++;
+  const body=JSON.parse(options.body);
+  assert.equal(body.max_tool_calls,4);
+  const requested=JSON.parse(body.input).fields;
+  assert.equal(requested.length,38);
+  assert.equal(requested[0].required,true);
+  assert.equal(requested.at(-1).id,'FIELD_37');
+  return Response.json({status:'completed',output:[
+   {type:'web_search_call',action:{sources:[]}},
+   {type:'message',content:[{type:'output_text',text:'{"facts":[]}'}]},
+  ]});
+ };
+ try {
+  assert.deepEqual(await researchQualityFacts('fake',{name:'Oster OFRT780',ean:'7898700216080',requireExactEan:true},fields,()=>{}),[]);
+  assert.equal(requests,1);
+ } finally { globalThis.fetch=previous; delete globalThis.qualityTestPages; }
+});

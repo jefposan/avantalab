@@ -41,6 +41,7 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
   const [draft, setDraft] = useState<Draft>(empty);
   const [aiSearch, setAiSearch] = useState<{ ean: string; ticket: unknown }>();
   const [aiFacts, setAiFacts] = useState<SuggestedFact[]>([]);
+  const [aiPendingFields, setAiPendingFields] = useState<Array<{ id: string; name: string; required: boolean }>>([]);
   const [eanDialog, setEanDialog] = useState<'loading' | 'not_found'>();
   const showAi = !eanDialog && Boolean(aiSearch && aiSearch.ean === draft.ean && !draft.catalogProductId);
   const [manual, setManual] = useState(false);
@@ -107,16 +108,23 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
     const controller = new AbortController();
     active.current = controller;
     setLoading(true);
-    setFeedback('Pesquisando fontes para este EAN…');
+    setFeedback('Pesquisando os campos em branco…');
+    setAiPendingFields([]);
     try {
       const response = await request('produtos/qualidade/ia', {
         mode: 'registration', empresaId: companyId, ean: aiSearch.ean, name: draft.name, categoryId: draft.categoryId, connectionId: accountId, registrationTicket: aiSearch.ticket,
+        filledFieldIds: [...draft.attributes.filter(item => item.value.trim()).map(item => item.id),
+          ...(draft.name.trim() ? ['NAME'] : []), ...(draft.description.trim() ? ['DESCRIPTION'] : [])],
       }, AbortSignal.any([controller.signal, AbortSignal.timeout(85_000)]));
       if (controller.signal.aborted || response.ean !== aiSearch.ean || !Array.isArray(response.facts)) return;
       const facts = response.facts as SuggestedFact[];
-      if (!facts.length) { setFeedback('A IA não confirmou dados para este EAN. Complete a ficha manualmente.'); return; }
+      if (Array.isArray(response.pendingFields)) setAiPendingFields(response.pendingFields);
+      if (!facts.length) {
+        setFeedback(response.pendingFields?.length === 0 ? 'Os campos pesquisáveis já estão preenchidos.' : 'A IA não confirmou dados para este EAN. Complete a ficha manualmente.');
+        return;
+      }
       const applied = facts.filter(fact => fact.field === 'NAME' ? !draft.name.trim()
-        : fact.field === 'DESCRIPTION' ? !draft.description.trim() : !draft.attributes.some(item => item.id === fact.field));
+        : fact.field === 'DESCRIPTION' ? !draft.description.trim() : !draft.attributes.some(item => item.id === fact.field && item.value.trim()));
       if (!applied.length) { setFeedback('Os dados confirmados já estão na ficha.'); return; }
       const description = applied.find(fact => fact.field === 'DESCRIPTION')?.value;
       const attributes = applied.filter(fact => !['NAME','DESCRIPTION'].includes(fact.field));
@@ -124,7 +132,7 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
         ...current,
         name: current.name || applied.find(fact => fact.field === 'NAME')?.value || '',
         description: current.description || description || '',
-        attributes: [...current.attributes, ...attributes.map(fact => ({ id: fact.field, name: fact.name, value: fact.value, valueId: fact.valueId }))],
+        attributes: [...current.attributes.filter(item => !attributes.some(fact => fact.field === item.id)), ...attributes.map(fact => ({ id: fact.field, name: fact.name, value: fact.value, valueId: fact.valueId }))],
       }));
       setAiFacts(previous => [...new Map([...previous, ...applied].map(fact => [fact.field, fact])).values()]);
       setFeedback(`${applied.length} ${applied.length === 1 ? 'campo preenchido' : 'campos preenchidos'}. Revise antes de salvar.`);
@@ -212,7 +220,7 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
         } else setFeedback(result.notice || 'Selecione a ficha correspondente.');
         return;
       }
-      setAiFacts([]);
+      setAiFacts([]); setAiPendingFields([]);
       const product = result.product;
       const box = productPackageDimensions(result);
       const confirmedEan = code || validEan(result.ean) || '';
@@ -287,7 +295,7 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
           <h4>Identificar o produto</h4>
           <div className={showAi ? styles.newProductEanWithAi : styles.newProductEan}>
             <label className={styles.catalogField}>Nome ou EAN<input ref={eanInput} inputMode={armed ? "numeric" : "search"} autoComplete="off" maxLength={120} readOnly={catalogLocked} value={identification} onChange={event => {
-              setAiSearch(undefined); setAiFacts([]);
+              setAiSearch(undefined); setAiFacts([]); setAiPendingFields([]);
               const value = event.target.value;
               setIdentification(value);
               const ean = /^[0-9\s.-]+$/.test(value) ? value.replace(/\D/g, '').slice(0,14) : '';
@@ -300,7 +308,7 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
               if (event.key === 'Escape') setArmed(false);
             }} /></label>
             {catalogLocked ? <BotaoAcaoCompacto onClick={() => {
-              setIdentification(''); setDraft(empty); setAiSearch(undefined); setAiFacts([]); setSchema(undefined); setOfficialAttributes([]); setOfficialText({ description: false, pictures: false }); setCategoryOptions(undefined); setFeedback(''); setManual(false);
+              setIdentification(''); setDraft(empty); setAiSearch(undefined); setAiFacts([]); setAiPendingFields([]); setSchema(undefined); setOfficialAttributes([]); setOfficialText({ description: false, pictures: false }); setCategoryOptions(undefined); setFeedback(''); setManual(false);
               requestAnimationFrame(() => eanInput.current?.focus());
             }}>Consultar outro produto</BotaoAcaoCompacto> : <BotaoAcaoCompacto variante="primario" aria-pressed={armed} onClick={() => {
               setArmed(true); eanInput.current?.focus(); eanInput.current?.select();
@@ -339,6 +347,10 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
             })}
           </ul>
         </aside>}
+        {aiPendingFields.length > 0 && <details className={styles.productDetailDisclosures}>
+          <summary>Campos sem confirmação ({aiPendingFields.length})</summary>
+          <ul>{aiPendingFields.map(field => <li key={field.id}>{field.name}{field.required ? ' · obrigatório para publicar' : ''}</li>)}</ul>
+        </details>}
         <h4>Ficha para publicação · Mercado Livre</h4>
         <div className={styles.newProductEan}>
           {categoryOptions?.length

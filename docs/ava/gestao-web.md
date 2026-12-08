@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.63 -->
+<!-- ava-version: 3.4.0.64 -->
+
+> Revisão 3.4.0.64: Antes de pesquisar, Preencher com IA identifica os campos vazios da ficha e da categoria escolhida. Revise as sugestões e abra Campos sem confirmação para conferir o que falta.
 
 > Revisão 3.4.0.63: Preencher com IA consulta a ficha técnica completa, considera a categoria se já estiver escolhida e aplica somente os dados confirmados. Revise as fontes e confira a embalagem real para envio.
 

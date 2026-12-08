@@ -1,3 +1,7 @@
+## 3.4.0.64 - 08/12/2026
+
+- Preenchimento por IA identifica primeiro os campos vazios, prioriza os obrigatórios e exibe os que ficaram sem confirmação.
+
 ## 3.4.0.63 - 08/12/2026
 
 - Amplia o preenchimento por IA para especificações, campos da categoria e embalagem individual com fontes verificadas, preservando os dados já preenchidos.
