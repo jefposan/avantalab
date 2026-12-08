@@ -35,6 +35,7 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
   const [categoryOptions, setCategoryOptions] = useState<CatalogPreparation['categories']>();
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const [fallbackQuery, setFallbackQuery] = useState('');
   const [armed, setArmed] = useState(false);
   const [requestKey] = useState(() => crypto.randomUUID());
   const active = useRef<AbortController | null>(null);
@@ -48,7 +49,7 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
       ...current, attributes: [...current.attributes.filter(item => item.id !== id), ...(value.trim() ? [{ id, name, value, valueId }] : [])],
     }));
   }
-  async function lookup(operation: 'ean' | 'category' | 'categories', selection = '', code = draft.ean) {
+  async function lookup(operation: 'ean' | 'category' | 'categories', selection = '', code = draft.ean, searchByName = '') {
     if (!accountId || disabled || active.current) return;
     if (operation === 'ean' && !validEan(code)) { setFeedback('Confira o EAN informado.'); return; }
     const controller = new AbortController();
@@ -56,7 +57,7 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
     setLoading(true); setArmed(false); setFeedback('');
     const input = operation === 'categories' ? { categorySearch: draft.name }
       : operation === 'category' ? { registrationCategory: selection, ean: draft.ean }
-      : { ean: code, productId: selection || undefined };
+      : { ean: code, productId: selection || undefined, eanSearchQuery: searchByName || undefined };
     try {
       const response = await request('preparar', { empresaId: companyId, connectionId: accountId, ...input }, AbortSignal.any([controller.signal, AbortSignal.timeout(50_000)]));
       if (controller.signal.aborted) return;
@@ -76,6 +77,7 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
       }
       if (!result.product || result.status !== 'found') {
         setCandidates(result.candidates);
+        setFallbackQuery(searchByName);
         setFeedback(result.notice || 'EAN sem ficha disponível. Preencha o cadastro manualmente.');
         return;
       }
@@ -152,6 +154,10 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
         <h4>Dados do produto</h4>
         <div className={styles.catalogFields}>
           {field('Nome do produto','name',220)}
+          {validEan(draft.ean) && !schema?.product && draft.name.trim().length >= 3 && <BotaoAcaoCompacto
+            disabled={!accountId} onClick={() => void lookup('ean', '', draft.ean, draft.name)}>
+            Buscar ficha pelo nome
+          </BotaoAcaoCompacto>}
           {basics.map(([id,label]) => <label key={id} className={styles.catalogField}>{label}<input value={attribute(id)?.value || ''} onChange={event => changeAttribute(id,label,event.target.value)} /></label>)}
           {field('Código interno (opcional)','sku',80)}
           <label className={styles.catalogField}>Preço de referência<CampoMoeda value={draft.price} onChange={price => patch({price})} /></label>
@@ -203,6 +209,6 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
         <BotaoAcaoCompacto variante="primario" type="submit" disabled={busy || !draft.name.trim()}>Salvar produto</BotaoAcaoCompacto>
       </footer>
     </form>
-    <CatalogCandidateChooser aberto={!!candidates?.length} ean={draft.ean} candidates={candidates || []} dark={dark} onClose={() => setCandidates(undefined)} onChoose={id => { setCandidates(undefined); void lookup('ean',id); }} />
+    <CatalogCandidateChooser aberto={!!candidates?.length} ean={draft.ean} candidates={candidates || []} dark={dark} onClose={() => setCandidates(undefined)} onChoose={id => { setCandidates(undefined); void lookup('ean',id,draft.ean,fallbackQuery); }} />
   </section>;
 }

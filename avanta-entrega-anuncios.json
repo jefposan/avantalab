@@ -1,4 +1,4 @@
 {
-  "baseDeploymentId": "dpl_6szxMc7EPm5NeKW7eErUsUKhmKkV",
-  "migrations": []
+  "baseDeploymentId": "dpl_2yKDW14AzZ7oYBp3x2gLpiqHwp1C",
+  "migrations": ["20261208150000_marketplace_preparation_cover_terms.sql"]
 }

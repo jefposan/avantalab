@@ -25,7 +25,7 @@ export type CatalogPreparation = {
   referencePriceCents?:number|null;
   query?: string;
   gtins?: string[];
-  product?: CatalogCandidate & { attributes: CatalogAttribute[]; pictures: string[]; description: string };
+  product?: CatalogCandidate & { attributes: CatalogAttribute[]; pictures: string[]; officialCatalogPictures?: string[]; description: string };
   candidates?: CatalogCandidate[];
   categories?: Array<{ id: string; name: string; path?: string }>;
   categoryId?: string;
@@ -159,7 +159,7 @@ export function publicationErrors(form: PublicationForm, preparation: CatalogPre
   if (form.description && form.description.length > descriptionLimit) errors.description = `A descrição deve ter até ${descriptionLimit.toLocaleString('pt-BR')} caracteres.`;
   if (preparation.product?.source === 'profile_catalog' || preparation.product?.source === 'local_product') {
     if (!form.pictureUrl || !safeHttpsImage(form.pictureUrl) || !preparation.product.pictures.includes(form.pictureUrl)) errors.pictureUrl = 'Selecione a imagem cadastrada para este produto no perfil.';
-  } else if (form.pictureUrl && !safeCatalogImage(form.pictureUrl)) errors.pictureUrl = 'Use uma imagem HTTPS hospedada no Mercado Livre.';
+  } else if (preparation.product?.source !== 'mercadolivre_catalog' && form.pictureUrl && !safeCatalogImage(form.pictureUrl)) errors.pictureUrl = 'Use uma imagem HTTPS hospedada no Mercado Livre.';
   const dimensions = publicationPackageDimensions(form, preparation);
   const packageFields = new Set<string>(packageDimensionFields.map(([, id]) => id));
   const needsPackageDimensions = preparation.requiredAttributes?.some(attribute => packageFields.has(attribute.id))

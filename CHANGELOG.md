@@ -1,3 +1,19 @@
+## 3.4.0.42 - 08/12/2026
+
+- Anúncios Marketplace: quando a consulta exata não retorna ficha, busca o EAN como texto ou por nome no cadastro e só usa candidatos com GTIN confirmado.
+
+## 3.4.0.41 - 08/12/2026
+
+- Anúncios Marketplace: permite personalizar a capa do cadastro e preserva a galeria oficial no envio de anúncios de catálogo ao Mercado Livre.
+
+## 3.4.0.40 - 08/12/2026
+
+- Anúncios Marketplace: libera a seleção de capa na galeria da preparação e grava ficha e condições comuns antes do envio, com nova conferência de frete após mudanças.
+
+## 3.4.0.39 - 08/12/2026
+
+- Anúncios Marketplace: grava no cadastro a embalagem validada antes de criar anúncios do Mercado Livre. A pré-validação avulsa continua sem gravar alterações.
+
 ## 3.4.0.38 - 08/12/2026
 
 - Anúncios Marketplace: preserva os eixos da embalagem ao importar a ficha e verifica se o produto cabe girado na base. A pré-validação avulsa exibe os atributos enviados, sem retentativa automática.

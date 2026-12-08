@@ -12,10 +12,10 @@ import { publicationErrors } from '../../app/modules/marketplaces/services/catal
 import * as publicationPrefill from '../../app/modules/marketplaces/publication-prefill.ts';
 const require = createRequire(import.meta.url);
 
-test('publicação adicional usa as fotos canônicas do cadastro, sem recarregar uma galeria diferente do catálogo', () => {
+test('preparação usa a galeria local e o envio de catálogo usa as fotos oficiais', () => {
   const source = readFileSync('app/modules/marketplaces/services/mercadolivre-publication.ts', 'utf8');
-  assert.match(source, /fotos do cadastro local são a fonte canônica entre contas/i);
-  assert.match(source, /pictures: pictures\.length\?pictures:catalogPictures\(detail\.pictures\)/);
+  assert.match(source, /product\.officialCatalogPictures \?\? product\.pictures/);
+  assert.match(source, /pictures: pictures\.length \? pictures : officialCatalogPictures/);
 });
 
 test('preparar é compartilhado entre estoque e produtos; atalho aparece para produto sem anúncio', () => {
@@ -159,7 +159,7 @@ test('formulário real abre cadastro mínimo na conta escolhida e preserva ediç
   assert.equal(requests.at(-1).body.pictureUrl, 'https://example.com/foto.jpg');
   assert.equal(input('new-price').props.value, '123,45');
   assert.equal(input('new-description').props.value, 'Descrição digitada');
-  assert.equal(input('new-pictureUrl').props.value, 'https://example.com/foto.jpg');
+  assert.ok(all(tree).some(node => node.type === 'product-thumbnail' && node.props.url === 'https://example.com/foto.jpg'));
   button('Revalidar dados').props.onClick(); await new Promise(setImmediate); tree = render();
   assert.equal(requests.at(-1).path, 'preparar');
   assert.equal(input('new-price').props.value, '123,45');

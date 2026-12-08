@@ -45,7 +45,7 @@ function searchTerm(input: { ean?: unknown; query?: unknown }) {
 export async function identifyMercadoLivreCatalog(
   db: SupabaseClient,
   connection: SellerConnection,
-  input: { ean?: unknown; query?: unknown; productId?: unknown },
+  input: { ean?: unknown; query?: unknown; productId?: unknown; eanSearchQuery?: unknown },
 ): Promise<CatalogIdentification> {
   if (!process.env.MARKETPLACE_SECRETS_KEY) {
     throw new MarketplaceError(503, 'integration_not_configured', 'A conexão do Mercado Livre não está configurada neste ambiente.');
@@ -64,6 +64,34 @@ export async function identifyMercadoLivreCatalog(
     .map(catalogCandidate)
     .filter((candidate): candidate is CatalogCandidate => Boolean(candidate));
 
+  const selectedId = safeText(input.productId, 30);
+  const matchingDetails = new Map<string, Record<string, unknown>>();
+  if (!candidates.length && term.ean) {
+    const text = safeText(input.eanSearchQuery, 120).replace(/\s+/g, ' ');
+    const fallback = objectValue(await mlRequest(db, connection, `/products/search?${new URLSearchParams({
+      site_id: 'MLB', status: 'active', limit: '5', q: text.length >= 3 ? text : term.ean,
+    })}`));
+    if (!Array.isArray(fallback.results)) {
+      throw new MarketplaceError(503, 'catalog_unavailable', 'O catálogo não retornou uma lista válida. Tente novamente.');
+    }
+    const exactCode = term.ean.replace(/^0+/, '');
+    const checked = new Set<string>();
+    for (const raw of fallback.results.slice(0, 5)) {
+      const candidate = catalogCandidate(raw);
+      if (!candidate || checked.has(candidate.id)) continue;
+      checked.add(candidate.id);
+      const detail = objectValue(await mlRequest(db, connection, `/products/${candidate.id}`).catch(error => {
+        if (error instanceof MarketplaceError && error.code === 'provider_404') return null;
+        throw error;
+      }));
+      const confirmed = catalogCandidate(detail);
+      if (!confirmed || confirmed.id !== candidate.id || confirmed.domainId !== candidate.domainId) continue;
+      const ids = new Set(catalogGtins(detail.attributes).map(code => code.replace(/^0+/, '')));
+      if (ids.size !== 1 || !ids.has(exactCode)) continue;
+      matchingDetails.set(candidate.id, detail);
+      candidates.push(confirmed);
+    }
+  }
   if (!candidates.length) {
     return {
       status: 'not_found',
@@ -75,7 +103,6 @@ export async function identifyMercadoLivreCatalog(
     };
   }
 
-  const selectedId = safeText(input.productId, 30);
   const selected = selectedId
     ? candidates.find((candidate) => candidate.id === selectedId)
     : candidates.length === 1
@@ -91,7 +118,7 @@ export async function identifyMercadoLivreCatalog(
     };
   }
 
-  const detail = objectValue(await mlRequest(db, connection, `/products/${selected.id}`));
+  const detail = matchingDetails.get(selected.id) ?? objectValue(await mlRequest(db, connection, `/products/${selected.id}`));
   const product = catalogCandidate(detail);
   if (!product || product.id !== selected.id || product.domainId !== selected.domainId) {
     throw new MarketplaceError(409, 'catalog_changed', 'A ficha do produto mudou. Faça a consulta novamente.');

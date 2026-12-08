@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {reg
 const data=s=>({url:'data:text/javascript,'+encodeURIComponent(s),shortCircuit:true});
 const hooks=registerHooks({resolve(s,c,next){
  if(s==='server-only')return data('export{}');if(s==='./management-access')return data('export class MarketplaceError extends Error{constructor(status,code,message){super(message);this.status=status;this.code=code}}');
- if(s==='./mercadolivre-management')return data('export async function mlRequest(db,c,path){db.paths.push(path);return path.startsWith("/products/search")?structuredClone(db.search):structuredClone(db.detail)}');
+ if(s==='./mercadolivre-management')return data('export async function mlRequest(db,c,path){db.paths.push(path);return path.startsWith("/products/search")?structuredClone(path.includes("&q=")&&db.fallback?db.fallback:db.search):structuredClone(db.details?.[path]??db.detail)}');
  const f=s.startsWith('.')&&c.parentURL?.startsWith('file:')?resolve(dirname(new URL(c.parentURL).pathname),s):null;if(f&&existsSync(f+'.ts'))return next(pathToFileURL(f+'.ts').href,c);return next(s,c);
 }});
 const {identifyMercadoLivreCatalog}=await import('../../app/modules/marketplaces/services/mercadolivre-catalog.ts');hooks.deregister();
@@ -14,5 +14,27 @@ test('evidência vem da resposta ML a product_identifier único, não de eco do 
  delete db.search.product_identifier;result=await identifyMercadoLivreCatalog(db,{}, {ean:'7896347195829'});assert.equal(result.identifierEvidence,undefined);
  db.search.product_identifier='7896347195829';db.search.paging.total=2;result=await identifyMercadoLivreCatalog(db,{}, {ean:'7896347195829',productId:'MLB123'});assert.equal(result.identifierEvidence,undefined);
  db.search.paging.total=1;result=await identifyMercadoLivreCatalog(db,{}, {query:'Liquidificador'});assert.equal(result.identifierEvidence,undefined);
+ }finally{if(before===undefined)delete process.env.MARKETPLACE_SECRETS_KEY;else process.env.MARKETPLACE_SECRETS_KEY=before;}
+});
+
+test('Oster 127 V é recuperada pela busca complementar e a variante 220 V é descartada', async () => {
+ const before=process.env.MARKETPLACE_SECRETS_KEY;process.env.MARKETPLACE_SECRETS_KEY='test-only';try{
+  const detail=(id,ean)=>({id,name:'Oster OFRT780',domain_id:'MLB-AIR_FRYERS',status:'active',attributes:[{id:'GTIN',value_name:ean}],pictures:[]});
+  const correct=detail('MLB123','7898700216080'), wrong=detail('MLB124','7898700216097');
+  const db={paths:[],search:{results:[]},fallback:{results:[wrong,correct]},details:{'/products/MLB123':correct,'/products/MLB124':wrong}};
+  const ean=correct.attributes[0].value_name;
+  const result=await identifyMercadoLivreCatalog(db,{}, {ean});
+  assert.equal(result.product?.id,correct.id);
+  assert.equal(result.identifierEvidence,undefined);
+  assert.match(db.paths[0],/product_identifier=7898700216080/);
+  assert.match(db.paths[1],/&q=7898700216080/);
+  assert.equal(db.paths.filter(path=>path==='/products/MLB123').length,1);
+  const parent={...correct,attributes:[...correct.attributes,...wrong.attributes]};
+  db.details['/products/MLB123']=parent;
+  db.fallback.results=[parent,wrong];
+
+  const manual=await identifyMercadoLivreCatalog(db,{}, {ean,eanSearchQuery:'Oster OFRT780 127V'});
+  assert.equal(manual.status,'not_found');
+  assert.match(db.paths.filter(path=>path.includes("&q=")).at(-1),/&q=Oster\+OFRT780\+127V/);
  }finally{if(before===undefined)delete process.env.MARKETPLACE_SECRETS_KEY;else process.env.MARKETPLACE_SECRETS_KEY=before;}
 });

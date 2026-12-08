@@ -1,4 +1,12 @@
-<!-- ava-version: 3.4.0.38 -->
+<!-- ava-version: 3.4.0.42 -->
+
+> Revisão 3.4.0.42: Revisão da busca de catálogo em Anúncios Marketplace, sem alteração de controles neste aplicativo.
+
+> Revisão 3.4.0.41: Revisão das fotos de Anúncios Marketplace Web, sem impacto operacional neste aplicativo.
+
+> Revisão 3.4.0.40: Revisão da preparação de Anúncios Marketplace Web, sem impacto operacional neste aplicativo.
+
+> Revisão 3.4.0.39: Revisão da gravação de embalagem em Anúncios Marketplace Web, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.38: Revisão da pré-validação de Anúncios Marketplace Web, sem impacto operacional neste aplicativo.
 

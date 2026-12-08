@@ -163,6 +163,12 @@ function database(overrides = {}) {
         const linked=this.tables.marketplace_product_links.find(l=>l.connection_id===args.p_connection&&l.provider_listing_id===args.p_listing);
         assert.ok(linked);assert.equal(args.p_empresa,company);return {data:{product_id:linked.product_id,created:false},error:null};
       }
+      if (name === 'marketplace_product_content_save') {
+        const row = this.tables.marketplace_products.find(product => product.id === args.p_product_id && product.empresa_id === args.p_empresa_id);
+        assert.equal(row.revision, args.p_revision);
+        Object.assign(row, args.p_data, { revision: row.revision + 1 });
+        return { data: { product_id: row.id }, error: null };
+      }
       assert.equal(name, 'marketplace_product_command');
       const data = args.p_data;
       if (args.p_action === 'draft') {
@@ -1106,24 +1112,38 @@ test('Kian AQ-100 mantém 1 kg no cadastro e usa 1000 g no frete, na pré-valida
   const mock = shippingProvider();
   globalThis.fetch = mock.fetch;
   const { form } = await prepareLocalProductPublication(db, connection(), local.id);
-  const edited = { ...form, attributes: { ...form.attributes, SELLER_PACKAGE_WEIGHT: '1000 g' } };
+  const edited = { ...form, packageDimensions: { height: 23.1, width: 21, length: 14.2, weightKg: 1 }, attributes: { ...form.attributes, SELLER_PACKAGE_WEIGHT: '1000 g' } };
   assert.deepEqual(form.packageDimensions, { height: 23.1, width: 14.2, length: 19.8, weightKg: 1 });
   await validateMercadoLivrePublication(db, connection(), edited);
   assert.equal(mock.calls.some(call => call.path === '/items' && call.method === 'POST'), false);
+  assert.equal(db.tables.marketplace_products[0].attributes.find(attribute => attribute.id === 'SELLER_PACKAGE_WIDTH').value, '14.2 cm');
+  const save = db.rpc.bind(db);
+  db.rpc = (name, args) => name === 'marketplace_product_content_save'
+    ? Promise.resolve({ error: { code: 'P0001' } })
+    : save(name, args);
+  await assert.rejects(publishMercadoLivreCatalog(db, connection(), 'actor', crypto.randomUUID(), edited), { code: 'save_product_content' });
+  assert.equal(mock.calls.some(call => call.path === '/items' && call.method === 'POST'), false);
+  db.rpc = save;
   await publishMercadoLivreCatalog(db, connection(), 'actor', crypto.randomUUID(), edited);
   for (const path of ['/items/validate', '/items']) {
     const request = mock.calls.find(call => call.path === path && call.method === 'POST');
     assert.deepEqual(request?.body.attributes.filter(attr => attr.id.startsWith('SELLER_PACKAGE_')), [
       { id: 'SELLER_PACKAGE_HEIGHT', value_name: '24 cm' },
-      { id: 'SELLER_PACKAGE_WIDTH', value_name: '15 cm' },
-      { id: 'SELLER_PACKAGE_LENGTH', value_name: '20 cm' },
+      { id: 'SELLER_PACKAGE_WIDTH', value_name: '21 cm' },
+      { id: 'SELLER_PACKAGE_LENGTH', value_name: '15 cm' },
       { id: 'SELLER_PACKAGE_WEIGHT', value_name: '1000 g' },
     ]);
   }
   const shipping = mock.calls.find(call => call.path.endsWith('/shipping_options/free'));
-  assert.equal(shipping?.query.get('dimensions'), '24x15x20,1000');
+  assert.equal(shipping?.query.get('dimensions'), '24x21x15,1000');
   const saved = db.tables.marketplace_products.find(product => product.id === local.id);
-  assert.equal(saved.attributes.find(attribute => attribute.id === 'SELLER_PACKAGE_WEIGHT').value, '1 kg');
+  const savedPackage = Object.fromEntries(saved.attributes
+    .filter(attribute => attribute.id.startsWith('SELLER_PACKAGE_'))
+    .map(({ id, value }) => [id, value]));
+  assert.deepEqual(savedPackage, {
+    SELLER_PACKAGE_HEIGHT: '24 cm', SELLER_PACKAGE_WIDTH: '21 cm',
+    SELLER_PACKAGE_LENGTH: '15 cm', SELLER_PACKAGE_WEIGHT: '1 kg',
+  });
   assert.equal(saved.stock_quantity, 1);
 }));
 
@@ -1139,4 +1159,27 @@ test('pré-validação avulsa captura a embalagem enviada e não repete uma recu
  }), {code:'invalid_fields'});
  assert.equal(observed.length,1);
  assert.deepEqual(observed[0].map(attribute=>attribute.value_name),['20 cm','30 cm','40 cm','2000 g']);
+}));
+
+test('capa local de ficha de catálogo não altera fotos da validação nem da publicação', () => environment(async () => {
+  const localCover = 'https://example.com/capa-local.jpg';
+  const local = localFixture({ ean, catalog_product_id: productId, pictures: [localCover], stock_quantity: 1 });
+  const db = database({ marketplace_products: [local] });
+  const mock = provider();
+  const pictures = [];
+  globalThis.fetch = async (input, options = {}) => {
+    const path = new URL(input).pathname;
+    if (options.method === 'POST' && ['/items/validate', '/items'].includes(path)) {
+      const body = JSON.parse(options.body);
+      pictures.push({ path, pictures: body.pictures });
+    }
+    return mock.fetch(input, options);
+  };
+  const { form } = await prepareLocalProductPublication(db, connection(), local.id);
+  assert.equal(form.pictureUrl, localCover);
+  await publishMercadoLivreCatalog(db, connection(), 'actor', crypto.randomUUID(), form);
+  assert.deepEqual(pictures, ['/items/validate', '/items'].map(path => ({
+    path, pictures: [{ source: 'https://http2.mlstatic.com/a.jpg' }],
+  })));
+  assert.deepEqual(db.tables.marketplace_products[0].pictures, [localCover]);
 }));

@@ -15,7 +15,7 @@ import { lookupProfileCatalogByEan } from './profile-catalog';
 import { listingIdIsValid, objectValue, uuidIsValid } from './listing-model';
 import { getLocalProduct, importLocalListing, productCommand } from './local-products';
 import { productFromPreparation } from './local-product-model';
-import { publicationPackageIntegers, publicationPackageDimensions, productPackageDimensions, packageDimensionFields, mercadoLivrePackageWeight, packageWeightAttributeId } from '../publication-shipping';
+import { publicationPackageIntegers, publicationPackageDimensions, productPackageDimensions, packageDimensionFields, mercadoLivrePackageWeight, packageWeightAttributeId, packageMeasureInBaseUnit } from '../publication-shipping';
 import { estimatePublicationShipping, reviewPublicationShipping } from './mercadolivre-publication-shipping';
 
 const listingTypeIds = new Set(['free', 'gold_special', 'gold_pro']);
@@ -26,7 +26,7 @@ function preparationIssue(error: unknown, code: string, denied: string, unavaila
   return { code, message: error instanceof MarketplaceError && error.code === 'provider_403' ? denied : unavailable };
 }
 
-type PreparationInput = { ean?: unknown; query?: unknown; productId?: unknown; categoryId?: unknown };
+type PreparationInput = { eanSearchQuery?: unknown; ean?: unknown; query?: unknown; productId?: unknown; categoryId?: unknown };
 /** Sugestões oficiais pelo nome, com caminho completo para escolha humana. */
 export async function searchPublicationCategories(db: SupabaseClient, connection: SellerConnection, input: unknown) {
   const query = safeText(input, 220);
@@ -85,7 +85,7 @@ async function prepareCatalog(db: SupabaseClient, connection: SellerConnection, 
   }
   const ean = validEan(input.ean) || '';
   if (!ean && !seed) throw new MarketplaceError(400, 'invalid_ean', 'Informe um EAN/GTIN válido com dígito verificador.');
-  const identification = seed ? { status: 'found' as const, candidates: [], product: seed.product, notice: seed.product.source === 'local_product' ? 'Dados do cadastro preparados para a conta selecionada.' : 'Dados do anúncio original. Revise antes de publicar nesta conta.' } : await identifyMercadoLivreCatalog(db, connection, { ean, productId: input.productId });
+  const identification = seed ? { status: 'found' as const, candidates: [], product: seed.product, notice: seed.product.source === 'local_product' ? 'Dados do cadastro preparados para a conta selecionada.' : 'Dados do anúncio original. Revise antes de publicar nesta conta.' } : await identifyMercadoLivreCatalog(db, connection, { ean, productId: input.productId, eanSearchQuery: input.eanSearchQuery });
   const candidates = identification.candidates;
   let sourceNotice = identification.notice;
   let externalCategories: Array<{ id: string; name: string; domainId: string; attributes: Array<{ id: string; name: string; value: string }> }> = [];
@@ -313,7 +313,8 @@ export async function prepareMercadoLivreListingCopy(db: SupabaseClient, source:
       const detail = objectValue(await mlRequest(db, target, `/products/${sourceForm.productId}`));
       const candidate = catalogCandidate(detail);
       if (!candidate || candidate.id !== sourceForm.productId) throw new MarketplaceError(409, 'catalog_changed', 'A ficha original não está disponível no catálogo. Confira o anúncio no Mercado Livre.');
-      product = { ...candidate, source: 'mercadolivre_catalog', attributes: catalogAttributes(detail.attributes), pictures: catalogPictures(detail.pictures), description: sourceForm.description || '' };
+      const officialCatalogPictures = catalogPictures(detail.pictures);
+      product = { ...candidate, source: 'mercadolivre_catalog', attributes: catalogAttributes(detail.attributes), pictures: officialCatalogPictures, officialCatalogPictures, description: sourceForm.description || '' };
     } else {
       const urls = pictures.map((picture) => safeHttpsImage(picture.secure_url || picture.url)).filter((url): url is string => !!url);
       product = { id: listingId, name: safeText(item.title, 220), domainId: safeText(item.domain_id, 100), picture: urls[0] || null, source: 'marketplace_listing', pictures: urls, description: sourceForm.description || '', attributes: attributes.flatMap(attribute => {
@@ -388,15 +389,19 @@ function publicationBody(form: PublicationForm, prepared: CatalogPreparation, mo
       else attrs[previous] = attribute;
     }
   }
+  const catalogListing = !['profile_catalog', 'marketplace_listing', 'local_product'].includes(product.source || '');
+  const publicationPictures = catalogListing
+    ? product.officialCatalogPictures ?? product.pictures
+    : [form.pictureUrl, ...product.pictures, ...form.additionalPictures || []];
   const warranty = form.warrantyType === 'none' ? 'Sem garantia' : form.warrantyType === 'seller' ? 'Garantia do vendedor' : 'Garantia de fábrica';
   return {
-    site_id: 'MLB', ...(['profile_catalog', 'marketplace_listing', 'local_product'].includes(product.source || '') ? {} : { catalog_product_id: product.id, catalog_listing: true }), category_id: form.categoryId,
+    site_id: 'MLB', ...(catalogListing ? { catalog_product_id: product.id, catalog_listing: true } : {}), category_id: form.categoryId,
     ...(model === 'user_products' ? { family_name: product.name } : { title: product.name }),
     price: form.price, currency_id: 'BRL', available_quantity: form.stock, buying_mode: 'buy_it_now',
     listing_type_id: form.listingType, ...(form.condition === 'new' || form.condition === 'used' ? { condition: form.condition } : {}),
     shipping: { mode: form.shippingMode, local_pick_up: false, free_shipping: form.freeShipping === true },
     sale_terms: [{ id: 'WARRANTY_TYPE', value_name: warranty }, ...(form.warrantyType !== 'none' ? [{ id: 'WARRANTY_TIME', value_name: warrantyDuration(form.warrantyTime)!.text }] : [])],
-    attributes: attrs, pictures: [...new Set([form.pictureUrl, ...product.pictures,...form.additionalPictures||[]].filter((url): url is string => !!safeHttpsImage(url)))].slice(0, 12).map(source => ({ source })),
+    attributes: attrs, pictures: [...new Set(publicationPictures.filter((url): url is string => !!safeHttpsImage(url)))].slice(0, 12).map(source => ({ source })),
   };
 }
 
@@ -508,10 +513,10 @@ export async function prepareLocalProductPublication(db: SupabaseClient, connect
     if (!candidate || candidate.id !== catalogProductId) throw new MarketplaceError(409, 'catalog_changed', 'A ficha não está mais disponível no Mercado Livre.');
     const gtins = catalogGtins(detail.attributes);
     if (local.ean && gtins.length && !gtins.includes(local.ean)) throw new MarketplaceError(409, 'gtin_mismatch', 'O EAN do cadastro não corresponde à ficha do Mercado Livre. Confira o produto.');
-    // As fotos do cadastro local são a fonte canônica entre contas. O catálogo
-    // pode mudar sua galeria a qualquer momento; usar a leitura nova aqui faria
-    // dois anúncios do mesmo cadastro nascerem com conjuntos diferentes.
-    product = { ...candidate, source: 'mercadolivre_catalog', attributes: catalogAttributes(detail.attributes), pictures: pictures.length?pictures:catalogPictures(detail.pictures), picture:pictureUrl||candidate.picture, description: local.description };
+    const officialCatalogPictures = catalogPictures(detail.pictures);
+    product = { ...candidate, source: 'mercadolivre_catalog', attributes: catalogAttributes(detail.attributes),
+      pictures: pictures.length ? pictures : officialCatalogPictures, officialCatalogPictures,
+      picture: pictureUrl || candidate.picture, description: local.description };
   } else product = { id: local.id, name: local.name, domainId: '', picture: pictureUrl || null, source: 'local_product', pictures, description: local.description, attributes: local.attributes };
   let result: CatalogPreparation;
   try {
@@ -659,6 +664,29 @@ export async function publishMercadoLivreCatalog(db: SupabaseClient, connection:
   if (local.stock_quantity == null || local.listing_stock_review_at) throw new MarketplaceError(409, 'physical_stock_pending', 'Confirme o estoque físico Online no cadastro do produto antes de publicar.');
   if (form.stock > local.stock_quantity) throw new MarketplaceError(409, 'physical_stock_exceeded', 'A quantidade do anúncio supera o estoque físico confirmado. Confira o cadastro.');
   if (form.stock !== local.stock_quantity) throw new MarketplaceError(409, 'physical_stock_changed', 'Use o saldo local atual no anúncio. Para alterar a quantidade, ajuste Produtos e estoque e prepare novamente.');
+  }
+  const dimensions = form.shippingMode === 'me2' && publicationPackageIntegers(publicationPackageDimensions(form, prepared));
+  if (dimensions) {
+    const labels = { height: 'Altura da embalagem', width: 'Largura da embalagem', length: 'Comprimento da embalagem', weightKg: 'Peso da embalagem' };
+    const changes = packageDimensionFields.flatMap(([key, id]) => {
+      const mass = key === 'weightKg';
+      const value = mass ? dimensions.weightGrams / 1000 : dimensions[key];
+      const stored = local.attributes.find(attribute => attribute.id === id);
+      if (packageMeasureInBaseUnit(stored?.value || '', mass) === value) return [];
+      return [{ id, name: labels[key], value: `${value} ${mass ? 'kg' : 'cm'}` }];
+    });
+    if (changes.length) {
+      const attributes = local.attributes.filter(attribute => !changes.some(change => change.id === attribute.id));
+      const saved = await db.rpc('marketplace_product_content_save', {
+        p_empresa_id: connection.empresa_id, p_actor_id: actor, p_product_id: local.id,
+        p_revision: local.revision, p_request_key: crypto.randomUUID(),
+        p_data: { description: local.description, pictures: local.pictures, category_id: local.category_id, attributes: [...attributes, ...changes] },
+      });
+      if (saved.error) {
+        const message = 'A embalagem não pôde ser salva no cadastro. Reabra a preparação e confira as medidas.';
+        throw new MarketplaceError(saved.error.code === 'P0001' ? 409 : 503, 'save_product_content', message, { packageDimensions: message });
+      }
+    }
   }
   const { data: draft, error: insertError } = await db.from('marketplace_publications').insert({
     empresa_id: connection.empresa_id, connection_id: connection.id, provider: 'mercado_livre', ean: prepared.ean,

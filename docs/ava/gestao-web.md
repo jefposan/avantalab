@@ -1,4 +1,12 @@
-<!-- ava-version: 3.4.0.38 -->
+<!-- ava-version: 3.4.0.42 -->
+
+> Revisão 3.4.0.42: Se a busca por EAN vier vazia, a consulta tenta o código como texto. Em Novo produto, também é possível informar nome, modelo e voltagem e usar Buscar ficha pelo nome. A ficha só é usada se o catálogo confirmar o GTIN.
+
+> Revisão 3.4.0.41: A capa local vale para o cadastro e a divulgação. O envio de um anúncio de catálogo usa a ordem das fotos oficiais do Mercado Livre.
+
+> Revisão 3.4.0.40: Em Novo anúncio, escolha Foto de capa junto à galeria. Publicar grava primeiro a ficha alterada. Confira novamente o frete e conclua o envio.
+
+> Revisão 3.4.0.39: Ao publicar no Mercado Livre, a embalagem validada é gravada no cadastro antes do envio. A pré-validação avulsa não altera o cadastro.
 
 > Revisão 3.4.0.38: A verificação de embalagem admite rotação da base. A pré-validação avulsa mostra os atributos de embalagem enviados em Detalhes técnicos por conta.
 

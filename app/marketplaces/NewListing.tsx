@@ -59,7 +59,7 @@ function PublicationInfo({ id, title, buttonLabel, message, messageId }: {
 function fichaAlterada(form: PublicationForm, name: string) {
   return JSON.stringify([name.trim(), form.categoryId, form.description || '',
     Object.entries(form.attributes || {}).filter(([, value]) => value).sort(([a], [b]) => a.localeCompare(b)),
-    form.additionalPictures || [], form.packageDimensions]);
+    form.pictureUrl, form.additionalPictures || [], form.packageDimensions, form.listingType, form.shippingMode, form.condition, form.warrantyType, form.warrantyTime]);
 }
 
 export default function NewListing({ multiAccountEnabled=false, preparationScope, companyId, brand, dark = false, marketplaceName = 'Mercado Livre', marketplaceAvailable = true, accountId: selectedAccountId, accounts, accountSelectionLocked, onSelectAccount, onBusyChange, onPriceReferenceChange, canManage, onPublished, copyRequest, onCopyHandled, simulation }: Props) {
@@ -187,7 +187,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
       return { ...base, ean: result.ean, productId: result.product?.id || '',
         packageDimensions: ((preferred || sameProduct) ? base.packageDimensions : undefined) ?? productPackageDimensions(result), categoryId: result.categoryId || (copied?base.categoryId:''),
         listingType: allowed(result.listingTypes, base.listingType), shippingMode: allowed(result.shippingModes, base.shippingMode), condition: allowed(result.conditions, base.condition),
-        description: result.product && !sameProduct && !preserve ? result.product.description || '' : base.description || result.product?.description || '', pictureUrl: profilePicture,additionalPictures:sameProduct?base.additionalPictures||[]:[],
+        description: result.product && !sameProduct && !preserve ? result.product.description || '' : base.description ?? result.product?.description ?? '', pictureUrl: profilePicture,additionalPictures:sameProduct?base.additionalPictures||[]:[],
         attributes: copied ? copiedAttributeValues(result,base) : (preferred || sameProduct ? base.attributes || {} : {}), shippingQuoteToken: undefined, acknowledgeUnavailableShippingCost: false };
     });
     setPreserveCopiedFields(preserve || !!preferred);
@@ -296,9 +296,8 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
       if(activeRef.current){change('additionalPictures',[...new Set([...form.additionalPictures||[],photo.url])]);return 'Foto adicionada à preparação. Confira antes de publicar.';}
     }finally{if(activeRef.current){setPhotoUploading(false);setPreparing(false);}}
   }
-  async function saveProductContent(automaticName = false){
+  async function saveProductContent(forPublication = false){
     if(!canManage||!accountId||contentSavingRef.current||preparing||publishing||!prepared?.localProductRevision||!form.localProductId)return;
-    if(automaticName && (prepared.product?.source!=='local_product'||nameDraft.trim()===prepared.product.name))return;
     if (prepared.product?.source === 'local_product' && pendingFields.title) {
       setErrors(current=>({...current,title:pendingFields.title}));
       focusFirstError({title:pendingFields.title});
@@ -313,11 +312,15 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
         const value = form.attributes?.[id];
         if (value && value !== savedContent?.attributes?.[id]) dimensionsFromFields[key] = packageMeasureInBaseUnit(value, key === 'weightKg');
       }
-      const packageDimensions = automaticName ? undefined : packageDraftChanged
+      const packageDimensions = packageDraftChanged
         ? shippingDraft : Object.values(dimensionsFromFields).some(value => value != null) ? dimensionsFromFields : undefined;
-      const response=await request('preparar/conteudo',{empresaId:companyId,connectionId:accountId,productId:form.localProductId,revision:prepared.localProductRevision,requestKey:crypto.randomUUID(),form:{...(prepared.product?.source==='local_product'?{name:nameDraft}:{}),categoryId:form.categoryId,description:form.description||'',attributes:form.attributes||{},additionalPictures:form.additionalPictures||[],packageDimensions}},AbortSignal.timeout(60_000));
-      if(activeRef.current){applyPreparation(response.result,{...form,attributes:response.form?.attributes ?? form.attributes,additionalPictures:[],packageDimensions:response.form?.packageDimensions ?? packageDimensions ?? form.packageDimensions});setErrors(current=>({...current,title:''}));setMatched(false);setContentSaved(true);setPackageDraftChanged(false);setSharedDraft(undefined);}
-    }catch(error){if(activeRef.current){setMessage(error instanceof Error?error.message:'Não foi possível salvar a ficha.');if(automaticName)setErrors(current=>({...current,title:'Não foi possível atualizar o nome. Clique em Publicar para tentar novamente.'}));}}finally{contentSavingRef.current=false;if(activeRef.current)setPreparing(false);}
+      const response=await request('preparar/conteudo',{empresaId:companyId,connectionId:accountId,productId:form.localProductId,revision:prepared.localProductRevision,requestKey:crypto.randomUUID(),form:{...(prepared.product?.source==='local_product'?{name:nameDraft}:{}),categoryId:form.categoryId,description:form.description||'',attributes:form.attributes||{},additionalPictures:form.additionalPictures||[],pictureUrl:form.pictureUrl||undefined,commercialTerms:{listingType:form.listingType,shippingMode:form.shippingMode,condition:form.condition,warrantyType:form.warrantyType,warrantyTime:form.warrantyTime},packageDimensions}},AbortSignal.timeout(60_000));
+      if(activeRef.current){applyPreparation(response.result,{...form,attributes:response.form?.attributes ?? form.attributes,additionalPictures:[],packageDimensions:response.form?.packageDimensions ?? packageDimensions ?? form.packageDimensions});setErrors(current=>({...current,title:''}));if(!forPublication)setMatched(false);setContentSaved(true);if(forPublication)setMessage('Alterações salvas no cadastro. Confira o frete e clique em Publicar para enviar.');setPackageDraftChanged(false);setSharedDraft(undefined);}
+    }catch(error){if(activeRef.current){
+      setMessage(error instanceof Error?error.message:'Não foi possível salvar a ficha.');
+      const fields=(error as {fields?:Record<string,string>})?.fields;
+      if(fields){setErrors(current=>({...current,...fields}));focusFirstError(fields);}
+    }}finally{contentSavingRef.current=false;if(activeRef.current)setPreparing(false);}
   }
   function focusContent(id: string) {
     const node = document.getElementById(id);
@@ -328,7 +331,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
   }
   async function publish() {
     if(contentSavingRef.current||preparing||publishing)return;
-    if(prepared?.product?.source==='local_product' && nameDraft.trim()!==prepared.product.name){
+    if(hasLocalChanges){
       if(pendingFields.title){setErrors(current=>({...current,title:pendingFields.title}));focusFirstError({title:pendingFields.title});return;}
       await saveProductContent(true);return;
     }
@@ -638,7 +641,12 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
             onChange={value => void prepare(prepared.ean, product.id, value)} />}
         </div>}
       </section>
-      <section className={styles.preparationGroup} id="new-photos" tabIndex={-1} aria-label="Fotos da preparação"><h4>Fotos do produto</h4><div className={styles.catalogPictures}>{[...new Set([...product.pictures,...form.additionalPictures||[]])].map((url,index)=><img key={url} src={url} alt={`Foto ${index+1} de ${product.name}`}/>)}</div><ProductPhotoInput key={product.id} disabled={preparing||publishing||!!publishedId} onFile={uploadPreparationPhoto} onUrl={uploadPreparationPhoto}/></section>
+      <section className={styles.preparationGroup} id="new-photos" tabIndex={-1} aria-label="Fotos da preparação"><h4>Fotos do produto</h4><div className={styles.catalogPictures}>{[...new Set([...product.pictures,...form.additionalPictures||[]])].map((url,index)=><img key={url} src={url} alt={`Foto ${index+1} de ${product.name}`}/>)}</div>{[...new Set([...product.pictures,...form.additionalPictures||[]])].length > 0 && <MarketplaceSelect
+          id="new-pictureUrl" className={styles.catalogField} label="Foto de capa" value={form.pictureUrl || product.pictures[0] || ''}
+          options={[...new Set([...product.pictures,...form.additionalPictures||[]])].map((url, index) => ({ value: url, label: `Foto ${index + 1}` }))}
+          placeholder="Selecione" disabled={preparing || publishing || !!publishedId} error={errors.pictureUrl} onChange={value => change('pictureUrl', value)} />}
+        {product.source === 'mercadolivre_catalog' && <p className={styles.help}>A capa vale para o cadastro e a divulgação. O anúncio usa as fotos oficiais do catálogo do Mercado Livre.</p>}
+        <ProductPhotoInput key={product.id} disabled={preparing||publishing||!!publishedId} onFile={uploadPreparationPhoto} onUrl={uploadPreparationPhoto}/></section>
       <details id="new-attributes" tabIndex={-1} open={errors.attributes || Object.keys(errors).some(key => key.startsWith('attribute:') && errors[key]) ? true : undefined} data-validation-error={!!errors.attributes || Object.keys(errors).some(key => key.startsWith('attribute:') && errors[key])}><summary>Características localizadas ({product.attributes.length})</summary>{errors.attributes && <p className={styles.connectionMessage}>{errors.attributes}</p>}<dl className={styles.catalogAttributes}>{product.attributes.map((attribute) => <div key={attribute.id} data-validation-error={!!errors[`attribute:${attribute.id}`]}><dt>{attribute.name}</dt><dd>{attribute.value}</dd>{errors[`attribute:${attribute.id}`] && <p className={styles.connectionMessage}>{errors[`attribute:${attribute.id}`]} Revise esta característica no cadastro de origem e prepare novamente.</p>}</div>)}</dl></details>
       {preparationNotice && <p className={styles.catalogNotice}>{preparationNotice}</p>}
       {!!prepared.blockingIssues?.length && <ul className={styles.catalogErrors} role="alert">{prepared.blockingIssues.map((issue) => <li key={issue.code}>{issue.message}</li>)}</ul>}
@@ -681,7 +689,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
         </div>
         {form.condition==='open_box'&&!prepared.saldaoStock&&<p role="alert" className={`${styles.help} ${styles.catalogWide}`}>Estoque indisponível para esse tipo de anúncio. Confira o saldo do produto no Saldão.</p>}
         {form.condition==='open_box'&&<p className={`${styles.help} ${styles.catalogWide}`}>Condição enviada ao Mercado Livre: Caixa aberta. Informe na descrição se a embalagem original não acompanha o produto. A disponibilidade depende da categoria e da validação do Mercado Livre.</p>}
-        {['profile_catalog', 'local_product'].includes(product.source || '') && product.pictures.length > 0 && <MarketplaceSelect id="new-pictureUrl" className={styles.catalogField} label="Imagem principal" value={form.pictureUrl || ''} options={product.pictures.map((url, index) => ({ value: url, label: `Imagem ${index + 1}` }))} placeholder="Selecione" error={errors.pictureUrl} onChange={(value) => change('pictureUrl', value)} />}
+
       </div>
       {Object.values(errors).filter(Boolean).length > 0 && <ul id="catalog-errors" className={styles.catalogErrors} role="alert" tabIndex={-1} aria-label="Campos que precisam de ajuste">{Object.entries(errors).filter(([, error]) => error).map(([field, error]) => <li key={field}><span>{error}</span> <BotaoAcaoCompacto variante="discreto" onClick={() => focusFirstError({ [field]: error })}>Conferir campo</BotaoAcaoCompacto></li>)}</ul>}
       <div className={styles.catalogMatchArea} data-invalid={!!errors.match || undefined}>

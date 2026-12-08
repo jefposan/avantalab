@@ -19,7 +19,7 @@ export async function POST(request: Request) {
       const result = await registrationMarketplaceFields(db, connection, body.registrationCategory, body.ean);
       return NextResponse.json({ result }, { headers: { 'Cache-Control': 'no-store' } });
     }
-    const result = await prepareMercadoLivrePublication(db, connection, { ean: body.ean, query: body.query, productId: body.productId, categoryId: body.categoryId, copySource: body.copySource, localProductId: body.localProductId });
+    const result = await prepareMercadoLivrePublication(db, connection, { ean: body.ean, query: body.query, eanSearchQuery: body.eanSearchQuery, productId: body.productId, categoryId: body.categoryId, copySource: body.copySource, localProductId: body.localProductId });
     return NextResponse.json({ result }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return managementFailure(error); }
 }

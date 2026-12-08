@@ -24,8 +24,8 @@ test('arquivo WebP da preparação é convertido antes do upload, sem criar anú
 test('corrigir nome na preparação usa transação existente e preserva EAN, SKU e preço do cadastro',async()=>{
  const db=fixture(),body={productId:'product',revision:7,requestKey:crypto.randomUUID(),form:{name:'Mini Processador Lenoxx PMP435 Vermelho',description:'Descrição',attributes:{},additionalPictures:[],ean:'outro',price:1,stock:999}};db.product.attributes[0].valueId='brand-id';
  assert.equal((await content.POST(req({...body,form:{...body.form,name:'a'.repeat(61)}}))).status,400);assert.equal(db.calls.length,0);
- assert.equal((await content.POST(req(body))).status,200);const saved=db.calls[0];assert.equal(saved.name,'marketplace_product_editor_save');assert.equal(saved.args.p_data.name,body.form.name);assert.equal(saved.args.p_data.ean,db.product.ean);assert.equal(saved.args.p_data.sku,db.product.sku);assert.equal(saved.args.p_data.price_cents,12990);assert.equal('stock'in saved.args.p_data,false);
- assert.deepEqual(saved.args.p_data.attributes,[{id:'BRAND',name:'Marca',value:'Marca real'}],'editor mantém o contrato textual usado pelo cadastro e publication_form');
+ assert.equal((await content.POST(req(body))).status,200);const saved=db.calls[0];assert.equal(saved.name,'marketplace_product_content_save');assert.equal(saved.args.p_data.name,body.form.name);assert.equal('ean'in saved.args.p_data,false);assert.equal('sku'in saved.args.p_data,false);assert.equal('price_cents'in saved.args.p_data,false);assert.equal('stock'in saved.args.p_data,false);
+ assert.deepEqual(saved.args.p_data.attributes,[{id:'BRAND',name:'Marca',value:'Marca real',valueId:'brand-id'}],'gravação preserva o identificador da característica');
  db.product.catalog_product_id='MLB123';assert.equal((await content.POST(req(body))).status,400);assert.equal(db.calls.length,1);
 });
 test('salvar conteúdo de catálogo sem editar nome preserva o nome local mesmo se a ficha oficial divergir',async()=>{
@@ -49,4 +49,18 @@ test('salvar embalagem grava os quatro atributos com precisão e rejeita medidas
  assert.deepEqual(productPackageDimensions({product:{attributes}}),dimensions);
  assert.equal(attributes.find(a=>a.id==='BRAND').value,'Marca real');
  assert.equal(attributes.find(a=>a.id==='SELLER_PACKAGE_WIDTH').value,'13.8 cm');
+});
+
+test('ficha de catálogo permite escolher outra foto cadastrada como capa sem perder fotos', async () => {
+  const db = fixture();
+  db.product.catalog_product_id = 'MLB123';
+  const second = 'https://cdn.example/lado.jpg';
+  db.product.pictures.push(second);
+  const form = { description: 'Descrição', attributes: {}, additionalPictures: [], pictureUrl: second };
+  const body = { productId: 'product', revision: 7, requestKey: crypto.randomUUID(), form };
+  assert.equal((await content.POST(req({...body,form:{...form,pictureUrl:'https://cdn.example/fora.jpg'}}))).status,400);
+  assert.equal(db.calls.length,0);
+  assert.equal((await content.POST(req(body))).status,200);
+  assert.deepEqual(db.calls[0].args.p_data.pictures,[second,'https://cdn.example/capa.jpg']);
+  assert.equal(db.calls[0].args.p_data.picture_url,second);
 });
