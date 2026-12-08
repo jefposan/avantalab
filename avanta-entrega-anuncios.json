@@ -1,4 +1,9 @@
 {
   "baseDeploymentId": "dpl_2yKDW14AzZ7oYBp3x2gLpiqHwp1C",
-  "migrations": ["20261208150000_marketplace_preparation_cover_terms.sql"]
+  "migrations": [
+    {
+      "path": "supabase/migrations/20261208150000_marketplace_preparation_cover_terms.sql",
+      "sha256": "a6c78f5929e640bad2ada74a7f5deb46b26a2bb21091d04fcccd5915d64cff62"
+    }
+  ]
 }
