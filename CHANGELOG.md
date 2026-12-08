@@ -1,3 +1,7 @@
+## 3.4.0.62 - 08/12/2026
+
+- Organiza as fontes da pesquisa com IA por página consultada e pelos campos correspondentes.
+
 ## 3.4.0.61 - 08/12/2026
 
 - Novo produto consulta a ficha por nome ou EAN pelo mesmo botão Pesquisar e preencher.

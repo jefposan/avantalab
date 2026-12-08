@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.61 -->
+<!-- ava-version: 3.4.0.62 -->
+
+> Revisão 3.4.0.62: Sem impacto operacional.
 
 > Revisão 3.4.0.61: Em Novo produto, digite o nome ou o EAN no mesmo campo e use Pesquisar e preencher. Ao pesquisar por nome, escolha a ficha correspondente.
 

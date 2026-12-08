@@ -1650,6 +1650,62 @@
 .newProductFields h4 { margin: 0; font-size: 15px; }
 .newProductFields > div > h4 { padding-top: 10px; }
 .newProductFields > div > p { margin: 4px 0 10px; }
+.registrationSources {
+  background: color-mix(in srgb, var(--brand, #003e73) 5%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 12px;
+  padding: 12px 14px;
+  min-inline-size: 0;
+}
+.registrationSources h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+.registrationSources h4 svg { flex-shrink: 0; }
+.registrationSourceList, .registrationSourceFields {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.registrationSourceList { margin-top: 8px; }
+.registrationSourceList > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding-block: 4px;
+  border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+.registrationSourceList a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 0;
+  color: var(--brand, #003e73);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.dark .registrationSourceList a { color: #bfdbfe; }
+.registrationSourceList a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 4px; }
+.registrationSourceFields { display: flex; flex-wrap: wrap; gap: 6px; min-inline-size: 0; }
+.registrationSourceFields > li {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 580px) {
+  .registrationSourceList > li { align-items: flex-start; flex-direction: column; padding-bottom: 8px; }
+}
 .newProductEan {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;

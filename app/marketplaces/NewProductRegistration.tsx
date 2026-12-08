@@ -318,12 +318,22 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
           <label className={styles.catalogField}>Custo unitário<CampoMoeda value={draft.unitCost} onChange={unitCost => patch({unitCost})} /></label>
           {pick('Condição','condition',schema?.conditions?.length ? schema.conditions : [{id:'new',name:'Novo'},{id:'used',name:'Usado'},{id:'refurbished',name:'Recondicionado'},{id:'open_box',name:'Caixa aberta'}])}
         </div>
-        {aiFacts.length > 0 && <aside className={styles.productDetailDisclosures} aria-label="Fontes da pesquisa">
-          <h4>Fontes da pesquisa</h4>
-          {[...new Set(aiFacts.map(fact => fact.sourceUrl))].map(url => <p key={url}>
-            <a href={url} target="_blank" rel="noopener noreferrer">{new URL(url).hostname} ↗</a>
-            {' · '}{aiFacts.filter(fact => fact.sourceUrl === url).map(fact => fact.name).join(', ')}
-          </p>)}
+        {aiFacts.length > 0 && <aside className={styles.registrationSources} aria-label="Fontes da pesquisa">
+          <h4><Icon name="link" size={16} />Fontes da pesquisa</h4>
+          <ul className={styles.registrationSourceList}>
+            {[...new Set(aiFacts.map(fact => fact.sourceUrl))].map(url => {
+              const hostname = new URL(url).hostname;
+              const fields = [...new Set(aiFacts.filter(fact => fact.sourceUrl === url).map(fact => fact.name))];
+              return <li key={url}>
+                <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`${hostname}, abre em nova aba`}>
+                  <span>{hostname}</span><span aria-hidden="true">↗</span>
+                </a>
+                <ul className={styles.registrationSourceFields} aria-label="Campos consultados">
+                  {fields.map(field => <li key={field}>{field}</li>)}
+                </ul>
+              </li>;
+            })}
+          </ul>
         </aside>}
         <h4>Ficha para publicação · Mercado Livre</h4>
         <div className={styles.newProductEan}>
