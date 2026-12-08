@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 const require=createRequire(import.meta.url);
 
-test('salvar mostra apenas espera, mantém editor e libera troca de usuário sem mensagem ou recarga',async()=>{
+test('salvar confirma a gravação e mantém o editor sem recarregar a lista',async()=>{
   const users=[{id:'a',nome:'Ana',login:'ana',can_edit_stock:false},{id:'b',nome:'Bia',login:'bia',can_edit_stock:false}];
   const writes=[];const states=[];let cursor=0,first=true,reads=0,release,fail=false;const effects=[];
   const hooks={useId(){return 'configuracoes';},useState(initial){const index=cursor++;if(!(index in states))states[index]=typeof initial==='function'?initial():initial;return[states[index],value=>{states[index]=typeof value==='function'?value(states[index]):value;}];},useCallback(fn){return fn;},useEffect(fn){if(first)effects.push(fn);}};
@@ -40,7 +40,6 @@ test('salvar mostra apenas espera, mantém editor e libera troca de usuário sem
   const form=()=>find(n=>n.type==='form');
   const checkbox=()=>find(n=>n.type==='input'&&n.props.type==='checkbox');
   render();for(const effect of effects)effect();await new Promise(resolve=>setImmediate(resolve));render();
-  button('Editar').props.onClick();render();
   assert.equal(find(n=>n.type==='input'&&n.props.type==='password').props.placeholder,'****');
   assert.match(find(n=>n.props?.id==='price-user-edit-scope').props.children,/Ana/);
   checkbox().props.onChange({target:{checked:true}});render();
@@ -50,13 +49,13 @@ test('salvar mostra apenas espera, mantém editor e libera troca de usuário sem
   release();await pending;render();
   assert.equal(checkbox().props.checked,true);assert.deepEqual(users.map(u=>u.can_edit_stock),[true,false]);
   assert.equal(reads,1,'não recarrega nem remove a lista após editar');
-  assert.equal(all(tree).some(n=>n.props?.className==='userMessage'),false,'não emite mensagem de sucesso');
+  assert.equal(find(n=>n.props?.className==='userMessage').props.children,'Alterações do usuário salvas.');
   assert.match(find(n=>n.props?.id==='price-user-edit-scope').props.children,/Ana/);
   assert.equal(find(n=>n.props?.['aria-label']==='Próximo usuário').props.disabled,false,'troca liberada sem precisar cancelar');
-  find(n=>n.props?.['aria-label']==='Próximo usuário').props.onClick();render();button('Editar').props.onClick();render();
+  find(n=>n.props?.['aria-label']==='Próximo usuário').props.onClick();render();
   assert.equal(checkbox().props.checked,false);assert.match(find(n=>n.props?.id==='price-user-edit-scope').props.children,/Bia/);
-  const saveB=form().props.onSubmit({preventDefault(){}});release();await saveB;render();assert.deepEqual(users.map(u=>u.can_edit_stock),[true,false]);
-  assert.deepEqual(writes.map(w=>[w.id,w.can_edit_stock]),[['a',true],['b',false]]);
+  await form().props.onSubmit({preventDefault(){}});render();assert.deepEqual(users.map(u=>u.can_edit_stock),[true,false]);
+  assert.deepEqual(writes.map(w=>[w.id,w.can_edit_stock]),[['a',true]]);
   assert.equal(find(n=>n.props?.['aria-label']==='Usuário anterior').props.disabled,false);
   checkbox().props.onChange({target:{checked:true}});render();fail=true;
   const failed=form().props.onSubmit({preventDefault(){}});release();await failed;render();

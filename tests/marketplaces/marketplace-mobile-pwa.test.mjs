@@ -138,7 +138,7 @@ test('resultado diferencia os quatro valores e o histórico pode ser reaberto, a
 });
 
 test('Consultar novamente usa pesquisa direta ML; fontes e data ficam recolhidas até exibir resultados',()=>{
- const historyBranch=api.match(/if \(input\.historyId\) \{([\s\S]*?)\n    \}\n    const connection = await resolveMercadoLivreConnection/)?.[1]||'';
+ const historyBranch=api.match(/if \(input\.historyId\) \{([\s\S]*?)\n    \}\n    const rotatePriceAccount/)?.[1]||'';
  assert.match(historyBranch,/refreshHistoryPrice\(db, empresaId, input\.historyId, usuario.id, request.signal, body.refreshPrice === true\)/);
  assert.doesNotMatch(historyBranch,/resolveMercadoLivreConnection|consultMercadoLivrePrice/);
  assert.doesNotMatch(api,/consultOpenAIWebPrices\s*\(/);assert.match(api,/await researchLocalProductPrice/);assert.match(api,/market_evidence: result.marketResearch/);
@@ -189,7 +189,7 @@ test('seletores preservados seguem lista ancorada sem expor contas de integraç�
   assert.match(client, /connectionStatus !== null && <p[^\n]+role="status"[^\n]+\? 'Conectado' : 'Desconectado'/);
   assert.match(client, /setConnectionId\(''\); setConnectionStatus\(null\)/);
   assert.match(client, /setConnectionId\(connected\[0\]\?\.id \|\| ''\)/);
-  assert.match(client, /connectionId: connectionId \|\| undefined/);
+  assert.match(client, /connectionId: input\.connectionId \|\| connectionId \|\| undefined/);
   assert.match(client, /Não foi possível preparar a consulta\. Tente novamente\./);
   assert.doesNotMatch(client, /label="Empresa ativa"/);
   assert.match(client, /Selecione o perfil que será usado nesta sessão/);
