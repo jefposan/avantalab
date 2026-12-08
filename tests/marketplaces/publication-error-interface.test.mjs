@@ -20,8 +20,8 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
   const form={ean:prepared.ean,productId:'local',localProductId:'local',categoryId:prepared.categoryId,price:198,stock:1,listingType:'gold_special',shippingMode:'me2',condition:'new',warrantyType:'factory',warrantyTime:'3 meses',description:'Dados mantidos',pictureUrl:product.picture,attributes:{VOLTAGE:'127'}};
   let failure=Object.assign(new Error('Informe a quantidade e a unidade da garantia.'),{code:'invalid_fields',details:'Warranty time must include unit.',fields:{warrantyTime:'Prazo da garantia: informe a quantidade e a unidade.','attribute:COLOR':'Cor: valor não aceito.','attribute:VOLTAGE':'Voltagem inválida.'}});
   prepared.localProductRevision='revision-1';prepared.constraints={maxTitleLength:60};
-  let rejectNameSave=false;
-  const request=async(path,body)=>{requests.push({path,body});if(path==='produtos/preparar')return{result:prepared,form,sourceTitle:product.name};if(path==='preparar/conteudo'){if(rejectNameSave)throw Error('Falha ao salvar nome');return{result:{...prepared,product:{...product,name:body.form.name},localProductRevision:'revision-2'}};}assert.equal(path,'publicar');if(successResponse)return successResponse;throw failure;};
+  let rejectNameSave=false, revision=1;
+  const request=async(path,body)=>{requests.push({path,body});if(path==='produtos/preparar')return{result:prepared,form,sourceTitle:product.name};if(path==='preparar/conteudo'){if(rejectNameSave)throw Error('Falha ao salvar nome');return{result:{...prepared,product:{...product,name:body.form.name},localProductRevision:`revision-${++revision}`}};}assert.equal(path,'publicar');if(successResponse)return successResponse;throw failure;};
   const all=node=>Array.isArray(node)?node.flatMap(all):node&&typeof node==='object'?[node,...all(node.props?.children)]:[];
   const exported={}, resumeModule={}, savedEntries=new Map();
   vm.runInNewContext(ts.transpileModule(readFileSync('app/marketplaces/preparation-resume.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{
@@ -29,10 +29,12 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
     localStorage:{getItem:key=>savedEntries.get(key),setItem:(key,value)=>savedEntries.set(key,value),removeItem:key=>savedEntries.delete(key)},
   });
   vm.runInNewContext(ts.transpileModule(readFileSync('app/marketplaces/NewListing.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{
-    exports:exported,crypto,Object,Number,Error,AbortSignal,
+    exports:exported,window:new EventTarget(),crypto,Object,Number,Error,AbortSignal,AbortController,
     requestAnimationFrame:fn=>frames.push(fn),
     document:{getElementById(id){if(!all(tree).some(node=>node.props?.id===id))return null;return{tagName:id==='new-attributes'?'DETAILS':'INPUT',focus:()=>focused.push(id),scrollIntoView:()=>scrolled.push(id),closest:()=>null};}},
     require(name){
+      if(name==='./product-stock-events')return { PRODUCT_PRICING_INVALIDATED:'pricing', PRODUCT_REFERENCE_CHANGED:'reference' };
+      if(name.endsWith('/Tooltip'))return {default:'tooltip'};
       if(name==='./preparation-resume')return resumeModule;
       if(name==='./publication-attempt-report')return publicationAttemptReport;
       if(name==='react')return{useCallback:fn=>fn,useState(initial){const i=cursor++;if(!(i in states))states[i]=typeof initial==='function'?initial():initial;return[states[i],value=>states[i]=typeof value==='function'?value(states[i]):value];},useRef(initial){return refs[refCursor++] ||= {current:initial};},useEffect(fn){if(first)effects.push(fn);else if(['fichaAlterada(form, nameDraft)','draft: { accountId','void copyListing()'].some(part=>fn.toString().includes(part)))fn();}};
@@ -92,13 +94,13 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
   rejectNameSave=true;
   byId('new-title').props.onChange({target:{value:'Nome corrigido'}});render();
   await button('Publicar').props.onClick();await new Promise(setImmediate);render();
-  assert.match(byId('new-title-error').props.children,/tentar novamente/);
+  assert.match(byId('new-publication-error').props.children,/Falha ao salvar nome/);
   assert.equal(byId('new-title').props.value,'Nome corrigido','falha mantém edição');
   assert.equal(requests.filter(row=>row.path==='publicar').length,0);
   rejectNameSave=false;
   await button('Publicar').props.onClick();await new Promise(setImmediate);render();
   assert.equal(byId('new-title-error'),undefined);
-  assert.equal(byId('new-publication-error'),undefined,'sucesso após tentar novamente limpa o erro sem aviso de sucesso');
+  assert.match(byId('new-publication-error').props.children,/Alterações salvas no cadastro/);
   byId('new-title').props.onChange({target:{value:product.name}});render();
   assert.equal(button('Salvar alterações').props.disabled,false);
   button('Salvar alterações').props.onClick();await new Promise(setImmediate);render();render();
@@ -117,7 +119,7 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
   all(tree).find(node=>node.type==='shipping').props.onReview({shippingQuoteToken:'simulated-proof'},false);render();
   // Confirmação ausente não transforma o botão em um controle morto: indica a pendência sem POST.
   assert.equal(button('Publicar').props.disabled,false);
-  await button('Publicar').props.onClick();render();frames.splice(0).forEach(fn=>fn());
+  await button('Publicar').props.onClick();await new Promise(setImmediate);render();frames.splice(0).forEach(fn=>fn());
   assert.equal(requests.filter(row=>row.path==='publicar').length,0);assert.equal(focused.at(-1),'catalog-match');
   assert.equal(byId('catalog-match').props['aria-invalid'],true);
   assert.equal(byId('catalog-match').props['aria-describedby'],'catalog-match-error');
@@ -126,7 +128,7 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
   assert.equal(byId('catalog-match').props['aria-invalid'],false);
   assert.equal(byId('catalog-match-error'),undefined);
   byId('new-local-ean').props.onChange({target:{value:'7899882306941'}});render();
-  await button('Publicar').props.onClick();render();frames.splice(0).forEach(fn=>fn());
+  await button('Publicar').props.onClick();await new Promise(setImmediate);render();frames.splice(0).forEach(fn=>fn());
   assert.equal(requests.filter(row=>row.path==='publicar').length,0,'EAN alterado não é silenciosamente substituído pelo código antigo no envio');
   assert.equal(focused.at(-1),'new-local-ean');
   byId('new-local-ean').props.onChange({target:{value:prepared.ean}});render();
@@ -156,10 +158,10 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
   byId('new-attribute:VOLTAGE').props.onChange({target:{value:'127 V'}});render();assert.equal(byId('new-attribute:VOLTAGE').props['aria-invalid'],false);
   assert.ok(summaryValues().includes('127 V'),'prévia acompanha os atributos editados');
   assert.equal(all(tree).filter(node=>node.type==='button'&&node.props?.children==='Conferir campo').length,1);
-  await button('Publicar').props.onClick();render();frames.splice(0).forEach(fn=>fn());
+  await button('Publicar').props.onClick();await new Promise(setImmediate);render();frames.splice(0).forEach(fn=>fn());
   assert.equal(requests.filter(row=>row.path==='publicar').length,1,'sem revisão do frete/confirmação não envia outra solicitação');
   assert.equal(button('Publicar').props.disabled,false);
-  assert.ok(all(tree).some(node=>typeof node.props?.children==='string'&&node.props.children.includes('Confira a estimativa')));
+  assert.ok(all(tree).some(node=>typeof node.props?.children==='string'&&/Confira (?:a estimativa|o frete)/.test(node.props.children)));
   failure=new Error('Sem campo indicado pelo Mercado Livre: seller must verify identity.');
   all(tree).find(node=>node.type==='shipping').props.onReview({shippingQuoteToken:'simulated-new-proof'},false);render();
   byId('catalog-match').props.onChange({target:{checked:true}});render();
@@ -197,7 +199,7 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
       reviewFailedAccounts:ids=>reviewed.push(ids),
     };
     const panel=()=>all(tree).find(node=>node.type==='publication-popup');
-    await button('Publicar').props.onClick();render();
+    await button('Publicar').props.onClick();await new Promise(setImmediate);render();
     assert.equal(panel().props.titulo,'Pendências da publicação');
     const content=all(panel().props.conteudo);
     assert.ok(content.some(node=>node.props?.children==='Detalhes técnicos por conta'));

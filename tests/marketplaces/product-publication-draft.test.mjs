@@ -92,8 +92,10 @@ test('formulário real abre cadastro mínimo na conta escolhida e preserva ediç
   };
   const exported = {};
   vm.runInNewContext(ts.transpileModule(readFileSync('app/marketplaces/NewListing.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, {
-    exports: exported, crypto, AbortController, AbortSignal, Object, Number, Error, requestAnimationFrame(fn) { fn(); }, document: { getElementById() { return { focus() {} }; } },
+    exports: exported, window:new EventTarget(), crypto, AbortController, AbortSignal, Object, Number, Error, requestAnimationFrame(fn) { fn(); }, document: { getElementById() { return { focus() {} }; } },
     require(name) {
+      if(name==='./product-stock-events')return { PRODUCT_PRICING_INVALIDATED:'pricing', PRODUCT_REFERENCE_CHANGED:'reference' };
+      if(name.endsWith('/Tooltip'))return {default:'tooltip'};
       if(name==='./preparation-resume')return preparationResume;
       if(name==='./publication-attempt-report')return publicationAttemptReport;
       if (name === 'react') return hooks;
