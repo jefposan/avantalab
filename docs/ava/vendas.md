@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.35 -->
+<!-- ava-version: 3.4.0.36 -->
+
+> Revisão 3.4.0.36. Preparação do checkout do Saldão Aline, sem impacto operacional.
 
 > Revisão 3.4.0.35: Conversão de peso na Gestão Web, sem impacto operacional neste aplicativo.
 

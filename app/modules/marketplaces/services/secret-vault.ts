@@ -8,18 +8,18 @@ export type SealedMarketplaceSecret = {
   ciphertext: string;
 };
 
-function getEncryptionKey() {
-  const configuredKey = process.env.MARKETPLACE_SECRETS_KEY;
-  if (!configuredKey) throw new Error('MARKETPLACE_SECRETS_KEY não está configurada.');
+function getEncryptionKey(variavel: string) {
+  const configuredKey = process.env[variavel];
+  if (!configuredKey) throw new Error(variavel + ' não está configurada.');
 
   const key = Buffer.from(configuredKey, 'base64url');
-  if (key.length !== 32) throw new Error('MARKETPLACE_SECRETS_KEY deve conter 32 bytes em base64url.');
+  if (key.length !== 32) throw new Error(variavel + ' deve conter 32 bytes em base64url.');
   return key;
 }
 
 /** Mantém tokens OAuth fora do navegador e criptografados antes da persistência. */
-export function sealMarketplaceSecret(value: string): SealedMarketplaceSecret {
-  const key = getEncryptionKey();
+export function sealMarketplaceSecret(value: string, variavel = 'MARKETPLACE_SECRETS_KEY'): SealedMarketplaceSecret {
+  const key = getEncryptionKey(variavel);
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, iv);
   const ciphertext = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
@@ -33,10 +33,10 @@ export function sealMarketplaceSecret(value: string): SealedMarketplaceSecret {
   };
 }
 
-export function openMarketplaceSecret(sealed: SealedMarketplaceSecret) {
+export function openMarketplaceSecret(sealed: SealedMarketplaceSecret, variavel = 'MARKETPLACE_SECRETS_KEY') {
   if (sealed.version !== 1 || sealed.algorithm !== 'aes-256-gcm') throw new Error('Formato de segredo não suportado.');
 
-  const decipher = createDecipheriv('aes-256-gcm', getEncryptionKey(), Buffer.from(sealed.iv, 'base64url'));
+  const decipher = createDecipheriv('aes-256-gcm', getEncryptionKey(variavel), Buffer.from(sealed.iv, 'base64url'));
   decipher.setAuthTag(Buffer.from(sealed.tag, 'base64url'));
   return Buffer.concat([
     decipher.update(Buffer.from(sealed.ciphertext, 'base64url')),

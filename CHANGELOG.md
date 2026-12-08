@@ -1,3 +1,7 @@
+## 3.4.0.36 - 08/12/2026
+
+- Saldão Aline: PWA independente com Pix, cartão parcelado e reconciliação de faturas. Checkout público desativado nesta entrega.
+
 ## 3.4.0.35 - 08/12/2026
 
 - Anúncios Marketplace: mantém o peso da embalagem em kg no cadastro e converte para gramas inteiros ao validar e enviar ao Mercado Livre. Trata representações equivalentes como a mesma medida.

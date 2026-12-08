@@ -1,0 +1,14 @@
+{
+  "name": "avanta-pwa-saldao-aline",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node copiar-ativos.mjs && next build --webpack",
+    "start": "next start -H 127.0.0.1 -p 4235",
+    "test": "node --test handler.test.mjs"
+  }
+}

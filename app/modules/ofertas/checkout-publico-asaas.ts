@@ -5,6 +5,7 @@ import { OFFERS_COMPANY } from './catalog';
 import { cotarCheckoutOferta } from './cotacao-checkout';
 import { readPublicOffers } from './server';
 import { carregarRecebedorPagamentoAsaas } from './recebedor-pix-asaas';
+import { cotarFaturaCartaoAsaas, emitirFaturaCartaoAsaas, urlFaturaCartaoAsaas } from './emitir-fatura-cartao-asaas';
 import { correspondeAoPedido } from './confirmar-pix-asaas';
 
 const origem = 'https://avantalab.com.br';
@@ -42,9 +43,9 @@ export function checkoutPublicoAsaasAtivo() {
       process.env.SALDAO_ASAAS_CHECKOUT_IDENTIDADE_SECRET].every(chave => (chave?.length ?? 0) >= 32);
 }
 
-export async function iniciarCheckoutPublicoAsaas(request: Request) {
+export async function iniciarCheckoutPublicoAsaas(request: Request, origemCheckout = origem) {
   if (!checkoutPublicoAsaasAtivo()) return new Response(null, { status: 404, headers });
-  if (request.headers.get('origin') !== origem) return new Response(null, { status: 403, headers });
+  if (request.headers.get('origin') !== origemCheckout) return new Response(null, { status: 403, headers });
   const db = bancoCheckoutPublicoAsaas();
   const segredo = process.env.SALDAO_ASAAS_CHECKOUT_IDENTIDADE_SECRET;
   const ator = process.env.SALDAO_ASAAS_CHECKOUT_ATOR;
@@ -57,6 +58,10 @@ export async function iniciarCheckoutPublicoAsaas(request: Request) {
       !['online', 'saldao'].includes(dados.canal) || !['PIX','CREDIT_CARD'].includes(dados.metodo)) {
     return new Response(null, { status: 400, headers });
   }
+  const usaFatura = dados.metodo === 'CREDIT_CARD' && dados.parcelas !== undefined;
+  if (usaFatura && (process.env.SALDAO_ASAAS_FATURA_CARTAO !== '1' ||
+      !Number.isInteger(dados.parcelas) || dados.parcelas < 1 || dados.parcelas > 10 ||
+      !Number.isSafeInteger(dados.totalCentavos))) return new Response(null, { status: 422, headers });
   const comprador = dadosComprador(dados);
   if (!comprador) return Response.json({ mensagem: 'Informe o nome completo e um CPF válido.' }, { status: 422, headers });
   const identificacao = createHmac('sha256', segredo).update(comprador.cpf).digest('hex');
@@ -89,6 +94,15 @@ export async function iniciarCheckoutPublicoAsaas(request: Request) {
         if (!qr.ok || !qr.data?.payload || !qr.data.encodedImage) return pendente;
         return Response.json({ pedido: anterior.id, status: 'PENDING', ...qr.data }, { headers });
       }
+      if (usaFatura) {
+        const fatura = await db.from('ofertas_fatura_cartao_asaas').select('pagamento_id,parcelas').eq('pedido_id', anterior.id).maybeSingle();
+        if (fatura.error) throw fatura.error;
+        if (!fatura.data) return pendente;
+        if (fatura.data.parcelas !== dados.parcelas || anterior.valor_centavos !== dados.totalCentavos) return new Response(null, { status: 409, headers });
+        const cobranca = await asaas.consultarCobranca(fatura.data.pagamento_id);
+        const url = cobranca.ok && urlFaturaCartaoAsaas(cobranca.data?.invoiceUrl);
+        return url ? Response.json({ pedido: anterior.id, status: 'PENDING', url }, { headers }) : pendente;
+      }
       const anteriorCartao = await db.from('ofertas_checkout_cartao_asaas').select('checkout_id').eq('pedido_id', anterior.id).maybeSingle();
       if (anteriorCartao.error) throw anteriorCartao.error;
       return anteriorCartao.data ? respostaCartao(anterior.id, anteriorCartao.data.checkout_id) : pendente;
@@ -98,20 +112,33 @@ export async function iniciarCheckoutPublicoAsaas(request: Request) {
     const oferta = offers.find(item => item.id === dados.oferta);
     const cotacao = oferta && await cotarCheckoutOferta(db, oferta, dados.canal);
     if (!oferta || !cotacao) return Response.json({ mensagem: 'Oferta sem saldo disponível.' }, { status: 409, headers });
-    const reserva = await db.rpc('ofertas_reservar_checkout_publico', {
+    if (dados.metodo === 'PIX' && cotacao.valorCentavos < 500) {
+      return Response.json({ mensagem: 'O valor mínimo para pagamento por Pix é R$ 5,00.' }, { status: 422, headers });
+    }
+    const plano = usaFatura ? await cotarFaturaCartaoAsaas(asaas, cotacao.valorCentavos, dados.parcelas) : null;
+    if (usaFatura && (!plano || plano.total !== dados.totalCentavos)) {
+      return Response.json({ mensagem: 'As condições de parcelamento mudaram. Confira o valor antes de continuar.' }, { status: 409, headers });
+    }
+    const reserva = await db.rpc(plano ? 'ofertas_reservar_checkout_fatura' : 'ofertas_reservar_checkout_publico', {
       p_pedido: dados.tentativa, p_empresa: OFFERS_COMPANY, p_produto: cotacao.produtoId, p_estoque: cotacao.estoqueId,
-      p_ator: ator, p_cliente: dados.metodo === 'PIX' ? 'cliente_pix_pendente' : 'checkout_cartao',
-      p_valor: cotacao.valorCentavos, p_metodo: dados.metodo, p_carteira: carteira,
+      p_ator: ator, p_cliente: dados.metodo === 'PIX' ? 'cliente_pix_pendente' : plano ? 'fatura_cartao_pendente' : 'checkout_cartao',
+      p_valor: plano?.total ?? cotacao.valorCentavos, p_metodo: dados.metodo, p_carteira: carteira,
       p_comprador_hash: identificacao, p_canal: dados.canal,
+      ...(plano ? { p_parcelas: plano.quantidade } : {}),
     });
     if (reserva.error) throw reserva.error;
     if (reserva.data === 'limite') return Response.json({ mensagem: 'Você já tem pedidos aguardando pagamento.' }, { status: 429, headers });
     if (reserva.data === 'conflito') return new Response(null, { status: 409, headers });
     if (reserva.data !== 'novo') return pendente;
 
+    if (plano) {
+      const url = await emitirFaturaCartaoAsaas(db, asaas, { pedido: dados.tentativa, comprador, plano });
+      return url ? Response.json({ pedido: dados.tentativa, status: 'PENDING', url }, { headers }) : pendente;
+    }
     if (dados.metodo === 'CREDIT_CARD') {
-      const retorno = new URL('/ofertas/saldao-aline', origem);
+      const retorno = new URL('/ofertas/saldao-aline', origemCheckout);
       retorno.searchParams.set('oferta', oferta.id);
+      retorno.searchParams.set('pagamento', dados.tentativa);
       const checkout = await asaas.criarCheckoutCartao({
         referencia: dados.tentativa, nome: oferta.name, valorCentavos: cotacao.valorCentavos,
         callback: { successUrl: retorno.href, cancelUrl: retorno.href, expiredUrl: retorno.href },

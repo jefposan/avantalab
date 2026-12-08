@@ -1,0 +1,62 @@
+import { consultarCheckoutPublicoAsaas, iniciarCheckoutPublicoAsaas } from '@/app/modules/ofertas/checkout-publico-asaas';
+import { emitirFaturaSandbox, faturaSandboxConfirmada } from '../../../../../cartao-sandbox-local';
+import { calcularParcelamento } from '@/app/modules/ofertas/parcelamento-cartao';
+import QRCode from 'qrcode';
+import { ofertaLocal, origemPagamentoLocal, taxasCartaoLocal, pagamentoLocalAtivo, pagamentosLocais, pedidoLocalValido } from '../../../../../pagamento-local';
+
+const headers = { 'Cache-Control': 'no-store' };
+const payload = 'SIMULAÇÃO — ESTE CÓDIGO NÃO PERMITE PAGAMENTO';
+
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  if (!pagamentoLocalAtivo(url)) return consultarCheckoutPublicoAsaas(request);
+  const id = url.searchParams.get('pedido');
+  const pedido = pedidoLocalValido(id) && pagamentosLocais.get(id);
+  if (!pedido) return new Response(null, { status: 404, headers });
+  if (!pedido.confirmado && pedido.emissaoSandbox && id) {
+    try {
+      const fatura = await pedido.emissaoSandbox;
+      if (fatura && await faturaSandboxConfirmada(id, fatura)) pedido.confirmado = true;
+    } catch {
+      return new Response(null, { status: 503, headers });
+    }
+  }
+  return Response.json({ status: pedido.confirmado ? 'confirmado' : 'PENDING' }, { headers });
+}
+
+export async function POST(request: Request) {
+  const url = new URL(request.url);
+  if (!pagamentoLocalAtivo(url)) return iniciarCheckoutPublicoAsaas(request, 'https://avanta-saldao-aline.vercel.app');
+  if (request.headers.get('origin') !== origemPagamentoLocal(request)) return new Response(null, { status: 403, headers });
+  const dados = await request.json().catch(() => null);
+  if (!pedidoLocalValido(dados?.tentativa) || dados.oferta !== ofertaLocal.id ||
+      !['PIX','CREDIT_CARD'].includes(dados.metodo) || !['online','saldao'].includes(dados.canal)) {
+    return new Response(null, { status: 400, headers });
+  }
+  const taxas = taxasCartaoLocal();
+  const plano = dados.metodo === 'CREDIT_CARD'
+    ? calcularParcelamento(ofertaLocal.clearance!.priceCents!, dados.parcelas ?? 1, dados.parcelas > 6 ? taxas.ateDez : taxas.ateSeis)
+    : null;
+  if (dados.metodo === 'CREDIT_CARD' && !plano) return new Response(null, { status: 400, headers });
+  const pedido = dados.tentativa;
+  const anterior = pagamentosLocais.get(pedido);
+  if (anterior && (anterior.metodo !== dados.metodo || anterior.parcelas !== plano?.quantidade)) return new Response(null, { status: 409, headers });
+  if (anterior?.confirmado) return Response.json({ pedido, status: 'confirmado' }, { headers });
+  const registro: NonNullable<typeof anterior> = anterior ?? { metodo: dados.metodo, confirmado: false, parcelas: plano?.quantidade, total: plano?.total };
+  if (!anterior) pagamentosLocais.set(pedido, registro);
+  if (plano && process.env.SALDAO_CARTAO_SANDBOX_CHAVE_ARQUIVO) {
+    registro.emissaoSandbox ??= emitirFaturaSandbox(pedido, plano);
+    try {
+      if (!await registro.emissaoSandbox) return new Response(null, { status: 503, headers });
+    } catch {
+      return Response.json({ mensagem: 'Não foi possível emitir a fatura de homologação.' }, { status: 503, headers });
+    }
+  }
+  if (dados.metodo === 'CREDIT_CARD') {
+    const destino = new URL('/ofertas/saldao-aline/cartao-teste', origemPagamentoLocal(request));
+    destino.searchParams.set('pedido', pedido);
+    return Response.json({ pedido, status: 'PENDING', url: destino.href }, { headers });
+  }
+  const imagem = await QRCode.toDataURL(payload, { width: 256, margin: 2 });
+  return Response.json({ pedido, status: 'PENDING', payload, encodedImage: imagem.split(',')[1] }, { headers });
+}

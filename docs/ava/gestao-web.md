@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.35 -->
+<!-- ava-version: 3.4.0.36 -->
+
+> Revisão 3.4.0.36. Preparação do checkout do Saldão Aline, sem impacto operacional.
 
 > Revisão 3.4.0.35: Cadastre em kg o peso da embalagem pronta. A integração com o Mercado Livre converte para gramas inteiros ao validar e publicar.
 

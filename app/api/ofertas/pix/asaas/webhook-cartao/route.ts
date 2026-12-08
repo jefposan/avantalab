@@ -1,6 +1,7 @@
 import { bancoCheckoutPublicoAsaas } from '@/app/modules/ofertas/checkout-publico-asaas';
 import { tokenWebhookAsaasValido } from '@/app/lib/asaas-webhook-auth';
 import { OFFERS_COMPANY } from '@/app/modules/ofertas/catalog';
+import { processarWebhookFaturaCartao } from '@/app/modules/ofertas/processar-webhook-fatura-cartao';
 import { processarConfirmacaoCartaoAsaas } from '@/app/modules/ofertas/confirmar-cartao-asaas';
 import { conectarBancoPixAsaasSandbox } from '@/app/modules/ofertas/pix-asaas-sandbox';
 import { carregarRecebedorPagamentoAsaas } from '@/app/modules/ofertas/recebedor-pix-asaas';
@@ -20,6 +21,10 @@ export async function POST(request: Request) {
   try {
     const conta = await carregarRecebedorPagamentoAsaas(db, ambiente);
     if (!conta) return new Response(null, { status: 503 });
+    const evento = await request.clone().json().catch(() => null);
+    if (evento?.event === 'PAYMENT_CONFIRMED' || evento?.event === 'PAYMENT_RECEIVED') {
+      return await processarWebhookFaturaCartao(evento, db, conta, ambiente);
+    }
     return processarConfirmacaoCartaoAsaas(request, {
       token,
       listarPagamentos: conta.asaas.listarPagamentosDoCheckout,

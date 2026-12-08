@@ -4,21 +4,28 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import CardExpandidoModal from '@/app/components/CardExpandidoModal';
 import styles from './catalog.module.css';
+import { offerMoney } from '@/app/modules/ofertas/catalog';
+import { calcularParcelamento, taxaCartaoSimulada, type TaxaCartao } from '@/app/modules/ofertas/parcelamento-cartao';
 
 type Status = 'PENDING' | 'confirmado' | 'cancelado' | 'em_conferencia';
 type Pix = { pedido: string; payload: string; encodedImage: string };
 type Props = {
   oferta: string;
   nome: string;
+  valorCentavos?: number;
+  faturaCartao?: boolean;
+  taxasCartao?: {ateSeis: TaxaCartao; ateDez: TaxaCartao};
   canal: 'online' | 'saldao';
   onFechar: () => void;
   oficial?: boolean;
+  pedidoRetorno?: string;
+  teste?: boolean;
   metodo?: 'PIX' | 'CREDIT_CARD';
 };
 
 const endpoint = '/api/ofertas/saldao-aline/pix';
 
-export default function PixModal({ oferta, nome, canal, onFechar, oficial = false, metodo = 'PIX' }: Props) {
+export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = false, taxasCartao, canal, onFechar, oficial = false, pedidoRetorno, teste = false, metodo = 'PIX' }: Props) {
   const [pix, setPix] = useState<Pix | null>(null);
   const [status, setStatus] = useState<Status>('PENDING');
   const [erro, setErro] = useState('');
@@ -26,15 +33,28 @@ export default function PixModal({ oferta, nome, canal, onFechar, oficial = fals
   const [tentativa, setTentativa] = useState(0);
   const [comprador, setComprador] = useState<{ nome: string; cpf: string } | null>(null);
   const [linkCartao, setLinkCartao] = useState('');
+  const [parcelas, setParcelas] = useState(1);
+  const acompanharParcelas = (teste || faturaCartao) && metodo === 'CREDIT_CARD' && !pedidoRetorno && valorCentavos !== undefined;
+  const opcoes = acompanharParcelas ? Array.from({length: 10}, (_, i) =>
+    calcularParcelamento(valorCentavos, i + 1, (i < 6 ? taxasCartao?.ateSeis : taxasCartao?.ateDez) ?? (teste ? taxaCartaoSimulada : undefined))).flatMap(opcao => opcao ? [opcao] : []) : [];
+  const opcaoAtual = opcoes.find(opcao => opcao.quantidade === parcelas);
   const titulo = metodo === 'PIX' ? 'Pagar por Pix' : 'Pagar com cartão';
   const input = useRef<HTMLTextAreaElement>(null);
+  const listaParcelas = useRef<HTMLDetailsElement>(null);
+  const resumoParcelas = useRef<HTMLElement>(null);
+
+  function selecionarParcelaComAcrescimo(quantidade: number) {
+    setParcelas(quantidade);
+    if (listaParcelas.current) listaParcelas.current.open = false;
+    resumoParcelas.current?.focus();
+  }
 
   useEffect(() => {
-    if (oficial && !comprador) return;
+    if (oficial && !comprador && !pedidoRetorno) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     const signal = () => AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
-    const chave = 'saldao-aline:pagamento:v1:' + oferta + ':' + canal + ':' + metodo;
+    const chave = 'saldao-aline:pagamento:v1:' + oferta + ':' + canal + ':' + metodo + (acompanharParcelas ? ':' + parcelas : '');
     async function consultar(pedido: string) {
       let encerrar = false;
       try {
@@ -58,11 +78,16 @@ export default function PixModal({ oferta, nome, canal, onFechar, oficial = fals
       }
     }
 
+    if (pedidoRetorno) {
+      void consultar(pedidoRetorno);
+      return () => { controller.abort(); clearTimeout(timer); };
+    }
+
     async function gerar(id: string, restam: number) {
       try {
         const resposta = await fetch(endpoint, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ oferta, canal, tentativa: id, metodo, ...comprador }), signal: signal(),
+          body: JSON.stringify({ oferta, canal, tentativa: id, metodo, ...(acompanharParcelas ? { parcelas, totalCentavos: opcaoAtual?.total } : {}), ...comprador }), signal: signal(),
         });
         if (resposta.status === 202 && restam > 0 && !controller.signal.aborted) {
           timer = setTimeout(() => void gerar(id, restam - 1), 1500);
@@ -79,7 +104,13 @@ export default function PixModal({ oferta, nome, canal, onFechar, oficial = fals
         if (!dados?.pedido || dados.status !== 'PENDING') throw new Error('O pagamento ainda está sendo preparado. Tente novamente.');
         if (metodo === 'CREDIT_CARD') {
           const url = new URL(dados.url);
-          if (url.origin !== 'https://asaas.com' || url.pathname !== '/checkoutSession/show') throw new Error();
+          const simulacao = process.env.NODE_ENV === 'development' && teste &&
+            ['localhost','127.0.0.1'].includes(location.hostname) && url.origin === location.origin &&
+            url.pathname === '/ofertas/saldao-aline/cartao-teste';
+          const checkout = url.origin === 'https://asaas.com' && url.pathname === '/checkoutSession/show';
+          const fatura = faturaCartao && ['https://asaas.com','https://www.asaas.com'].includes(url.origin) &&
+            /^\/i\/[a-z0-9_-]+$/i.test(url.pathname) && !url.username && !url.password;
+          if (!simulacao && !checkout && !fatura) throw new Error();
           setLinkCartao(url.href);
         } else {
           if (!dados.payload || !/^[a-z0-9+/=]+$/i.test(dados.encodedImage)) throw new Error();
@@ -107,7 +138,7 @@ export default function PixModal({ oferta, nome, canal, onFechar, oficial = fals
       controller.abort();
       clearTimeout(timer);
     };
-  }, [oferta, canal, tentativa, comprador, oficial, metodo]);
+  }, [oferta, canal, tentativa, comprador, oficial, metodo, pedidoRetorno, teste, acompanharParcelas, parcelas, opcaoAtual?.total, faturaCartao]);
 
   async function copiar() {
     if (!pix) return;
@@ -131,6 +162,7 @@ export default function PixModal({ oferta, nome, canal, onFechar, oficial = fals
     <section className={styles.dialog} style={{ '--brand': '#cf0201' } as React.CSSProperties}>
       <header><h2>{titulo}</h2><button type="button" aria-label="Fechar pagamento" onClick={onFechar}>×</button></header>
       <p>{nome}</p>
+      {teste && <p role="note">Simulação local. Use apenas dados fictícios.</p>}
       {status === 'confirmado' && <p role="status"><strong>Pagamento confirmado.</strong> Obrigado pela compra! Entre em contato para combinar a entrega.</p>}
       {status === 'cancelado' && <p role="status"><strong>{metodo === 'PIX' ? 'Pix expirado.' : 'Pagamento encerrado.'}</strong> A reserva foi liberada.</p>}
       {status === 'em_conferencia' && <p role="status">Pagamento em conferência. Entre em contato para acompanhar seu pedido.</p>}
@@ -141,17 +173,68 @@ export default function PixModal({ oferta, nome, canal, onFechar, oficial = fals
         <textarea ref={input} id="pix-copia-cola" className={styles.shareLink} readOnly value={pix.payload} rows={2} />
         <BotaoAcaoCompacto variante="primario" onClick={() => void copiar()}>{copiado ? 'Código copiado' : 'Copiar código Pix'}</BotaoAcaoCompacto>
       </div>}
-      {linkCartao && <a className={styles.buy} href={linkCartao} target="_blank" rel="noopener noreferrer">Continuar no Asaas ↗</a>}
-      {oficial && !comprador && <form className={styles.pagamentoComprador} onSubmit={informarComprador}>
+      {linkCartao && <a className={styles.buy} href={linkCartao} target="_blank" rel="noopener noreferrer">{teste ? 'Abrir simulação do cartão ↗' : 'Continuar no Asaas ↗'}</a>}
+      {oficial && !comprador && !pedidoRetorno && <form className={styles.pagamentoComprador} onSubmit={informarComprador}>
+        {acompanharParcelas&&<div className={styles.parcelamentoCartao}>
+          <fieldset className={styles.opcoesParcelamento}>
+            <legend>Escolha as parcelas</legend>
+            <div className={styles.linhasParcelamento}>
+              {opcoes.filter(opcao => opcao.quantidade <= 3).map(opcao =>
+                <OpcaoParcela key={opcao.quantidade} opcao={opcao} selecionada={parcelas} onSelecionar={setParcelas}/>
+              )}
+            </div>
+            {opcoes.some(opcao => opcao.quantidade > 3) && <details ref={listaParcelas} className={styles.maisParcelas}>
+              <summary ref={resumoParcelas}>
+                <span><strong>{opcaoAtual && opcaoAtual.quantidade > 3
+                  ? `${opcaoAtual.quantidade}x de ${offerMoney(opcaoAtual.parcela)} com acréscimo`
+                  : 'De 4x a 10x com acréscimo'}</strong>
+                 <small className={styles.mostrarParcelas}>Mostrar opções</small>
+                 <small className={styles.recolherParcelas}>Recolher opções</small>
+                </span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </summary>
+              <div className={styles.linhasParcelamento}>
+                {opcoes.filter(opcao => opcao.quantidade > 3).map(opcao =>
+                  <OpcaoParcela key={opcao.quantidade} opcao={opcao} selecionada={parcelas} onSelecionar={selecionarParcelaComAcrescimo}/>
+                )}
+              </div>
+            </details>}
+          </fieldset>
+          {opcaoAtual&&<div className={styles.resumoParcelamento} aria-live="polite">
+            {opcaoAtual.quantidade > 1 && <div>
+              <span>Parcelamento</span>
+              <strong>{opcaoAtual.quantidade}x de {offerMoney(opcaoAtual.parcela)}</strong>
+            </div>}
+            {opcaoAtual.ultima !== opcaoAtual.parcela && <small>Última parcela de {offerMoney(opcaoAtual.ultima)}</small>}
+            <div><span>Total</span><strong>{offerMoney(opcaoAtual.total)}</strong></div>
+            <small>{opcaoAtual.acrescimo ? `Inclui ${offerMoney(opcaoAtual.acrescimo)} de acréscimo${teste ? ' simulado' : ''}` : 'Sem acréscimo'}</small>
+          </div>}
+        </div>}
         <label>Nome completo <input name="nome" required minLength={5} maxLength={120} autoComplete="name" /></label>
         <label>CPF <input name="cpf" required inputMode="numeric" maxLength={14} autoComplete="off" /></label>
         <BotaoAcaoCompacto variante="primario" type="submit">Continuar</BotaoAcaoCompacto>
       </form>}
-      {status === 'PENDING' && !pix && !linkCartao && (!oficial || comprador) && !erro &&
-        <p role="status">{metodo === 'PIX' ? 'Gerando Pix…' : 'Preparando pagamento…'}</p>}
+      {status === 'PENDING' && !pix && !linkCartao && (!oficial || comprador || pedidoRetorno) && !erro &&
+        <p role="status">{pedidoRetorno ? 'Aguardando confirmação do pagamento…' : metodo === 'PIX' ? 'Gerando Pix…' : 'Preparando pagamento…'}</p>}
       {erro && <p role="alert">{erro}</p>}
       {erro && !pix && !linkCartao && <BotaoAcaoCompacto variante="secundario" onClick={() => { setErro(''); setTentativa(n => n + 1); }}>Tentar novamente</BotaoAcaoCompacto>}
       {erro && comprador && !pix && !linkCartao && <BotaoAcaoCompacto variante="discreto" onClick={() => { setErro(''); setComprador(null); }}>Corrigir dados</BotaoAcaoCompacto>}
     </section>
   </CardExpandidoModal>;
+}
+
+function OpcaoParcela({ opcao, selecionada, onSelecionar }: {
+  opcao: NonNullable<ReturnType<typeof calcularParcelamento>>;
+  selecionada: number;
+  onSelecionar: (quantidade: number) => void;
+}) {
+  const { quantidade, parcela, ultima, total, acrescimo } = opcao;
+  return <label className={styles.opcaoParcela}>
+    <input type="radio" name="parcelas" value={quantidade} checked={selecionada === quantidade}
+      onChange={() => onSelecionar(quantidade)}/>
+    <span><strong>{quantidade === 1 ? 'À vista' : `${quantidade}x de ${offerMoney(parcela)}`}</strong>
+      {quantidade > 1 && <small>{ultima !== parcela ? `Última de ${offerMoney(ultima)}` : acrescimo ? 'Com acréscimo' : 'Sem juros'}</small>}
+    </span>
+    <span className={styles.totalOpcaoParcela}>{offerMoney(total)}</span>
+  </label>;
 }

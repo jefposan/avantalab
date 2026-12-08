@@ -180,6 +180,8 @@ export type CobrancaAvulsaAsaas = {
   externalReference?: string;
   deleted?: boolean;
   checkoutSession?: string;
+  installment?: string;
+  installmentNumber?: number;
 };
 
 // Cobrança única usada por produtos pré-pagos, sem criar assinatura recorrente.
@@ -262,12 +264,37 @@ export function criarConexaoPagamentoOfertasAsaas(ambiente: AmbientePagamentoOfe
         body: JSON.stringify({ ...dados, billingType: 'PIX', description: sandbox ? 'Saldão Aline — piloto de homologação' : 'Saldão Aline — pedido do catálogo' }),
       }, conexao);
     },
-    listarPorReferencia(referencia: string) {
-      const query = new URLSearchParams({ externalReference: referencia, limit: '2' });
+    listarPorReferencia(referencia: string, limite = 2) {
+      const query = new URLSearchParams({ externalReference: referencia, limit: String(limite) });
       return asaasFetch<{ data: CobrancaAvulsaAsaas[]; hasMore?: boolean }>(`/payments?${query}`, consulta(), conexao);
     },
     consultarCobranca(id: string) {
       return asaasFetch<CobrancaAvulsaAsaas>(caminhoPagamento(id), consulta(), conexao);
+    },
+    consultarTaxasCartao() {
+      return asaasFetch<{ payment?: { creditCard?: {
+        operationValue?: number; hasValidDiscount?: boolean;
+        upToSixInstallmentsPercentage?: number; upToTwelveInstallmentsPercentage?: number;
+        discountUpToSixInstallmentsPercentage?: number; discountUpToTwelveInstallmentsPercentage?: number;
+      } } }>('/myAccount/fees/', consulta(), conexao);
+    },
+    criarFaturaCartao(dados: { customer: string; totalCentavos: number; parcelas: number; dueDate: string; externalReference: string }) {
+      const { customer, totalCentavos, parcelas, dueDate, externalReference } = dados;
+      if (!/^cus_[a-zA-Z0-9_]+$/.test(customer) || !Number.isSafeInteger(totalCentavos) ||
+          totalCentavos > 999999999 || !Number.isInteger(parcelas) || parcelas < 1 || parcelas > 10 ||
+          Math.floor(totalCentavos / parcelas) < 500) throw new Error('Parcelamento inválido.');
+      const total = totalCentavos / 100;
+      return asaasFetch<CobrancaAvulsaAsaas>('/payments', {
+        ...consulta(), method: 'POST', body: JSON.stringify({
+          customer, billingType: 'CREDIT_CARD', dueDate, externalReference,
+          description: 'Saldão Aline — pedido do catálogo',
+          ...(parcelas === 1 ? { value: total } : { installmentCount: parcelas, totalValue: total }),
+        }),
+      }, conexao);
+    },
+    listarParcelasCartao(id: string) {
+      if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) throw new Error('Parcelamento Asaas inválido.');
+      return asaasFetch<{ data: CobrancaAvulsaAsaas[]; hasMore?: boolean }>(`/installments/${id}/payments?limit=20`, consulta(), conexao);
     },
     criarCheckoutCartao(dados: {
       referencia: string; nome: string; valorCentavos: number;
@@ -290,6 +317,12 @@ export function criarConexaoPagamentoOfertasAsaas(ambiente: AmbientePagamentoOfe
       if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) throw new Error('Checkout inválido');
       const query = new URLSearchParams({ checkoutSession: id, limit: '2' });
       return asaasFetch<{ data: CobrancaAvulsaAsaas[]; hasMore?: boolean }>(`/payments?${query}`, consulta(), conexao);
+    },
+    encerrarParcelamentoCartao(id: string) {
+      if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) throw new Error('Parcelamento Asaas inválido.');
+      return asaasFetch<{ id: string; deleted: boolean }>(`/installments/${id}`, {
+        ...consulta(), method: 'DELETE', signal: AbortSignal.timeout(60_000),
+      }, conexao);
     },
     cancelarCheckoutCartao(id: string) {
       if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) throw new Error('Checkout inválido');

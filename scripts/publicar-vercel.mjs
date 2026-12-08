@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url';
 const exec = promisify(execFile);
 const raiz = resolve(import.meta.dirname, '..');
 const projeto = 'prj_AiYSXppfsqysQ4z0khaxb7EOFJP3';
+const projetoSaldao = 'prj_RczSTdcjz7AQ0cewzVoWiVZIL6Kw';
 const equipe = 'team_4AGRJbnDI1pfFrCMbqZM0U6U';
 const scope = 'jeff-projetos';
 const anuncios = {
@@ -58,12 +59,12 @@ export function conferirProducaoDoDominio(alias, deployment, destino = gestao) {
   return { targets: { production: { id: deployment.id } } };
 }
 
-export function conferirBuildProjeto(atual) {
+export function conferirBuildProjeto(atual, comando = 'npm run build', saldao = false) {
   const recursos = atual?.resourceConfig;
   // Configuração Elastic/Standard já contratada e autorizada pelo titular.
   // Apenas leitura: este fluxo não altera plano, máquina ou concorrência.
   const elasticStandardAutorizado = recursos?.buildMachineSelection === 'elastic'
-    && recursos.buildMachineType === 'standard'
+    && (recursos.buildMachineType === 'standard' || (saldao && recursos.buildMachineType === 'elastic'))
     && recursos.elasticBuildMachine?.label === 'standard'
     && recursos.elasticBuildMachine.cores === 4
     && recursos.elasticBuildMachine.memory === 8192;
@@ -78,7 +79,7 @@ export function conferirBuildProjeto(atual) {
   const fixedEnhancedAutorizado = recursos?.buildMachineSelection === 'fixed'
     && recursos.buildMachineType === 'enhanced';
   if (!(recursos?.buildMachineType === 'basic' || elasticStandardAutorizado || elasticEnhancedAutorizado || fixedEnhancedAutorizado) ||
-      (atual.buildCommand != null && atual.buildCommand.trim() !== 'npm run build')) {
+      (atual.buildCommand != null && atual.buildCommand.trim() !== comando)) {
     throw new Error('Configuração remota não confirma máquina básica, Elastic/Standard, Elastic/Enhanced ou Enhanced fixa autorizada e build completo; envio bloqueado, sem alterar recursos ou custos.');
   }
 }
@@ -109,7 +110,9 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
   if (moduloAnuncios && !producao) throw new Error('O fluxo isolado de Anúncios exige --producao.');
   if (!moduloAnuncios) {
     const identidade = JSON.parse(await readFile(resolve(pacote, '.vercel/project.json'), 'utf8'));
-    if (identidade.projectId !== projeto || identidade.orgId !== equipe) throw new Error('Projeto/equipe do pacote não corresponde ao AvantaLab.');
+    const projetoAlvo = saldao ? projetoSaldao : projeto;
+  const dominio = saldao ? 'avanta-saldao-aline.vercel.app' : 'avantalab.com.br';
+  if (identidade.projectId !== projetoAlvo || identidade.orgId !== equipe) throw new Error('Projeto/equipe do pacote não corresponde ao AvantaLab.');
   }
   if (await rodar('git', ['rev-parse', '--show-toplevel']) !== pacote) throw new Error('O snapshot Git deve pertencer somente ao pacote isolado.');
   if (await rodar('git', ['status', '--porcelain'])) throw new Error('Pacote mudou após o snapshot; refaça os testes e o snapshot antes de enviar.');
@@ -119,16 +122,26 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
   conferirIdentificacao(versao, mensagem, (await rodar('git', ['ls-files'])).split('\n'));
   // O build remoto continua obrigatório. Não há --prebuilt, --force ou salto de testes.
   const config = JSON.parse(await readFile(resolve(pacote, 'package.json'), 'utf8'));
-  if (!config.scripts?.build?.includes('npm test') || !config.scripts.build.includes('next build') ||
+  if (saldao) {
+    const raizSaldao = resolve(pacote, 'services/saldao-aline');
+    const configSaldao = JSON.parse(await readFile(resolve(raizSaldao, 'vercel.json'), 'utf8'));
+    const scriptsSaldao = JSON.parse(await readFile(resolve(raizSaldao, 'package.json'), 'utf8')).scripts;
+    if (configSaldao.buildCommand !== 'npm test && npm run build' ||
+        scriptsSaldao.test !== 'node --test handler.test.mjs' || !scriptsSaldao.build.includes('next build')) {
+      throw new Error('Publicação do Saldão exige testes e build no projeto independente.');
+    }
+  } else if (!config.scripts?.build?.includes('npm test') || !config.scripts.build.includes('next build') ||
       config.scripts.test !== 'node scripts/executar-testes.mjs') {
     throw new Error('Build deve manter a suíte completa e a compilação verificadas.');
   }
+  const manifestoPath = resolve(pacote, saldao ? 'services/saldao-aline/avanta-entrega.json' : 'avanta-entrega.json');
   const estado = resolve(raiz, 'output/pipeline');
   await mkdir(estado, { recursive: true });
   return comTrava(resolve(estado, 'publicacao-vercel.lock'), async () => {
     conferirFila(JSON.parse(await vc(['api', `/v6/deployments?projectId=${destino.projeto}&limit=100`, '--scope', scope])));
     const atual = JSON.parse(await vc(['api', `/v9/projects/${destino.projeto}`, '--scope', scope]));
-    conferirBuildProjeto(atual);
+    conferirBuildProjeto(atual, saldao ? 'npm test && npm run build' : 'npm run build', saldao);
+    if (saldao && atual.rootDirectory !== 'services/saldao-aline') throw new Error('Raiz remota divergente do PWA independente.');
     if (moduloAnuncios && (atual.id !== anuncios.projeto || atual.name !== anuncios.nome || atual.buildCommand != null)) {
       throw new Error('O projeto de Anúncios precisa usar o comando de build incluído no pacote.');
     }
@@ -193,7 +206,7 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     const args = process.argv.slice(2), pos = args.indexOf('--diretorio');
-    if (args.some((arg, i) => arg !== '--diretorio' && arg !== '--producao' && arg !== '--anuncios-marketplace' && !(pos >= 0 && i === pos + 1))) throw new Error('Opções: --diretorio PACOTE [--producao] [--anuncios-marketplace].');
-    await publicar({ pasta: pos >= 0 ? args[pos + 1] : undefined, producao: args.includes('--producao'), moduloAnuncios: args.includes('--anuncios-marketplace') });
+    if (args.some((arg, i) => arg !== '--diretorio' && arg !== '--producao' && arg !== '--saldao-aline' && arg !== '--anuncios-marketplace' && !(pos >= 0 && i === pos + 1))) throw new Error('Opções: --diretorio PACOTE [--producao] [--anuncios-marketplace].');
+    await publicar({ pasta: pos >= 0 ? args[pos + 1] : undefined, producao: args.includes('--producao'), saldao: args.includes('--saldao-aline'), moduloAnuncios: args.includes('--anuncios-marketplace') });
   } catch (erro) { console.error(erro.message); process.exitCode = 1; }
 }
