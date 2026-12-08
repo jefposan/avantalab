@@ -159,6 +159,9 @@ function database(overrides = {}) {
   if (overrides.marketplace_products) overrides = { ...overrides, marketplace_products: overrides.marketplace_products.map(row => ({ pictures: [], revision: 1, ...row })) };
   return { tables: { marketplace_products: [], marketplace_product_links: [], marketplace_publications: [], marketplace_listings: [], vendas_mobile_catalogos: [], vendas_mobile_catalogo_produtos: [], ...overrides }, from(table) { return new Query(this, table); },
     async rpc(name, args) {
+      if (name === 'marketplace_catalog_search_claim' || name === 'marketplace_catalog_search_result') {
+        return {data: 0, error: null};
+      }
       if(name==='marketplace_listing_catalog_import'){
         const linked=this.tables.marketplace_product_links.find(l=>l.connection_id===args.p_connection&&l.provider_listing_id===args.p_listing);
         assert.ok(linked);assert.equal(args.p_empresa,company);return {data:{product_id:linked.product_id,created:false},error:null};

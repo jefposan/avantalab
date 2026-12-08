@@ -89,7 +89,7 @@ export async function marketplaceClientRequest(path: string, body?: unknown, sig
     throw Object.assign(new Error(`O AvantaLab não retornou o diagnóstico durante ${stage} (HTTP ${response.status}). Nenhum anúncio foi enviado nesta etapa.`),
       { code: 'publication_check_response', details: `HTTP ${response.status}` });
   }
-  if (!response.ok || !payload) throw Object.assign(new Error(payload?.message || 'Não foi possível confirmar a resposta do sistema. Confira a lista antes de repetir a operação.'), { code: payload?.code, fields: payload?.fields, details: payload?.details });
+  if (!response.ok || !payload) throw Object.assign(new Error(payload?.message || 'Não foi possível confirmar a resposta do sistema. Confira a lista antes de repetir a operação.'), { code: payload?.code, fields: payload?.fields, details: payload?.details, retryAfterSeconds: payload?.retryAfterSeconds });
   if(path==='anunciados/editar'&&method==='PATCH'&&body&&typeof body==='object'&&!payload.pending){
     const edit=body as {empresaId?:unknown;connectionId?:unknown;id?:unknown};
     if(typeof edit.empresaId==='string'&&typeof edit.connectionId==='string'&&typeof edit.id==='string'&&payload.listing?.id===edit.id&&Array.isArray(payload.listing.substatus)&&typeof payload.listing.status==='string')notifyListingConfirmed({companyId:edit.empresaId,connectionId:edit.connectionId,listing:payload.listing});

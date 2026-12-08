@@ -6,6 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { normalizarTexto } from '@/app/lib/formatters';
 import { refreshMercadoLivreToken } from './mercadolivre-oauth';
 import { openMarketplaceSecret, sealMarketplaceSecret } from './secret-vault';
+import { catalogSearch, parseCatalogRetryAfter } from './mercadolivre-catalog-throttle';
 import { MarketplaceError } from './management-access';
 import { mercadoLivreValidationError, isWarningOnlyPrevalidation } from './mercadolivre-validation-error';
 import { actionBody, listingIdIsValid, normalizeListing, objectValue, uuidIsValid, type ListingAction } from './listing-model';
@@ -95,6 +96,14 @@ async function accessToken(db: SupabaseClient, initial: SellerConnection, force 
 }
 
 export async function mlRequest(db: SupabaseClient, connection: SellerConnection, path: string, method = 'GET', body?: unknown, options?: { xml: string }, diagnostic?:{signal:AbortSignal;observe:(evidence:MLReadDiagnostic)=>void}, singleAttempt = false): Promise<unknown> {
+  const perform = () => performMLRequest(db, connection, path, method, body, options, diagnostic, singleAttempt);
+  if (method === 'GET' && !diagnostic && path.startsWith('/products/search?')) {
+    return catalogSearch(db, connection.id, path, perform);
+  }
+  return perform();
+}
+
+async function performMLRequest(db: SupabaseClient, connection: SellerConnection, path: string, method = 'GET', body?: unknown, options?: { xml: string }, diagnostic?:{signal:AbortSignal;observe:(evidence:MLReadDiagnostic)=>void}, singleAttempt = false): Promise<unknown> {
   if (!path.startsWith('/') || path.startsWith('//')) throw new Error('Invalid API path');
   if(diagnostic&&(method!=='GET'||body!==undefined||options!==undefined))throw new Error('Diagnóstico permite somente GET sem corpo.');
   diagnostic?.signal.throwIfAborted();
@@ -128,7 +137,8 @@ export async function mlRequest(db: SupabaseClient, connection: SellerConnection
         throw new MarketplaceError(403,'provider_403',diagnostic.message,diagnostic.fields,diagnostic.details);
       }
       throw new MarketplaceError([403, 429].includes(response.status) ? response.status : 409, `provider_${response.status}`,
-        response.status === 403 ? 'O Mercado Livre negou este recurso. A conexão segue ativa; confira as permissões funcionais do aplicativo e da conta.' : response.status === 429 ? 'Limite de consultas do Mercado Livre. Aguarde antes de tentar novamente.' : 'O Mercado Livre recusou a operação. Atualize os dados e confira o anúncio na plataforma.');
+        response.status === 403 ? 'O Mercado Livre negou este recurso. A conexão segue ativa; confira as permissões funcionais do aplicativo e da conta.' : response.status === 429 ? 'Limite de consultas do Mercado Livre. Aguarde antes de tentar novamente.' : 'O Mercado Livre recusou a operação. Atualize os dados e confira o anúncio na plataforma.', undefined, undefined,
+        response.status === 429 && path.startsWith('/products/search?') ? parseCatalogRetryAfter(response.headers.get('Retry-After')) : undefined);
     }
     if (response.status === 204) return null;
     return await response.json().catch(() => { throw new MarketplaceError(503, method === 'GET' ? 'invalid_response' : 'mutation_uncertain', 'Resposta incompleta. Atualize a lista antes de repetir.'); });

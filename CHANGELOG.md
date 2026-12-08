@@ -1,3 +1,7 @@
+## 3.4.0.43 - 08/12/2026
+
+- Anúncios Marketplace: espaça as consultas de catálogo em 10 segundos e controla a espera após limite do Mercado Livre. Novo produto e AvantaPreços exibem o tempo para tentar novamente.
+
 ## 3.4.0.42 - 08/12/2026
 
 - Anúncios Marketplace: quando a consulta exata não retorna ficha, busca o EAN como texto ou por nome no cadastro e só usa candidatos com GTIN confirmado.

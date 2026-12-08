@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.42 -->
+<!-- ava-version: 3.4.0.43 -->
+
+> Revisão 3.4.0.43: A busca de ficha no Mercado Livre passa por uma fila de 10 segundos. Se o serviço limitar a consulta, Novo produto mostra quando tentar novamente.
 
 > Revisão 3.4.0.42: Se a busca por EAN vier vazia, a consulta tenta o código como texto. Em Novo produto, também é possível informar nome, modelo e voltagem e usar Buscar ficha pelo nome. A ficha só é usada se o catálogo confirmar o GTIN.
 

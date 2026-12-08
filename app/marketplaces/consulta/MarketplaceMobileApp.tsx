@@ -275,6 +275,18 @@ export default function MarketplaceMobileApp() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [resultError, setResultError] = useState('');
+  const [catalogRetry, setCatalogRetry] = useState<{until: number; result: boolean} | null>(null);
+  const [catalogRetrySeconds, setCatalogRetrySeconds] = useState(0);
+  useEffect(() => {
+    if (!catalogRetry) return;
+    const timer = window.setInterval(() => {
+      const seconds = Math.max(0, Math.ceil((catalogRetry.until - Date.now()) / 1000));
+      setCatalogRetrySeconds(seconds);
+      if (!seconds) setCatalogRetry(null);
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [catalogRetry]);
+  const catalogRetryMessage = catalogRetry ? `Mercado Livre · nova consulta em ${catalogRetrySeconds} s.` : '';
   const [priceResearchFeedback, setPriceResearchFeedback] = useState<{productId:string;message:string;error?:boolean}|null>(null);
   // Feedback pertence à ação atual, nunca ao cadastro/histórico do produto.
   useEffect(()=>{setPriceResearchFeedback(null);setResultError('');},[company?.id,result?.localProductId,resultDetailsOpen]);
@@ -360,7 +372,7 @@ export default function MarketplaceMobileApp() {
     if (!token) throw new Error('Sua sessão expirou. Entre novamente.');
     const response = await fetch(path, { ...options, signal, cache: 'no-store', headers: { ...(options?.body&&!(options.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${token}`, ...(options?.headers || {}) } });
     const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw Object.assign(new Error(body.message || 'Não foi possível concluir a consulta.'), {code:body.code});
+    if (!response.ok) throw Object.assign(new Error(body.message || 'Não foi possível concluir a consulta.'), {code:body.code, retryAfterSeconds:body.retryAfterSeconds});
     return body;
     }, options?.signal, options?.method && options.method !== 'GET' ? (/\/precos(?:\/produto)?$/.test(path) ? 125_000 : 65_000) : 25_000);
   }, []);
@@ -581,8 +593,17 @@ export default function MarketplaceMobileApp() {
         if (isHistoryRefresh) setResultError(message); else setError(message);
       }
     } catch (reason) {
-      const message = reason instanceof Error ? reason.message : 'Não foi possível consultar o produto.';
-      if (run === consultationRunRef.current) { setResultError(message); if (!isHistoryRefresh) setError(message); }
+      if (run === consultationRunRef.current) {
+        const seconds = (reason as { retryAfterSeconds?: number } | null)?.retryAfterSeconds;
+        if (seconds && seconds > 0) {
+          setCatalogRetrySeconds(seconds);
+          setCatalogRetry({until: Date.now() + seconds * 1000, result: isHistoryRefresh});
+        } else {
+          const message = reason instanceof Error ? reason.message : 'Não foi possível consultar o produto.';
+          setResultError(message);
+          if (!isHistoryRefresh) setError(message);
+        }
+      }
     }
     finally { clearTimeout(timeout); if (run === consultationRunRef.current) { consultationBusyRef.current=false; consultationAbortRef.current=null; setSearchCancelable(false); setLoading(false); } }
   }, [company, connectionId, loadHistory, request, captureLotRead, resolveLotRead, stockBusy]);
@@ -784,6 +805,7 @@ export default function MarketplaceMobileApp() {
         </section>}
         {result.referenceStatus && result.prices && !loading && <p className={styles.searchNotice} role="status">{result.referenceStatus === 'preserved' ? 'Referência anterior preservada e conferida no servidor.' : 'Referência salva e conferida no servidor.'}</p>}
         {result.notice && !loading && !searchNotice && !priceResearchFeedback && <p className={styles.sampleNote} role="status">{result.notice}</p>}
+        {catalogRetry?.result && <p className={styles.error} role="status">{catalogRetryMessage}</p>}
         {resultError && !priceResearchFeedback?.error && <p className={styles.error} role="alert">{resultError}</p>}
         {!result.prices&&(result.localProductId||result.historyId)&&<div className={styles.priceGrid}>{referenceRow}</div>}
         <PriceResearchDetails centered key={`${result.localProductId||result.historyId}:${result.marketResearch?.checkedAt||result.consultedAt||"saved"}`} research={result.marketResearch} offers={result.sample?.offers} consultedAt={result.consultedAt} dark={effectiveDark} brand={priceSettings.settings?.profileColor}/>
@@ -808,7 +830,8 @@ export default function MarketplaceMobileApp() {
         <div className={`${styles.resultCard} ${styles.catalogResultsCard}`}>
           <DetalhesRolaveis cabecalhoId="catalog-fixed-heading" rotulo="Lista de produtos da empresa">
             {catalogError && !catalogPending && <p className={styles.error} role="alert">{catalogError}<BotaoAcaoCompacto onClick={() => setCatalogRefresh(value => value + 1)}>Tentar novamente</BotaoAcaoCompacto></p>}
-            {error && <p className={styles.error} role="alert">{error}</p>}
+            {catalogRetry && !catalogRetry.result && <p className={styles.error} role="status">{catalogRetryMessage}</p>}
+        {error && <p className={styles.error} role="alert">{error}</p>}
             {loading&&<PriceSearchProgress local onCancel={()=>{cancelPriceSearch(true);setPricedProductsOpen(true);}} brand={priceSettings.settings?.profileColor}/>}
             {!catalogSearchRequested ? <p className={styles.emptyHistory}>Digite acima para pesquisar somente na base da empresa.</p> : catalogPending ? <CarregamentoDadosModulo ativo variante="local" esqueletos titulo="Base da empresa" mensagem="Carregando produtos…" corPrimaria={priceSettings.settings?.profileColor} temaEscuro={effectiveDark} /> : pricedProducts.length ? <div className={styles.historyList}>{pricedProducts.map(item => <button type="button" key={item.id} disabled={loading || stockBusy} onClick={() => void openCatalogProduct(item)}><span className={styles.historyImage}>{item.pictures?.[0] ? <img src={item.pictures[0]} alt="" /> : <Icon name="barcode" />}</span><span className={styles.historyText}><strong>{item.name}</strong><small>{item.ean ? `EAN ${item.ean}` : 'EAN não informado'} · {catalogWarehouseId!=='all'?`${catalogWarehouses.find(w=>w.id===catalogWarehouseId)?.name||'Estoque'}: ${item.selected_stock_quantity==null?'Indisponível':`${item.selected_stock_quantity} un.`}`:item.allocations ? `Total: ${item.total_stock_quantity ?? item.allocations.reduce((total,w)=>total+(w.quantity ?? 0),0)}` : `Online: ${item.stock_quantity ?? 0}`}</small>{item.allocations&&<small>{item.allocations.map(w=>`${w.name}: ${w.quantity ?? 0}`).join(' · ')}</small>}</span><span className={styles.historyPrice}>{item.price_cents ? money.format(item.price_cents / 100) : 'Sem referência'}</span></button>)}</div> : !catalogError && <p className={styles.emptyHistory}>{catalogWarehouseId==='all'?'Nenhum produto corresponde à busca.':'Nenhum produto com saldo disponível neste estoque corresponde à busca.'}</p>}
             {catalogSearchRequested&&<nav className={styles.catalogPagination} aria-label="Páginas dos produtos"><BotaoAcaoCompacto disabled={catalogPending || catalogPage <= 1} onClick={() => changeCatalogPage(catalogPage - 1)}>Anterior</BotaoAcaoCompacto><span role="status">{catalogPending ? 'Consultando…' : catalogError ? 'Consulta indisponível' : `${catalogPage} de ${Math.max(1, Math.ceil(catalogTotal / 25))}`}</span><BotaoAcaoCompacto disabled={catalogPending || !!catalogError || catalogPage * 25 >= catalogTotal} onClick={() => changeCatalogPage(catalogPage + 1)}>Próxima</BotaoAcaoCompacto></nav>}
@@ -829,6 +852,7 @@ export default function MarketplaceMobileApp() {
         </form>
         {(searchCancelable || pricedProductsOpen && catalogPending) ? <PriceSearchProgress onCancel={() => cancelPriceSearch()} brand={priceSettings.settings?.profileColor}/> : loading && <div className={styles.inlineLoading} role="status"><span />Pesquisando produtos…</div>}
         {searchNotice && <p className={styles.searchNotice} role="status">{searchNotice}</p>}
+        {catalogRetry && !catalogRetry.result && <p className={styles.error} role="status">{catalogRetryMessage}</p>}
         {error && <p className={styles.error} role="alert">{error}</p>}
         {result?.status === 'found' && result.product && <div className={styles.historyList}><button type="button" disabled={stockBusy || savingPrice} onClick={() => setResultDetailsOpen(true)} aria-label={`Ver detalhes de ${result.product!.name}`}><span className={styles.historyImage}>{result.product.image ? <img src={result.product.image} alt="" /> : <Icon name="barcode" />}</span><span className={styles.historyText}><strong>{result.product.name}</strong><small>{result.ean ? `EAN ${result.ean} · ` : ''}Ver detalhes do produto</small></span><Icon name="chevron" /></button></div>}
         <CatalogCandidateChooser aberto={candidates.length > 0} ean={pendingInput.ean} candidates={candidates} dark={effectiveDark} onClose={() => setCandidates([])} onChoose={(productId) => void consult({ ...pendingInput, productId })} />

@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.42 -->
+<!-- ava-version: 3.4.0.43 -->
+
+> Revisão 3.4.0.43: Revisão do intervalo das consultas de catálogo do Mercado Livre, sem impacto operacional nos controles deste aplicativo.
 
 > Revisão 3.4.0.42: Revisão da busca de catálogo em Anúncios Marketplace, sem alteração de controles neste aplicativo.
 

@@ -7,11 +7,12 @@ export class MarketplaceError extends Error {
   code: string;
   fields?: Record<string, string>;
   details?: string;
-  constructor(status: number, code: string, message: string, fields?: Record<string, string>, details?: string) { super(message); this.status = status; this.code = code; this.fields = fields; this.details = details; }
+  constructor(status: number, code: string, message: string, fields?: Record<string, string>, details?: string, readonly retryAfterSeconds?: number) { super(message); this.status = status; this.code = code; this.fields = fields; this.details = details; }
 }
 export function managementFailure(error: unknown) {
-  return Response.json({ message: error instanceof MarketplaceError ? error.message : 'Não foi possível concluir. Verifique a configuração do módulo ou tente novamente.', code: error instanceof MarketplaceError ? error.code : 'integration_unavailable', ...(error instanceof MarketplaceError && error.fields ? { fields: error.fields } : {}), ...(error instanceof MarketplaceError && error.details ? { details: error.details } : {}) },
-    { status: error instanceof MarketplaceError ? error.status : 503, headers: { 'Cache-Control': 'no-store' } });
+  const retry = error instanceof MarketplaceError ? error.retryAfterSeconds : undefined;
+  return Response.json({ message: error instanceof MarketplaceError ? error.message : 'Não foi possível concluir. Verifique a configuração do módulo ou tente novamente.', ...(retry ? { retryAfterSeconds: retry } : {}), code: error instanceof MarketplaceError ? error.code : 'integration_unavailable', ...(error instanceof MarketplaceError && error.fields ? { fields: error.fields } : {}), ...(error instanceof MarketplaceError && error.details ? { details: error.details } : {}) },
+    { status: error instanceof MarketplaceError ? error.status : 503, headers: { 'Cache-Control': 'no-store', ...(retry ? { 'Retry-After': String(retry) } : {}) } });
 }
 export async function authorizeMarketplace(request: Request, empresaId: unknown, permission: 'view' | 'manage' | 'connections' = 'view') {
   if (!uuidIsValid(empresaId)) throw new MarketplaceError(400, 'invalid_company', 'Empresa inválida.');

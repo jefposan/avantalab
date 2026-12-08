@@ -33,6 +33,18 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
   const [schema, setSchema] = useState<CatalogPreparation>();
   const [candidates, setCandidates] = useState<CatalogPreparation['candidates']>();
   const [categoryOptions, setCategoryOptions] = useState<CatalogPreparation['categories']>();
+  const [retryUntil, setRetryUntil] = useState(0);
+  const [now, setNow] = useState(0);
+  const remaining = Math.max(0, Math.ceil((retryUntil - now) / 1000));
+  useEffect(() => {
+    if (!retryUntil) return;
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (current >= retryUntil) setRetryUntil(0);
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [retryUntil]);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [fallbackQuery, setFallbackQuery] = useState('');
@@ -50,7 +62,8 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
     }));
   }
   async function lookup(operation: 'ean' | 'category' | 'categories', selection = '', code = draft.ean, searchByName = '') {
-    if (!accountId || disabled || active.current) return;
+    if (!accountId || disabled || active.current || (operation === 'ean' && Date.now() < retryUntil)) return;
+    setRetryUntil(0);
     if (operation === 'ean' && !validEan(code)) { setFeedback('Confira o EAN informado.'); return; }
     const controller = new AbortController();
     active.current = controller;
@@ -97,7 +110,14 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
       });
       setFeedback('Ficha localizada. Revise os dados e complete os campos que faltam.');
     } catch (error) {
-      if (!controller.signal.aborted) setFeedback(error instanceof Error ? error.message : 'Não foi possível consultar agora.');
+      if (controller.signal.aborted) return;
+      const seconds = (error as { retryAfterSeconds?: number } | null)?.retryAfterSeconds;
+      if (operation === 'ean' && seconds && seconds > 0) {
+        const current = Date.now();
+        setNow(current);
+        setRetryUntil(current + seconds * 1000);
+        setFeedback('Pode consultar o EAN novamente.');
+      } else setFeedback(error instanceof Error ? error.message : 'Não foi possível consultar agora.');
     } finally {
       if (active.current === controller) active.current = null;
       if (!controller.signal.aborted) setLoading(false);
@@ -149,7 +169,7 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
             }}><Icon name="barcode" size={16} />Ler EAN</BotaoAcaoCompacto>
             <BotaoAcaoCompacto disabled={!accountId || !draft.ean} onClick={() => void lookup('ean')}>Pesquisar e preencher</BotaoAcaoCompacto>
           </div>
-          <p className={styles.help} role="status">{loading ? 'Consultando a ficha…' : feedback || (armed ? 'Passe o código no leitor e pressione Enter se o leitor não enviar a confirmação.' : !accountId ? 'Conecte uma conta do Mercado Livre para preencher a ficha pelo EAN. O cadastro manual está disponível.' : 'Revise os dados encontrados e complete os campos que faltarem.')}</p>
+          <p className={styles.help} role="status">{remaining ? `Mercado Livre · nova consulta em ${remaining} s.` : loading ? 'Consultando a ficha…' : feedback || (armed ? 'Passe o código no leitor e pressione Enter se o leitor não enviar a confirmação.' : !accountId ? 'Conecte uma conta do Mercado Livre para preencher a ficha pelo EAN. O cadastro manual está disponível.' : 'Revise os dados encontrados e complete os campos que faltarem.')}</p>
         </div>
         <h4>Dados do produto</h4>
         <div className={styles.catalogFields}>
