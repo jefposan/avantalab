@@ -10,7 +10,7 @@ import {DIRECT_SALES_PATH,saleToday,validSoldOn,WITHDRAW_REASONS} from '@/app/mo
 import type {WarehouseContext} from '@/app/modules/marketplaces/warehouses';
 import type {LotsRequest} from './usePriceLotCapture';
 import {PRODUCT_STOCK_CHANGED} from './product-stock-events';
-import useDirectSaleCommand from './useDirectSaleCommand';
+import useDirectSaleCommand,{readPendingDirectSale} from './useDirectSaleCommand';
 import DirectSalesHistory from './DirectSalesHistory';
 import styles from './direct-sales.module.css';
 export type DirectContext=WarehouseContext&{actorId:string;canSell:boolean;canWithdraw:boolean;product:{id:string;name:string;ean:string|null;picture:string|null;referenceCents:number|null};percentages:PricePercentages};
@@ -21,33 +21,37 @@ export function DirectDialog({title,onClose,children,dark=false,brand='#003E73',
 export default function DirectSaleActions({companyId,productId,historyId,initialWarehouseId,request,disabled,dark,brand,onChanged,onBusyChange,saleRequest=0,saleTriggerRef,onSaleAccessLoaded,onSaleRequestHandled,compactSale=false}:{companyId:string;productId?:string;historyId?:string;initialWarehouseId?:string;request:LotsRequest;disabled?:boolean;dark?:boolean;brand?:string;onChanged?:()=>void;onBusyChange?:(busy:boolean)=>void;saleRequest?:number;saleTriggerRef?:RefObject<HTMLButtonElement|null>;onSaleAccessLoaded?:(allowed:boolean)=>void;onSaleRequestHandled?:()=>void;compactSale?:boolean}){
  const [context,setContext]=useState<DirectContext|null>(null),[error,setError]=useState(''),[mode,setMode]=useState<'sell'|'withdraw'|'history'|''>('');
  const lastTrigger=useRef<HTMLButtonElement|null>(null);
- const handledSaleRequest=useRef(0);
  const load=useCallback(async(signal?:AbortSignal)=>{
   const c=await request(DIRECT_SALES_PATH,{method:'POST',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(20_000)]):AbortSignal.timeout(20_000),body:JSON.stringify({empresaId:companyId,action:'context',...(historyId?{historyId}:{productId})})}) as DirectContext;
   if(!signal?.aborted){setContext(c);setError('');}return c;
  },[companyId,historyId,productId,request]);
  useEffect(()=>{const a=new AbortController(),frame=requestAnimationFrame(()=>void load(a.signal).catch(e=>{if(!a.signal.aborted)setError(e.message);}));return()=>{cancelAnimationFrame(frame);a.abort();};},[load]);
- useEffect(()=>{const fn=(e:Event)=>{if((e as CustomEvent).detail?.companyId===companyId)void load().catch(e=>setError(e.message));};window.addEventListener(PRODUCT_STOCK_CHANGED,fn);return()=>window.removeEventListener(PRODUCT_STOCK_CHANGED,fn);},[companyId,load]);
+ useEffect(()=>{if(compactSale)return;const fn=(e:Event)=>{if((e as CustomEvent).detail?.companyId===companyId)void load().catch(e=>setError(e.message));};window.addEventListener(PRODUCT_STOCK_CHANGED,fn);return()=>window.removeEventListener(PRODUCT_STOCK_CHANGED,fn);},[companyId,load,compactSale]);
  useEffect(()=>{onBusyChange?.(!!mode);return()=>onBusyChange?.(false);},[mode,onBusyChange]);
  const dismiss=()=>{setMode('');requestAnimationFrame(()=>{if(lastTrigger.current?.isConnected)lastTrigger.current.focus();});};
  const selectedMissing=!!initialWarehouseId&&!!context&&!context.warehouses.some(w=>w.id===initialWarehouseId);
  const hasSaleStock=!!context?.warehouses.some(w=>(w.quantity??0)>0);
- useEffect(()=>{onSaleAccessLoaded?.(!!context?.canSell&&context.warehousesReady&&hasSaleStock&&!selectedMissing&&!error);},[context,error,hasSaleStock,selectedMissing,onSaleAccessLoaded]);
+ useEffect(()=>{onSaleAccessLoaded?.(!!context?.canSell);},[context,onSaleAccessLoaded]);
  useEffect(()=>{
-  if(!saleRequest){handledSaleRequest.current=0;return;}
-  if(saleRequest===handledSaleRequest.current||!context)return;
-  let active=true;
-  queueMicrotask(()=>{
-   if(!active)return;
-   handledSaleRequest.current=saleRequest;
-   onSaleRequestHandled?.();
-   if(disabled||!context.canSell||!context.warehousesReady||selectedMissing){setError('Não foi possível abrir a venda. Confira a permissão e atualize os estoques.');return;}
-   if(!hasSaleStock){setError('Produto sem saldo disponível nos estoques. Atualize o saldo antes de vender.');return;}
+  if(!saleRequest)return;
+  const controller=new AbortController();
+  void load(controller.signal).then(fresh=>{
+   if(controller.signal.aborted)return;
+   if(!fresh.canSell){setError('Seu usuário não tem permissão para registrar vendas.');return;}
+   if(!fresh.warehousesReady){setError('Não foi possível confirmar a disponibilidade dos estoques.');return;}
+   if(!fresh.warehouses.some(w=>(w.quantity??0)>0)&&!readPendingDirectSale(companyId,fresh.actorId,`product:${fresh.product.id}`)){
+    setError(fresh.warehouses.every(w=>w.quantity===0)?'Produto sem saldo disponível em estoque.':'Não foi possível confirmar a disponibilidade dos estoques.');
+    return;
+   }
    lastTrigger.current=saleTriggerRef?.current||null;
    setMode('sell');
+  }).catch(reason=>{
+   if(!controller.signal.aborted)setError(reason instanceof Error?reason.message:'Não foi possível confirmar o saldo.');
+  }).finally(()=>{
+   if(!controller.signal.aborted)onSaleRequestHandled?.();
   });
-  return()=>{active=false;};
- },[saleRequest,context,disabled,hasSaleStock,selectedMissing,saleTriggerRef,onSaleRequestHandled]);
+  return()=>controller.abort();
+ },[companyId,saleRequest,load,saleTriggerRef,onSaleRequestHandled]);
  const otherActions=<>
    {context?.canWithdraw&&<BotaoAcaoCompacto data-stock-action="withdraw" disabled={disabled||!context.warehousesReady||selectedMissing} onClick={e=>{lastTrigger.current=e.currentTarget;setMode('withdraw');}}>Outras saídas</BotaoAcaoCompacto>}
    {context?.canSell&&<BotaoAcaoCompacto data-stock-action="history" disabled={disabled} onClick={e=>{lastTrigger.current=e.currentTarget;setMode('history');}}>Histórico de vendas</BotaoAcaoCompacto>}

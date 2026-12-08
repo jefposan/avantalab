@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.55 -->
+<!-- ava-version: 3.4.0.56 -->
+
+> Revisão 3.4.0.56: No AvantaPreços, o resultado fica estável até nova consulta. Venda e Reserva conferem o saldo na abertura.
 
 > Revisão 3.4.0.55: Em Novo produto, Preencher com IA aparece após consultar um EAN sem ficha. Revise as sugestões e as fontes antes de salvar.
 > Revisão 3.4.0.54: Em Configurações do AvantaPreços, a paginação seleciona o usuário que será alterado. Grave no rodapé. Use Novo usuário para cadastrar outro acesso. Na leitura de EAN em Novo produto, campos oficiais ficam protegidos. Sem ficha oficial, revise todos os campos, aproveite o histórico ou o XML da nota e use Salvar e preparar validação.

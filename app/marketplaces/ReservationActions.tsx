@@ -13,7 +13,7 @@ import useDirectSaleCommand from './useDirectSaleCommand';
 import type {LotsRequest} from './usePriceLotCapture';
 import styles from './direct-sales.module.css';
 export type ReservationContext=WarehouseContext&{actorId:string;canReserve:boolean;productId:string;reservations:StockReservation[];sync?:{status:'none'|'pending'|'synced';message:string}};
-export default function ReservationActions({companyId,productId,request,disabled,dark,brand,className,onBusyChange,onChanged}:{companyId:string;productId:string;request:LotsRequest;disabled?:boolean;dark?:boolean;brand?:string;className?:string;onBusyChange?:(busy:boolean)=>void;onChanged?:()=>void}){
+export default function ReservationActions({companyId,productId,request,disabled,dark,brand,className,onBusyChange,onChanged,readOnOpen=false}:{companyId:string;productId:string;request:LotsRequest;disabled?:boolean;dark?:boolean;brand?:string;className?:string;onBusyChange?:(busy:boolean)=>void;onChanged?:()=>void;readOnOpen?:boolean}){
  const [open,setOpen]=useState(false),[context,setContext]=useState<ReservationContext|null>(null),[error,setError]=useState('');
  const trigger=useRef<HTMLButtonElement>(null),generation=useRef(0);
  const load=useCallback(async()=>{
@@ -22,12 +22,12 @@ export default function ReservationActions({companyId,productId,request,disabled
    if(current===generation.current){setContext(c);setError('');}
   }catch(e){if(current===generation.current)setError((e as Error).message);}
  },[companyId,productId,request]);
- useEffect(()=>{void load();const listener=(e:Event)=>{if((e as CustomEvent).detail?.companyId===companyId)void load();};window.addEventListener(PRODUCT_STOCK_CHANGED,listener);return()=>{generation.current++;window.removeEventListener(PRODUCT_STOCK_CHANGED,listener);};},[load,companyId]);
- useEffect(()=>{if(!open)return;const timer=setInterval(()=>void load(),5000);return()=>clearInterval(timer);},[open,load]);
+ useEffect(()=>{if(readOnOpen)return()=>{generation.current++;};void load();const listener=(e:Event)=>{if((e as CustomEvent).detail?.companyId===companyId)void load();};window.addEventListener(PRODUCT_STOCK_CHANGED,listener);return()=>{generation.current++;window.removeEventListener(PRODUCT_STOCK_CHANGED,listener);};},[load,companyId,readOnOpen]);
+ useEffect(()=>{if(!open||readOnOpen)return;const timer=setInterval(()=>void load(),5000);return()=>clearInterval(timer);},[open,load,readOnOpen]);
  useEffect(()=>{onBusyChange?.(open);return()=>onBusyChange?.(false);},[open,onBusyChange]);
  function close(){setOpen(false);requestAnimationFrame(()=>trigger.current?.focus());}
  return <>
-  <BotaoAcaoCompacto ref={trigger} className={className} data-stock-action="reservation" disabled={disabled} onClick={()=>{setOpen(true);void load();}}>Reserva{context?.reservations.length?` (${context.reservations.length})`:''}</BotaoAcaoCompacto>
+  <BotaoAcaoCompacto ref={trigger} className={className} data-stock-action="reservation" disabled={disabled} onClick={()=>{if(readOnOpen){setContext(null);setError('');}setOpen(true);void load();}}>Reserva{context?.reservations.length?` (${context.reservations.length})`:''}</BotaoAcaoCompacto>
   {open&&(context?<ReservationManager key={`${companyId}:${context.actorId}:${productId}`} companyId={companyId} context={context} request={request} contextError={error} dark={dark} brand={brand} onClose={close} onRefresh={()=>void load()} onChanged={()=>{onChanged?.();void load();}}/>:<DirectDialog title="Reserva" onClose={close} dark={dark} brand={brand}><div className={styles.body}>{error?<p role="alert">{error}</p>:<p role="status">Conferindo reservas e estoques…</p>}<BotaoAcaoCompacto onClick={()=>void load()}>Consultar novamente</BotaoAcaoCompacto></div></DirectDialog>)}
  </>;
 }
@@ -36,6 +36,7 @@ function ReservationManager({companyId,context,request,contextError,dark,brand,o
  const [creating,setCreating]=useState(!context.reservations.length),[warehouseId,setWarehouseId]=useState(String(pending?.warehouseId||'')),[quantity,setQuantity]=useState(String(pending?.quantity||1)),[buyer,setBuyer]=useState(String(pending?.buyer||'')),[note,setNote]=useState(String(pending?.note||''));
  const [selected,setSelected]=useState<StockReservation|null>(null),[action,setAction]=useState<'sell'|'cancel'>('sell'),[price,setPrice]=useState(pending?.unitPriceCents?new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2}).format(Number(pending.unitPriceCents)/100):''),[soldOn,setSoldOn]=useState(String(pending?.soldOn||saleToday())),[review,setReview]=useState<Record<string,unknown>|null>(null),[notice,setNotice]=useState(''),[error,setError]=useState('');
  const locked=command.saving||!!pending,w=context.warehouses.find(w=>w.id===warehouseId),payload=pending||review;
+ const outOfStock=context.warehousesReady&&context.warehouses.every(warehouse=>warehouse.quantity===0);
  const operationWarehouse=payload?.action==='reserve'?context.warehouses.find(w=>w.id===payload.warehouseId):context.warehouses.find(w=>w.id===context.reservations.find(r=>r.id===payload?.reservationId)?.warehouseId);
  const alive=useRef(true);useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  async function execute(){
@@ -69,7 +70,8 @@ function ReservationManager({companyId,context,request,contextError,dark,brand,o
    <div className={styles.actions}><BotaoAcaoCompacto disabled={locked} onClick={()=>setReview(null)}>Voltar</BotaoAcaoCompacto><BotaoAcaoCompacto variante="primario" disabled={command.saving} onClick={()=>void execute()}>{command.saving?'Confirmando…':pending?'Repetir confirmação':payload.action==='reserve'?'Confirmar reserva':payload.action==='cancel'?'Cancelar e liberar':'Confirmar venda'}</BotaoAcaoCompacto></div>
   </section>:<>
    <div className={styles.actions}><BotaoAcaoCompacto variante={creating?'primario':'secundario'} onClick={()=>{setCreating(true);setSelected(null);setError('');}}>Nova reserva</BotaoAcaoCompacto><BotaoAcaoCompacto variante={!creating?'primario':'secundario'} onClick={()=>{setCreating(false);setSelected(null);}}>Minhas reservas ({context.reservations.length})</BotaoAcaoCompacto><BotaoAcaoCompacto onClick={onRefresh}>Atualizar</BotaoAcaoCompacto></div>
-   {creating&&!selected&&<form onSubmit={prepare} className={styles.formSection}>
+   {creating&&!selected&&outOfStock&&<p role="alert">Produto sem saldo disponível em estoque.</p>}
+   {creating&&!selected&&!outOfStock&&<form onSubmit={prepare} className={styles.formSection}>
     <label>Estoque de origem<select value={warehouseId} required onChange={e=>{setWarehouseId(e.target.value);setQuantity('1');}}><option value="">Selecione o estoque</option>{context.warehouses.map(w=><option key={w.id} value={w.id} disabled={!w.quantity}>{w.name} · {w.quantity??0} disponível(is){w.reservedQuantity?` · ${w.reservedQuantity} reservado(s)`:''}</option>)}</select></label>
     {w&&<><div className={styles.availableBalance}><span>Disponível para reservar</span><strong>{w.quantity??0} un.</strong></div><label>Quantidade<input type="number" min={1} max={w.quantity??0} step={1} inputMode="numeric" value={quantity} readOnly={w.quantity===1} required onChange={e=>setQuantity(e.target.value)}/></label><label>Possível comprador<input maxLength={120} required value={buyer} onChange={e=>setBuyer(e.target.value)}/></label><label>Observação (opcional)<input maxLength={500} value={note} onChange={e=>setNote(e.target.value)}/></label>{w.is_online&&<p>A reserva reduz o disponível em todos os anúncios vinculados. Ao zerar, solicita a pausa para impedir novas compras.</p>}<div className={styles.actions}><BotaoAcaoCompacto type="submit" variante="primario">Revisar reserva</BotaoAcaoCompacto></div></>}
    </form>}

@@ -44,7 +44,7 @@ test('card real: saldo numérico e confirmação direta do Online, sem somar out
   nodes.find(n=>n.type==='sales').props.onSaleAccessLoaded(true);
   cursor=refCursor=0;tree=wrapper.type(wrapper.props);
   const sale=all(tree).find(n=>n.props?.children==='Venda');
-  assert.equal(sale.props.disabled,(onlineQuantity??0)+offlineQuantity<=0,'Venda depende de saldo em algum estoque');
+  assert.equal(sale.props.disabled,false,'Venda consulta o saldo atual ao abrir');
   states[0]={...stock,importStockReview:true};cursor=refCursor=0;tree=wrapper.type(wrapper.props);
   const confirm=()=>all(tree).find(n=>n.type==='button'&&text(n).replace(/\s+/g,' ').trim()===`Confirmar saldo ${onlineQuantity??0}`);
   assert.ok(confirm());confirm().props.onClick();cursor=refCursor=0;tree=wrapper.type(wrapper.props);

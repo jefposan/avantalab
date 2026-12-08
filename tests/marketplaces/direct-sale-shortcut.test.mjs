@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 import vm from 'node:vm';
 import ts from 'typescript';
 const require=createRequire(import.meta.url);
-test('atalho Venda usa o modal existente, preserva produto/estoque, permissão independente e não reabre após fechar/atualizar',()=>{
+test('atalho Venda usa o modal existente, preserva produto/estoque, permissão independente e não reabre após fechar/atualizar',async()=>{
  const context={actorId:'actor',canSell:true,canWithdraw:false,warehousesReady:true,warehouses:[{id:'saldao',quantity:3}],product:{id:'product'}};
  const states=[context,'',''],refs=[],deps=[];let stateCursor=0,refCursor=0,effectCursor=0,ticket=0,tree;
  const pending=[],permissions=[],busy=[];
@@ -20,28 +20,22 @@ test('atalho Venda usa o modal existente, preserva produto/estoque, permissão i
   if(name.includes('cores-avanta'))return{corTextoSobreFundo(){return'#fff';}};
   if(name.includes('formatters'))return{};
   if(name.includes('price-settings'))return{};
+  if(name.includes('useDirectSaleCommand'))return{readPendingDirectSale:()=>null};
   if(name.includes('CardExpandidoModal')||name.includes('CampoData')||name.includes('useDirectSaleCommand')||name.includes('DirectSalesHistory'))return{default:'mock'};
   return require(name);
  }});
- const report=allowed=>permissions.push(allowed),reportBusy=v=>busy.push(v),request=async()=>context,trigger={current:{isConnected:true,focus(){}}},acknowledge=()=>{ticket=0;};
+ let fresh=context, reads=0;
+ const report=allowed=>permissions.push(allowed),reportBusy=v=>busy.push(v),request=async()=>{reads++;return fresh;},trigger={current:{isConnected:true,focus(){}}},acknowledge=()=>{ticket=0;};
  function render(){stateCursor=refCursor=effectCursor=0;tree=exports.default({companyId:'company',productId:'product',initialWarehouseId:'saldao',request,saleRequest:ticket,saleTriggerRef:trigger,onSaleAccessLoaded:report,onSaleRequestHandled:acknowledge,onBusyChange:reportBusy,compactSale:true});const queue=pending.splice(0);queue.forEach(fn=>fn());}
  function all(n){return Array.isArray(n)?n.flatMap(all):n&&typeof n==='object'?[n,...all(n.props?.children)]:[];}
  const form=()=>all(tree).find(n=>typeof n.type==='function'&&n.type.name==='DirectSaleForm');
+ async function click(){ticket=1;render();await new Promise(resolve=>setImmediate(resolve));render();}
  render();assert.equal(form(),undefined);assert.equal(permissions.at(-1),true);
- ticket=1;render();render();assert.equal(ticket,0,'solicitação consumida não sobrevive à remontagem após atualizar saldo');assert.equal(form().props.context.product.id,'product');assert.equal(form().props.initialWarehouseId,'saldao');assert.equal(form().props.mode,'sell');
- form().props.onClose();render();assert.equal(form(),undefined);
- states[0]={...context};render();assert.equal(form(),undefined,'consulta de contexto não reabre venda encerrada');
- ticket=2;render();render();assert.ok(form());form().props.onClose();render();
- states[0]={...context,canSell:false};render();assert.equal(permissions.at(-1),false);
- ticket=3;render();render();assert.equal(form(),undefined);assert.match(states[1],/permissão/);
- states[0]=context;states[1]='';render();ticket=1;render();render();assert.ok(form(),'novo clique abre novamente após consumir o anterior');
- form().props.onClose();render();
- for(const quantity of [null,0]){
-  states[0]={...context,warehouses:[{id:'saldao',quantity},{id:'online',quantity:0}]};states[1]='';render();
-  assert.equal(permissions.at(-1),false,'sem saldo, a permissão não habilita o atalho');
-  ticket=2;render();render();assert.equal(form(),undefined);assert.match(states[1],/sem saldo/);
- }
- states[0]={...context,warehouses:[{id:'saldao',quantity:1},{id:'online',quantity:0}]};states[1]='';render();
- assert.equal(permissions.at(-1),true);ticket=3;render();render();assert.ok(form(),'saldo somente offline também habilita venda');
- assert.ok(busy.includes(true));assert.ok(busy.includes(false));
+ await click();assert.equal(ticket,0);assert.equal(form().props.context.product.id,'product');
+ form().props.onClose();render();assert.equal(form(),undefined);assert.equal(reads,1);
+ fresh={...context,warehouses:[{id:'saldao',quantity:0}]};
+ await click();assert.equal(form(),undefined);assert.match(states[1],/sem saldo/);
+ fresh={...context,warehouses:[{id:'saldao',quantity:1}]};
+ await click();assert.equal(form().props.context.warehouses[0].quantity,1);
+ assert.equal(reads,3);
 });

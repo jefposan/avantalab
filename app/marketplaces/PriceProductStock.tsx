@@ -53,6 +53,7 @@ function StockController({ companyId, historyId, productId, request, disabled, o
   }, [companyId, historyId, productId, request, refresh, onAccessLoaded]);
   useEffect(() => { if (editing) field.current?.focus(); }, [editing]);
   useEffect(()=>{
+    if (compactSummary) return;
     const changed=(event:Event)=>{
       if((event as CustomEvent).detail?.companyId!==companyId)return;
       if(editing||confirmBalance!==null||locked.current||attempt.current){if((event as CustomEvent).detail?.passive)return;setNotice('Houve uma venda ou saída. Atualize o cadastro e saldo antes de concluir outra alteração.');return;}
@@ -63,7 +64,7 @@ function StockController({ companyId, historyId, productId, request, disabled, o
     };
     const stockChanged=(event:Event)=>{if(!locked.current)changed(event);};
     window.addEventListener(DIRECT_SALES_CHANGED,changed);window.addEventListener(PRODUCT_STOCK_CHANGED,stockChanged);return()=>{window.removeEventListener(DIRECT_SALES_CHANGED,changed);window.removeEventListener(PRODUCT_STOCK_CHANGED,stockChanged);};
-  },[companyId,editing,confirmBalance]);
+  },[companyId,editing,confirmBalance,compactSummary]);
   const busy = loading || saving || syncing || !!syncContext || disabled;
   const warehouses=stock?.warehouses || [];
   const requiredWarehouseMissing = Boolean(initialWarehouseId && stock?.warehousesReady && !warehouses.some(w => w.id === initialWarehouseId));
@@ -75,7 +76,6 @@ function StockController({ companyId, historyId, productId, request, disabled, o
   const minimum=selected ? operation==='set'?0:1 : state?.minimum ?? 1;
   // A confirmação pertence à auditoria; não substitui a quantidade apresentada.
   const confirmedTotal = warehouses.reduce((sum, warehouse) => sum + (warehouse.quantity ?? 0), 0);
-  const hasSaleStock = warehouses.some(warehouse => (warehouse.quantity ?? 0) > 0);
   const totalLabel = stock?.warehousesReady === false ? 'Indisponível' : `${stock?.warehousesReady ? confirmedTotal+warehouses.reduce((sum,w)=>sum+(w.reservedQuantity||0),0) : stock?.quantity ?? 0} un.`;
   function openStockEditor(nextOperation: 'add' | 'set') {
     setEditing(true); setOperation(nextOperation); setDestinationId('');
@@ -146,8 +146,8 @@ function StockController({ companyId, historyId, productId, request, disabled, o
         {!editing && <div className={styles.balanceActions}>
           <BotaoAcaoCompacto ref={trigger} className={styles.adjustBalance} disabled={!stock.canManage || busy || requiredWarehouseMissing || stock.warehousesReady === false} onClick={() => openStockEditor('set')}>Ajustar estoque</BotaoAcaoCompacto>
           <BotaoAcaoCompacto className={styles.addBalance} disabled={!stock.canManage || busy || !selected || requiredWarehouseMissing || stock.warehousesReady === false} onClick={() => openStockEditor('add')}>Adicionar saldo</BotaoAcaoCompacto>
-          <BotaoAcaoCompacto ref={saleTrigger} className={styles.sellBalance} disabled={busy || !canSell || !hasSaleStock || requiredWarehouseMissing || stock.warehousesReady === false} onClick={() => { if (hasSaleStock && canSell && !busy) setSaleRequest(value=>value+1); }}>Venda</BotaoAcaoCompacto>
-          <ReservationActions className={styles.reserveBalance} companyId={companyId} productId={stock.productId} request={request} disabled={!!busy||requiredWarehouseMissing||stock.warehousesReady===false} dark={dark} brand={brand} onChanged={()=>{directRefresh.current=true;setRefresh(value=>value+1);}} onBusyChange={onBusyChange}/>
+          <BotaoAcaoCompacto ref={saleTrigger} className={styles.sellBalance} disabled={busy || !canSell || saleRequest > 0} onClick={() => setSaleRequest(1)}>Venda</BotaoAcaoCompacto>
+          <ReservationActions readOnOpen className={styles.reserveBalance} companyId={companyId} productId={stock.productId} request={request} disabled={!!busy} dark={dark} brand={brand} onChanged={()=>{directRefresh.current=true;setRefresh(value=>value+1);}} onBusyChange={onBusyChange}/>
         </div>}
         {!editing && stockActions}
       </> : stock.warehousesReady && (detailCard ? <dl className={styles.detailBalances} aria-label="Saldos por estoque">
@@ -162,7 +162,7 @@ function StockController({ companyId, historyId, productId, request, disabled, o
       {stock.warehouseError && <p role="alert">{stock.warehouseError}</p>}
       {requiredWarehouseMissing && <p role="alert">O estoque selecionado não está mais disponível. Atualize a lista de estoques antes de movimentar.</p>}
       {!compactSummary && <div className={styles.heading}><div role="status"><strong>{selected?`${selected.name} · ${state.available?'Em estoque':selected.reservedQuantity?'Reservado':'Sem unidades'}`:state.title}</strong><span>{selected?`${selected.quantity ?? 0} un.`:state.detail}</span></div>
-        {!editing&&<div className={styles.headingActions}>{stock.canManage && <BotaoAcaoCompacto data-stock-action="adjust" ref={trigger} disabled={busy || requiredWarehouseMissing || stock.warehousesReady===false} onClick={() => openStockEditor('set')}>{state.action}</BotaoAcaoCompacto>}<ReservationActions companyId={companyId} productId={stock.productId} request={request} disabled={!!busy||requiredWarehouseMissing||stock.warehousesReady===false} dark={dark} brand={brand} onChanged={()=>{directRefresh.current=true;setRefresh(value=>value+1);}} onBusyChange={onBusyChange}/>{stock.warehousesReady!==undefined&&<BotaoAcaoCompacto data-stock-action="refresh" disabled={busy} onClick={refreshStock}>Atualizar estoques</BotaoAcaoCompacto>}</div>}
+        {!editing&&<div className={styles.headingActions}>{stock.canManage && <BotaoAcaoCompacto data-stock-action="adjust" ref={trigger} disabled={busy || requiredWarehouseMissing || stock.warehousesReady===false} onClick={() => openStockEditor('set')}>{state.action}</BotaoAcaoCompacto>}<ReservationActions companyId={companyId} productId={stock.productId} request={request} disabled={!!busy} dark={dark} brand={brand} onChanged={()=>{directRefresh.current=true;setRefresh(value=>value+1);}} onBusyChange={onBusyChange}/>{stock.warehousesReady!==undefined&&<BotaoAcaoCompacto data-stock-action="refresh" disabled={busy} onClick={refreshStock}>Atualizar estoques</BotaoAcaoCompacto>}</div>}
       </div>}
       {editing && stock.canManage && !requiredWarehouseMissing && stock.warehousesReady!==false && <form onSubmit={submit} className={styles.form} style={{'--stock-accent':brand || '#003e73'} as CSSProperties}>
         <div className={styles.editorHeading}><span className={styles.editorIcon} aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="m12 3 9 5v8l-9 5-9-5V8l9-5Zm0 9 9-4M12 12 3 8m9 4v9M7.5 5.5l9 5"/></svg></span><strong>{operation==='add'?'Adicionar saldo':operation==='transfer'?'Transferir produto':'Ajustar estoque'}</strong><span className={styles.editorTag}>{operation==='add'?'Entrada':operation==='transfer'?'Transferência':'Ajuste'}</span></div>

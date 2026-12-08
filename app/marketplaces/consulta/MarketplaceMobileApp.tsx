@@ -1,7 +1,6 @@
 'use client';
 import { APP_VERSION } from '@/app/lib/version';
 import { startPricePwaUpdate } from './pwa-update';
-import useLiveProductStock from '../useLiveProductStock';
 
 import useTemaResolvido from '@/app/hooks/useTemaResolvido';
 import Image from 'next/image';
@@ -26,7 +25,6 @@ import PriceProductStock from '../PriceProductStock';
 import PriceResearchDetails from '../PriceResearchDetails';
 import type {MarketPriceResearch} from '@/app/modules/marketplaces/market-price-research';
 import ProductPost from '../ProductPost';
-import {PRODUCT_PRICING_INVALIDATED, PRODUCT_STOCK_CHANGED, type ProductPricingInvalidation} from '../product-stock-events';
 import PriceLabelReader from '../PriceLabelReader';
 import PriceSearchProgress from '../PriceSearchProgress';
 import InstalarPwa from '@/app/components/InstalarPwa';
@@ -309,7 +307,6 @@ export default function MarketplaceMobileApp() {
   const [removalNotice, setRemovalNotice] = useState('');
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scannerIssue, setScannerIssue] = useState<ScannerIssue>(null);
-  useLiveProductStock(access==='ready'?company?.id:undefined);
   const [marketPriceDraft, setMarketPriceDraft] = useState('');
   const [editingReference,setEditingReference]=useState(false);
   const referenceInput=useRef<HTMLInputElement>(null);
@@ -685,36 +682,6 @@ export default function MarketplaceMobileApp() {
     cancelPriceSearch(true); setPricedProductsOpen(true);
     setHistorySearch(''); setCatalogSearchRequested(true); setCatalogRefresh(value=>value+1); setPricedProducts([]); setCatalogTotal(0); setCatalogPage(1); setCatalogError(''); setPricedProductsLoading(false);
   };
-
-  useEffect(()=>{
-    const changed=(event:Event)=>{if((event as CustomEvent).detail?.companyId===company?.id)setCatalogRefresh(v=>v+1);};
-    window.addEventListener(PRODUCT_STOCK_CHANGED,changed);return()=>window.removeEventListener(PRODUCT_STOCK_CHANGED,changed);
-  },[company?.id]);
-
-  useEffect(() => {
-    if (!company || !result?.localProductId) return;
-    const companyId = company.id;
-    const productId = result.localProductId;
-    let pending: AbortController | undefined;
-    const changed = (event: Event) => {
-      const detail = (event as CustomEvent<ProductPricingInvalidation>).detail;
-      if (detail?.companyId !== companyId || detail.productId !== productId) return;
-      pending?.abort();
-      const controller = new AbortController();
-      pending = controller;
-      void request('/api/modulos/marketplaces/precos/produto', {
-        method: 'POST', signal: controller.signal, body: JSON.stringify({ empresaId: companyId, productId }),
-      }).then(({ result: updated }: { result?: Consultation }) => {
-        if (controller.signal.aborted || updated?.localProductId !== productId) return;
-        setResult(current => current?.localProductId === productId && (current.localProductRevision ?? 0) <= (updated.localProductRevision ?? 0)
-          ? { ...current, prices: updated.prices, unitCostCents: updated.unitCostCents,
-              referenceStatus: updated.referenceStatus, localProductRevision: updated.localProductRevision }
-          : current);
-      }).catch(() => {});
-    };
-    window.addEventListener(PRODUCT_PRICING_INVALIDATED, changed);
-    return () => { window.removeEventListener(PRODUCT_PRICING_INVALIDATED, changed); pending?.abort(); };
-  }, [company, request, result?.localProductId]);
 
   const returnFromProduct = () => {
     const returnToCatalog=resultFromCatalog;

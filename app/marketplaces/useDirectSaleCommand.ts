@@ -8,6 +8,9 @@ function read(key:string):DirectPending|null{
  if(typeof window==='undefined')return null;
  try{const p=JSON.parse(localStorage.getItem(key)||'null');return p&&typeof p.requestKey==='string'&&p.payload&&typeof p.payload==='object'?p:null;}catch{return null;}
 }
+export function readPendingDirectSale(companyId:string,actorId:string,scope:string){
+ return read(`avanta:direct-sale:v1:${companyId}:${actorId}:${scope}`);
+}
 export default function useDirectSaleCommand(companyId:string,actorId:string,scope:string,request:LotsRequest,endpoint=DIRECT_SALES_PATH,notifySales=true){
  const key=`avanta:direct-sale:v1:${companyId}:${actorId}:${scope}`;
  const [pending,setPending]=useState<DirectPending|null>(()=>read(key)),[saving,setSaving]=useState(false),[error,setError]=useState('');
@@ -25,8 +28,16 @@ export default function useDirectSaleCommand(companyId:string,actorId:string,sco
   try{
    const response=await request(endpoint,{method:'POST',signal:AbortSignal.timeout(50_000),body:JSON.stringify({empresaId:companyId,...command.payload,requestKey:command.requestKey})}) as {rejected?:boolean;message?:string;result?:unknown};
    if(response.rejected===true){
+    let message=response.message||'Operação rejeitada. Confira os dados.';
+    const {action,productId,warehouseId}=command.payload;
+    if((action==='sell'||action==='reserve')&&productId&&warehouseId&&/^Saldo (atualizado|insuficiente)/i.test(message)){
+     try{
+      const fresh=await request(endpoint,{method:'POST',signal:AbortSignal.timeout(10_000),body:JSON.stringify({empresaId:companyId,action:'context',productId})}) as {warehousesReady:boolean;warehouses:Array<{id:string;quantity:number|null}>};
+      if(fresh.warehousesReady&&fresh.warehouses.find(w=>w.id===warehouseId)?.quantity===0)message='Produto sem saldo disponível no estoque selecionado.';
+     }catch{/* Mantém a mensagem original se a conferência falhar. */}
+    }
     localStorage.removeItem(key);receipt.current=null;
-    if(alive.current){setPending(null);setError(response.message||'Operação rejeitada. Confira os dados.');}
+    if(alive.current){setPending(null);setError(message);}
     notifyProductStockChanged(companyId);return false;
    }
    if(!response.result)throw new Error('O servidor não confirmou o recibo da operação.');

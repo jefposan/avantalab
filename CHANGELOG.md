@@ -1,3 +1,7 @@
+## 3.4.0.56 - 08/12/2026
+
+- AvantaPreços mantém a consulta estável e confere o saldo atual ao abrir venda ou reserva.
+
 ## 3.4.0.55 - 08/12/2026
 
 - Adiciona preenchimento assistido com IA em Novo produto somente quando a consulta por EAN não encontra ficha. Exibe fontes para revisão antes de salvar.

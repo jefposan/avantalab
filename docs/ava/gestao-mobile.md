@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.55 -->
+<!-- ava-version: 3.4.0.56 -->
+
+> Revisão 3.4.0.56: No AvantaPreços, o resultado fica estável até nova consulta. Venda e Reserva conferem o saldo na abertura.
 
 > Revisão 3.4.0.55: Sem impacto operacional.
 > Revisão 3.4.0.54: Consultas externas por EAN alternam as contas conectadas e respeitam a pausa do Mercado Livre. Ao consultar um EAN, o AvantaPreços também pode usar uma ficha inativa do Mercado Livre com GTIN confirmado para preencher o cadastro. Se a busca falhar, o AvantaPreços orienta concluir o cadastro na versão web.
