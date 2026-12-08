@@ -28,8 +28,8 @@ export function focusPublicationField(id:string,root:HTMLElement|null,focusInput
  target.focus({preventScroll:true});
 }
 /** Leitura somente; respostas de seleção/rascunho antigos nunca são aplicadas. */
-export async function validateDestinations<T>(ids:string[],signal:AbortSignal,read:(id:string,signal:AbortSignal)=>Promise<T>,result:(id:string,value:T|undefined,error?:unknown)=>void){
+export async function validateDestinations<T>(ids:string[],signal:AbortSignal,read:(id:string,signal:AbortSignal)=>Promise<T>,result:(id:string,value:T|undefined,error?:unknown)=>void, sequential = false){
  let cursor=0;
  async function worker(){while(cursor<ids.length&&!signal.aborted){const id=ids[cursor++];try{const value=await read(id,AbortSignal.any([signal,AbortSignal.timeout(50_000)]));if(!signal.aborted)result(id,value);}catch(error){if(!signal.aborted)result(id,undefined,error);}}}
- await Promise.all(Array.from({length:Math.min(2,ids.length)},worker));
+ await Promise.all(Array.from({length:Math.min(sequential ? 1 : 2,ids.length)},worker));
 }

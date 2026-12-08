@@ -42,6 +42,43 @@ export function packageMeasureInBaseUnit(text: string, mass: boolean) {
   return unit === 'cm' ? number : unit === 'mm' ? number / 10 : unit === 'm' ? number * 100 : undefined;
 }
 
+type MeasuredAttribute = { id: string; value?: string };
+const packageAxes = [
+  ['height', 'HEIGHT', 'Altura'],
+  ['width', 'WIDTH', 'Largura'],
+  ['length', 'LENGTH', 'Comprimento'],
+] as const;
+
+export function packageFitWarning(attributes: MeasuredAttribute[], dimensions?: PackageDimensions) {
+  const below = packageAxes.flatMap(([key, id, label]) => {
+    const product = packageMeasureInBaseUnit(attributes.find(attribute => attribute.id === id)?.value || '', false);
+    const box = dimensions?.[key];
+    return product != null && box != null && box < product
+      ? [`${label}: ${Math.ceil(product)} cm ou mais`] : [];
+  });
+  return below.length
+    ? `A embalagem informada é menor que o produto na ficha. Confira a embalagem pronta para envio. Pela ficha: ${below.join(' · ')}.`
+    : '';
+}
+
+/** Na ficha por EAN, só troca os eixos se houver evidência de inversão. */
+export function orientCatalogPackage(dimensions: PackageDimensions | undefined, attributes: MeasuredAttribute[]) {
+  if (!dimensions || dimensions.width == null || dimensions.length == null) return dimensions;
+  const width = packageMeasureInBaseUnit(attributes.find(attribute => attribute.id === 'WIDTH')?.value || '', false);
+  const length = packageMeasureInBaseUnit(attributes.find(attribute => attribute.id === 'LENGTH')?.value || '', false);
+  if (width == null || length == null) return dimensions;
+  if (dimensions.width >= width && dimensions.length >= length) return dimensions;
+  if (dimensions.length < width || dimensions.width < length) return dimensions;
+  return { ...dimensions, width: dimensions.length, length: dimensions.width };
+}
+
+export function checkSavedPackage(attributes: MeasuredAttribute[]) {
+  const dimensions = Object.fromEntries(packageDimensionFields.map(([key, id]) => [
+    key, packageMeasureInBaseUnit(attributes.find(attribute => attribute.id === id)?.value || '', key === 'weightKg'),
+  ]));
+  return packageFitWarning(attributes, dimensions);
+}
+
 export function productPackageDimensions(prepared: Pick<CatalogPreparation, 'savedPackageDimensions'> & { product?: Pick<NonNullable<CatalogPreparation['product']>, 'attributes'> }): PackageDimensions | undefined {
   const attributes = prepared.product?.attributes || [];
   const find = (id: string) => attributes.find(attribute => attribute.id === id);

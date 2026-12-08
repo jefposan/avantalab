@@ -1,4 +1,4 @@
-import { packageDimensionsText, publicationPackageDimensions, packageDimensionFields } from '../publication-shipping.ts';
+import { packageDimensionsText, packageFitWarning, publicationPackageDimensions, packageDimensionFields } from '../publication-shipping.ts';
 import { isValidEan, normalizeEan } from './ean.ts';
 
 export type CatalogAttribute = { id: string; name: string; value: string; valueId?: string };
@@ -164,8 +164,10 @@ export function publicationErrors(form: PublicationForm, preparation: CatalogPre
   const packageFields = new Set<string>(packageDimensionFields.map(([, id]) => id));
   const needsPackageDimensions = preparation.requiredAttributes?.some(attribute => packageFields.has(attribute.id))
     || Object.values(form.packageDimensions || {}).some(value => value != null);
-  if (form.shippingMode === 'me2' && needsPackageDimensions && !packageDimensionsText(dimensions)) {
-    errors.packageDimensions = 'Informe altura, largura, comprimento e peso da embalagem pronta para envio.';
+  if (form.shippingMode === 'me2' && needsPackageDimensions) {
+    const warning = packageFitWarning(preparation.product?.attributes || [], dimensions);
+    if (!packageDimensionsText(dimensions)) errors.packageDimensions = 'Informe altura, largura, comprimento e peso da embalagem pronta para envio.';
+    else if (warning) errors.packageDimensions = warning;
   }
   for (const attribute of preparation.requiredAttributes || []) {
     if (packageFields.has(attribute.id) && form.shippingMode === 'me2') continue;

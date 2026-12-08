@@ -5,7 +5,7 @@ import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import CampoMoeda from '@/app/components/CampoMoeda';
 import { moedaDigitadaParaNumero } from '@/app/lib/formatters';
 import { Icon } from '@/app/projetos/components/Icon';
-import { packageDimensionFields, productPackageDimensions } from '@/app/modules/marketplaces/publication-shipping';
+import { checkSavedPackage, orientCatalogPackage, packageDimensionFields, productPackageDimensions } from '@/app/modules/marketplaces/publication-shipping';
 import { validEan, type CatalogPreparation } from '@/app/modules/marketplaces/services/catalog-publication';
 import type { marketplaceClientRequest } from './Anunciados';
 import MarketplaceSelect from './MarketplaceSelect';
@@ -80,7 +80,7 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
         return;
       }
       const product = result.product;
-      const box = productPackageDimensions(result);
+      const box = orientCatalogPackage(productPackageDimensions(result), product.attributes);
       const attributes = new Map([...product.attributes, ...(result.presetAttributes || [])]
         .filter(item => !['GTIN','EAN','GTIN14','PRODUCT_GTIN','ITEM_CONDITION'].includes(item.id)).map(item => [item.id, item]));
       for (const [index, [key, id, unit]] of packageDimensionFields.entries()) {
@@ -121,6 +121,8 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
     <form onSubmit={event => {
       event.preventDefault();
       if (busy || !draft.name.trim()) return;
+      const warning = checkSavedPackage(draft.attributes);
+      if (warning) { setFeedback(warning); return; }
       const {condition, warrantyTime, warrantyType, shippingMode, listingType} = draft;
       onSave({...draft, action:'create', requestKey, price: draft.price ? moedaDigitadaParaNumero(draft.price) : null,
         pictures: draft.pictures.split('\n').map(url => url.trim()).filter(Boolean),

@@ -41,7 +41,7 @@ export default function Preview(){
     if(path.includes('precos/estoque'))return{stock:{productId:row.id,quantity:3,confirmed:true,revision:1,canManage:true,warehousesReady:true,warehouses:stores.current.map(w=>({...w,quantity:w.id===online?3:2,revision:1,confirmed_at:'2026-10-19T12:00:00Z'}))}};
     if(body&&path==='produtos'){const cmd=body as Record<string,unknown>;if(cmd.action==='update'){product.current.price_cents=Math.round(Number(cmd.price)*100);product.current.revision++;return{};}throw Error('Nenhuma gravação real está habilitada nesta prévia.');}
     const wid=params.get('warehouseId'),term=params.get('q')||'';
-    const matches=params.get('publication')!=='unadvertised'&&productMatchesSearch(row,term)&&(!wid||allocations.some(w=>w.warehouseId===wid&&w.quantity>0));
+    const matches=params.get('publication')!=='unadvertised'&&productMatchesSearch(row,term)&&(!wid||allocations.some(w=>(wid==='all'||w.warehouseId===wid)&&w.quantity>0));
     return{products:matches?[row]:[],total:matches?1:0,page:1};
   },[]);
   return <main ref={page} className={`${styles.page} ${dark?styles.dark:''}`} style={{'--brand':'#003e73',padding:24,minHeight:'100vh'} as CSSProperties}>
@@ -58,7 +58,7 @@ export default function Preview(){
     <div className={styles.panelHeadingActions}><BotaoAcaoCompacto onClick={()=>setDark(v=>!v)}>Alternar tema</BotaoAcaoCompacto><BotaoAcaoCompacto onClick={()=>{if(!stores.current.some(w=>w.id===offline))stores.current.push({id:offline,name:'Saldão',is_online:false});setRefresh(v=>v+1);}}>Simular segundo estoque</BotaoAcaoCompacto><BotaoAcaoCompacto onClick={()=>{held.current=true;}}>Reter próximo cadastro</BotaoAcaoCompacto><BotaoAcaoCompacto onClick={()=>{held.current=false;release.current?.();release.current=null;}}>Liberar cadastro</BotaoAcaoCompacto></div>
     <section style={{height:500}}>Outros cards antes de Estoques</section>
     <div style={{width:narrow?360:'100%',maxWidth:'100%'}}>
-    <WarehousesPanel noticeTarget={noticeTarget} companyId={company} canManage dark={dark} brand="#003e73" refreshKey={refresh} request={request} productContext={{accounts:[],preparationLocked:true,onPrepare(){}}} />
+    <WarehousesPanel noticeTarget={noticeTarget} companyId={company} canManage dark={dark} brand="#003e73" request={request} productContext={{accounts:[],preparationLocked:true,onPrepare(){}}} />
     <ProductsStock companyId={company} canManage dark={dark} brand="#003e73" refreshKey={refresh} request={request} accounts={[]} preparationLocked onPrepare={()=>{}} />
     </div><div style={{height:800}} aria-hidden="true" />
   </main>;

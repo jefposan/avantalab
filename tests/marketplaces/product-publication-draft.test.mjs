@@ -1,3 +1,5 @@
+import * as preparationResume from '../../app/marketplaces/preparation-resume.ts';
+import * as publicationAttemptReport from '../../app/marketplaces/publication-attempt-report.ts';
 import { productPackageDimensions } from '../../app/modules/marketplaces/publication-shipping.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -65,7 +67,7 @@ test('produto sem anúncio prepara com Online ou Saldão confirmado; anúncio vi
 
 test('Novo anúncio recebe os dados locais e destaca pendências antes do primeiro envio', () => {
   const source = readFileSync('app/marketplaces/NewListing.tsx', 'utf8');
-  assert.match(source, /applyPreparation\(response.result, response.form\)/);
+  assert.match(source, /openPreparation\(response.result, response.form, currentCopy.targetConnectionId\)/);
   assert.match(source, /prepared\?\.localProductId \? publicationErrors\(form,/);
   assert.match(source, /product:\{\.\.\.prepared\.product,name:nameDraft\.trim\(\)\}/);
   assert.match(source, /data-local-draft/);
@@ -92,6 +94,8 @@ test('formulário real abre cadastro mínimo na conta escolhida e preserva ediç
   vm.runInNewContext(ts.transpileModule(readFileSync('app/marketplaces/NewListing.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, {
     exports: exported, crypto, AbortController, AbortSignal, Object, Number, Error, requestAnimationFrame(fn) { fn(); }, document: { getElementById() { return { focus() {} }; } },
     require(name) {
+      if(name==='./preparation-resume')return preparationResume;
+      if(name==='./publication-attempt-report')return publicationAttemptReport;
       if (name === 'react') return hooks;
       if(name.endsWith('/listing-sale-state'))return {listingSaleState};
       if(name==='./PublicationOptionalAttributes')return {default:'optional-attributes'};
@@ -180,9 +184,9 @@ test('formulário real abre cadastro mínimo na conta escolhida e preserva ediç
   input('new-local-ean').props.onChange({ target: { value: '7899882306941' } }); tree = render();
   assert.ok(button('Validar EAN'));
   assert.equal(input('new-local-ean').props['aria-invalid'], true);
-  assert.ok(button('Cancelar anúncio'));
+  assert.ok(button('Fechar preparação'));
   assert.equal(all(tree).some(node => node.props?.children === 'Limpar preparação'), false);
-  button('Cancelar anúncio').props.onClick(); tree = render();
+  button('Fechar preparação').props.onClick(); tree = render();
   assert.equal(all(tree).some(node => node.props?.id === 'new-local-ean'), false);
   assert.equal(all(tree).some(node => node.props?.id === 'new-ean'), false);
   assert.equal(input('new-search-description').props.value, '');

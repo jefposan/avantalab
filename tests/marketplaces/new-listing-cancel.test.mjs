@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 test('cancelamento superior e inferior usam a mesma ação sem submeter ou interromper publicação',()=>{
  const source=readFileSync('app/marketplaces/NewListing.tsx','utf8');
- const buttons=[...source.matchAll(/<BotaoAcaoCompacto[^>]*onClick=\{clearPreparation\}[^>]*>Cancelar(?: anúncio)?<\/BotaoAcaoCompacto>/g)];
+ const buttons=[...source.matchAll(/<BotaoAcaoCompacto[^>]*onClick=\{clearPreparation\}[^>]*>(?:Cancelar anúncio|Fechar preparação)<\/BotaoAcaoCompacto>/g)];
  assert.equal(buttons.length,2);
  for(const [button] of buttons)assert.match(button,/disabled=\{!hasCancellableDraft \|\| publishing \|\| preparing(?: \|\| searchingProducts)?\}/);
  assert.match(source,/newListingTopActions[\s\S]*?Pesquisar'[\s\S]*?onClick=\{clearPreparation\}/);

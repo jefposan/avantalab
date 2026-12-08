@@ -1,4 +1,5 @@
-import { productPackageDimensions } from '../../app/modules/marketplaces/publication-shipping.ts';
+import * as publicationAttemptReport from '../../app/marketplaces/publication-attempt-report.ts';
+import { packageDimensionFields, packageMeasureInBaseUnit, productPackageDimensions } from '../../app/modules/marketplaces/publication-shipping.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -22,20 +23,26 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
   let rejectNameSave=false;
   const request=async(path,body)=>{requests.push({path,body});if(path==='produtos/preparar')return{result:prepared,form,sourceTitle:product.name};if(path==='preparar/conteudo'){if(rejectNameSave)throw Error('Falha ao salvar nome');return{result:{...prepared,product:{...product,name:body.form.name},localProductRevision:'revision-2'}};}assert.equal(path,'publicar');if(successResponse)return successResponse;throw failure;};
   const all=node=>Array.isArray(node)?node.flatMap(all):node&&typeof node==='object'?[node,...all(node.props?.children)]:[];
-  const exported={};
+  const exported={}, resumeModule={}, savedEntries=new Map();
+  vm.runInNewContext(ts.transpileModule(readFileSync('app/marketplaces/preparation-resume.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{
+    exports:resumeModule,
+    localStorage:{getItem:key=>savedEntries.get(key),setItem:(key,value)=>savedEntries.set(key,value),removeItem:key=>savedEntries.delete(key)},
+  });
   vm.runInNewContext(ts.transpileModule(readFileSync('app/marketplaces/NewListing.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{
     exports:exported,crypto,Object,Number,Error,AbortSignal,
     requestAnimationFrame:fn=>frames.push(fn),
     document:{getElementById(id){if(!all(tree).some(node=>node.props?.id===id))return null;return{tagName:id==='new-attributes'?'DETAILS':'INPUT',focus:()=>focused.push(id),scrollIntoView:()=>scrolled.push(id),closest:()=>null};}},
     require(name){
-      if(name==='react')return{useCallback:fn=>fn,useState(initial){const i=cursor++;if(!(i in states))states[i]=typeof initial==='function'?initial():initial;return[states[i],value=>states[i]=typeof value==='function'?value(states[i]):value];},useRef(initial){return refs[refCursor++] ||= {current:initial};},useEffect(fn){if(first)effects.push(fn);}};
+      if(name==='./preparation-resume')return resumeModule;
+      if(name==='./publication-attempt-report')return publicationAttemptReport;
+      if(name==='react')return{useCallback:fn=>fn,useState(initial){const i=cursor++;if(!(i in states))states[i]=typeof initial==='function'?initial():initial;return[states[i],value=>states[i]=typeof value==='function'?value(states[i]):value];},useRef(initial){return refs[refCursor++] ||= {current:initial};},useEffect(fn){if(first)effects.push(fn);else if(['fichaAlterada(form, nameDraft)','draft: { accountId','void copyListing()'].some(part=>fn.toString().includes(part)))fn();}};
       if(name.endsWith('/listing-sale-state'))return {listingSaleState};
       if(name==='./PublicationOptionalAttributes')return {default:'optional-attributes'};
       if(name==='./ProductPhotoInput')return {default:'photo-input'};
       if(name==='./usePreparationSummary')return {default:()=>({current:null})};
       if(name==='./LocalProductPricing')return {PreparationPriceReference:'price-reference'};
       if(name.includes('publication-content-readiness'))return {publicationContentReadiness:()=>[]};
-      if (name.endsWith('/publication-shipping')) return { productPackageDimensions };
+      if (name.endsWith('/publication-shipping')) return { packageDimensionFields, packageMeasureInBaseUnit, productPackageDimensions };
       if(name==='./PublicationShipping')return{default:'shipping'};
       if(name==='./ProductThumbnail')return{default:'product-thumbnail'};
       if(name==='./publication-request')return{publicationRequest:action=>action(undefined)};
@@ -57,7 +64,7 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
       return require(name);
     },
   });
-  const props={companyId:'company',accountId:'target',accounts:[{id:'target',status:'connected'}],canManage:true,onBusyChange(){},onPublished(){published++;},onCopyHandled(){},copyRequest:{id:'copy',localProductId:'local',targetConnectionId:'target'}};
+  const props={preparationScope:'user/company',companyId:'company',accountId:'target',accounts:[{id:'target',status:'connected'}],canManage:true,onBusyChange(){},onPublished(){published++;},onCopyHandled(){},copyRequest:{id:'copy',localProductId:'local',targetConnectionId:'target'}};
   if(simulated)props.simulation={request};
   const render=()=>{cursor=0;refCursor=0;tree=exported.default(props);first=false;return tree;};
   const byId=id=>all(tree).find(node=>node.props?.id===id);
@@ -71,13 +78,15 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
   assert.ok(summaryValues().includes('Ventiladores'));
   byId('new-title').props.onChange({target:{value:'A'.repeat(67)}});render();
   assert.match(byId('new-title-error').props.children,/67 caracteres/);
-  byId('new-title').props.onBlur();await new Promise(setImmediate);render();
-  assert.equal(requests.filter(row=>row.path==='preparar/conteudo').length,0,'nome acima do limite não é salvo automaticamente');
+  assert.equal(byId('new-title').props.onBlur,undefined);
+  assert.equal(requests.filter(row=>row.path==='preparar/conteudo').length,0,'digitar não grava o cadastro');
   byId('new-title').props.onChange({target:{value:'A'.repeat(53)}});render();
   assert.equal(byId('new-title-error'),undefined,'aviso acompanha a correção durante a digitação');
-  byId('new-title').props.onBlur();await new Promise(setImmediate);render();
+  assert.equal(button('Salvar alterações').props.disabled,false);
+  button('Salvar alterações').props.onClick();await new Promise(setImmediate);render();render();
   assert.equal(requests.at(-1).body.form.name,'A'.repeat(53));
   assert.equal(byId('new-title').props.value,'A'.repeat(53));
+  assert.equal(button('Salvar alterações').props.disabled,true);
   assert.equal(byId('new-publication-error'),undefined,'salvamento automático não recria aviso no rodapé');
   assert.equal(byId('catalog-match').props.checked,false);
   rejectNameSave=true;
@@ -91,7 +100,8 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
   assert.equal(byId('new-title-error'),undefined);
   assert.equal(byId('new-publication-error'),undefined,'sucesso após tentar novamente limpa o erro sem aviso de sucesso');
   byId('new-title').props.onChange({target:{value:product.name}});render();
-  byId('new-title').props.onBlur();await new Promise(setImmediate);render();
+  assert.equal(button('Salvar alterações').props.disabled,false);
+  button('Salvar alterações').props.onClick();await new Promise(setImmediate);render();render();
   const preview=()=>all(tree).find(node=>node.type==='aside');
   assert.equal(all(preview()).find(node=>node.type==='product-thumbnail').props.url,product.picture);
   assert.ok(summaryValues().includes('De fábrica · 3 meses'));
@@ -100,8 +110,8 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
   assert.equal(actions.props.role,'group');
   assert.equal(actions.props['aria-label'],'Ações do anúncio');
   const actionButtons=all(actions).filter(node=>node.type==='button');
-  assert.deepEqual(actionButtons.map(node=>node.props.children),['Cancelar anúncio','Revalidar dados',simulated?'Simular publicação':'Publicar']);
-  assert.deepEqual(actionButtons.map(node=>node.props.className),['preparationCancel','preparationReview','preparationPublish']);
+  assert.deepEqual(actionButtons.map(node=>node.props.children),['Fechar preparação','Revalidar dados','Salvar alterações',simulated?'Simular publicação':'Publicar']);
+  assert.deepEqual(actionButtons.map(node=>node.props.className),['preparationCancel','preparationReview','preparationReview','preparationPublish']);
   assert.equal(all(tree).some(node=>node.props?.children==='Validar EAN'),false,'EAN recebido e válido não pede nova validação');
   assert.equal(byId('new-local-ean').props['aria-describedby'],undefined);
   all(tree).find(node=>node.type==='shipping').props.onReview({shippingQuoteToken:'simulated-proof'},false);render();
@@ -175,15 +185,16 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
     render();
     const multi=all(tree).find(node=>node.type==='multi-account-publication');
     const rows = ['JEFF','ADRIANO','ALINE','CIDY'].map((account,index)=>({
-      accountId:String(index),account,status:index===3?'Validado':'Não publicado',
-      fields:index===3?{}:{packageDimensions:'Confira as medidas da caixa.'},
-      details:index===0?'HTTP 400 · validação da embalagem':undefined,
+      accountId:String(index),account,status:index===0?'Validado':'Não publicado',
+      fields:index===0?{}:{packageDimensions:'Confira as medidas da caixa.'},
+      details:index===1?'HTTP 400 · validação da embalagem':undefined,
       packageDimensions:{height:10,width:20,length:30},
     }));
-    const chosen=[];
+    const chosen=[], reviewed=[];
     multi.props.ref.current={
       publish:async()=>multi.props.onReviewResult('Embalagem pendente',rows),
       focusIssue:(...args)=>chosen.push(args),
+      reviewFailedAccounts:ids=>reviewed.push(ids),
     };
     const panel=()=>all(tree).find(node=>node.type==='publication-popup');
     await button('Publicar').props.onClick();render();
@@ -193,11 +204,17 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
     assert.ok(content.some(node=>node.props?.children==='HTTP 400 · validação da embalagem'));
     for(const label of ['JEFF','ADRIANO','ALINE','CIDY','Pronta'])assert.ok(content.some(node=>node.props?.children===label));
     panel().props.aoConfirmar();render();assert.equal(panel().props.aberto,false);
-    await button('Publicar').props.onClick();render();assert.equal(panel().props.aberto,true);
+    const beforeReopen=requests.length;
+    button('Último resultado').props.onClick();render();assert.equal(panel().props.aberto,true);
+    for(const label of ['JEFF','ADRIANO','ALINE','CIDY','Pronta'])assert.ok(all(panel().props.conteudo).some(node=>node.props?.children===label));
+    all(panel().props.conteudo).find(node=>node.type==='button'&&node.props.children==='Revisar contas com falha').props.onClick();
+    render();assert.equal(panel().props.aberto,false);
+    assert.deepEqual(reviewed,[['1','2','3']]);assert.equal(requests.length,beforeReopen);
+    button('Último resultado').props.onClick();render();
     all(panel().props.conteudo).find(node=>node.type==='button'&&node.props.children==='Preencher peso').props.onClick();
     render();assert.equal(panel().props.aberto,false);
     frames.splice(0).forEach(fn=>fn());
-    assert.deepEqual(chosen,[['0','packageDimensions']]);
+    assert.deepEqual(chosen,[['1','packageDimensions']]);
     const countBefore = requests.length;
     multi.props.onPendingChange(rows);
     render();
@@ -226,6 +243,57 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
   assert.equal(popup.props.centralizarTexto,true);
   assert.equal(byId('new-publication-error'),undefined);
   popup.props.aoConfirmar();render();assert.equal(all(tree).find(node=>node.type==='publication-popup').props.aberto,false);
+  assert.equal(savedEntries.size,0,'publicação confirmada limpa o rascunho');
+
+  if (!simulated) {
+    props.multiAccountEnabled=true;
+    props.copyRequest={...props.copyRequest,id:'kian-first'};
+    prepared.localProductRevision=7;
+    product.name='Aquecedor Kian AQ-100';
+    render();await new Promise(setImmediate);render();render();
+    byId('new-description').props.onChange({target:{value:'Descrição corrigida do Kian'}});render();
+    const currentMulti=()=>all(tree).find(node=>node.type==='multi-account-publication');
+    const dimensions={height:23,width:20,length:14,weightKg:1};
+    currentMulti().props.onSharedPackageEdit(dimensions);render();
+    const outcomes=['JEFF','ADRIANO','ALINE','CIDY'].map((account,index)=>({
+      account,accountId:String(index),status:index===0?'Validado':'Não publicado',
+      fields:index===0?{}:{packageDimensions:'Medidas recusadas'},packageDimensions:dimensions,
+    }));
+    currentMulti().props.onReviewResult('Resultado do Kian',outcomes);render();
+    const modal=()=>all(tree).find(node=>node.type==='publication-popup');
+    modal().props.aoConfirmar();render();
+    button('Fechar preparação').props.onClick();render();
+    assert.equal(byId('new-description'),undefined);
+    const before=requests.length;
+    props.copyRequest={...props.copyRequest,id:'kian-reopen'};
+    render();await new Promise(setImmediate);render();render();
+    assert.equal(byId('new-description').props.value,'Descrição corrigida do Kian');
+    assert.deepEqual(JSON.parse(JSON.stringify(currentMulti().props.form.packageDimensions)),dimensions);
+    assert.equal(button('Salvar alterações').props.disabled,false);
+    assert.equal(byId('catalog-match').props.checked,false);
+    const revised=[];
+    currentMulti().props.ref.current={reviewFailedAccounts:ids=>revised.push([...ids])};
+    button('Último resultado').props.onClick();render();
+    assert.equal(modal().props.aberto,true);
+    for (const label of ['JEFF','ADRIANO','ALINE','CIDY']) assert.ok(all(modal().props.conteudo).some(node=>node.props?.children===label));
+    all(modal().props.conteudo).find(node=>node.type==='button'&&node.props.children==='Revisar contas com falha').props.onClick();
+    assert.equal(JSON.stringify(revised),JSON.stringify([['1','2','3']]));
+    assert.deepEqual(requests.slice(before).map(row=>row.path),['produtos/preparar']);
+
+    states.length=0; refs.length=0; effects.length=0; first=true;
+    props.copyRequest={...props.copyRequest,id:'kian-after-reload'};
+    render();effects.forEach(fn=>fn());await new Promise(setImmediate);render();render();
+    assert.equal(byId('new-description').props.value,'Descrição corrigida do Kian');
+    assert.deepEqual(JSON.parse(JSON.stringify(currentMulti().props.form.packageDimensions)),dimensions);
+    assert.ok(button('Último resultado'));
+
+    button('Fechar preparação').props.onClick();render();
+    prepared.localProductRevision=8;
+    props.copyRequest={...props.copyRequest,id:'kian-new-revision'};
+    render();await new Promise(setImmediate);render();render();
+    assert.equal(byId('new-description').props.value,form.description);
+    assert.ok(button('Último resultado'),'a mudança de revisão mantém o diagnóstico anterior');
+  }
 });
 
 test('ações usam componente oficial, alinhamento central e estados de interação acessíveis',()=>{
@@ -233,7 +301,7 @@ test('ações usam componente oficial, alinhamento central e estados de interaç
  const css=readFileSync('app/marketplaces/marketplaces.module.css','utf8');
  const start=source.indexOf('<div className={styles.preparationActions}');
  const actions=source.slice(start,source.indexOf('</div>',start));
- assert.equal((actions.match(/<BotaoAcaoCompacto\b/g)||[]).length,4);
+ assert.equal((actions.match(/<BotaoAcaoCompacto\b/g)||[]).length,6);
  assert.doesNotMatch(actions,/<button\b/);
  assert.match(css,/\.preparationActions \{[^}]*flex-wrap: wrap;[^}]*justify-content: center/);
  for(const [name,color] of [['Cancel','#b42318'],['Review','#003e73'],['Publish','#047857']]){

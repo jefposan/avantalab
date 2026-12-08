@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import ts from 'typescript';
+import {failedPublicationAccounts,publicationAttemptCsv} from '../../app/marketplaces/publication-attempt-report.ts';
 import {listingSaleState} from '../../app/modules/marketplaces/listing-sale-state.ts';
 import {readFileSync,existsSync} from 'node:fs';
 import {createRequire,registerHooks} from 'node:module';
@@ -31,7 +32,7 @@ function harness({defer=false}={}){
  async function mount(){render();await settle();}
  async function select(index){all(render()).filter(n=>n.type==='input'&&n.props.type==='checkbox')[index+1].props.onChange({target:{checked:true}});render();render();const mode=all(tree).filter(n=>n.type==='input'&&n.props.type==='radio'&&n.props.name?.startsWith('publication-mode-'))[1];mode.props.onChange();render();render();}
  async function run(){const tasks=[...timers.values()];timers.clear();tasks.forEach(fn=>fn());await settle();}
- return {props,calls,focused,busy,deferred,mount,select,run,render,settle,timers,nodes:()=>all(tree),publish:()=>handle.publish(),focusPackaging:id=>handle.focusPackaging(id),packageDimensionsToSave:()=>handle.packageDimensionsToSave(),unmount:()=>effects.forEach(e=>e?.cleanup?.())};
+ return {props,calls,focused,busy,deferred,mount,select,run,render,settle,timers,nodes:()=>all(tree),publish:()=>handle.publish(),reviewFailedAccounts:ids=>handle.reviewFailedAccounts(ids),focusPackaging:id=>handle.focusPackaging(id),packageDimensionsToSave:()=>handle.packageDimensionsToSave(),unmount:()=>effects.forEach(e=>e?.cleanup?.())};
 }
 test('selecionar contas valida automaticamente com debounce, sem publicar, e oferece somente preço por conta',async()=>{
  const h=harness();await h.mount();await h.select(0);await h.select(1);assert.equal(h.calls.length,1);await h.run();assert.equal(h.calls.filter(c=>c.body.action==='review').length,2);assert.equal(h.nodes().filter(n=>n.type==='money').length,2);assert.deepEqual(h.busy,[]);h.render();h.render();assert.equal(h.timers.size,0);h.unmount();
@@ -65,6 +66,9 @@ test('recusa mantém diagnóstico técnico e Conferir cadastro alcança nome; co
 });
 test('concorrência de leitura limitada a duas, falha isolada e aborto não entregam resultados antigos',async()=>{
  let active=0,max=0;const results=[],controller=new AbortController();await helpers.validateDestinations(['a','b','c'],controller.signal,async id=>{max=Math.max(max,++active);await new Promise(setImmediate);active--;if(id==='b')throw Error('Recusado');return id},(id,value,error)=>results.push({id,value,error}));assert.equal(max,2);assert.equal(results.length,3);assert.ok(results.find(r=>r.id==='b').error);
+ active=0;max=0;
+ await helpers.validateDestinations(['a','b','c'],controller.signal,async id=>{max=Math.max(max,++active);await new Promise(setImmediate);active--;return id},()=>{},true);
+ assert.equal(max,1);
  let resolveOld;const stopped=helpers.validateDestinations(['a'],controller.signal,()=>new Promise(r=>resolveOld=r),()=>assert.fail('resposta cancelada'));controller.abort();resolveOld('old');await stopped;
 });
 
@@ -139,6 +143,42 @@ test('exigência de embalagem na validação de uma conta impede todos os envios
  h.render();
  h.focusPackaging('b');
  assert.equal(h.focused.at(-1),'shared-packageDimensions');
+ h.unmount();
+});
+
+test('pré-validação do Kian: JEFF válida, três recusas, CSV e revisão restrita sem envio', async()=>{
+ const h=harness(),read=h.props.request,outcomes=[];
+ h.props.form={...h.props.form,price:98.91,warrantyType:'seller',warrantyTime:'3 meses',packageDimensions:{height:23,width:20,length:14,weightKg:1}};
+ h.props.accounts=['JEFF','ADRIANO','ALINE','CIDY'].map((seller_name,index)=>({id:String(index),seller_name,provider:'mercado_livre',status:'connected'}));
+ h.props.onReviewResult=(_summary,rows)=>outcomes.push(...rows);
+ h.props.request=async(path,body,signal)=>{
+  if(body.action==='preflight'&&body.connectionId!=='0'){
+   h.calls.push({path,body});
+   throw Object.assign(Error('Embalagem abaixo do mínimo.'),{fields:{packageDimensions:'Confira a embalagem.'},details:'HTTP 400 · item.attribute.invalid.seller.package.dimensions'});
+  }
+  return read(path,body,signal);
+ };
+ await h.mount();
+ for(let i=0;i<4;i++)await h.select(i);
+ await h.run();
+ for(const shipping of h.nodes().filter(node=>node.type==='shipping')) shipping.props.onReview({shippingQuoteToken:'proof'},false);
+ h.render();
+ const validate=h.nodes().find(node=>node.type==='button'&&node.props.children==='Validar no Mercado Livre sem publicar');
+ assert.equal(validate.props.disabled,false);
+ validate.props.onClick();
+ await h.settle();
+ assert.deepEqual(outcomes.map(({account,status})=>[account,status]),[
+  ['JEFF','Validado'],['ADRIANO','Não publicado'],['ALINE','Não publicado'],['CIDY','Não publicado'],
+ ]);
+ const requests=h.calls.filter(call=>call.body.action==='preflight');
+ assert.deepEqual(requests.map(call=>call.body.connectionId),['0','1','2','3']);
+ assert.ok(requests.every(({body})=>body.form.price===98.91&&body.form.stock===1&&body.form.packageDimensions.width===20));
+ const csv=publicationAttemptCsv({product:'Kian AQ-100',ean:'7899710028120',date:'2026-12-07T22:00:00Z',outcomes});
+ assert.equal(csv.match(/"23";"20";"14";"1000"/g)?.length,4);
+ assert.equal(csv.match(/HTTP 400/g)?.length,3);
+ h.reviewFailedAccounts(failedPublicationAccounts(outcomes));h.render();
+ assert.deepEqual(h.nodes().filter(n=>n.type==='input'&&n.props.type==='checkbox').slice(1).map(node=>node.props.checked),[false,true,true,true]);
+ assert.ok(!h.calls.some(call=>['begin_review','publish','update'].includes(call.body.action)));
  h.unmount();
 });
 

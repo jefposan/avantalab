@@ -1049,6 +1049,24 @@ test('recusa de embalagem testa números sem unidade e conserva o formato aceito
   assert.equal(mock.calls.some(call => call.path === '/items' && call.method === 'POST'), false);
 }));
 
+test('recusa por embalagem menor que o produto preserva o erro e não revalida sem unidades', () => environment(async () => {
+  const mock = shippingProvider(), db = database();
+  const widths = [];
+  globalThis.fetch = async (input, options) => {
+    if (new URL(input).pathname !== '/items/validate') return mock.fetch(input, options);
+    const attributes = JSON.parse(options.body).attributes;
+    widths.push(attributes.find(attribute => attribute.id === 'SELLER_PACKAGE_WIDTH').value_name);
+    return Response.json({ cause: [{ code: 'item.attribute.invalid.seller.package.dimensions', message: 'The packaging attributes [seller_package_width] are too small for the product dimensions' }] }, { status: 400 });
+  };
+  const form = { ...shippingForm(), packageDimensions: { height: 23, width: 20, length: 14, weightKg: 1 } };
+  await assert.rejects(validateMercadoLivrePublication(db, connection(), form), error => {
+    assert.match(error.details, /too small for the product dimensions/);
+    return true;
+  });
+  assert.deepEqual(widths, ['20 cm']);
+  assert.equal(mock.calls.some(call => call.path === '/items' && call.method === 'POST'), false);
+}));
+
 test('segunda recusa de formato preserva o primeiro motivo e o campo da embalagem', () => environment(async () => {
   const mock=shippingProvider(),db=database();
   let count=0;

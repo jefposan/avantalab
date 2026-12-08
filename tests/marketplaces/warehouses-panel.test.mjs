@@ -56,7 +56,7 @@ test('Estoques: cabeçalho cria em modal, pílula única automática, troca de l
   filter.props.onChange('unadvertised');render();assert.equal(find(n=>n.type==='products').props.publicationFilter,'unadvertised');
   find(n=>n.type==='select'&&n.props.ariaLabel==='Filtrar produtos por publicação').props.onChange('all');render();
   find(n=>n.type==='products').props.onCountChange({total:75,loading:false});render();
-  assert.deepEqual(Array.from(find(n=>n.props?.id==='warehouses-title').props.children),['Estoques · ','…'],'resultado filtrado não substitui o total do estoque');
+  assert.deepEqual(all(find(n=>n.props?.id==='warehouses-title')).find(n=>n.props?.className==='panelHeadingCount')?.props.children,'…','resultado filtrado não substitui o total do estoque');
   assert.deepEqual(Array.from(find(n=>n.props?.role==='status'&&Array.isArray(n.props.children)&&n.props.children[0]==='Produtos listados · ').props.children),['Produtos listados · ','75']);
   assert.equal(all(tree).filter(n=>n.props?.['aria-pressed']===true).length,1);
   button('Criar estoque').props.onClick();render();assert.equal(find(n=>n.type==='dialog').props.aberto,true);
@@ -64,9 +64,9 @@ test('Estoques: cabeçalho cria em modal, pílula única automática, troca de l
   await find(n=>n.type==='form').props.onSubmit({preventDefault(){}});await flush();render();
   assert.equal(writes[0].action,'create');assert.equal(warehouses.length,2);assert.equal(find(n=>n.type==='dialog').props.aberto,false);
   assert.equal(find(n=>n.type==='products').props.warehouse.id,'store-1');
-  assert.deepEqual(Array.from(find(n=>n.props?.id==='warehouses-title').props.children),['Estoques · ','…']);
+  assert.deepEqual(all(find(n=>n.props?.id==='warehouses-title')).find(n=>n.props?.className==='panelHeadingCount')?.props.children,'…');
   find(n=>n.type==='products').props.onCountChange({total:0,loading:false});render();
-  assert.deepEqual(Array.from(find(n=>n.props?.id==='warehouses-title').props.children),['Estoques · ','…']);
+  assert.deepEqual(all(find(n=>n.props?.id==='warehouses-title')).find(n=>n.props?.className==='panelHeadingCount')?.props.children,'…');
   assert.deepEqual(Array.from(find(n=>n.props?.role==='status'&&Array.isArray(n.props.children)&&n.props.children[0]==='Produtos listados · ').props.children),['Produtos listados · ','0']);
   find(n=>n.key==='online'&&n.props?.['aria-pressed']!==undefined).props.onClick();render();assert.equal(find(n=>n.type==='products').props.warehouse.id,'online');
   find(n=>n.key==='store-1'&&n.props?.['aria-pressed']!==undefined).props.onClick();render();

@@ -1,4 +1,8 @@
-<!-- ava-version: 3.4.0.32 -->
+<!-- ava-version: 3.4.0.34 -->
+
+> Revisão 3.4.0.34: Em Anúncios Marketplace, abra o mesmo produto e conta no mesmo navegador para retomar a ficha editada e a embalagem compartilhada. Use Último resultado para consultar a tentativa anterior e Revisar contas com falha para selecionar apenas as recusas. Se a ficha oficial mudou, os campos voltam do cadastro atualizado.
+
+> Revisão 3.4.0.33: Em Estoques da Gestão Web, a lista carrega ao abrir. Use Atualizar para consultar novamente o estoque e os produtos. Trocar estoque, filtros ou página consulta a seleção solicitada. Em Novo produto, o EAN pode corrigir a orientação da embalagem quando a ficha confirma a inversão. No preenchimento manual, confira o aviso de embalagem abaixo das medidas do produto e meça a embalagem pronta. Ao editar a ficha na preparação, use Salvar alterações na barra de ações para gravar os dados no cadastro local. Use Último resultado para reabrir a tentativa na preparação, Baixar resultado para exportar o diagnóstico e Revisar contas com falha para selecionar somente recusas confirmadas.
 
 > Revisão 3.4.0.32: Na Gestão Web, use Todos no cabeçalho de Vendas para ver pedidos online e vendas diretas no mesmo período. Em Estoques, Todos reúne os produtos com saldo ou reserva. Ao escolher um estoque, as ações ficam abaixo da seleção.
 

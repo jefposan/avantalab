@@ -1,3 +1,4 @@
+import { checkSavedPackage } from '../publication-shipping';
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { MarketplaceError } from './management-access';
@@ -40,6 +41,8 @@ async function saveLocalProductEditor(db: SupabaseClient, empresaId: string, act
   if (!Array.isArray(raw.pictures) || raw.pictures.length > 12 || raw.pictures.some(value => !safeHttpsImage(value))) throw new MarketplaceError(400, 'invalid_product', 'Informe até 12 fotos com endereços HTTPS válidos.');
   if (!uuidIsValid(raw.productId) || !Number.isSafeInteger(raw.revision) || Number(raw.revision) < 1 || !uuidIsValid(raw.requestKey)) throw new MarketplaceError(400, 'invalid_product', 'Atualize o produto antes de salvar.');
   const attributes = editableAttributes(raw.attributes, values.ean);
+  const packagingWarning = checkSavedPackage(attributes);
+  if (packagingWarning) throw new MarketplaceError(400, 'invalid_fields', packagingWarning, { packageDimensions: packagingWarning });
   const result = await db.rpc('marketplace_product_editor_save', {
     p_empresa_id: empresaId,
     p_actor_id: actor,
@@ -296,7 +299,10 @@ export async function manageLocalProduct(db: SupabaseClient, empresaId: string, 
     data = { name: values.name, sku: values.sku, ean: values.ean, description: values.description, pictures: values.pictures, price_cents: values.price_cents, category_id: values.category_id, catalog_product_id: values.catalog_product_id, attributes: values.attributes };
     if (action === 'create' && input.publicationDefaults != null) {
       const defaults = objectValue(input.publicationDefaults);
-      data.attributes = editableAttributes(input.attributes, values.ean);
+      const attributes = editableAttributes(input.attributes, values.ean);
+      const packagingWarning = checkSavedPackage(attributes);
+      if (packagingWarning) throw new MarketplaceError(400, 'invalid_fields', packagingWarning, { packageDimensions: packagingWarning });
+      data.attributes = attributes;
       const choices = {
         condition: ['new', 'used', 'refurbished', 'open_box'],
         warrantyType: ['none', 'seller', 'factory'],

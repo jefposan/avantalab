@@ -21,12 +21,17 @@ export type AccountPublicationOutcome = {
   fields?: Record<string, string>;
   packageDimensions?: PublicationForm['packageDimensions'];
 };
-export type MultiAccountPublicationHandle={publish:()=>Promise<void>; focusPackaging:(id:string)=>void; focusIssue:(id:string,field:string)=>void; packageDimensionsToSave:()=>PublicationForm['packageDimensions']};
+export type MultiAccountPublicationHandle={publish:()=>Promise<void>; focusPackaging:(id:string)=>void; focusIssue:(id:string,field:string)=>void; packageDimensionsToSave:()=>PublicationForm['packageDimensions']; reviewFailedAccounts:(ids:string[])=>void};
 type Review=DestinationReview;
-type Props={newAccountsOnly?:boolean;onlyConnectionId?:string;companyId:string;form:PublicationForm;productRevision?:number;accounts:MarketplaceAccount[];confirmed:boolean;disabled:boolean;onBusyChange:(busy:boolean)=>void;onCompleted:(summary:string)=>void;onReviewResult:(summary:string, outcomes:AccountPublicationOutcome[])=>void;onPendingChange?:(outcomes:AccountPublicationOutcome[])=>void;sourceConnectionId?:string;sourceListingId?:string;request?:typeof marketplaceClientRequest};
-export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAccountPublication({newAccountsOnly=false,onlyConnectionId,companyId,form,productRevision,accounts,confirmed,disabled,onBusyChange,onCompleted,onReviewResult,onPendingChange,sourceConnectionId,sourceListingId,request=marketplaceClientRequest},ref){
+type Props={newAccountsOnly?:boolean;onlyConnectionId?:string;companyId:string;form:PublicationForm;productRevision?:number;accounts:MarketplaceAccount[];confirmed:boolean;disabled:boolean;onBusyChange:(busy:boolean)=>void;onCompleted:(summary:string)=>void;onReviewResult:(summary:string, outcomes:AccountPublicationOutcome[])=>void;onPendingChange?:(outcomes:AccountPublicationOutcome[])=>void;onPackageDraftChange?:(changed:boolean)=>void;onSharedPackageEdit?:(dimensions:PublicationForm['packageDimensions'])=>void;sourceConnectionId?:string;sourceListingId?:string;request?:typeof marketplaceClientRequest};
+export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAccountPublication({newAccountsOnly=false,onlyConnectionId,companyId,form,productRevision,accounts,confirmed,disabled,onBusyChange,onCompleted,onReviewResult,onPendingChange,onPackageDraftChange,onSharedPackageEdit,sourceConnectionId,sourceListingId,request=marketplaceClientRequest},ref){
  const [links,setLinks]=useState<PublicationDestination[]>([]),[loaded,setLoaded]=useState(false),[error,setError]=useState(''),[selected,setSelected]=useState<string[]>(()=>onlyConnectionId?[onlyConnectionId]:[]),[reviews,setReviews]=useState<Record<string,Review>>({}),[publicationMode,setPublicationMode]=useState<'same'|'different'|''>(''),[updateChoice,setUpdateChoice]=useState(''),[busy,setBusy]=useState(false),[results,setResults]=useState<Record<string,string>>({}),[refresh,setRefresh]=useState(0);
- const [sharedShipping,setSharedShipping]=useState<Pick<PublicationForm,'freeShipping'|'packageDimensions'>>({});
+ const packageScope = JSON.stringify([form.localProductId, form.productId, productRevision, form.packageDimensions]);
+ const [shippingOverrides,setShippingOverrides]=useState<Pick<PublicationForm,'freeShipping'|'packageDimensions'> & {scope?:string}>({});
+ const sharedShipping: Pick<PublicationForm,'freeShipping'|'packageDimensions'> = shippingOverrides.scope === packageScope ? shippingOverrides : {};
+ function setSharedShipping(update:Pick<PublicationForm,'freeShipping'|'packageDimensions'>) {
+  setShippingOverrides(current=>({...(current.scope === packageScope ? current : {}),...update,scope:packageScope}));
+ }
  const sharedForm={...form,freeShipping:sharedShipping.freeShipping,packageDimensions:sharedShipping.packageDimensions??form.packageDimensions};
  const draftForm=publicationMode==='same'?sharedForm:form;
  const signature=JSON.stringify([draftForm,productRevision]);
@@ -156,7 +161,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
       (id, signal)=>request('publicacao-multiconta',{action:'preflight',empresaId:companyId,connectionId:id,form:reviews[id].form},signal),
       (id, _value, failure)=>{
         if(failure) preflightFailures.set(id, failure instanceof Error ? failure : new Error('Não foi possível validar esta conta.'));
-      });
+      }, true);
     if(preflightFailures.size){
      for(const id of targets){
       const detail=preflightFailures.get(id);
@@ -233,7 +238,27 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
   if(edits.size>1)throw Error('As contas têm medidas diferentes. Deixe as mesmas medidas para salvar uma única embalagem no cadastro.');
   return edits.values().next().value ?? form.packageDimensions;
  }
- useImperativeHandle(ref,()=>({publish,focusPackaging:id=>focusField(id,'packageDimensions',true),focusIssue:(id,field)=>focusField(id,field,field==='packageDimensions'),packageDimensionsToSave}));
+ let packageDraftChanged = false;
+ try {
+  const draft = packageDimensionsToSave();
+  const key = (d: PublicationForm['packageDimensions']) => JSON.stringify([d?.height,d?.width,d?.length,d?.weightKg]);
+  packageDraftChanged = key(draft) !== key(form.packageDimensions);
+ } catch {
+  packageDraftChanged = true;
+ }
+ useEffect(() => { onPackageDraftChange?.(packageDraftChanged); }, [onPackageDraftChange,packageDraftChanged]);
+ function reviewFailedAccounts(ids: string[]) {
+  if (disabled || busy || lock.current) return;
+  const accountsToFix = eligible.filter(account=>ids.includes(account.id)
+    && !existingDestination(lockedLinks,account.id)
+    && reviews[account.id]?.status !== 'published' && reviews[account.id]?.status !== 'pending');
+  if (!accountsToFix.length) return;
+  setSelected(accountsToFix.map(account=>account.id));
+  setUpdateChoice('no');
+  setError('');
+  requestAnimationFrame(()=>focusPublicationField('publication-mode',root.current));
+ }
+ useImperativeHandle(ref,()=>({publish,focusPackaging:id=>focusField(id,'packageDimensions',true),focusIssue:(id,field)=>focusField(id,field,field==='packageDimensions'),packageDimensionsToSave,reviewFailedAccounts}));
  return <section ref={root} className={styles.multiPublication} aria-label="Contas de destino da publicação" aria-busy={busy||validating}>
   <h3>Onde anunciar</h3><p className={styles.help}>Escolha as novas contas. O conteúdo, as fotos, a ficha, o EAN e o saldo Online vêm do mesmo cadastro; o preço e as opções de frete podem variar em Publicações distintas.</p>
   {!loaded&&<p role="status">Conferindo anúncios vinculados…</p>}
@@ -261,11 +286,11 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
         <p className={styles.help}>Configure uma vez e confira a regra e o custo de cada conta abaixo.</p>
         <label className={styles.catalogField}>Frete grátis para o comprador
           <select value={sharedShipping.freeShipping===undefined?'automatic':String(sharedShipping.freeShipping)} disabled={disabled||busy}
-            onChange={event=>{const choice=event.target.value;setSharedShipping(current=>({...current,freeShipping:choice==='automatic'?undefined:choice==='true'}));}}>
+            onChange={event=>{const choice=event.target.value;setSharedShipping({freeShipping:choice==='automatic'?undefined:choice==='true'});}}>
             <option value="automatic">Seguir a regra de cada conta</option><option value="true">Oferecer frete grátis</option><option value="false">Não oferecer frete grátis</option>
           </select>
         </label>
-        <ShippingDimensions id="shared-packageDimensions" dimensions={sharedShipping.packageDimensions??form.packageDimensions} disabled={disabled||busy} onChange={packageDimensions=>setSharedShipping(current=>({...current,packageDimensions}))} />
+        <ShippingDimensions id="shared-packageDimensions" dimensions={sharedShipping.packageDimensions??form.packageDimensions} disabled={disabled||busy} onChange={packageDimensions=>{setSharedShipping({packageDimensions});onSharedPackageEdit?.(packageDimensions);}} />
       </> : <p className={styles.help}>Selecione Mercado Envios em Venda e entrega para consultar o frete por conta.</p>}
     </section>
     {accountsToReview.map(id=>{

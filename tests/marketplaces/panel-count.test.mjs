@@ -66,7 +66,7 @@ test('Anunciados usa total exato da seleção, não linhas da página, e descart
 });
 test('Estoques não recarrega por abrir/recolher, foco ou visibilidade; lista pesada é adiada',()=>{
  const stock=readFileSync('app/marketplaces/WarehousesPanel.tsx','utf8'),list=readFileSync('app/marketplaces/ProductsStock.tsx','utf8');
- assert.match(stock,/\[load, refreshKey\]/);assert.doesNotMatch(stock,/\[load, refreshKey, open\]/);
+ assert.match(stock,/void load\(c.signal\)[^\n]+\[load\]/);assert.doesNotMatch(stock,/\[load, (?:refreshKey|open)/);
  assert.match(list,/countOnly:'1'/);assert.match(list,/!listVisible/);assert.match(list,/loadedListKey.current===key/);
  assert.doesNotMatch(list,/addEventListener\('focus'|addEventListener\('visibilitychange'/);
  const reader=readFileSync('app/marketplaces/PriceProductStock.tsx','utf8');
@@ -82,7 +82,7 @@ test('Estoques recebe o total filtrado completo da lista compartilhada mesmo rec
  const list=readFileSync('app/marketplaces/ProductsStock.tsx','utf8'),stock=readFileSync('app/marketplaces/WarehousesPanel.tsx','utf8');
  assert.match(list,/countCallback.current\?\.\(\{ total: data.total, loading: false \}\)/);
  assert.match(stock,/listCount\?\.warehouseId === selected && listCount.scope===countScope \? listCount : null/);
- assert.match(stock,/onCountChange=\{receiveCount\}/);assert.match(stock,/Estoques · \{stockCount\}/);
+ assert.match(stock,/onCountChange=\{receiveCount\}/);assert.match(stock,/Estoques · <span className=\{styles.panelHeadingCount\}>\{stockCount\}<\/span>/);
  assert.match(stock,/Produtos listados ·/);
  assert.match(stock,/const stockCount = panelCountText\(currentWarehouseCount\?\.total/);
  assert.match(stock,/\[companyId, selected, stockScope, request\]/);

@@ -10,6 +10,12 @@ const raiz = resolve(import.meta.dirname, '..');
 const projeto = 'prj_AiYSXppfsqysQ4z0khaxb7EOFJP3';
 const equipe = 'team_4AGRJbnDI1pfFrCMbqZM0U6U';
 const scope = 'jeff-projetos';
+const anuncios = {
+  projeto: 'prj_KqnLQ89YN1xLvQUxce38egTKwlNk',
+  nome: 'avanta-anuncios-marketplaces',
+  dominio: 'avanta-anuncios-marketplaces.vercel.app',
+};
+const gestao = { projeto, dominio: 'avantalab.com.br' };
 
 export function metadadosGitProducao({ mensagem, hash }) {
   return { githubCommitMessage: mensagem, githubCommitSha: hash, githubCommitRef: 'main',
@@ -42,10 +48,10 @@ export function conferirBase(manifesto, atual) {
   }
 }
 
-export function conferirProducaoDoDominio(alias, deployment) {
-  if (alias?.alias !== 'avantalab.com.br' || alias.projectId !== projeto ||
+export function conferirProducaoDoDominio(alias, deployment, destino = gestao) {
+  if (alias?.alias !== destino.dominio || alias.projectId !== destino.projeto ||
       !alias.deploymentId || alias.deployment?.id !== alias.deploymentId ||
-      deployment?.id !== alias.deploymentId || deployment.projectId !== projeto ||
+      deployment?.id !== alias.deploymentId || deployment.projectId !== destino.projeto ||
       deployment.readyState !== 'READY') {
     throw new Error('Não foi possível confirmar a produção READY do domínio oficial; envio bloqueado.');
   }
@@ -87,7 +93,7 @@ export async function comTrava(pasta, acao) {
   finally { await rmdir(pasta); }
 }
 
-export async function publicar({ pasta, producao = false, cli = process.env.AVANTA_VERCEL_CLI ?? 'vercel', executar = exec } = {}) {
+export async function publicar({ pasta, producao = false, moduloAnuncios = false, cli = process.env.AVANTA_VERCEL_CLI ?? 'vercel', executar = exec } = {}) {
   if (!pasta) throw new Error('Informe --diretorio com um pacote isolado e snapshot Git.');
   const pacote = await realpath(resolve(pasta));
   const workspace = await realpath(raiz);
@@ -97,9 +103,14 @@ export async function publicar({ pasta, producao = false, cli = process.env.AVAN
     return r.stdout;
   };
   const rodar = async (...args) => (await rodarBruto(...args)).trim();
-  const vc = args => cli.endsWith('.js') ? rodar(process.execPath, [cli, ...args]) : rodar(cli, args);
-  const identidade = JSON.parse(await readFile(resolve(pacote, '.vercel/project.json'), 'utf8'));
-  if (identidade.projectId !== projeto || identidade.orgId !== equipe) throw new Error('Projeto/equipe do pacote não corresponde ao AvantaLab.');
+  const vc = (args, cwd = pacote) => cli.endsWith('.js') ? rodar(process.execPath, [cli, ...args], cwd) : rodar(cli, args, cwd);
+  const destino = moduloAnuncios ? anuncios : gestao;
+  const manifestoEntrega = moduloAnuncios ? 'avanta-entrega-anuncios.json' : 'avanta-entrega.json';
+  if (moduloAnuncios && !producao) throw new Error('O fluxo isolado de Anúncios exige --producao.');
+  if (!moduloAnuncios) {
+    const identidade = JSON.parse(await readFile(resolve(pacote, '.vercel/project.json'), 'utf8'));
+    if (identidade.projectId !== projeto || identidade.orgId !== equipe) throw new Error('Projeto/equipe do pacote não corresponde ao AvantaLab.');
+  }
   if (await rodar('git', ['rev-parse', '--show-toplevel']) !== pacote) throw new Error('O snapshot Git deve pertencer somente ao pacote isolado.');
   if (await rodar('git', ['status', '--porcelain'])) throw new Error('Pacote mudou após o snapshot; refaça os testes e o snapshot antes de enviar.');
   const mensagem = await rodar('git', ['log', '-1', '--format=%s']);
@@ -115,20 +126,45 @@ export async function publicar({ pasta, producao = false, cli = process.env.AVAN
   const estado = resolve(raiz, 'output/pipeline');
   await mkdir(estado, { recursive: true });
   return comTrava(resolve(estado, 'publicacao-vercel.lock'), async () => {
-    conferirFila(JSON.parse(await vc(['api', `/v6/deployments?projectId=${projeto}&limit=100`, '--scope', scope])));
-    const atual = JSON.parse(await vc(['api', `/v9/projects/${projeto}`, '--scope', scope]));
+    conferirFila(JSON.parse(await vc(['api', `/v6/deployments?projectId=${destino.projeto}&limit=100`, '--scope', scope])));
+    const atual = JSON.parse(await vc(['api', `/v9/projects/${destino.projeto}`, '--scope', scope]));
     conferirBuildProjeto(atual);
+    if (moduloAnuncios && (atual.id !== anuncios.projeto || atual.name !== anuncios.nome || atual.buildCommand != null)) {
+      throw new Error('O projeto de Anúncios precisa usar o comando de build incluído no pacote.');
+    }
+    let pastaEnvio = pacote;
     if (producao) {
-      const manifesto = JSON.parse(await readFile(resolve(pacote, 'avanta-entrega.json'), 'utf8'));
+      const manifesto = JSON.parse(await readFile(resolve(pacote, manifestoEntrega), 'utf8'));
       await conferirOrigemProducao({ rodar: async (bin, args) => args[0] === 'show' ? rodarBruto(bin, args) : rodar(bin, args), manifesto });
       // targets.production pode apontar a última tentativa que falhou. O domínio
       // oficial e o deployment READY são a fonte da produção efetivamente servida.
-      const alias = JSON.parse(await vc(['api', '/v4/aliases/avantalab.com.br', '--scope', scope]));
+      const alias = JSON.parse(await vc(['api', `/v4/aliases/${destino.dominio}`, '--scope', scope]));
       const deployment = JSON.parse(await vc(['api', `/v13/deployments/${alias.deploymentId}`, '--scope', scope]));
-      conferirBase(manifesto, conferirProducaoDoDominio(alias, deployment));
+      conferirBase(manifesto, conferirProducaoDoDominio(alias, deployment, destino));
+      if (moduloAnuncios) {
+        pastaEnvio = await rodar(process.execPath, ['services/marketplace-web/package-build.mjs']);
+        const configuracao = JSON.parse(await readFile(resolve(pastaEnvio, 'vercel.json'), 'utf8'));
+        if (configuracao.buildCommand !== 'next build --webpack' || configuracao.git?.deploymentEnabled !== false) {
+          throw new Error('O pacote isolado deve compilar Anúncios com tipagem e gatilhos Git desativados.');
+        }
+        await mkdir(resolve(pastaEnvio, '.vercel'));
+        await writeFile(resolve(pastaEnvio, '.vercel/project.json'), JSON.stringify({
+          projectId: anuncios.projeto, orgId: equipe, projectName: anuncios.nome,
+        }));
+        await writeFile(resolve(pastaEnvio, '.gitignore'), '.vercel/\n');
+        await writeFile(resolve(pastaEnvio, 'avanta-entrega.json'), JSON.stringify({ ...manifesto, sourceMainSha: hash }));
+        await rodar('git', ['init', '-q', '-b', 'main'], pastaEnvio);
+        await rodar('git', ['config', 'user.name', 'Jeff'], pastaEnvio);
+        await rodar('git', ['config', 'user.email', 'jefposan@hotmail.com'], pastaEnvio);
+        await rodar('git', ['remote', 'add', 'origin', 'https://github.com/jefposan/avantalab.git'], pastaEnvio);
+        await rodar('git', ['add', '.'], pastaEnvio);
+        conferirIdentificacao(versao, mensagem, (await rodar('git', ['ls-files'], pastaEnvio)).split('\n'));
+        await rodar('git', ['-c', 'commit.gpgsign=false', 'commit', '-qm', mensagem], pastaEnvio);
+        if (await rodar('git', ['status', '--porcelain'], pastaEnvio)) throw new Error('O pacote isolado mudou após o snapshot.');
+      }
     }
     if (await rodar('git', ['status', '--porcelain']) || await rodar('git', ['rev-parse', 'HEAD']) !== hash) throw new Error('Pacote mudou durante a conferência; envio bloqueado.');
-    if (producao) await conferirOrigemProducao({ rodar: async (bin, args) => args[0] === 'show' ? rodarBruto(bin, args) : rodar(bin, args), manifesto: JSON.parse(await readFile(resolve(pacote, 'avanta-entrega.json'), 'utf8')) });
+    if (producao) await conferirOrigemProducao({ rodar: async (bin, args) => args[0] === 'show' ? rodarBruto(bin, args) : rodar(bin, args), manifesto: JSON.parse(await readFile(resolve(pacote, manifestoEntrega), 'utf8')) });
     const inicio = Date.now();
     const args = ['deploy', '--yes', '--no-wait', '--scope', scope,
       '--meta', `githubCommitMessage=${mensagem}`, '--meta', `githubCommitSha=${hash}`,
@@ -137,13 +173,13 @@ export async function publicar({ pasta, producao = false, cli = process.env.AVAN
       args.push('--prod');
       for (const [key, value] of Object.entries(metadadosGitProducao({mensagem, hash}))) args.push('--meta', `${key}=${value}`);
     }
-    const saida = await vc(args);
+    const saida = await vc(args, pastaEnvio);
     const url = saida.match(/https:\/\/[^\s]+\.vercel\.app\b/)?.[0];
     if (!url) throw new Error('Vercel não devolveu URL; confira o histórico antes de repetir o envio.');
     const detalhe = JSON.parse(await vc(['api', `/v13/deployments/${new URL(url).hostname}`, '--scope', scope]));
     const recibo = { versao, resumo: mensagem, hash, url, id: detalhe.id, destino: producao ? 'production' : 'preview',
       estado: detalhe.readyState, branch: detalhe.meta?.githubCommitRef ?? null,
-      identificacaoConferida: detalhe.meta?.githubCommitMessage === mensagem &&
+      identificacaoConferida: (!moduloAnuncios || detalhe.projectId === anuncios.projeto) && detalhe.meta?.githubCommitMessage === mensagem &&
         (!producao || conferirMetadadosGitProducao(detalhe.meta, {mensagem, hash})),
       inicio, enviadoEm: Date.now(), promocao: producao ? 'automatica-apos-build-aprovado' : 'nao-autorizada-por-este-comando' };
     await writeFile(resolve(estado, `publicacao-${hash.slice(0, 12)}.json`), JSON.stringify(recibo, null, 2) + '\n');
@@ -157,7 +193,7 @@ export async function publicar({ pasta, producao = false, cli = process.env.AVAN
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     const args = process.argv.slice(2), pos = args.indexOf('--diretorio');
-    if (args.some((arg, i) => arg !== '--diretorio' && arg !== '--producao' && !(pos >= 0 && i === pos + 1))) throw new Error('Opções: --diretorio PACOTE [--producao].');
-    await publicar({ pasta: pos >= 0 ? args[pos + 1] : undefined, producao: args.includes('--producao') });
+    if (args.some((arg, i) => arg !== '--diretorio' && arg !== '--producao' && arg !== '--anuncios-marketplace' && !(pos >= 0 && i === pos + 1))) throw new Error('Opções: --diretorio PACOTE [--producao] [--anuncios-marketplace].');
+    await publicar({ pasta: pos >= 0 ? args[pos + 1] : undefined, producao: args.includes('--producao'), moduloAnuncios: args.includes('--anuncios-marketplace') });
   } catch (erro) { console.error(erro.message); process.exitCode = 1; }
 }

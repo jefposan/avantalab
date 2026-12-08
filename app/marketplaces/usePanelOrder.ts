@@ -30,5 +30,5 @@ export default function usePanelOrder(companyId: string) {
     try { localStorage.setItem(current.key, JSON.stringify({ version: MARKETPLACE_PANEL_ORDER_VERSION, order: validated })); }
     catch { setNotice('Ordem alterada, mas este navegador não permitiu salvá-la.'); }
   }
-  return { order: current.order, ready: current.ready, change, notice };
+  return { scope: current.key, order: current.order, ready: current.ready, change, notice };
 }

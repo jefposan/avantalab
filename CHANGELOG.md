@@ -1,3 +1,14 @@
+## 3.4.0.34 - 07/12/2026
+
+- Anúncios Marketplace: recupera o rascunho e o último resultado por produto no navegador, com os motivos por conta e retomada somente das contas recusadas. Confere a revisão do cadastro antes de restaurar campos editados.
+
+## 3.4.0.33 - 07/12/2026
+
+- Anúncios Marketplace: reserva espaço fixo para a contagem de Vendas e Estoques. A lista de Estoques carrega ao abrir e deixa de recarregar por eventos de fundo.
+- Anúncios Marketplace: orienta a embalagem de catálogo na leitura por EAN, avisa sobre medidas menores que a ficha e invalida medidas de frete antigas após atualizar o cadastro.
+- Anúncios Marketplace: move Salvar alterações para a barra de ações, habilita a gravação quando a ficha mudou e inclui as medidas editadas nos campos técnicos e no frete compartilhado.
+- Anúncios Marketplace: permite reabrir a última tentativa, revisar só as contas com falha confirmada e baixar o resultado por conta em CSV. A pré-validação consulta uma conta por vez e evita o teste sem unidades quando o Mercado Livre recusa o tamanho da embalagem.
+
 ## 3.4.0.32 - 07/12/2026
 
 - Anúncios Marketplace: inclui Todos em Vendas e Estoques, mantém a seleção visível com o card recolhido e vincula as ações de estoque ao botão selecionado. Os filtros de Estoques se adaptam aos nomes até a largura máxima.

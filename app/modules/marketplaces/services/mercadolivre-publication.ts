@@ -599,7 +599,10 @@ export async function validateMercadoLivrePublication(db: SupabaseClient, connec
     if (!hasDimensions || !(error instanceof MarketplaceError) || error.code !== 'invalid_fields'
       || !error.fields?.packageDimensions || !error.details?.includes('(código: item.attribute.invalid.seller.package.dimensions)')) throw error;
 
-    // O FAQ do provedor indica números sem sufixo para esta recusa. Preserve as medidas.
+    // Uma recusa por tamanho relativo ao produto não se resolve trocando a unidade.
+    if (/too (?:small|big|large) for the product dimensions/i.test(error.details)) throw error;
+
+    // Em outras recusas desse código, preserve as medidas ao testar o formato alternativo.
     const packageIds = new Set<string>(packageDimensionFields.map(([, id]) => id));
     body = {
       ...body,

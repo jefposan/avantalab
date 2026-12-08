@@ -258,7 +258,7 @@ test('controle do painel recebe a cor da empresa e contraste para tema escuro', 
 
 test('Vendas recolhe só o conteúdo e mantém título, total, atualizar e filtro montado', () => {
   const collapsed = render(Vendas, { ...salesProps, expanded: false });
-  assert.match(collapsed, /Vendas · 0/);
+  assert.match(collapsed, /Vendas · <span class="panelHeadingCount">0<\/span>/);
   assert.match(collapsed, /Atualizar/);
   assert.match(collapsed, /aria-label="Expandir Vendas"/);
   assert.match(collapsed, /id="sales-content" hidden=""/);

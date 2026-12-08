@@ -108,3 +108,14 @@ para monitorar: coletar os resultados das próximas entregas já necessárias.
 Comparações e limites da medição estão em
 `docs/auditorias/pipeline-desempenho-2026-10-22.md`.
 Não extrapolar um benchmark local como tempo já comprovado na Vercel.
+
+## Envio isolado de Anúncios Marketplace
+
+Com a entrega integrada à main oficial, use um checkout isolado dessa main e
+execute `npm run publicar:vercel -- --diretorio CAMINHO --producao --anuncios-marketplace`.
+Registre em `avanta-entrega-anuncios.json` o deployment ativo de
+`avanta-anuncios-marketplaces.vercel.app`. O pipeline comprova o SHA oficial
+do checkout e gera dele o pacote separado com snapshot local, incluindo o SHA
+de origem no manifesto e nos metadados exibidos na Vercel. A fila, o domínio e
+a máquina são conferidos no projeto Anúncios. O projeto da Gestão não recebe
+deploy nessa operação. A compilação remota do pacote mantém a tipagem.

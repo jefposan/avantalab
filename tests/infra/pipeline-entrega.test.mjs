@@ -198,3 +198,12 @@ test('produção identifica main e GitHub completos, recusa metadados parciais d
  for(const key of Object.keys(meta)){const partial={...meta};delete partial[key];assert.equal(conferirMetadadosGitProducao(partial,expected),false,key);}
  assert.equal(conferirMetadadosGitProducao({...meta,githubCommitRef:'codex/rascunho'},expected),false);
 });
+
+test('produção isolada confirma somente o domínio e o deployment do projeto de Anúncios', () => {
+ const destino = { dominio: 'avanta-anuncios-marketplaces.vercel.app', projeto: 'prj_anuncios' };
+ const alias = { alias: destino.dominio, projectId: destino.projeto, deploymentId: 'dpl_anuncios', deployment: { id: 'dpl_anuncios' } };
+ const deployment = { id: 'dpl_anuncios', projectId: destino.projeto, readyState: 'READY' };
+ assert.deepEqual(conferirProducaoDoDominio(alias, deployment, destino), { targets: { production: { id: deployment.id } } });
+ assert.throws(() => conferirProducaoDoDominio({ ...alias, alias: 'avantalab.com.br' }, deployment, destino), /envio bloqueado/);
+ assert.throws(() => conferirProducaoDoDominio(alias, { ...deployment, projectId: 'prj_gestao' }, destino), /envio bloqueado/);
+});

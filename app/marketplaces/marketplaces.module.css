@@ -24,6 +24,15 @@
 .salesStatusFilter { width: 210px; }
 .salesListFilters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 1050px; gap: 12px; margin-bottom: 12px; }
 .salesTitleAndView { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; }
+.panelHeadingCount {
+  display: inline-block;
+  inline-size: 10ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .salesViewSwitch { display: inline-flex; align-items: center; gap: 6px; }
 .salesViewSwitch button[aria-pressed="true"] > span { background: var(--marketplace-brand,#003e73); color: var(--av-action-on-brand,#fff); border-color: transparent; }
 .salesAccountFilter { min-width: 0; }
@@ -495,9 +504,6 @@
 .preparationPreviewDetails dl { margin-top: 12px; }
 .preparationSummaryNotice { margin-top: 12px; font-size: 11px; line-height: 1.45; }
 .preparationSummaryNotice p { margin: 6px 0 0; }
-.preparationSaveContent { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.preparationSaveContent > small { flex: 1 1 14rem; margin: 0; }
-.preparationSaveContent > button { margin-inline-start: auto; }
 .preparationActions { --preparation-surface: #fff; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
 .newListingFooter { position: relative; clear: both; display: grid; gap: 12px; width: 100%; min-width: 0; margin-top: 28px; padding: 20px 0 4px; border-top: 1px solid color-mix(in srgb, var(--brand) 18%, #e2e8f0); }
 .newListingFooter :is(.connectionMessage, .catalogSuccess) { box-sizing: border-box; width: 100%; margin: 0; border-radius: 12px; padding: 14px 16px; text-align: left; }

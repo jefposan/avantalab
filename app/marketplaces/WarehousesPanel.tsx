@@ -20,9 +20,9 @@ import {usePanelExpansion,type PanelExpansionProps} from './panel-expansion';
 import type { NoticeTarget } from '@/app/modules/marketplaces/notice-navigation';
 
 const emptyContext: ProductListContext = { accounts: [], preparationLocked: true, onPrepare() {} };
-type Props = PanelExpansionProps & { noticeTarget?:NoticeTarget; companyId: string; canManage: boolean; dark: boolean; brand: string; refreshKey?: number; request?: typeof marketplaceClientRequest; reorderHandle?: ReactNode; productContext?: ProductListContext };
+type Props = PanelExpansionProps & { noticeTarget?:NoticeTarget; companyId: string; canManage: boolean; dark: boolean; brand: string; request?: typeof marketplaceClientRequest; reorderHandle?: ReactNode; productContext?: ProductListContext };
 
-export default function WarehousesPanel({ noticeTarget, companyId, canManage, dark, brand, refreshKey = 0, request = marketplaceClientRequest, reorderHandle, productContext = emptyContext,panelExpanded,onPanelExpandedChange }: Props) {
+export default function WarehousesPanel({ noticeTarget, companyId, canManage, dark, brand, request = marketplaceClientRequest, reorderHandle, productContext = emptyContext,panelExpanded,onPanelExpandedChange }: Props) {
   const [open,setOpen]=usePanelExpansion({panelExpanded,onPanelExpandedChange});
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]), [selected, setSelected] = useState('');
   const [publicationFilter, setPublicationFilter] = useState<ProductPublicationFilter>('all');
@@ -62,7 +62,7 @@ export default function WarehousesPanel({ noticeTarget, companyId, canManage, da
       return null;
     } finally { if (!signal?.aborted && current === generation.current && alive.current) setLoading(false); }
   }, [companyId, request]);
-  useEffect(() => { const c = new AbortController(); queueMicrotask(() => { if (!c.signal.aborted) void load(c.signal); }); return () => c.abort(); }, [load, refreshKey]);
+  useEffect(() => { const c = new AbortController(); queueMicrotask(() => { if (!c.signal.aborted) void load(c.signal); }); return () => c.abort(); }, [load]);
 
   // O título conta todo o estoque; conta/publicação/busca pertencem somente à lista.
   const countWarehouse = useCallback(async () => {
@@ -170,7 +170,7 @@ export default function WarehousesPanel({ noticeTarget, companyId, canManage, da
   return <section data-marketplace-notice-result={noticeFailure?.key} data-marketplace-notice-error={noticeFailure?.error} data-marketplace-page-card="" className={`${styles.panel} ${styles.listingsPanel}`} aria-labelledby="warehouses-title" style={{ '--brand': brand, '--av-action-on-brand': corTextoSobreFundo(brand) } as CSSProperties}>
     <div ref={header} className={`${styles.panelHeading} ${!open ? styles.panelHeadingCollapsed : ''}`}>
       <div className={styles.salesTitleAndView}>
-        <h2 id="warehouses-title" tabIndex={-1}>Estoques · {stockCount}</h2>
+        <h2 id="warehouses-title" tabIndex={-1}>Estoques · <span className={styles.panelHeadingCount}>{stockCount}</span></h2>
         <div className={styles.warehouseTabs} role="group" aria-label="Estoques disponíveis">
           <BotaoAcaoCompacto aria-pressed={selected === 'all'} disabled={saving || listLocked} onClick={() => setSelected('all')}>Todos</BotaoAcaoCompacto>
           {warehouses.map(w => <BotaoAcaoCompacto key={w.id} aria-pressed={selected === w.id} disabled={saving || listLocked} onClick={() => setSelected(w.id)}>{w.name}{w.is_online && w.name.toLowerCase() !== 'online' && <small>Online</small>}</BotaoAcaoCompacto>)}

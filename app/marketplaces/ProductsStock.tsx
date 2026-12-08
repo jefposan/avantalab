@@ -1,5 +1,5 @@
 'use client';
-import { MARKETPLACE_DETAIL_NAVIGATION, shouldDismissMarketplaceDetail, PRODUCT_STOCK_CHANGED, PRODUCT_REFERENCE_CHANGED, notifyProductReferenceChanged, notifyProductStockChanged } from './product-stock-events';
+import { MARKETPLACE_DETAIL_NAVIGATION, shouldDismissMarketplaceDetail, PRODUCT_REFERENCE_CHANGED, notifyProductReferenceChanged, notifyProductStockChanged } from './product-stock-events';
 import StockSync from './StockSync';
 import { NOTICE_OPENING_CANCEL, reportMarketplaceNoticeOpening } from './notice-opening';
 import NewProductRegistration from './NewProductRegistration';
@@ -447,16 +447,6 @@ export default function ProductsStock(props: ListProps) {
     window.addEventListener(PRODUCT_REFERENCE_CHANGED, referenceChanged);
     return () => window.removeEventListener(PRODUCT_REFERENCE_CHANGED, referenceChanged);
   }, [companyId]);
-  useEffect(() => {
-    if (!warehouseId) return;
-    const refresh = (event: Event) => {
-      if ((event as CustomEvent<{ companyId?: string }>).detail?.companyId !== companyId) return;
-      loadedListKey.current=''; void countProducts();
-      if (!detailId && !creating && !busy && !stockLoadOpen && listVisible) void load();
-    };
-    window.addEventListener(PRODUCT_STOCK_CHANGED, refresh);
-    return () => { window.removeEventListener(PRODUCT_STOCK_CHANGED, refresh); };
-  }, [warehouseId, companyId, load, countProducts, detailId, creating, busy, stockLoadOpen, listVisible]);
   useImperativeHandle(props.searchRef, () => ({ focusSearch() {
     setExpanded(true);
     requestAnimationFrame(() => {

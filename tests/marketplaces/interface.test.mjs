@@ -167,7 +167,7 @@ test('cards são identificados por título, sem numeração decorativa', () => {
   assert.doesNotMatch(css, /\.step\s*\{/);
   assert.match(client, /<h2 className=\{styles.srOnly\}>Marketplace<\/h2>/);
   assert.match(client, /<h2 id="new-listing-title" tabIndex=\{-1\}>Novo anúncio<\/h2>/);
-  assert.match(sales, /<h2 id="sales-title">Vendas · \{orderedSales\.length\}\{search\.trim\(\)\?/);
+  assert.match(sales, /<h2 id="sales-title">Vendas · <span className=\{styles.panelHeadingCount\}>\{orderedSales\.length\}\{search\.trim\(\)\?/);
 });
 
 test('referências de preço ficam no cabeçalho do Novo anúncio', () => {
@@ -207,7 +207,7 @@ test('Novo anúncio pesquisa o cadastro local por nome ou EAN', () => {
 
 test('cópia sem EAN preenche valores visíveis e mantém origem, descrição e opções para revisão', () => {
   const start = newListing.indexOf('  function applyPreparation(');
-  const end = newListing.indexOf('\n  async function prepare(', start);
+  const end = newListing.indexOf('\n  function openPreparation(', start);
   const source = stripTypeScriptTypes(newListing.slice(start, end));
   const copySource = { connectionId: 'origem', listingId: 'MLB123' };
   const product = { id: 'MLB456', name: 'Produto', pictures: [], description: '' };
@@ -380,7 +380,7 @@ test('configuração usa blocos horizontais de largura integral: Marketplace ant
 test('static notices are removed without disguising validation or hiding important errors', () => {
   assert.doesNotMatch(client, /OAuth|PKCE|styles.webOnly|styles.security|styles.flow|Nesta etapa/);
   assert.doesNotMatch(listings, /Para adicionar ou reconectar|Atualização automática enquanto|Anúncios da conta selecionada, inclusive/);
-  assert.match(client, /<NewListing key=\{companyId\} companyId=\{companyId\} brand=\{empresa.corPrimaria\} dark=\{effectiveDark\} marketplaceName=\{selectedProvider.name\} accountId=\{publicationAccountId\}/);
+  assert.match(client, /<NewListing key=\{panelOrder.scope \?\? companyId\} companyId=\{companyId\} preparationScope=\{panelOrder.scope \?\? undefined\} brand=\{empresa.corPrimaria\} dark=\{effectiveDark\} marketplaceName=\{selectedProvider.name\} accountId=\{publicationAccountId\}/);
   assert.match(newListing, /'Pesquisar'/);
   assert.match(newListing, /EAN não localizado/);
   assert.match(newListing, /'Publicar'/);

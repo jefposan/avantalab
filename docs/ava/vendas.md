@@ -1,4 +1,8 @@
-<!-- ava-version: 3.4.0.32 -->
+<!-- ava-version: 3.4.0.34 -->
+
+> Revisão 3.4.0.34: Retomada da preparação de anúncios na Gestão Web, sem impacto operacional neste aplicativo.
+
+> Revisão 3.4.0.33: Ajuste dos cards de Vendas e Estoques na Gestão Web, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.32: Seletores de Vendas e Estoques da Gestão Web revisados, sem impacto operacional neste aplicativo.
 
