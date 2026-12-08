@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.60 -->
+<!-- ava-version: 3.4.0.61 -->
+
+> Revisão 3.4.0.61: Em Novo produto, digite o nome ou o EAN no mesmo campo e use Pesquisar e preencher. Ao pesquisar por nome, escolha a ficha correspondente.
 
 > Revisão 3.4.0.60: Em Produtos cadastrados, procure por nome ou EAN. Em Novo produto, informe um EAN para consultar a ficha.
 

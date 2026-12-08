@@ -37,6 +37,7 @@ type Props = {
 };
 
 export default function NewProductRegistration({companyId, accountId, brand, dark, disabled, request, onSave, onCancel}: Props) {
+  const [identification, setIdentification] = useState('');
   const [draft, setDraft] = useState<Draft>(empty);
   const [aiSearch, setAiSearch] = useState<{ ean: string; ticket: unknown }>();
   const [aiFacts, setAiFacts] = useState<SuggestedFact[]>([]);
@@ -151,18 +152,21 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
     }
   }
 
-  async function lookup(operation: 'ean' | 'category' | 'categories', selection = '', code = draft.ean) {
+  async function lookup(operation: 'ean' | 'category' | 'categories', selection = '', term = identification) {
+    const query = term.trim();
+    const byName = /[^\d\s.-]/.test(query);
+    const code = byName ? '' : validEan(query) || '';
     if (!accountId || disabled || active.current || (operation === 'ean' && Date.now() < retryUntil)) return;
     setRetryUntil(0);
     if (operation === 'ean') setAiSearch(undefined);
-    if (operation === 'ean' && !validEan(code)) { setFeedback('Confira o EAN informado.'); return; }
+    if (operation === 'ean' && !code && (!byName || query.length < 3)) { setFeedback(byName ? 'Informe pelo menos três caracteres do nome.' : 'Confira o EAN informado.'); return; }
     const controller = new AbortController();
     active.current = controller;
     setLoading(true); setArmed(false); setFeedback('');
     if (operation === 'ean') setEanDialog('loading');
     const input = operation === 'categories' ? { categorySearch: draft.name }
       : operation === 'category' ? { registrationCategory: selection, ean: draft.ean }
-      : { ean: code, productId: selection || undefined, registrationLookup: true };
+      : { ...(byName ? { registrationName: query } : { ean: code }), productId: selection || undefined, registrationLookup: true };
     try {
       const response = await request('preparar', { empresaId: companyId, connectionId: accountId, ...input }, AbortSignal.any([controller.signal, AbortSignal.timeout(50_000)]));
       if (controller.signal.aborted) return;
@@ -189,7 +193,8 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
         setCandidates(result.candidates);
         if (!result.candidates?.length) {
           setManual(true);
-          if (response.registrationTicket) setAiSearch({ ean: code, ticket: response.registrationTicket });
+          if (byName) setDraft(current => ({ ...current, name: current.name || query }));
+          if (code && response.registrationTicket) setAiSearch({ ean: code, ticket: response.registrationTicket });
           const previous = response.registrationDraft;
           if (previous) setDraft(current => ({
             ...current,
@@ -206,7 +211,8 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
       setAiFacts([]);
       const product = result.product;
       const box = productPackageDimensions(result);
-      const exactCatalog = product.source === 'mercadolivre_catalog';
+      const confirmedEan = code || validEan(result.ean) || '';
+      const exactCatalog = product.source === 'mercadolivre_catalog' && Boolean(confirmedEan);
       setManual(!exactCatalog);
       setOfficialAttributes(exactCatalog ? product.attributes.map(item => item.id) : []);
       setOfficialText({ description: exactCatalog && Boolean(product.description), pictures: exactCatalog && product.pictures.length > 0 });
@@ -218,11 +224,12 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
       }
       setSchema(result); setCategoryOptions(result.categories); setCandidates(undefined);
       patch({
-        ean: code, name: product.name, description: product.description, pictures: product.pictures.join('\n'),
-        categoryId: result.categoryId || '', catalogProductId: product.source === 'mercadolivre_catalog' ? product.id : '',
+        ean: confirmedEan, name: product.name, description: product.description, pictures: product.pictures.join('\n'),
+        categoryId: result.categoryId || '', catalogProductId: exactCatalog ? product.id : '',
         attributes: [...attributes.values()],
       });
-      setFeedback('Ficha localizada. Revise os dados e complete os campos que faltam.');
+      if (confirmedEan) setIdentification(confirmedEan);
+      setFeedback(result.notice || 'Ficha localizada. Revise os dados e complete os campos que faltam.');
     } catch (error) {
       if (controller.signal.aborted) return;
       if (operation === 'category' && categoryBrowserOpen) setCategoryError(error instanceof Error ? error.message : 'Não foi possível carregar os campos.');
@@ -273,11 +280,13 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
     }}>
       <fieldset disabled={busy} className={styles.newProductFields}>
         <div className={styles.productDetailDisclosures}>
-          <h4>Identificar pelo EAN</h4>
+          <h4>Identificar o produto</h4>
           <div className={showAi ? styles.newProductEanWithAi : styles.newProductEan}>
-            <label className={styles.catalogField}>EAN / GTIN<input ref={eanInput} inputMode="numeric" autoComplete="off" maxLength={14} readOnly={catalogLocked} value={draft.ean} onChange={event => {
+            <label className={styles.catalogField}>Nome ou EAN<input ref={eanInput} inputMode={armed ? "numeric" : "search"} autoComplete="off" maxLength={120} readOnly={catalogLocked} value={identification} onChange={event => {
               setAiSearch(undefined); setAiFacts([]);
-              const ean = event.target.value.replace(/\D/g, '').slice(0,14);
+              const value = event.target.value;
+              setIdentification(value);
+              const ean = /^[0-9\s.-]+$/.test(value) ? value.replace(/\D/g, '').slice(0,14) : '';
               if (schema?.product?.id) {
                 setDraft({...empty,ean}); setSchema(undefined); setCategoryOptions(undefined);
               } else patch({ean});
@@ -287,15 +296,15 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
               if (event.key === 'Escape') setArmed(false);
             }} /></label>
             {catalogLocked ? <BotaoAcaoCompacto onClick={() => {
-              setDraft(empty); setAiSearch(undefined); setAiFacts([]); setSchema(undefined); setOfficialAttributes([]); setOfficialText({ description: false, pictures: false }); setCategoryOptions(undefined); setFeedback(''); setManual(false);
+              setIdentification(''); setDraft(empty); setAiSearch(undefined); setAiFacts([]); setSchema(undefined); setOfficialAttributes([]); setOfficialText({ description: false, pictures: false }); setCategoryOptions(undefined); setFeedback(''); setManual(false);
               requestAnimationFrame(() => eanInput.current?.focus());
-            }}>Consultar outro EAN</BotaoAcaoCompacto> : <BotaoAcaoCompacto variante="primario" aria-pressed={armed} onClick={() => {
+            }}>Consultar outro produto</BotaoAcaoCompacto> : <BotaoAcaoCompacto variante="primario" aria-pressed={armed} onClick={() => {
               setArmed(true); eanInput.current?.focus(); eanInput.current?.select();
             }}><Icon name="barcode" size={16} />Ler EAN</BotaoAcaoCompacto>}
-            <BotaoAcaoCompacto disabled={catalogLocked || !accountId || !draft.ean} onClick={() => void lookup('ean')}>Pesquisar e preencher</BotaoAcaoCompacto>
+            <BotaoAcaoCompacto disabled={catalogLocked || !accountId || !identification.trim()} onClick={() => void lookup('ean')}>Pesquisar e preencher</BotaoAcaoCompacto>
             {showAi && <BotaoAcaoCompacto variante="primario" className={styles.registrationAiButton} onClick={() => void fillWithAI()}>Preencher com IA</BotaoAcaoCompacto>}
           </div>
-          {!eanDialog && <p className={styles.help} role="status">{remaining ? `Mercado Livre · nova consulta em ${remaining} s.` : loading ? (feedback || 'Consultando a categoria…') : feedback || (armed ? 'Passe o código no leitor e pressione Enter se o leitor não enviar a confirmação.' : !accountId ? 'Conecte uma conta do Mercado Livre para preencher a ficha pelo EAN. O cadastro manual está disponível.' : 'Revise os dados encontrados e complete os campos que faltarem.')}</p>}
+          {!eanDialog && <p className={styles.help} role="status">{remaining ? `Mercado Livre · nova consulta em ${remaining} s.` : loading ? (feedback || 'Consultando a categoria…') : feedback || (armed ? 'Passe o código no leitor e pressione Enter se o leitor não enviar a confirmação.' : !accountId ? 'Conecte uma conta do Mercado Livre para pesquisar a ficha por nome ou EAN. O cadastro manual está disponível.' : 'Revise os dados encontrados e complete os campos que faltarem.')}</p>}
         </div>
         {manual && validEan(draft.ean) && <label className={styles.catalogField}>Preencher pelo XML da nota de entrada
           <input type="file" accept=".xml,application/xml,text/xml" onChange={event => void readSupplierInvoice(event.target.files?.[0])} />
@@ -383,11 +392,11 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
       </footer>
     </form>
     <ModalConfirmacao aberto={!!eanDialog}
-      titulo="Consulta por EAN"
+      titulo="Consulta de produto"
       mensagem={eanDialog === 'not_found' ? 'Ficha não localizada. Complete o cadastro manual.' : 'Consultando o produto…'}
       carregando={eanDialog === 'loading'} mostrarProgresso centralizarTexto ocultarCancelar
       textoConfirmar="OK" corPrimaria={brand} darkMode={dark} variante="primaria"
       aoCancelar={() => setEanDialog(undefined)} aoConfirmar={() => setEanDialog(undefined)} />
-    <CatalogCandidateChooser aberto={!!candidates?.length} ean={draft.ean} candidates={candidates || []} dark={dark} onClose={() => setCandidates(undefined)} onChoose={id => { setCandidates(undefined); void lookup('ean',id,draft.ean); }} />
+    <CatalogCandidateChooser aberto={!!candidates?.length} ean={draft.ean} candidates={candidates || []} dark={dark} onClose={() => setCandidates(undefined)} onChoose={id => { setCandidates(undefined); void lookup('ean',id); }} />
   </section>;
 }

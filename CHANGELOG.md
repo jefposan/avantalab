@@ -1,3 +1,7 @@
+## 3.4.0.61 - 08/12/2026
+
+- Novo produto consulta a ficha por nome ou EAN pelo mesmo botão Pesquisar e preencher.
+
 ## 3.4.0.60 - 08/12/2026
 
 - Remove o atalho de busca por nome da ficha de Novo produto. A lista de Produtos cadastrados aceita nome e EAN.

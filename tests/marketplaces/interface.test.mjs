@@ -534,7 +534,7 @@ test('cadastro da Oster percorre a árvore simulada e carrega os campos da categ
   const requiredAttributes = ['BRAND','MODEL','VOLTAGE','POWER','CAPACITY'].map(id => ({ id }));
   let schema, selected, closed = false;
   const lookup = runInNewContext(lookupSource + '\nlookup', {
-    AbortController, AbortSignal, accountId:'account', companyId:'company', disabled:false, active:{current:null}, draft:{ean},
+    AbortController, AbortSignal, accountId:'account', companyId:'company', disabled:false, active:{current:null}, draft:{ean}, identification:ean, validEan:value=>value===ean?ean:null,
     categoryBrowserOpen:true, currentCategory:air, categoryTrail:trail,
     setRetryUntil(){}, setLoading(){}, setArmed(){}, setFeedback(){},
     async request(endpoint, body) {
@@ -553,4 +553,29 @@ test('cadastro da Oster percorre a árvore simulada e carrega os campos da categ
   assert.equal(schema.requiredAttributes, requiredAttributes);
   assert.equal(closed, true);
   assert.match(registration, /schema\?\.requiredAttributes/);
+});
+
+test('Pesquisar e preencher usa o mesmo campo para o nome e o EAN da Oster', async () => {
+  const source = read('app/marketplaces/NewProductRegistration.tsx');
+  const start = source.indexOf('  async function lookup(');
+  const end = source.indexOf('  const attribute =', start);
+  const ean = '7898700216080';
+  const requests = [];
+  const lookup = runInNewContext(stripTypeScriptTypes(source.slice(start,end)) + '\nlookup', {
+    AbortController, AbortSignal, accountId:'account', companyId:'company', disabled:false,
+    active:{current:null}, retryUntil:0, identification:'', categoryBrowserOpen:false, draft:{ean:''},
+    validEan:value=>value===ean?ean:null,
+    setAiSearch(){}, setRetryUntil(){}, setLoading(){}, setArmed(){}, setFeedback(){}, setEanDialog(){}, setCandidates(){},
+    async request(_endpoint, input) { requests.push(input); return { result: { status:'found', candidates:[{id:'MLB1234'}] } }; },
+  });
+  await lookup('ean','','Oster OFRT780 127 V');
+  await lookup('ean','MLB1234','Oster OFRT780 127 V');
+  await lookup('ean','',ean);
+  await lookup('ean','','7898700216081');
+  assert.equal(requests.length,3);
+  assert.equal(requests[0].registrationName,'Oster OFRT780 127 V');
+  assert.equal(requests[1].productId,'MLB1234');
+  assert.equal(requests[2].ean,ean);
+  assert.match(source,/Nome ou EAN<input/);
+  assert.doesNotMatch(source,/Buscar ficha pelo nome/);
 });

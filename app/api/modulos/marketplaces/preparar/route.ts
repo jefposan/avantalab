@@ -29,6 +29,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ result }, { headers: { 'Cache-Control': 'no-store' } });
     }
     if (body.registrationLookup === true) {
+      if (body.registrationName !== undefined) {
+        if (typeof body.registrationName !== 'string' || body.registrationName.trim().length < 3) {
+          return NextResponse.json({ error: 'Informe pelo menos três caracteres do nome.' }, { status: 400 });
+        }
+        const result = await prepareMercadoLivreCatalog(db, connection, { query: body.registrationName, productId: body.productId });
+        return NextResponse.json({ result }, { headers: { 'Cache-Control': 'no-store' } });
+      }
       const result = await prepareMercadoLivreCatalog(db, connection, { ean: body.ean, eanSearchQuery: body.eanSearchQuery, productId: body.productId, includeInactiveForRegistration: true }).catch(async error => {
         if (!['catalog_search_wait', 'provider_403', 'provider_429'].includes(error?.code)) throw error;
         const registrationDraft = await readPreviousRegistrationDraft(db, empresaId, body.ean);
