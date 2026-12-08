@@ -1,4 +1,8 @@
-<!-- ava-version: 3.4.0.43 -->
+<!-- ava-version: 3.4.0.44 -->
+
+> Em Pendências, o aviso de cancelamento mostra a data confirmada pelo Mercado Livre, quando disponível. Abra Detalhes do cancelamento para consultar o EAN e o código do anúncio.
+
+> Revisão 3.4.0.44: Em Novo anúncio, os botões de preparação e das contas mostram uma explicação ao passar o mouse ou receber foco pelo teclado.
 
 > Revisão 3.4.0.43: A busca de ficha no Mercado Livre passa por uma fila de 10 segundos. Se o serviço limitar a consulta, Novo produto mostra quando tentar novamente.
 

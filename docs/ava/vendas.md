@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.43 -->
+<!-- ava-version: 3.4.0.44 -->
+
+> Revisão 3.4.0.44: Ajuda nos botões de Novo anúncio na Gestão Web, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.43: Revisão do intervalo das consultas de catálogo do Mercado Livre, sem impacto operacional nos controles deste aplicativo.
 

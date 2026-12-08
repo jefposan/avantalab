@@ -12,6 +12,7 @@ import { Icon } from '@/app/projetos/components/Icon';
 import { marketplaceClientRequest, type MarketplaceAccount } from './Anunciados';
 import CampoBusca from '@/app/components/CampoBusca';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
+import Tooltip from '@/app/components/Tooltip';
 import ModalConfirmacao from '@/app/components/ModalConfirmacao';
 import CarregamentoDadosModulo from '@/app/components/CarregamentoDadosModulo';
 import MarketplaceAccountPicker from './MarketplaceAccountPicker';
@@ -747,12 +748,14 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
         <details className={styles.preparationPreviewDetails}><summary>Descrição e características</summary><p>{form.description || 'Descrição ainda não preenchida.'}</p><dl><div><dt>Categoria completa</dt><dd>{prepared.categories?.find(category => category.id === form.categoryId)?.path || prepared.categories?.find(category => category.id === form.categoryId)?.name || 'A confirmar'}</dd></div></dl>{previewAttributes.length > 0 && <dl>{previewAttributes.map(attribute => <div key={attribute.name}><dt>{attribute.name}</dt><dd>{attribute.value}</dd></div>)}</dl>}</details>
       </aside>
       <div className={styles.preparationActions} role="group" aria-label="Ações do anúncio">
-        <BotaoAcaoCompacto className={styles.preparationCancel} disabled={!hasCancellableDraft || publishing || preparing} onClick={clearPreparation}>Fechar preparação</BotaoAcaoCompacto>
-        <BotaoAcaoCompacto id="new-preparation" className={styles.preparationReview} disabled={!canManage || !selectedAccount || preparing || publishing || !!publishedId} onClick={() => void prepare(form.ean, product.id, form.categoryId)}>Revalidar dados</BotaoAcaoCompacto>
-        {multiAccount && <BotaoAcaoCompacto disabled={publishing || preparing} onClick={() => setPendingPanelOpen(true)}>{`Pendências (${pendingCount})`}</BotaoAcaoCompacto>}
-        {activeAttempt && publicationOutcomes.length > 0 && <BotaoAcaoCompacto className={styles.preparationReview} disabled={preparing || publishing} onClick={()=>{setPublicationSummary(activeAttempt.summary);setPublicationNeedsReview(true);setPublicationSucceeded(true);}}>Último resultado</BotaoAcaoCompacto>}
-        {form.localProductId && <BotaoAcaoCompacto className={styles.preparationReview} disabled={!canManage || !hasLocalChanges || preparing || publishing || !!publishedId} onClick={() => void saveProductContent()}>Salvar alterações</BotaoAcaoCompacto>}
-        <BotaoAcaoCompacto className={styles.preparationPublish} aria-describedby={publishedId ? undefined : "new-publication-readiness"} disabled={!canManage || !selectedAccount || publishing || preparing || !!publishedId} onClick={() => void publish()}>{simulation ? publishing ? 'Simulando…' : 'Simular publicação' : publishing ? 'Publicando…' : publishedId ? 'Publicado' : 'Publicar'}</BotaoAcaoCompacto>
+        <Tooltip texto="Fecha o formulário do anúncio."><BotaoAcaoCompacto className={styles.preparationCancel} disabled={!hasCancellableDraft || publishing || preparing} onClick={clearPreparation}>Fechar preparação</BotaoAcaoCompacto></Tooltip>
+        <Tooltip texto="Consulta novamente os dados e requisitos do produto."><BotaoAcaoCompacto id="new-preparation" className={styles.preparationReview} disabled={!canManage || !selectedAccount || preparing || publishing || !!publishedId} onClick={() => void prepare(form.ean, product.id, form.categoryId)}>Revalidar dados</BotaoAcaoCompacto></Tooltip>
+        {multiAccount && <Tooltip texto="Mostra o que falta e indica onde corrigir."><BotaoAcaoCompacto disabled={publishing || preparing} onClick={() => setPendingPanelOpen(true)}>{`Pendências (${pendingCount})`}</BotaoAcaoCompacto></Tooltip>}
+        {activeAttempt && publicationOutcomes.length > 0 && <Tooltip texto="Mostra o resultado da última tentativa e o motivo de cada pendência."><BotaoAcaoCompacto className={styles.preparationReview} disabled={preparing || publishing} onClick={()=>{setPublicationSummary(activeAttempt.summary);setPublicationNeedsReview(true);setPublicationSucceeded(true);}}>Último resultado</BotaoAcaoCompacto></Tooltip>}
+        {form.localProductId && <Tooltip texto="Grava a ficha e a embalagem no cadastro local."><BotaoAcaoCompacto className={styles.preparationReview} disabled={!canManage || !hasLocalChanges || preparing || publishing || !!publishedId} onClick={() => void saveProductContent()}>Salvar alterações</BotaoAcaoCompacto></Tooltip>}
+        <Tooltip texto={simulation ? "Simula o fluxo de publicação." : hasLocalChanges
+          ? "Salva a ficha. Confira o frete antes de clicar novamente para enviar."
+          : "Envia o anúncio às contas selecionadas."}><BotaoAcaoCompacto className={styles.preparationPublish} aria-describedby={publishedId ? undefined : "new-publication-readiness"} disabled={!canManage || !selectedAccount || publishing || preparing || !!publishedId} onClick={() => void publish()}>{simulation ? publishing ? 'Simulando…' : 'Simular publicação' : publishing ? 'Publicando…' : publishedId ? 'Publicado' : 'Publicar'}</BotaoAcaoCompacto></Tooltip>
       </div>
       </div></div>
     </div>}

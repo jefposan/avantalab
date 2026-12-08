@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react';
+import { formatarDataISO } from '@/app/lib/formatters';
 import { inventoryNoticeTarget } from '@/app/modules/marketplaces/notice-navigation';
 import type { InventoryNotice } from '@/app/modules/marketplaces/live-feed';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
@@ -7,9 +8,11 @@ import CardExpandidoModal from '@/app/components/CardExpandidoModal';
 import Tooltip from '@/app/components/Tooltip';
 import { Icon } from '@/app/projetos/components/Icon';
 import { corTextoSobreFundo } from '@/app/lib/cores-avanta';
-import { inventoryIssueMessage, inventoryNoticeCount, inventoryNoticeDismissAction, inventoryNoticeDismissKey, inventoryNoticeNeedsAttention, providerName, type MarketplaceLiveFeed } from '@/app/modules/marketplaces/live-feed';
+import { inventoryIssueMessage, inventoryNoticeCount, inventoryNoticeDismissAction, inventoryNoticeDismissKey, inventoryNoticeNeedsAttention, isCancellationInventoryNotice, providerName, type MarketplaceLiveFeed } from '@/app/modules/marketplaces/live-feed';
 import styles from './marketplaces.module.css';
 import ImportStockChoice from './ImportStockChoice';
+
+const cancellationDateFormat = new Intl.DateTimeFormat('pt-BR', {day:'2-digit', month:'2-digit', year:'numeric', timeZone:'America/Sao_Paulo'});
 
 type DismissNotice = (notice: InventoryNotice) => Promise<void>;
 
@@ -25,7 +28,7 @@ export function InventoryNoticeList({feed, unavailable, error = '', onAdjust, co
       {feed?.enabled && !feed.workerHealthy && <p>A rotina de estoque precisa de atenção. A conclusão das atualizações ainda não foi confirmada.</p>}
       {feed?.noticesUnavailable && <p>Não foi possível identificar os detalhes das pendências. Atualize os avisos; nenhuma pendência foi considerada resolvida por essa falha.</p>}
       {feed?.noticeDismissalsUnavailable && <p role="alert">Não foi possível verificar quais avisos já foram dispensados. Atualize os avisos para consultar a lista completa.</p>}
-      {!!feed?.pendingSales && <p>{feed.pendingSales} notificação(ões) de venda aguardando leitura. Os produtos ainda serão identificados.</p>}
+      {!!feed?.pendingSales && <p>{feed.pendingSales} {feed.pendingSales === 1 ? 'notificação de venda aguardando leitura.' : 'notificações de venda aguardando leitura.'}</p>}
       {feed?.notices?.map(notice=>{
         const target = inventoryNoticeTarget(notice);
         const title = notice.code === 'listing_refresh_partial' ? 'Conferência de anúncios incompleta'
@@ -37,12 +40,38 @@ export function InventoryNoticeList({feed, unavailable, error = '', onAdjust, co
           : notice.code === 'out_of_stock' ? 'Ver estoque'
           : notice.code === 'zero_stock_pause_pending' ? 'Conferir pausa' : 'Conferir e ajustar';
         const dismissLabel = onDismiss && inventoryNoticeDismissAction(notice);
-        return <article className={styles.inventoryNotice} key={notice.id}>
+        const cancellation = isCancellationInventoryNotice(notice);
+        const cancellationDate = notice.cancelledAt && Number.isFinite(Date.parse(notice.cancelledAt)) ? notice.cancelledAt : null;
+        return <article className={`${styles.inventoryNotice} ${cancellation ? styles.cancellationNotice : ''}`} key={notice.id}>
+          {cancellation ? <>
+            <div className={styles.cancellationNoticeEvent}>
+              <span>Pedido cancelado</span>
+              {cancellationDate ? <time dateTime={cancellationDate}>
+                {/^\d{4}-\d{2}-\d{2}$/.test(cancellationDate) ? formatarDataISO(cancellationDate) : cancellationDateFormat.format(new Date(cancellationDate))}
+              </time> : <small>Data do cancelamento não informada</small>}
+            </div>
+            <div>
+              <strong>{title}</strong>
+              <small className={styles.cancellationNoticeMeta}>{[providerName(notice.provider), notice.accountName, notice.orderId && `Pedido #${notice.orderId}`].filter(Boolean).join(' · ')}</small>
+            </div>
+            <div className={styles.cancellationNoticeNext}>
+              <strong>Estoque sem retorno automático</strong>
+              <span>Confira a unidade física antes de registrar a entrada manual.</span>
+            </div>
+            <details className={styles.cancellationNoticeDetails}>
+              <summary>Detalhes do cancelamento</summary>
+              <p>{notice.code === 'cancelled_requires_manual_return'
+                ? 'O pedido foi cancelado após a emissão da etiqueta, o despacho ou outro avanço no envio.'
+                : 'O cadastro local requer conferência para liberar o saldo deste pedido.'}</p>
+              <small>{[notice.ean && `EAN ${notice.ean}`, notice.listingId && `Anúncio ${notice.listingId}`].filter(Boolean).join(' · ')}</small>
+            </details>
+          </> : <>
           <strong>{title}</strong>
           <small>{[notice.productName ? `EAN: ${notice.ean || 'Não informado'}` : null,providerName(notice.provider),notice.accountName,notice.listingId && `Anúncio ${notice.listingId}`,notice.orderId && `Pedido #${notice.orderId}`,notice.checkedAt && `Última conferência da conta: ${new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date(notice.checkedAt))}`].filter(Boolean).join(' · ')}</small>
           <span>{inventoryIssueMessage(notice.code)}</span>
+          </>}
           <div className={styles.inventoryNoticeActions}>
-            {notice.candidateProducts?.length&&companyId?<ImportStockChoice notice={notice} companyId={companyId} canManage={canManage} onAdjust={onAdjust}/>:target&&onAdjust&&<BotaoAcaoCompacto variante={target.panel==='listing'&&target.listingId?'primario':undefined} onClick={()=>onAdjust(notice)}>{action}</BotaoAcaoCompacto>}
+            {notice.candidateProducts?.length&&companyId?<ImportStockChoice notice={notice} companyId={companyId} canManage={canManage} onAdjust={onAdjust}/>:target&&onAdjust&&<BotaoAcaoCompacto variante={cancellation || (target.panel==='listing' && target.listingId) ? 'primario' : undefined} onClick={()=>onAdjust(notice)}>{action}</BotaoAcaoCompacto>}
             {dismissLabel && <BotaoAcaoCompacto
               disabled={Boolean(dismissing) || feed.noticeDismissalsUnavailable}
               aria-label={dismissLabel === 'OK' ? 'OK, dispensar aviso de cancelamento' : undefined}
@@ -107,7 +136,7 @@ export default function InventoryNotices({companyId, feed, unavailable, dark = f
       <div className={`${styles.settingsModalScope} ${dark ? styles.dark : ''}`} style={{'--brand':brand,'--av-action-on-brand':corTextoSobreFundo(brand)} as CSSProperties}>
         <section id="inventory-notices-dialog" className={`${styles.userModal} ${styles.inventoryDialog}`} aria-busy={refresh.loading}>
           <header className={styles.userModalHeader}><h2>Pendências</h2><BotaoAcaoCompacto variante="discreto" somenteIcone aria-label="Fechar pendências" onClick={()=>setOpen(false)}><Icon name="close" /></BotaoAcaoCompacto></header>
-          <div className={styles.inventoryStatus}><div className={styles.inventoryNoticeHeading}><strong data-inventory-notice-heading tabIndex={-1}>{count ? `${count} aviso(s)` : attention ? 'Estado da sincronização' : 'Última consulta'}</strong><BotaoAcaoCompacto disabled={refresh.loading} onClick={()=>window.dispatchEvent(new CustomEvent('avanta:marketplace-refresh-notices',{detail:{companyId}}))}>{refresh.loading?'Atualizando…':'Atualizar avisos'}</BotaoAcaoCompacto></div>
+          <div className={styles.inventoryStatus}><div className={styles.inventoryNoticeHeading}><strong data-inventory-notice-heading tabIndex={-1}>{count ? `${count} ${count === 1 ? 'aviso' : 'avisos'}` : attention ? 'Estado da sincronização' : 'Última consulta'}</strong><BotaoAcaoCompacto disabled={refresh.loading} onClick={()=>window.dispatchEvent(new CustomEvent('avanta:marketplace-refresh-notices',{detail:{companyId}}))}>{refresh.loading?'Atualizando…':'Atualizar avisos'}</BotaoAcaoCompacto></div>
             <InventoryNoticeList companyId={companyId} canManage={canManage} feed={visibleFeed} unavailable={unavailable} error={dismissError || refresh.error} onDismiss={onDismiss ? dismiss : undefined} dismissing={dismissing} onAdjust={onAdjust ? notice=>{setOpen(false);requestAnimationFrame(()=>onAdjust(notice));} : undefined} />
           </div>
         </section>

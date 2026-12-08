@@ -56,7 +56,7 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
       if(name.includes('MarketplaceSelect'))return{default:'select'};
       if(name.includes('CatalogCandidateChooser'))return{default:'catalog-candidate-chooser'};
       if(name.includes('CampoBusca'))return{default:'search'};
-      if(name.includes('BotaoAcaoCompacto'))return{default:'button'};
+      if(name.endsWith('/Tooltip'))return {default:'tooltip'};if(name.includes('BotaoAcaoCompacto'))return{default:'button'};
       if(name.includes('CarregamentoDadosModulo'))return{default:'preparation-loading'};
       if(name.includes('ModalConfirmacao'))return{default:'publication-popup'};
       if(name.includes('MultiAccountPublication'))return{default:'multi-account-publication'};
@@ -308,11 +308,11 @@ test('ações usam componente oficial, alinhamento central e estados de interaç
    assert.match(css,new RegExp(`\\.preparation${name} \\{ --preparation-action: ${color};`));
    assert.match(css,new RegExp(`\\.dark \\.preparation${name} \\{ --preparation-action:`));
  }
- assert.match(css,/\.preparationActions > button:hover:not\(:disabled\) > span \{[^}]*translateY\(-1px\)/);
- assert.match(css,/\.preparationActions > button:active:not\(:disabled\) > span \{[^}]*box-shadow: inset[^}]*translateY\(1px\)/);
- assert.match(css,/\.preparationActions > button \{ --av-action-focus: var\(--preparation-action\)/);
- assert.match(css,/prefers-reduced-motion: reduce\) \{\s*\.preparationActions > button > span \{ transition: none/);
- assert.match(css,/\.preparationActions > button:is\(:hover,:active\):not\(:disabled\) > span \{ transform: none/);
+ assert.match(css,/\.preparationActions > span > button:hover:not\(:disabled\) > span \{[^}]*translateY\(-1px\)/);
+ assert.match(css,/\.preparationActions > span > button:active:not\(:disabled\) > span \{[^}]*box-shadow: inset[^}]*translateY\(1px\)/);
+ assert.match(css,/\.preparationActions > span > button \{ --av-action-focus: var\(--preparation-action\)/);
+ assert.match(css,/prefers-reduced-motion: reduce\) \{\s*\.preparationActions > span > button > span \{ transition: none/);
+ assert.match(css,/\.preparationActions > span > button:is\(:hover,:active\):not\(:disabled\) > span \{ transform: none/);
 });
 
 test('retorno da preparação usa rodapé próprio, sem disputar espaço com ações ou prévia',()=>{

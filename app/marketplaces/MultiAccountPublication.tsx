@@ -2,6 +2,7 @@
 import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react';
 import {listingSaleState} from '@/app/modules/marketplaces/listing-sale-state';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
+import Tooltip from '@/app/components/Tooltip';
 import CampoMoeda from '@/app/components/CampoMoeda';
 import PublicationShipping,{ShippingDimensions} from './PublicationShipping';
 import {moedaDigitadaParaNumero} from '@/app/lib/formatters';
@@ -269,11 +270,11 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
   {eligible.map(account=>{const existing=existingDestination(lockedLinks,account.id)||reviews[account.id]?.status==='published';return <label key={account.id} className={styles.multiAccountOption}><input type="checkbox" checked={existing||selected.includes(account.id)} disabled={existing||disabled||busy||!loaded||reviews[account.id]?.status==='pending'} onChange={event=>setSelected(current=>event.target.checked?[...current,account.id]:current.filter(id=>id!==account.id))}/><span>{accountDisplayName(account)}<small>{existing?'Já anunciado · seleção bloqueada':reviews[account.id]?.status==='pending'?'Envio pendente · confira antes de repetir':'Nova publicação'}</small></span></label>;})}
   </div>
   <p role="status">{validating?'Validando automaticamente as contas selecionadas. Depois, o frete será consultado por conta…':selected.length?'As contas selecionadas são validadas automaticamente. Confira abaixo as pendências e o frete de cada destino.':'Selecione as contas para iniciar a validação automática.'}</p>
-  <BotaoAcaoCompacto disabled={disabled||busy||validating||!loaded||!selected.length} onClick={()=>setValidationRetry(n=>n+1)}>Revalidar contas</BotaoAcaoCompacto>
-  <BotaoAcaoCompacto disabled={disabled||busy||validating||!loaded||!accountsToReview.length} onClick={()=>void publish(true)}>
+  <Tooltip texto="Confere novamente os requisitos e o frete das contas selecionadas."><BotaoAcaoCompacto disabled={disabled||busy||validating||!loaded||!selected.length} onClick={()=>setValidationRetry(n=>n+1)}>Revalidar contas</BotaoAcaoCompacto></Tooltip>
+  <Tooltip texto="Pede ao Mercado Livre para validar o anúncio sem colocá-lo no ar."><BotaoAcaoCompacto disabled={disabled||busy||validating||!loaded||!accountsToReview.length} onClick={()=>void publish(true)}>
    {busy?'Validando contas…':'Validar no Mercado Livre sem publicar'}
-  </BotaoAcaoCompacto>
-  {!loaded&&error&&<BotaoAcaoCompacto onClick={()=>setRefresh(value=>value+1)}>Tentar novamente</BotaoAcaoCompacto>}
+  </BotaoAcaoCompacto></Tooltip>
+  {!loaded&&error&&<Tooltip texto="Tenta carregar novamente as contas e os anúncios vinculados."><BotaoAcaoCompacto onClick={()=>setRefresh(value=>value+1)}>Tentar novamente</BotaoAcaoCompacto></Tooltip>}
   {!!selected.length&&<fieldset id="publication-mode" className={styles.multiPublicationMode}><legend>Como serão as publicações?</legend><p className={styles.help}>O conteúdo, as fotos, a ficha, o EAN e o saldo continuam iguais. Escolha se o preço e a conferência de frete serão coletivos ou ajustados por conta.</p>
    <label className={styles.multiAccountOption}><input type="radio" name={`publication-mode-${form.localProductId}`} checked={publicationMode==='same'} disabled={busy||disabled} onChange={()=>choosePublicationMode('same')}/><span>Publicações iguais<small>Usar o preço e as condições do formulário principal em todas as contas.</small></span></label>
    <label className={styles.multiAccountOption}><input type="radio" name={`publication-mode-${form.localProductId}`} checked={publicationMode==='different'} disabled={busy||disabled} onChange={()=>choosePublicationMode('different')}/><span>Publicações distintas<small>Exibir um card para ajustar o preço e conferir o frete de cada conta.</small></span></label>
@@ -282,7 +283,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
     <section className={styles.publicationShipping} aria-label="Configuração de frete compartilhada">
       <div className={styles.shippingHeading}>
         <strong>Frete compartilhado</strong>
-        {form.shippingMode==='me2' && <BotaoAcaoCompacto disabled={disabled||busy||validating||!accountsToReview.length} onClick={()=>setValidationRetry(n=>n+1)}>Atualizar estimativas</BotaoAcaoCompacto>}
+        {form.shippingMode==='me2' && <Tooltip texto="Consulta novamente os valores de frete de cada conta."><BotaoAcaoCompacto disabled={disabled||busy||validating||!accountsToReview.length} onClick={()=>setValidationRetry(n=>n+1)}>Atualizar estimativas</BotaoAcaoCompacto></Tooltip>}
       </div>
       {form.shippingMode==='me2' ? <>
         <p className={styles.help}>Configure uma vez e confira a regra e o custo de cada conta abaixo.</p>
@@ -315,7 +316,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
    {(results[id]||row?.message)&&<p role="status">{results[id]||row?.message}</p>}
    {row&&!row.status?.match(/published|pending/)&&<><div className={styles.catalogFields}>
     <label className={styles.catalogField}>Preço nesta conta<CampoMoeda id={`destination-${id}-price`} value={row.form.price>0?row.form.price.toFixed(2).replace('.',','):''} aria-invalid={!!row.errors.price} aria-describedby={row.errors.price?`destination-${id}-error-price`:undefined} disabled={busy||disabled||validating} onChange={value=>patch(id,{price:moedaDigitadaParaNumero(value)??0,shippingQuoteToken:undefined,acknowledgeUnavailableShippingCost:false})}/></label>
-   </div><p className={styles.help}>Fotos, descrição, ficha, garantia, tipo, modalidade de envio e condição seguem o formulário principal.</p>{Object.keys(destinationErrors(row)).length>0&&<ul className={styles.catalogErrors} aria-label={`Pendências de ${accountDisplayName(account)}`}>{Object.entries(destinationErrors(row)).map(([key,message])=><li key={key}><span id={`destination-${id}-error-${key}`}>{message}</span> <BotaoAcaoCompacto variante="discreto" disabled={busy||disabled||validating} onClick={()=>focusField(id,key)}>Conferir cadastro</BotaoAcaoCompacto></li>)}</ul>}</>}
+   </div><p className={styles.help}>Fotos, descrição, ficha, garantia, tipo, modalidade de envio e condição seguem o formulário principal.</p>{Object.keys(destinationErrors(row)).length>0&&<ul className={styles.catalogErrors} aria-label={`Pendências de ${accountDisplayName(account)}`}>{Object.entries(destinationErrors(row)).map(([key,message])=><li key={key}><span id={`destination-${id}-error-${key}`}>{message}</span> <Tooltip texto="Leva ao campo relacionado a esta pendência."><BotaoAcaoCompacto variante="discreto" disabled={busy||disabled||validating} onClick={()=>focusField(id,key)}>Conferir cadastro</BotaoAcaoCompacto></Tooltip></li>)}</ul>}</>}
    {technical[id]&&<details><summary>Detalhes técnicos (última tentativa)</summary><p className={styles.publicationDiagnostic}>{technical[id]}</p></details>}
    {!row.status?.match(/published|pending/)&&<PublicationShipping idPrefix={`destination-${id}`} companyId={companyId} accountId={id} reviewId={`${batch.current}:${row.reviewKey||''}`} form={row.form} disabled={busy||disabled||validating} packagingPending={!!row.errors.packageDimensions} onReview={(change,costUnavailable,missingPackaging)=>patch(id,change,costUnavailable,missingPackaging)} request={request}/>}
   </section>;})}

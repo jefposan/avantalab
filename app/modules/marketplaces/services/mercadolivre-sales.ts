@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { MarketplaceError } from './management-access';
 import { loadConnection, mlBinaryRequest, mlRequest, type SellerConnection } from './mercadolivre-management';
 import { objectValue, uuidIsValid } from './listing-model';
-import { readPostSale } from '../post-sale';
+import { cancellationDetails, readPostSale } from '../post-sale';
 import { inventoryLines } from './inventory-model';
 import type { PostSaleProgress } from '../listing-operations';
 import { normalizedSaleItems, type SaleItem } from '../sale-items';
@@ -55,6 +55,7 @@ function saleSnapshot(order: Record<string, unknown>, shipment: Record<string, u
     dispatchDeadline: text(objectValue(objectValue(shipment?.lead_time).estimated_handling_limit).date, 80) || null,
     total: amount(order.total_amount), currency: text(order.currency_id, 12) || 'BRL', items,
     confirmedAt: text(order.date_closed, 80) || null,
+    cancelledAt: order.status === 'cancelled' ? cancellationDetails(order)?.date ?? null : null,
     providerUpdatedAt: text(order.last_updated || order.date_last_updated, 80) || null,
     inventoryLines: inventoryLines(order.order_items),
     postSaleProgress: undefined as PostSaleProgress | undefined,
@@ -100,7 +101,11 @@ export async function syncOrder(db: SupabaseClient, connection: SellerConnection
   const previous = await db.from('marketplace_sales').select('id,updated_at,shipment_id,shipment_status,shipment_substatus,label_status,snapshot')
     .eq('empresa_id', connection.empresa_id).eq('connection_id', connection.id).eq('provider_order_id', id).maybeSingle();
   if (previous.error) throw new MarketplaceError(503, 'database', 'Não foi possível conferir o envio salvo desta venda.');
-  Object.assign(snapshot, { dceEmission: objectValue(previous.data?.snapshot).dceEmission });
+  const previousSnapshot = objectValue(previous.data?.snapshot);
+  Object.assign(snapshot, { dceEmission: previousSnapshot.dceEmission });
+  if (snapshot.status === 'cancelled' && !snapshot.cancelledAt) {
+    snapshot.cancelledAt = text(previousSnapshot.cancelledAt, 80) || null;
+  }
   if (idShipment && !shipment) {
     // Uma falha não apaga o envio conhecido nem libera uma etiqueta sem revalidação.
     if (previous.data?.shipment_id === idShipment) {
@@ -235,7 +240,11 @@ export async function postSaleForSale(db: SupabaseClient, companyId: string, con
   ]);
   postSale.purchaseConditions=purchaseConditions;
   const snapshot = saleSnapshot(order, shipmentResult.shipment);
-  Object.assign(snapshot, { dceEmission: objectValue(saved.snapshot).dceEmission });
+  const previousSnapshot = objectValue(saved.snapshot);
+  Object.assign(snapshot, { dceEmission: previousSnapshot.dceEmission });
+  if (snapshot.status === 'cancelled' && !snapshot.cancelledAt) {
+    snapshot.cancelledAt = text(previousSnapshot.cancelledAt, 80) || null;
+  }
   await reconcileFiscal(db, connection, saved, shippingId);
   snapshot.postSaleProgress = { state: postSale.processState || 'unknown', checkedAt: postSale.checkedAt };
   if (!shipmentResult.complete) {

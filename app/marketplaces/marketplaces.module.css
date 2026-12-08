@@ -517,8 +517,8 @@
 .preparationCancel { --preparation-action: #b42318; }
 .preparationReview { --preparation-action: #003e73; }
 .preparationPublish { --preparation-action: #047857; }
-.preparationActions > button { --av-action-focus: var(--preparation-action); color: var(--preparation-action); }
-.preparationActions > button > span { color: inherit; border-color: var(--preparation-action); background: var(--preparation-surface); transition: background-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+.preparationActions > span > button { --av-action-focus: var(--preparation-action); color: var(--preparation-action); }
+.preparationActions > span > button > span { color: inherit; border-color: var(--preparation-action); background: var(--preparation-surface); transition: background-color .15s ease, box-shadow .15s ease, transform .15s ease; }
 .dark .preparationActions { --preparation-surface: #182235; }
 .dark .newListingFooter { border-color: color-mix(in srgb, var(--brand) 34%, #475569); }
 .dark .newListingFooter .connectionMessage { background: #3a2d19; }
@@ -527,12 +527,12 @@
 .dark .preparationReview { --preparation-action: #93c5fd; }
 .dark .preparationPublish { --preparation-action: #6ee7b7; }
 @media (hover: hover) and (pointer: fine) {
-  .preparationActions > button:hover:not(:disabled) > span { filter: none; background: color-mix(in srgb, var(--preparation-action) 10%, var(--preparation-surface)); box-shadow: 0 3px 8px color-mix(in srgb, var(--preparation-action) 18%, transparent); transform: translateY(-1px); }
+  .preparationActions > span > button:hover:not(:disabled) > span { filter: none; background: color-mix(in srgb, var(--preparation-action) 10%, var(--preparation-surface)); box-shadow: 0 3px 8px color-mix(in srgb, var(--preparation-action) 18%, transparent); transform: translateY(-1px); }
 }
-.preparationActions > button:active:not(:disabled) > span { background: color-mix(in srgb, var(--preparation-action) 16%, var(--preparation-surface)); box-shadow: inset 0 2px 3px color-mix(in srgb, var(--preparation-action) 24%, transparent); transform: translateY(1px); }
+.preparationActions > span > button:active:not(:disabled) > span { background: color-mix(in srgb, var(--preparation-action) 16%, var(--preparation-surface)); box-shadow: inset 0 2px 3px color-mix(in srgb, var(--preparation-action) 24%, transparent); transform: translateY(1px); }
 @media (prefers-reduced-motion: reduce) {
-  .preparationActions > button > span { transition: none; }
-  .preparationActions > button:is(:hover,:active):not(:disabled) > span { transform: none; }
+  .preparationActions > span > button > span { transition: none; }
+  .preparationActions > span > button:is(:hover,:active):not(:disabled) > span { transform: none; }
 }
 .dark .newListingHeading { background: #182235; }
 .dark .preparationSummary { background: color-mix(in srgb, var(--brand) 10%, #182235); color: #edf3f9; }
@@ -1660,3 +1660,17 @@
   .newProductEan button > span { white-space: normal; }
 }
 .newListingLocalResults { grid-column: 1 / -1; min-width: 0; }
+
+
+.inventoryNotice.cancellationNotice { gap: 12px; padding: 14px; }
+.cancellationNoticeEvent { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.cancellationNoticeEvent > span {
+  border-radius: 999px; padding: 3px 9px; font-weight: 600;
+  background: #fff4df; color: #744600;
+}
+.dark .cancellationNoticeEvent > span { background: #3d2b14; color: #ffe3a8; }
+.cancellationNoticeEvent time { font-weight: 600; }
+.cancellationNoticeMeta { display: block; margin-top: 3px; }
+.cancellationNoticeNext { display: grid; gap: 3px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+.cancellationNoticeDetails summary { min-height: 44px; align-content: center; font-weight: 600; cursor: pointer; }
+.cancellationNoticeDetails p { margin: 0 0 6px; }

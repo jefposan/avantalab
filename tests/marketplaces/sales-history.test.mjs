@@ -79,6 +79,22 @@ test('pedido histórico é relido no ML e classifica o envio confirmado, sem ded
   orderFixture(db, { id: 555, status: 'ready_to_ship', substatus: 'ready_to_print', mode: 'me2' });
   await syncOrder(db, db.connection, '2000000000000101'); assert.equal(db.tables.marketplace_sales.length, 1); assert.equal(saved.label_status, 'ready');
 });
+test('sincronização preserva a data informada no detalhe do cancelamento em releituras', async () => {
+  const db = fixture();
+  orderFixture(db, { id: 555, status: 'cancelled' });
+  const request = db.read;
+  const date = '2026-12-08T01:00:00Z';
+  let detail = {date};
+  db.read = async (account, path) => {
+    const value = await request(account, path);
+    return path.startsWith('/orders/') ? {...value, status:'cancelled', cancel_detail:detail} : value;
+  };
+  await syncOrder(db, db.connection, '2000000000000101');
+  assert.equal(db.tables.marketplace_sales[0].snapshot.cancelledAt, date);
+  detail = {};
+  await syncOrder(db, db.connection, '2000000000000101');
+  assert.equal(db.tables.marketplace_sales[0].snapshot.cancelledAt, date);
+});
 test('falha/ID incorreto no envio preserva estado confirmado, mas não libera etiqueta antiga ou de outro envio', async () => {
   for (const shipment of [new Error('unavailable'), { id: 999, status: 'delivered', mode: 'me2' }]) {
     const db = fixture(); orderFixture(db, { id: 555, status: 'ready_to_ship', substatus: 'ready_to_print', mode: 'me2' });

@@ -1,7 +1,7 @@
 import 'server-only';
 import { filterAccountCleanupNotices } from './account-cleanup-notices';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { inventoryNoticeDismissAction, type InventoryNotice } from '../live-feed';
+import { inventoryNoticeDismissAction, isCancellationInventoryNotice, type InventoryNotice } from '../live-feed';
 import { inventoryRows, type InventoryRow } from './inventory-read';
 import { objectValue } from './listing-model';
 import { saleItemEan } from '../sale-items';
@@ -70,6 +70,20 @@ export async function readInventoryNotices(db: SupabaseClient, company: string):
     if(!link)continue;
     notices.push({id:`import-stock:${product.id}`,source:'stock',code:'import_stock_review',...identity({product_id:product.id},link)});
   }
+  const cancellationOrders = [...new Set(events
+    .filter(event => isCancellationInventoryNotice({source: 'sale', code: String(event.issue)}))
+    .map(event => text(event.order_id)).filter((id): id is string => Boolean(id)))];
+  const cancellationDates = new Map<string, string>();
+  for (let offset = 0; offset < cancellationOrders.length; offset += 100) {
+    const sales = await inventoryRows((from, to) => read('marketplace_sales', 'provider,connection_id,provider_order_id,cancelled_at:snapshot->>cancelledAt')
+      .eq('status', 'cancelled').in('provider_order_id', cancellationOrders.slice(offset, offset + 100)).order('id').range(from, to));
+    for (const sale of sales) {
+      const date = text(sale.cancelled_at);
+      if (date && Number.isFinite(Date.parse(date))) {
+        cancellationDates.set(JSON.stringify([sale.provider, sale.connection_id, sale.provider_order_id]), date);
+      }
+    }
+  }
   for (const event of events) {
     const link = links.find(row=>row.connection_id===event.connection_id && row.provider_listing_id===event.listing_id && row.provider===event.provider);
     const product = byProduct.get(String(link?.product_id || event.product_id));
@@ -79,7 +93,11 @@ export async function readInventoryNotices(db: SupabaseClient, company: string):
     if (event.state!=='pending' && historical) continue;
     let code = String(event.issue);
     if (code==='stock_not_confirmed' && product?.stock_quantity!=null && product?.stock_confirmed_at) code=historical?'baseline_reconciliation':'sale_reconciliation';
-    notices.push({id:`sale:${event.id}`,source:'sale',code,...identity(event,link)});
+    const notice: InventoryNotice = {id:`sale:${event.id}`,source:'sale',code,...identity(event,link)};
+    if (isCancellationInventoryNotice(notice)) {
+      notice.cancelledAt = cancellationDates.get(JSON.stringify([notice.provider, notice.connectionId, notice.orderId]));
+    }
+    notices.push(notice);
   }
   for (const job of jobs) {
     const link = links.find(row=>row.id===job.link_id);

@@ -24,7 +24,7 @@ function harness({defer=false}={}){
   if(name.endsWith('multi-publication-validation'))return helpers;if(name.endsWith('/catalog-publication'))return catalog;if(name.endsWith('/multi-publication'))return multi;
   if(name.endsWith('/listing-sale-state'))return {listingSaleState};
   if(name==='./PublicationShipping')return {default:'shipping',ShippingDimensions:'shipping-dimensions'};
-  if(name.includes('BotaoAcaoCompacto'))return {default:'button'};if(name.includes('CampoMoeda'))return {default:'money'};if(name.includes('formatters'))return {moedaDigitadaParaNumero:s=>Number(s.replace(',','.'))};
+  if(name.endsWith('/Tooltip'))return {default:'tooltip'};if(name.includes('BotaoAcaoCompacto'))return {default:'button'};if(name.includes('CampoMoeda'))return {default:'money'};if(name.includes('formatters'))return {moedaDigitadaParaNumero:s=>Number(s.replace(',','.'))};
   if(name==='./account-identification')return {accountDisplayName:a=>a?.seller_name||'Conta'};if(name.endsWith('.module.css'))return {default:{}};if(name==='./Anunciados')return {};return require(name);
  }});
  function render(){cursor=0;ec=0;tree=exported.default(props);tree.props.ref.current={ownerDocument:{getElementById(id){return {closest(){return null},scrollIntoView(){},focus(){focused.push(id)}}}}};pending.splice(0).forEach(fn=>fn());return tree;}

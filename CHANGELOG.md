@@ -1,3 +1,8 @@
+## 3.4.0.44 - 08/12/2026
+
+- Anúncios Marketplace: reorganiza os avisos de cancelamento e exibe a data confirmada pelo Mercado Livre, quando disponível.
+- Anúncios Marketplace: adiciona ajuda curta aos botões de preparação, conferência de contas e envio.
+
 ## 3.4.0.43 - 08/12/2026
 
 - Anúncios Marketplace: espaça as consultas de catálogo em 10 segundos e controla a espera após limite do Mercado Livre. Novo produto e AvantaPreços exibem o tempo para tentar novamente.

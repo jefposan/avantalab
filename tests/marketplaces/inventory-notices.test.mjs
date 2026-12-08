@@ -173,6 +173,30 @@ test('outra empresa é excluída e erro/truncamento nunca é convertido em lista
 });
 const feed=notices=>({alerts:[],pendingStock:0,pendingSales:0,issues:[],enabled:true,workerHealthy:true,notices});
 const render=(data,extra={})=>renderToStaticMarkup(React.createElement(InventoryNoticeList,{feed:data,unavailable:false,...extra}));
+test('aviso de cancelamento usa a data do pedido na conta correta e abre detalhes sem agrupar os códigos', async () => {
+  const db = fixture();
+  Object.assign(db.tables.marketplace_inventory_events[0], {issue:'cancelled_requires_manual_return'});
+  db.tables.marketplace_sales = [
+    {empresa_id:company,provider:'mercado_livre',connection_id:'outra-conta',provider_order_id:'200',status:'cancelled',cancelled_at:'2026-11-20T12:00:00Z'},
+    {empresa_id:'outra-empresa',provider:'mercado_livre',connection_id:'conta',provider_order_id:'200',status:'cancelled',cancelled_at:'2026-11-21T12:00:00Z'},
+    {empresa_id:company,provider:'mercado_livre',connection_id:'conta',provider_order_id:'200',status:'cancelled',cancelled_at:'2026-12-08T01:00:00Z'},
+  ];
+  const notice = (await readInventoryNotices(db, company)).find(item=>item.id==='sale:evento-f');
+  assert.equal(notice.cancelledAt, '2026-12-08T01:00:00Z');
+  const html = render(feed([notice]), {onAdjust(){},onDismiss(){}});
+  assert.match(html, /<time[^>]+>07\/12\/2026<\/time>/);
+  assert.match(html, /<summary>Detalhes do cancelamento<\/summary>/);
+  assert.match(html, /Estoque sem retorno automático/);
+  assert.match(html, /Conferir pedido/);
+  assert.match(html, /OK, dispensar aviso de cancelamento/);
+
+  db.tables.marketplace_sales.pop();
+  const oldNotice = (await readInventoryNotices(db, company)).find(item=>item.id==='sale:evento-f');
+  assert.equal(oldNotice.cancelledAt, undefined);
+  assert.match(render(feed([oldNotice])), /Data do cancelamento não informada/);
+  assert.doesNotMatch(render(feed([oldNotice])), /<time/);
+});
+
 test('interface remove sincronização ativa e zeros, oferece atualização e não declara vazio em falha',async()=>{
   const html=render(feed(await readInventoryNotices(fixture(),company)));
   assert.match(html,/Ventilador Arno/);assert.match(html,/EAN: 7895500763318/);assert.match(html,/Pedido #200/);
