@@ -17,17 +17,17 @@ export async function GET(request: Request) {
 }
 export async function POST(request: Request) {
   try {
-    const body = await request.json(), { db, empresaId, usuario, perfil } = await authorizePriceConsultation(request, body.empresaId);
-    const result = await consultLocalPrice(db, empresaId, usuario.id, body, canManagePriceProductCost(perfil));
+    const body = await request.json(), { db, empresaId, usuario, perfil, pricePermission } = await authorizePriceConsultation(request, body.empresaId);
+    const result = await consultLocalPrice(db, empresaId, usuario.id, body, canManagePriceProductCost(perfil, pricePermission));
     return NextResponse.json({ result }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return managementFailure(error); }
 }
 export async function PATCH(request: Request) {
   try {
-    const body = await request.json(), { db, empresaId, usuario, perfil } = await authorizePriceConsultation(request, body.empresaId);
-    const canManageCost = canManagePriceProductCost(perfil);
+    const body = await request.json(), { db, empresaId, usuario, perfil, pricePermission } = await authorizePriceConsultation(request, body.empresaId);
+    const canManageCost = canManagePriceProductCost(perfil, pricePermission);
+    if (!canManageCost) throw new MarketplaceError(403, 'forbidden', 'Seu perfil não permite editar preços.');
     if (body.action === 'edit_cost') {
-      if (!canManageCost) throw new MarketplaceError(403, 'forbidden', 'Seu perfil não permite editar o custo do produto.');
       const cost = await editLocalProductCost(db, empresaId, body);
       return NextResponse.json({ cost }, { headers: { 'Cache-Control': 'no-store' } });
     }

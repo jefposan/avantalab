@@ -34,3 +34,10 @@ test('interrompe a preparação se uma credencial obrigatória estiver ausente',
   assert.throws(() => sealConnectionCredentials({ ...fake, MERCADOLIVRE_CLIENT_SECRET: '' }, recipient.publicKey, id),
     /MERCADOLIVRE_CLIENT_SECRET/);
 });
+
+
+test('envelope do AvantaPreços só pode ser aberto pelo fluxo desse destino', () => {
+  const bundle = sealConnectionCredentials(fake, recipient.publicKey, id, 'avantaprecos');
+  assert.deepEqual(openConnectionCredentials(bundle, recipient.privateKey, id, 'avantaprecos'), fake);
+  assert.throws(() => openConnectionCredentials(bundle, recipient.privateKey, id, 'anuncios'));
+});

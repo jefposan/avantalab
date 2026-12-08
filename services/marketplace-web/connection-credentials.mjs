@@ -28,13 +28,15 @@ function credentials(values) {
     .map(name => [name, values[name]]));
 }
 
-function envelopeScope(transferId) {
+function envelopeScope(transferId, target) {
   if (!/^[a-f0-9]{32}$/.test(transferId)) throw new Error('Identificador de transferência inválido.');
-  return Buffer.from(`avantalab:marketplace-credentials:v1:${transferId}`);
+  if (!['anuncios', 'avantaprecos'].includes(target)) throw new Error('Destino de transferência inválido.');
+  const suffix = target === 'anuncios' ? '' : ':' + target;
+  return Buffer.from(`avantalab:marketplace-credentials:v1:${transferId}${suffix}`);
 }
 
-export function sealConnectionCredentials(values, recipient, transferId) {
-  const scope = envelopeScope(transferId);
+export function sealConnectionCredentials(values, recipient, transferId, target = 'anuncios') {
+  const scope = envelopeScope(transferId, target);
   const publicKey = createPublicKey(recipient);
   if (publicKey.asymmetricKeyType !== 'rsa' || publicKey.asymmetricKeyDetails.modulusLength < 3072) {
     throw new Error('Chave pública de transferência inválida.');
@@ -55,8 +57,8 @@ export function sealConnectionCredentials(values, recipient, transferId) {
   }
 }
 
-export function openConnectionCredentials(envelope, recipient, transferId) {
-  const scope = envelopeScope(transferId);
+export function openConnectionCredentials(envelope, recipient, transferId, target = 'anuncios') {
+  const scope = envelopeScope(transferId, target);
   const key = privateDecrypt({
     key: createPrivateKey(recipient), padding: constants.RSA_PKCS1_OAEP_PADDING,
     oaepHash: 'sha256', oaepLabel: scope,

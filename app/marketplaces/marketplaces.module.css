@@ -1266,6 +1266,8 @@
 .marketplaceFinancialSettings .priceRevenueChoices button { flex: 1; }
 .marketplaceSettingsFooter {
   display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
   justify-content: flex-end;
   padding-top: 12px;
   border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);

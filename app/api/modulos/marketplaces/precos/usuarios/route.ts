@@ -15,10 +15,11 @@ function validate(body: Record<string, unknown>, passwordRequired: boolean) {
   const senha = String(body.senha || '');
   if (body.can_register_sales !== undefined && typeof body.can_register_sales !== 'boolean') throw new MarketplaceError(400, 'invalid_sales_permission', 'Selecione ou desmarque Registrar vendas.');
   if (body.can_edit_stock !== undefined && typeof body.can_edit_stock !== 'boolean') throw new MarketplaceError(400, 'invalid_stock_permission', 'Selecione ou desmarque Editar estoque.');
+  if (body.can_edit_prices !== undefined && typeof body.can_edit_prices !== 'boolean') throw new MarketplaceError(400, 'invalid_price_permission', 'Selecione ou desmarque Editar preços.');
   if (nome.length < 2) throw new MarketplaceError(400, 'invalid_name', 'Informe o nome do usuário.', { nome: 'Informe o nome do usuário.' });
   if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(login)) throw new MarketplaceError(400, 'invalid_login', 'Use um login de 3 a 40 caracteres, com letras, números, ponto, hífen ou sublinhado.', { login: 'Informe um login válido.' });
   if ((passwordRequired || senha) && senha.length < 8) throw new MarketplaceError(400, 'invalid_password', 'A senha deve ter pelo menos 8 caracteres.', { senha: 'Use pelo menos 8 caracteres.' });
-  return { nome, login, senha, ...(typeof body.can_register_sales === 'boolean' ? { can_register_sales: body.can_register_sales } : {}), ...(typeof body.can_edit_stock === 'boolean' ? { can_edit_stock: body.can_edit_stock } : {}) };
+  return { nome, login, senha, ...(typeof body.can_edit_prices === 'boolean' ? { can_edit_prices: body.can_edit_prices } : {}), ...(typeof body.can_register_sales === 'boolean' ? { can_register_sales: body.can_register_sales } : {}), ...(typeof body.can_edit_stock === 'boolean' ? { can_edit_stock: body.can_edit_stock } : {}) };
 }
 
 async function manager(request: Request, empresaId: unknown) {
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
   try {
     const empresaId = new URL(request.url).searchParams.get('empresaId');
     const { db } = await manager(request, empresaId);
-    const { data, error } = await db.from('marketplace_price_users').select('id,user_id,nome,login,ativo,can_edit_stock,can_register_sales,created_at,updated_at').eq('empresa_id', empresaId).order('nome');
+    const { data, error } = await db.from('marketplace_price_users').select('id,user_id,nome,login,ativo,can_edit_stock,can_register_sales,can_edit_prices,created_at,updated_at').eq('empresa_id', empresaId).order('nome');
     if (error) throw new MarketplaceError(503, 'database', 'Não foi possível carregar os usuários do AvantaPreços.');
     return NextResponse.json({ users: data || [] }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return managementFailure(error); }
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
       await db.auth.admin.deleteUser(auth.user.id);
       throw new MarketplaceError(accountError.code === '23505' ? 409 : 503, 'account_create', accountError.code === '23505' ? 'Este login já está em uso.' : 'Não foi possível registrar o login.');
     }
-    const { data, error } = await db.from('marketplace_price_users').insert({ empresa_id: empresaId, user_id: auth.user.id, nome: values.nome, login: values.login, email, created_by: usuario.id, can_edit_stock: values.can_edit_stock === true, can_register_sales: values.can_register_sales === true }).select('id,user_id,nome,login,ativo,can_edit_stock,can_register_sales,created_at,updated_at').single();
+    const { data, error } = await db.from('marketplace_price_users').insert({ empresa_id: empresaId, user_id: auth.user.id, nome: values.nome, login: values.login, email, created_by: usuario.id, can_edit_stock: values.can_edit_stock === true, can_edit_prices: values.can_edit_prices === true, can_register_sales: values.can_register_sales === true }).select('id,user_id,nome,login,ativo,can_edit_stock,can_register_sales,can_edit_prices,created_at,updated_at').single();
     if (error || !data) {
       await db.auth.admin.deleteUser(auth.user.id);
       throw new MarketplaceError(error?.code === '23505' ? 409 : 503, 'user_create', error?.code === '23505' ? 'Este login já está em uso.' : 'Não foi possível vincular o acesso à empresa.');
@@ -76,7 +77,7 @@ export async function PATCH(request: Request) {
     const now = new Date().toISOString();
     const [{ error: accountError }, { data, error }] = await Promise.all([
       db.from('usuarios_contas').update({ nome: values.nome, login: values.login, atualizado_em: now }).eq('user_id', target.user_id),
-      db.from('marketplace_price_users').update({ nome: values.nome, login: values.login, updated_at: now, ...(values.can_register_sales !== undefined ? { can_register_sales: values.can_register_sales } : {}), ...(values.can_edit_stock !== undefined ? { can_edit_stock: values.can_edit_stock } : {}) }).eq('id', id).eq('empresa_id', empresaId).select('id,user_id,nome,login,ativo,can_edit_stock,can_register_sales,created_at,updated_at').single(),
+      db.from('marketplace_price_users').update({ nome: values.nome, login: values.login, updated_at: now, ...(values.can_register_sales !== undefined ? { can_register_sales: values.can_register_sales } : {}), ...(values.can_edit_prices !== undefined ? { can_edit_prices: values.can_edit_prices } : {}), ...(values.can_edit_stock !== undefined ? { can_edit_stock: values.can_edit_stock } : {}) }).eq('id', id).eq('empresa_id', empresaId).select('id,user_id,nome,login,ativo,can_edit_stock,can_register_sales,can_edit_prices,created_at,updated_at').single(),
     ]);
     if (accountError || error || !data) throw new MarketplaceError(503, 'user_update', 'Não foi possível salvar as alterações.');
     return NextResponse.json({ user: data });

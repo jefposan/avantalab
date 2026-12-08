@@ -277,8 +277,10 @@
 
 .productPricingRow { display: grid; gap: 8px; margin-top: 10px; }
 .productPricingRow[data-with-cost="true"] { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-.referenceControls { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
-.productPricingRow:not([data-with-cost="true"]) .referenceRow { grid-template-columns: minmax(0, 1fr) auto; }
+.referenceControls { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; block-size: 48px; }
+.referenceControls input { flex: 1 1 0; width: 100%; min-block-size: 0; block-size: 40px; box-sizing: border-box; }
+.referenceControls button[data-av-action] { flex: 0 0 44px; inline-size: 44px; min-inline-size: 44px; block-size: 44px; min-block-size: 44px; }
+.productPricingRow:not([data-with-cost="true"]) .referenceRow { grid-template-columns: minmax(0, 1fr) minmax(0, 160px); }
 .productPricingRow[data-with-cost="true"] .referenceRow { grid-column: auto; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; min-width: 0; background: none; }
 .productPricingRow[data-with-cost="true"] label { font-size: 12px; font-weight: 900; }
 .productPricingRow[data-with-cost="true"] .referenceControls { box-sizing: border-box; min-height: 48px; border-radius: 12px; padding-inline: 8px 2px; }

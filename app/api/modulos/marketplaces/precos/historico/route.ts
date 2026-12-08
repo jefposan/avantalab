@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { managementFailure, MarketplaceError } from '@/app/modules/marketplaces/services/management-access';
-import { authorizePriceConsultation } from '@/app/modules/marketplaces/services/price-access';
+import { authorizePriceConsultation, canManagePriceProductCost } from '@/app/modules/marketplaces/services/price-access';
 import { calculatePriceSuggestions } from '@/app/modules/marketplaces/services/mercadolivre-price-consultation';
 import { readPriceSettings } from '@/app/modules/marketplaces/services/price-settings';
 import { assertSavedPrices } from '@/app/modules/marketplaces/services/price-persistence';
@@ -46,7 +46,8 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { db, empresaId, usuario } = await authorizePriceConsultation(request, body.empresaId);
+    const { db, empresaId, usuario, perfil, pricePermission } = await authorizePriceConsultation(request, body.empresaId);
+    if (!canManagePriceProductCost(perfil, pricePermission)) throw new MarketplaceError(403, 'forbidden', 'Seu perfil não permite editar preços.');
     const ean = typeof body.ean === 'string' ? body.ean.replace(/\D/g, '') : null;
     const productName = typeof body.productName === 'string' ? body.productName.trim().slice(0, 180) : '';
     const description = typeof body.productDescription === 'string' ? body.productDescription.trim().slice(0, 2_000) : null;
@@ -91,7 +92,8 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   try {
     const body = await request.json();
-    const { db, empresaId } = await authorizePriceConsultation(request, body.empresaId);
+    const { db, empresaId, perfil, pricePermission } = await authorizePriceConsultation(request, body.empresaId);
+    if (!canManagePriceProductCost(perfil, pricePermission)) throw new MarketplaceError(403, 'forbidden', 'Seu perfil não permite editar preços.');
     const historyId = typeof body.historyId === 'string' ? body.historyId : '';
     const referenceCents = toCents(body.marketPrice);
     if (!historyId) throw new MarketplaceError(400, 'history_required', 'Selecione uma consulta do histórico para atualizar.');

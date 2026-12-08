@@ -1,3 +1,10 @@
+## 3.4.0.51 - 08/12/2026
+
+- Mantém a altura dos campos de custo e referência durante a edição e aplica o tema claro ou escuro pela chave.
+- Usuários da consulta ganham a opção Editar preços para custo e referência. As ações do cadastro ficam no rodapé, com Cancelar à esquerda de Salvar alterações.
+- Prepara o pacote independente do AvantaPreços e o encaminhamento da Gestão, preservando o endereço do PWA.
+- AvantaPreços instalado verifica novas versões e atualiza automaticamente, sem interromper a consulta ou edição.
+
 ## 3.4.0.50 - 08/12/2026
 
 - Sincroniza custo e referência entre AvantaPreços e Anúncios Marketplace e recalcula a margem nas telas abertas.

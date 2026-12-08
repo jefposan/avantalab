@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.50 -->
+<!-- ava-version: 3.4.0.51 -->
+
+> Revisão 3.4.0.51: Atualização automática do AvantaPreços instalado, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.50: Estimativa de lucro por conta em Anunciados Marketplace Web, sem impacto operacional neste aplicativo.
 

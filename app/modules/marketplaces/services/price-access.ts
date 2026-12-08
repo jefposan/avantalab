@@ -23,8 +23,8 @@ async function requestUser(request: Request): Promise<{ user: User; db: Supabase
   return { user: data.user, db };
 }
 
-export function canManagePriceProductCost(perfil: string) {
-  return ['gestor_master', 'administrador', 'operador_completo'].includes(perfil);
+export function canManagePriceProductCost(perfil: string, pricePermission = false) {
+  return pricePermission || ['gestor_master', 'administrador', 'operador_completo'].includes(perfil);
 }
 
 async function activeModule(db: SupabaseClient, empresaId: string) {
@@ -39,19 +39,19 @@ export async function authorizePriceConsultation(request: Request, rawEmpresaId:
   const { user, db } = await requestUser(request);
   const [{ data: regular, error: regularError }, { data: dedicated, error: dedicatedError }] = await Promise.all([
     db.from('usuarios_empresa').select('id,perfil,status').eq('empresa_id', empresaId).eq('user_id', user.id).eq('status', 'ativo').maybeSingle(),
-    db.from('marketplace_price_users').select('id,ativo,can_edit_stock').eq('empresa_id', empresaId).eq('user_id', user.id).eq('ativo', true).maybeSingle(),
+    db.from('marketplace_price_users').select('id,ativo,can_edit_stock,can_edit_prices').eq('empresa_id', empresaId).eq('user_id', user.id).eq('ativo', true).maybeSingle(),
   ]);
   if (regularError || dedicatedError) throw new MarketplaceError(503, 'database', 'Não foi possível validar seu acesso ao AvantaPreços.');
   if (!regular && !dedicated) throw new MarketplaceError(403, 'forbidden', 'Este login não possui acesso ao AvantaPreços desta empresa.');
   if (!await activeModule(db, empresaId)) throw new MarketplaceError(403, 'module_inactive', 'O AvantaPreços está indisponível nesta empresa.');
-  return { db, empresaId, usuario: user, dedicated: Boolean(dedicated), stockPermission: dedicated?.can_edit_stock === true, perfil: regular?.perfil || 'consulta_precos' };
+  return { db, empresaId, usuario: user, dedicated: Boolean(dedicated), stockPermission: dedicated?.can_edit_stock === true, pricePermission: dedicated?.can_edit_prices === true, perfil: regular?.perfil || 'consulta_precos' };
 }
 
 export async function listPriceCompanies(request: Request) {
   const { user, db } = await requestUser(request);
   const [{ data: regular, error: regularError }, { data: dedicated, error: dedicatedError }] = await Promise.all([
     db.from('usuarios_empresa').select('empresa_id,perfil').eq('user_id', user.id).eq('status', 'ativo'),
-    db.from('marketplace_price_users').select('empresa_id').eq('user_id', user.id).eq('ativo', true),
+    db.from('marketplace_price_users').select('empresa_id,can_edit_prices').eq('user_id', user.id).eq('ativo', true),
   ]);
   if (regularError || dedicatedError) throw new MarketplaceError(503, 'database', 'Não foi possível carregar as empresas deste acesso.');
   const candidates = new Map<string, string>();
@@ -62,7 +62,11 @@ export async function listPriceCompanies(request: Request) {
   if (!activeIds.length) return [];
   const { data: companies, error } = await db.from('empresas').select('id,nome').in('id', activeIds).order('nome');
   if (error) throw new MarketplaceError(503, 'database', 'Não foi possível carregar as empresas deste acesso.');
-  return (companies || []).map((company) => ({ ...company, perfil: candidates.get(company.id) || 'consulta_precos' }));
+  const pricePermissions = new Set((dedicated || []).filter(item => item.can_edit_prices === true).map(item => item.empresa_id));
+  return (companies || []).map(company => {
+    const perfil = candidates.get(company.id) || 'consulta_precos';
+    return { ...company, perfil, canEditPrices: canManagePriceProductCost(perfil, pricePermissions.has(company.id)) };
+  });
 }
 
 export function priceAdminClient() {

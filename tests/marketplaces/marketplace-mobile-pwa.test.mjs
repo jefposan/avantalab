@@ -117,7 +117,7 @@ test('resultado diferencia os quatro valores e o histórico pode ser reaberto, a
   }
   assert.match(client, /onSubmit=\{updateHistoryPrice\}[\s\S]*?>Preço de referência<\/label>/);
   assert.match(client, /id="history-market-price"[\s\S]*?aria-label="Preço de referência"/);
-  assert.match(client, /type="submit"[^}]*\{[^}]*\}[^>]*>\{savingPrice\?'Atualizando…':'Atualizar'\}/);
+  assert.match(client, /type="submit" somenteIcone aria-label=\{savingPrice \? 'Atualizando referência' : 'Salvar referência'\}/);
   assert.match(client, /<span>Mínimo<\/span><strong>\{money\.format\(result\.prices\.minimum\)\}/);
   assert.match(client, /<span>Médio<\/span><strong>\{money\.format\(result\.prices\.medium\)\}/);
   assert.match(client, /<span>Ideal<\/span><strong>\{money\.format\(result\.prices\.ideal\)\}/);

@@ -3421,3 +3421,7 @@ GUIAS['gestao-web'] += ' Em Produtos cadastrados, o card exibe Referência e Cus
 GUIAS['gestao-web'] += ' Em Anunciados, expanda o produto para conferir custo, taxas, frete, líquido e lucro estimados por conta. O líquido desconta taxas e frete, e o lucro também desconta o custo. Campo com traço está indisponível.';
 
 GUIAS['gestao-web'] += ' Alterações salvas de custo e referência se refletem nas telas abertas. Preços de venda continuam individuais por conta.';
+
+GUIAS['gestao-web'] += ' O AvantaPreços instalado verifica novas versões e atualiza quando volta à tela inicial sem uma operação em andamento.';
+
+GUIAS['gestao-web'] += ' Em Configurações do AvantaPreços, Editar preços libera custo unitário e referência para cada usuário da consulta. Confirme a permissão no rodapé com Salvar alterações. A chave Modo escuro aplica e salva o tema automaticamente.';

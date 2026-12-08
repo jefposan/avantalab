@@ -55,6 +55,9 @@ test('botão fica abaixo do card de login, fora do form e preserva manifesto/wor
  const guest=source.slice(source.indexOf("if (access === 'guest')"),source.indexOf("if (access === 'no-company')"));
  assert.match(guest,/<\/form>\s*<\/div><InstalarPwa nome="AvantaPreços" estado=\{instalacaoPwa\}/);
  assert.match(component,/estado.ready\|\|estado.installed/);assert.match(component,/Adicionar à Tela de Início/);assert.match(component,/Abrir como App da Web/);assert.match(component,/Instalar app/);assert.match(component,/aria-expanded/);assert.match(component,/e.key==='Escape'/);
- assert.match(source,/register\('\/marketplaces\/consulta\/sw.js', \{ scope: '\/marketplaces\/consulta' \}/);
+ assert.match(source,/startPricePwaUpdate\(APP_VERSION/);
+ const update=readFileSync('app/marketplaces/consulta/pwa-update.ts','utf8');
+ assert.match(update,/scope = '\/marketplaces\/consulta'/);
+ assert.match(update,/register\(workerUrl, \{ scope, updateViaCache: 'none' \}/);
  assert.doesNotMatch(component,/fetch\(|signIn|localStorage|Notification\.requestPermission|clipboard/);
 });

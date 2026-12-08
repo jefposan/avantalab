@@ -1,4 +1,6 @@
 'use client';
+import { APP_VERSION } from '@/app/lib/version';
+import { startPricePwaUpdate } from './pwa-update';
 import useLiveProductStock from '../useLiveProductStock';
 
 import useTemaResolvido from '@/app/hooks/useTemaResolvido';
@@ -7,7 +9,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/app/lib/supabase';
 import CampoBusca from '@/app/components/CampoBusca';
 import CampoMoeda from '@/app/components/CampoMoeda';
-import ProductUnitCostForm, { PriceEditIcon, type SavedUnitCost } from './ProductUnitCostForm';
+import ProductUnitCostForm, { PriceEditIcon, PriceSaveIcon, type SavedUnitCost } from './ProductUnitCostForm';
 import { formatarMoedaDigitada } from '@/app/lib/formatters';
 import CarregamentoDadosModulo from '@/app/components/CarregamentoDadosModulo';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
@@ -37,7 +39,7 @@ import { boundedPriceRequest, waitForPriceSearch } from '@/app/modules/marketpla
 import CatalogCandidateChooser from '../CatalogCandidateChooser';
 import type { CatalogCandidate } from '@/app/modules/marketplaces/services/catalog-publication';
 
-type Company = { id: string; nome: string; perfil: string; [key: string]: unknown };
+type Company = { id: string; nome: string; perfil: string; canEditPrices?: boolean; [key: string]: unknown };
 type PriceSource = 'active_offers' | 'catalog_reference' | 'manual_reference' | 'google_shopping' | 'openai_web_search' | 'local_reference' | 'mercadolivre_catalog';
 type PriceOffer = { title: string; seller: string; price: number; url: string };
 type Consultation = {
@@ -397,8 +399,23 @@ export default function MarketplaceMobileApp() {
     if (!items.length) setAccess('no-company'); else selectCompanies(items);
   }, [request, selectCompanies]);
 
+  const updateBlocked = access === 'loading' || loginLoading || (access === 'guest' && (!!login || !!password)) ||
+    !!ean || !!query || loading || scannerOpen || savingPrice || stockBusy || postOpen ||
+    !!lotsPanel || !!lotCapture.active || resultDetailsOpen || pricedProductsOpen || candidates.length > 0;
+  const updateBlockedRef = useRef(updateBlocked);
+  updateBlockedRef.current = updateBlocked;
+  const pwaUpdate = useRef<ReturnType<typeof startPricePwaUpdate>>(undefined);
   useEffect(() => {
-    navigator.serviceWorker?.register('/marketplaces/consulta/sw.js', { scope: '/marketplaces/consulta' }).catch(() => undefined);
+    pwaUpdate.current = startPricePwaUpdate(APP_VERSION, () =>
+      !updateBlockedRef.current && !consultationBusyRef.current && !priceSaveBusyRef.current &&
+      !document.querySelector('[role="dialog"], [aria-modal="true"]'));
+    return () => pwaUpdate.current?.dispose();
+  }, []);
+  useEffect(() => {
+    if (!updateBlocked) pwaUpdate.current?.reloadWhenIdle();
+  }, [updateBlocked]);
+
+  useEffect(() => {
     let active = true;
     void supabase.auth.getUser().then(async ({ data }) => {
       if (!active) return;
@@ -768,23 +785,24 @@ export default function MarketplaceMobileApp() {
     </section>
   </main>;
 
+  const canEditPrices = company?.canEditPrices ?? ['gestor_master', 'administrador', 'operador_completo'].includes(company?.perfil || '');
   const productActions = result?.status === 'found' ? <div className={styles.productResultActions}>
     <BotaoAcaoCompacto variante="primario" disabled={loading||savingPrice||stockBusy||!priceSettings.settings||Boolean(result.localProductId||result.historyId)&&resultNotes===undefined} onClick={()=>setPostOpen(true)}>Criar post</BotaoAcaoCompacto>
-    {(result.localProductId || result.historyId) && <BotaoAcaoCompacto ref={searchTriggerRef} disabled={loading || savingPrice || stockBusy || (Boolean(result.localProductId) && !result.localProductRevision)} onClick={() => result.localProductId ? void refreshProductPrice() : void consult({ historyId: result.historyId })} aria-label={loading ? 'Calculando, aguarde' : 'Atualizar preço'}>{loading ? <><span className={styles.refreshingIcon} aria-hidden="true"><Icon name="refresh" /></span><span role="status" aria-live="polite">Calculando, aguarde…</span></> : <><Icon name="refresh" />Atualizar preço</>}</BotaoAcaoCompacto>}
+    {canEditPrices && (result.localProductId || result.historyId) && <BotaoAcaoCompacto ref={searchTriggerRef} disabled={loading || savingPrice || stockBusy || (Boolean(result.localProductId) && !result.localProductRevision)} onClick={() => result.localProductId ? void refreshProductPrice() : void consult({ historyId: result.historyId })} aria-label={loading ? 'Calculando, aguarde' : 'Atualizar preço'}>{loading ? <><span className={styles.refreshingIcon} aria-hidden="true"><Icon name="refresh" /></span><span role="status" aria-live="polite">Calculando, aguarde…</span></> : <><Icon name="refresh" />Atualizar preço</>}</BotaoAcaoCompacto>}
   </div> : null;
 
   const referenceRow = result?.status === 'found' ? <form className={`${styles.referenceRow} ${result.unitCostCents === undefined ? styles.marketPrice : ''}`} onSubmit={updateHistoryPrice}>
     <label htmlFor={editingReference?'history-market-price':undefined}>Preço de referência</label>
     <div className={`${styles.referenceControls} ${result.unitCostCents !== undefined ? styles.marketPrice : ''}`}>
-    {editingReference?<>
+    {editingReference && canEditPrices ? <>
       <CampoMoeda id="history-market-price" inputRef={referenceInput} aria-label="Preço de referência" aria-describedby="reference-price-help" value={marketPriceDraft} onChange={setMarketPriceDraft} placeholder="0,00" disabled={loading||savingPrice||stockBusy} required onKeyDown={event=>{if(event.key==='Escape'&&!savingPrice){setEditingReference(false);setMarketPriceDraft(result.prices?formatarMoedaDigitada(String(Math.round(result.prices.market*100))):'');}}}/>
-      <BotaoAcaoCompacto key="save-reference" type="submit" disabled={loading||savingPrice||stockBusy}>{savingPrice?'Atualizando…':'Atualizar'}</BotaoAcaoCompacto>
+      <BotaoAcaoCompacto key="save-reference" type="submit" somenteIcone aria-label={savingPrice ? 'Atualizando referência' : 'Salvar referência'} disabled={loading||savingPrice||stockBusy}><PriceSaveIcon /></BotaoAcaoCompacto>
     </>:<>
       <strong>{result.prices?money.format(result.prices.market):'—'}</strong>
-      {(result.localProductId||result.historyId)&&<BotaoAcaoCompacto key="edit-reference" type="button" somenteIcone variante="discreto" aria-label="Editar preço de referência" disabled={loading||savingPrice||stockBusy} onClick={event=>{event.preventDefault();setMarketPriceDraft(result.prices?formatarMoedaDigitada(String(Math.round(result.prices.market*100))):'');setEditingReference(true);}}><PriceEditIcon /></BotaoAcaoCompacto>}
+      {canEditPrices && (result.localProductId||result.historyId)&&<BotaoAcaoCompacto key="edit-reference" type="button" somenteIcone variante="discreto" aria-label="Editar preço de referência" disabled={loading||savingPrice||stockBusy} onClick={event=>{event.preventDefault();setMarketPriceDraft(result.prices?formatarMoedaDigitada(String(Math.round(result.prices.market*100))):'');setEditingReference(true);}}><PriceEditIcon /></BotaoAcaoCompacto>}
     </>}
     </div>
-    <span id="reference-price-help" className={styles.referenceHelp}>Altere a referência e atualize os três preços sugeridos. Escape cancela a edição.</span>
+    {canEditPrices && <span id="reference-price-help" className={styles.referenceHelp}>Altere a referência e atualize os três preços sugeridos. Escape cancela a edição.</span>}
   </form> : null;
 
   return <div className={`${recebimentosStyles.page} ${styles.page} ${effectiveDark ? `${styles.dark} ${lotStyles.dark}` : ''}`} data-avantaprecos-viewport="ready">
@@ -849,7 +867,7 @@ export default function MarketplaceMobileApp() {
         </div>{result.sample?.source !== 'local_reference' && <p className={styles.sampleNote}>{priceReferenceNote(result.sample?.source)}</p>}
         </> : <section className={styles.assistedPrice} aria-labelledby="assisted-price-title">
           <h2 id="assisted-price-title">{loading ? 'Consultando preços' : searchNotice ? 'Pesquisa cancelada' : result.localProductId ? 'Produto cadastrado sem preço' : 'Preço indisponível'}</h2>
-          <p role="status">{loading ? 'Estamos acompanhando a coleta de ofertas automaticamente.' : searchNotice ? 'Você pode iniciar uma nova pesquisa.' : result.localProductId ? 'Edite o Preço de referência no lápis ou toque em Atualizar preço para pesquisar novamente.' : 'Não foram encontradas ofertas comparáveis para este produto neste momento.'}</p>
+          <p role="status">{loading ? 'Estamos acompanhando a coleta de ofertas automaticamente.' : searchNotice ? 'Você pode iniciar uma nova pesquisa.' : result.localProductId && canEditPrices ? 'Edite o Preço de referência no lápis ou toque em Atualizar preço para pesquisar novamente.' : 'Não foram encontradas ofertas comparáveis para este produto neste momento.'}</p>
           {!loading && result.historyId && <button type="button" className={styles.secondaryButton} onClick={() => void consult({ historyId: result.historyId })}><Icon name="refresh" />Consultar novamente</button>}
         </section>}
         {result.referenceStatus === 'preserved' && result.prices && !loading && <p className={styles.searchNotice} role="status">Referência anterior preservada e conferida no servidor.</p>}

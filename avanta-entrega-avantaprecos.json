@@ -1,0 +1,9 @@
+{
+  "baseDeploymentId": null,
+  "migrations": [
+    {
+      "path": "supabase/migrations/20261208213000_marketplace_price_user_edit_permission.sql",
+      "sha256": "6a575296492d81dcf85c87de1bc340acd3049ad265e3a927e1036aed9a5d181e"
+    }
+  ]
+}

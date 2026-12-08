@@ -39,6 +39,21 @@ class Query {
 }
 function fixture(){return {tables:{marketplace_price_users:[],usuarios_empresa:[],empresa_modulos:[{empresa_id:company,modulo_id:'marketplaces',ativo:true,expira_em:null}]},from(table){return new Query(this,table);},auth:{admin:{async createUser(){return {data:{user:{id:actor}}}},async updateUserById(){return {error:null}},async deleteUser(){throw Error('não deveria excluir neste teste')}}}};}
 const req=(method,body,token='manager')=>new Request('http://localhost/api',{method,headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({empresaId:company,nome:'Pessoa',login:'pessoa',senha:method==='POST'?'ficticia123':'',...body})});
+test('editar preços é independente e somente um gestor pode conceder ou revogar', async () => {
+  globalThis.permissionDb=fixture();
+  assert.equal((await POST(req('POST',{can_edit_prices:true},'reader'))).status,403);
+  assert.equal((await POST(req('POST',{can_edit_prices:'true'}))).status,400);
+  const created=(await (await POST(req('POST',{can_edit_stock:true,can_register_sales:true}))).json()).user;
+  assert.equal(created.can_edit_prices,false);
+  const edit=async values=>(await (await PATCH(req('PATCH',{id:created.id,...values}))).json()).user;
+  assert.equal((await edit({can_edit_prices:true})).can_edit_prices,true);
+  assert.equal((await edit({})).can_edit_prices,true);
+  const revoked=await edit({can_edit_prices:false});
+  assert.equal(revoked.can_edit_prices,false);
+  assert.equal(revoked.can_edit_stock,true);
+  assert.equal(revoked.can_register_sales,true);
+});
+
 test('cadastro/edição persistem somente booleano explícito, ausente não revoga e somente gestor pode conceder',async()=>{
   globalThis.permissionDb=fixture();
   assert.equal((await POST(req('POST',{can_edit_stock:true},'reader'))).status,403);
@@ -73,7 +88,7 @@ test('acesso relê a caixa ativa da empresa a cada pedido; metadata, outro perfi
   const request=new Request('http://localhost/api',{headers:{authorization:'Bearer session'}});
   try{
     assert.equal((await authorizePriceConsultation(request,company)).stockPermission,false);
-    row.can_edit_stock=true;const access=await authorizePriceConsultation(request,company);assert.equal(access.stockPermission,true);assert.equal(access.perfil,'consulta_precos');
+    row.can_edit_stock=true;row.can_edit_prices=true;const access=await authorizePriceConsultation(request,company);assert.equal(access.stockPermission,true);assert.equal(access.perfil,'consulta_precos');assert.equal(access.pricePermission,true);
     await assert.rejects(authorizePriceConsultation(request,other),error=>error.status===403);
     row.can_edit_stock=false;assert.equal((await authorizePriceConsultation(request,company)).stockPermission,false);
     row.can_edit_stock=true;row.ativo=false;await assert.rejects(authorizePriceConsultation(request,company),error=>error.status===403);

@@ -10,7 +10,7 @@ const hooks=registerHooks({resolve(s,c,next){
   if(s==='next/server')return mock('export const NextResponse={json:(v,o)=>Response.json(v,o)}');
   if(s.endsWith('/web-product-facts'))return mock('export const completeProductFacts=p=>p;');
   if(s.endsWith('/management-access'))return mock(`export class MarketplaceError extends Error{constructor(status,code,message){super(message);this.status=status;this.code=code}};export function managementFailure(e){return Response.json({message:e.message},{status:e.status||503})}`);
-  if(s.endsWith('/price-access'))return mock(`export async function authorizePriceConsultation(){return {db:globalThis.consultProductDb,empresaId:'company',usuario:{id:'actor'}}}`);
+  if(s.endsWith('/price-access'))return mock(`export function canManagePriceProductCost(){return true};export async function authorizePriceConsultation(){return {db:globalThis.consultProductDb,empresaId:'company',usuario:{id:'actor'}}}`);
   if(s.endsWith('/price-settings') && s!=='../price-settings')return mock(`export async function readPriceSettings(){return {percentages:{minimum:50,medium:70,ideal:90}}}`);
   if(s.endsWith('/price-product-stock'))return mock(`export async function priceStockProduct(){throw Error('Atualização explícita usa pesquisa ML')};export async function registerConsultedProduct(db,c,a,p,ean,price){globalThis.consultProductCalls.push({p,ean,price});if(globalThis.consultProductFail)throw Error('Cadastro indisponível');globalThis.consultProductStored=globalThis.consultProductPersist===false?null:(price?Math.round(price*100):null);return 'local-product'}`);
   if(s.endsWith('/local-price-consultation'))return mock(`export async function consultLocalPrice(){return globalThis.consultLocalResult??null}`);

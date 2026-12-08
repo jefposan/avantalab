@@ -10,19 +10,26 @@ const SHELL = ['/marketplaces/consulta', '/marketplaces/consulta/manifest.webman
 self.addEventListener('install', (event) => event.waitUntil(caches.open(CACHE).then((cache) => Promise.allSettled(SHELL.map((url) => cache.add(new Request(url, { cache: 'reload' }))))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (event) => event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith(PREFIX) && key !== CACHE).map((key) => caches.delete(key)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
+  if (event.request.method !== 'GET' || event.request.mode !== 'navigate') return;
   const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
-  if (!url.pathname.startsWith('/marketplaces/consulta')) return;
+  if (url.origin !== self.location.origin || url.pathname !== '/marketplaces/consulta') return;
+  const shell = '/marketplaces/consulta';
   event.respondWith(fetch(new Request(event.request, { cache: 'no-store' })).then((response) => {
-    if (response.ok) caches.open(CACHE).then((cache) => cache.put(event.request, response.clone())).catch(() => undefined);
+    if (response.ok && response.headers.get('content-type')?.includes('text/html')) {
+      const copy = response.clone();
+      event.waitUntil(caches.open(CACHE).then(cache => cache.put(shell, copy)).catch(() => undefined));
+    }
     return response;
-  }).catch(() => caches.match(event.request).then((cached) => cached || caches.match('/marketplaces/consulta'))));
+  }).catch(async () => {
+    const cache = await caches.open(CACHE);
+    return (await cache.match(shell)) || Response.error();
+  }));
 });
 self.addEventListener('message', (event) => { if (event.data?.type === 'SKIP_WAITING') self.skipWaiting(); });
 `;
   return new Response(code, {
     headers: {
+      'X-Avanta-Precos-Version': APP_VERSION,
       'Cache-Control': 'no-store, no-cache, must-revalidate',
       'Content-Type': 'application/javascript; charset=utf-8',
       'Service-Worker-Allowed': '/marketplaces/consulta',

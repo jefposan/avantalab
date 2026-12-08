@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import {randomUUID} from 'node:crypto';
 import { managementFailure, MarketplaceError } from '@/app/modules/marketplaces/services/management-access';
-import { authorizePriceConsultation } from '@/app/modules/marketplaces/services/price-access';
+import { authorizePriceConsultation, canManagePriceProductCost } from '@/app/modules/marketplaces/services/price-access';
 import { readPriceSettings } from '@/app/modules/marketplaces/services/price-settings';
 import { registerConsultedProduct } from '@/app/modules/marketplaces/services/price-product-stock';
 import { assertSavedPrices } from '@/app/modules/marketplaces/services/price-persistence';
@@ -120,7 +120,11 @@ export async function POST(request: Request) {
     const resumed = readPendingContinuation(body.continuation);
     if (body.continuation && !resumed) throw new MarketplaceError(400, 'invalid_price_continuation', 'A consulta pendente expirou. Faça uma nova consulta.');
     const input = resumed || body;
-    const { db, empresaId, usuario } = await authorizePriceConsultation(request, input.empresaId);
+    const { db, empresaId, usuario, perfil, pricePermission } = await authorizePriceConsultation(request, input.empresaId);
+    const canEditPrices = canManagePriceProductCost(perfil, pricePermission);
+    if ((body.refreshPrice === true || body.manualPrice != null || (resumed && input.historyId)) && !canEditPrices) {
+      throw new MarketplaceError(403, 'forbidden', 'Seu perfil não permite editar preços.');
+    }
     if (!resumed && !input.historyId && !input.productId && input.ean) {
       const local = await consultLocalPrice(db, empresaId, usuario.id, { ean: input.ean });
       if(local){

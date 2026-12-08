@@ -5,16 +5,22 @@ import { openConnectionCredentials, sealConnectionCredentials } from './connecti
 
 
 const bucket = 'marketplace-credential-transfer';
-const project = 'prj_KqnLQ89YN1xLvQUxce38egTKwlNk';
+const projects = new Map([
+  ['anuncios', 'prj_KqnLQ89YN1xLvQUxce38egTKwlNk'],
+  ['avantaprecos', 'prj_jMbhQZ4EBNPHw6ijXhEDISIn1qFW'],
+]);
 
 async function run() {
-  const [mode, importId, keyFile, vercelCli] = process.argv.slice(2);
+  const [mode, importId, keyFile, vercelCli, importTarget] = process.argv.slice(2);
   const config = process.env.MARKETPLACE_TRANSFER_REQUEST;
   if (mode === 'export' && (!config || process.env.VERCEL_ENV !== 'production')) return;
   if (mode !== 'export' && (mode !== 'import' || !keyFile)) {
     throw new Error('Use import com identificador, chave privada e CLI da Vercel.');
   }
   const request = mode === 'export' ? JSON.parse(config) : null;
+  const target = request?.target ?? importTarget ?? 'anuncios';
+  const project = projects.get(target);
+  if (!project) throw new Error('Transferência com destino inválido.');
   const transferId = request?.id ?? importId;
   if (!/^[a-f0-9]{32}$/.test(transferId ?? '')) throw new Error('Transferência com identificador inválido.');
   if (request && (!Number.isFinite(request.expiresAt) || request.expiresAt <= Date.now())) return;
@@ -25,7 +31,7 @@ async function run() {
   const object = `${transferId}.json`;
 
   if (mode === 'export') {
-    const envelope = sealConnectionCredentials(process.env, key, transferId);
+    const envelope = sealConnectionCredentials(process.env, key, transferId, target);
     const existing = await client.storage.getBucket(bucket);
     if (existing.error && String(existing.error.statusCode) !== '404') {
       throw new Error('Não foi possível conferir o armazenamento privado.');
@@ -51,13 +57,13 @@ async function run() {
   }
   const { data, error } = await client.storage.from(bucket).download(object);
   if (error || !data || data.size > 16_384) throw new Error('Envelope de transferência indisponível.');
-  const values = openConnectionCredentials(JSON.parse(await data.text()), key, transferId);
+  const values = openConnectionCredentials(JSON.parse(await data.text()), key, transferId, target);
   for (const [name, value] of Object.entries(values)) {
     const added = spawnSync(process.execPath, [
       vercelCli, 'env', 'add', name, '--project', project, '--environment', 'production',
       '--scope', 'jeff-projetos', '--sensitive', '--yes',
     ], { input: value, stdio: ['pipe', 'ignore', 'ignore'], timeout: 30_000 });
-    if (added.status !== 0) throw new Error(`Não foi possível configurar ${name} no projeto de Anúncios.`);
+    if (added.status !== 0) throw new Error(`Não foi possível configurar ${name} no projeto de destino.`);
     console.log(`Configuração adicionada: ${name}.`);
   }
 

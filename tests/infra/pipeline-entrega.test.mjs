@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
 import { ambienteTeste, arquivosTeste, concorrenciaTestes } from '../../scripts/executar-testes.mjs';
-import { comTrava, conferirBase, conferirBuildProjeto, conferirFila, conferirIdentificacao, conferirProducaoDoDominio, publicar } from '../../scripts/publicar-vercel.mjs';
+import { comTrava, conferirBase, conferirBuildProjeto, conferirFila, conferirIdentificacao, conferirPrimeiraProducaoAvantaPrecos, conferirProducaoDoDominio, publicar } from '../../scripts/publicar-vercel.mjs';
 
 test('Enhanced expressamente autorizada mantém limites exatos e build completo',()=>{
  const resourceConfig={buildMachineSelection:'elastic',buildMachineType:'enhanced',elasticBuildMachine:{label:'enhanced',cores:8,memory:16384}};
@@ -206,4 +206,15 @@ test('produção isolada confirma somente o domínio e o deployment do projeto d
  assert.deepEqual(conferirProducaoDoDominio(alias, deployment, destino), { targets: { production: { id: deployment.id } } });
  assert.throws(() => conferirProducaoDoDominio({ ...alias, alias: 'avantalab.com.br' }, deployment, destino), /envio bloqueado/);
  assert.throws(() => conferirProducaoDoDominio(alias, { ...deployment, projectId: 'prj_gestao' }, destino), /envio bloqueado/);
+});
+
+
+test('primeiro AvantaPreços exige projeto correto, sem Git nem produção anterior', () => {
+ const projeto = { id: 'prj_jMbhQZ4EBNPHw6ijXhEDISIn1qFW', name: 'avanta-precos', targets: {} };
+ const manifesto = { baseDeploymentId: null };
+ assert.doesNotThrow(() => conferirPrimeiraProducaoAvantaPrecos(manifesto, projeto, {deployments: []}));
+ assert.throws(() => conferirPrimeiraProducaoAvantaPrecos(manifesto, {...projeto, link: {}}, {deployments: []}));
+ assert.throws(() => conferirPrimeiraProducaoAvantaPrecos(manifesto, projeto, {deployments: [{target: 'production', readyState: 'READY'}]}));
+ assert.throws(() => conferirPrimeiraProducaoAvantaPrecos(manifesto, {...projeto, targets:{production: {id:'dpl_antigo'}}}, {deployments: []}));
+ assert.throws(() => conferirPrimeiraProducaoAvantaPrecos({}, projeto, {deployments: []}));
 });

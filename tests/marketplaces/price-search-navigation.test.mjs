@@ -144,4 +144,10 @@ test('resultado do EAN mostra custo ao lado do preço de referência apenas com 
  assert.match(allowed, /EAN 7908103790527[\s\S]*Características[\s\S]*Preço de referência[\s\S]*Custo unitário[\s\S]*Editar custo unitário/);
  assert.match(allowed, /R\$\s*110,00/);
  assert.doesNotMatch(render(result), /Editar custo unitário/);
+ const reader = createSearchRenderFixture({resultDetailsOpen:true,result,company:{id:'fictitious',nome:'Perfil demonstração',perfil:'consulta_precos',canEditPrices:false}}).render().html;
+ assert.match(reader,/Preço de referência/);
+ assert.doesNotMatch(reader,/Editar custo unitário|Editar preço de referência/);
+ const editor = createSearchRenderFixture({resultDetailsOpen:true,result:{...result,unitCostCents:null},company:{id:'fictitious',nome:'Perfil demonstração',perfil:'consulta_precos',canEditPrices:true}}).render().html;
+ assert.match(editor,/Editar custo unitário/);
+ assert.match(editor,/Editar preço de referência/);
 });

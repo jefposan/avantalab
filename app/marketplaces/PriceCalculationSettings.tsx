@@ -31,6 +31,9 @@ export default function PriceCalculationSettings({ formId, companyId, settings, 
   }));
   const [financeRevenueEnabled, setRevenueEnabled] = useState(settings.financeRevenueEnabled);
   const [financeRevenueBasis, setRevenueBasis] = useState<FinanceRevenueBasis | undefined>(settings.financeRevenueBasis);
+  const [themePreview, setThemePreview] = useState<boolean>();
+  const [themeSaving, setThemeSaving] = useState(false);
+  const [themeError, setThemeError] = useState('');
   const [appearanceDraft, setAppearanceDraft] = useState<Partial<AparenciaPerfil>>({});
   const [error, setError] = useState<{ message: string; conflict: boolean } | null>(null);
   const savingRef = useRef(false);
@@ -42,10 +45,9 @@ export default function PriceCalculationSettings({ formId, companyId, settings, 
     ideal: Number(values.ideal.replace(',', '.')),
   };
   const invalid = !validPricePercentages(percentages);
-  const visual = { ...appearance, ...appearanceDraft };
+  const visual = { ...appearance, ...appearanceDraft, temaEscuro: themePreview ?? appearance.temaEscuro };
   const visualPatch: Partial<AparenciaPerfil> = {
     ...(visual.corPrimaria.toLowerCase() !== appearance.corPrimaria.toLowerCase() ? { corPrimaria: visual.corPrimaria } : {}),
-    ...(visual.temaEscuro !== appearance.temaEscuro ? { temaEscuro: visual.temaEscuro } : {}),
   };
   const priceChanged = percentageFields.some(([name]) => percentages[name] !== settings.percentages[name])
     || financeRevenueEnabled !== settings.financeRevenueEnabled || financeRevenueBasis !== settings.financeRevenueBasis;
@@ -56,6 +58,21 @@ export default function PriceCalculationSettings({ formId, companyId, settings, 
 
   function markEdited() {
     if (!error?.conflict) { setError(null); onStatus('idle'); }
+  }
+
+  async function saveTheme(temaEscuro: boolean) {
+    if (!saveAppearance || themeSaving) return;
+    setThemePreview(temaEscuro);
+    setThemeSaving(true);
+    setThemeError('');
+    try {
+      await saveAppearance({ temaEscuro });
+    } catch (reason) {
+      setThemeError(reason instanceof Error ? reason.message : 'Não foi possível alterar o tema.');
+    } finally {
+      setThemePreview(undefined);
+      setThemeSaving(false);
+    }
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -101,15 +118,19 @@ export default function PriceCalculationSettings({ formId, companyId, settings, 
   return <form id={formId} onSubmit={save} className={styles.priceSettingsForm} aria-label="Preços, aparência e faturamento">
     <fieldset className={styles.priceSettingsSector}>
       <legend>Aparência</legend>
-      <ControlesAparenciaPerfil visual={visual} disabled={saving || !saveAppearance}
+      <ControlesAparenciaPerfil visual={visual} disabled={saving || themeSaving || !saveAppearance}
         onChange={next => {
+          if (next.temaEscuro !== visual.temaEscuro) {
+            void saveTheme(next.temaEscuro);
+            return;
+          }
           markEdited();
           setAppearanceDraft({
             ...(next.corPrimaria.toLowerCase() !== appearance.corPrimaria.toLowerCase() ? { corPrimaria: next.corPrimaria } : {}),
-            ...(next.temaEscuro !== appearance.temaEscuro ? { temaEscuro: next.temaEscuro } : {}),
           });
         }}
         onRestaurar={() => { markEdited(); setAppearanceDraft(current => ({ ...current, corPrimaria: COR_PRIMARIA_PADRAO })); }} />
+      {themeError && <p role="alert">{themeError}</p>}
     </fieldset>
     <div className={styles.marketplaceFinancialSettings}>
       <fieldset className={styles.priceSettingsSector} disabled={saving || !settings.storageReady}>

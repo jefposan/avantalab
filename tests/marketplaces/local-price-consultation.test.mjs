@@ -11,7 +11,7 @@ const hooks=registerHooks({resolve(s,c,next){
   if(s==='server-only')return mock('export {}');
   if(s==='next/server')return mock('export const NextResponse={json:(v,o)=>Response.json(v,o)}');
   if(s.endsWith('/management-access')||s==='./management-access')return mock(`export class MarketplaceError extends Error{constructor(status,code,message){super(message);this.status=status;this.code=code}};export function managementFailure(e){return Response.json({message:e.message},{status:e.status||503})};export async function authorizeMarketplace(req,id,mode){if(mode!=='manage'||req.headers.get('authorization')!=='Bearer manager')throw new MarketplaceError(403,'forbidden','Negado');return {db:globalThis.localPriceDb,empresaId:id,usuario:{id:'actor'}}}`);
-  if(s.endsWith('/price-access'))return mock(`export const canManagePriceProductCost=p=>p==='gestor_master';export async function authorizePriceConsultation(req,id){if(!req.headers.get('authorization'))throw Object.assign(Error('Negado'),{status:401});return {db:globalThis.localPriceDb,empresaId:id,usuario:{id:'actor'},perfil:req.headers.get('authorization')==='Bearer manager'?'gestor_master':'consulta_precos'}}`);
+  if(s.endsWith('/price-access'))return mock(`export const canManagePriceProductCost=(p,allowed)=>allowed||p==='gestor_master';export async function authorizePriceConsultation(req,id){if(!req.headers.get('authorization'))throw Object.assign(Error('Negado'),{status:401});return {db:globalThis.localPriceDb,empresaId:id,usuario:{id:'actor'},pricePermission:req.headers.get('authorization')==='Bearer price-editor',perfil:req.headers.get('authorization')==='Bearer manager'?'gestor_master':'consulta_precos'}}`);
   if(s.endsWith('/price-settings')||s==='./price-settings')return mock(`export async function readPriceSettings(){return {percentages:{minimum:50,medium:70,ideal:90}}}`);
   if(s==='./mercadolivre-market-prices')return mock(`export async function readProductMarketResearch(){return null}`);
   if(s==='./mercadolivre-price-consultation')return mock(`export function calculatePriceSuggestions(p){return {market:p[0]/100,minimum:p[0]/200,medium:p[0]*.007,ideal:p[0]*.009}}`);
@@ -39,13 +39,16 @@ test('edição explícita grava só referência do mesmo produto e preserva esto
   await editLocalReference(db,company,'actor',{...body,revision:4});assert.equal(db.writes,1,'valor igual não grava de novo');
   for(const amount of [-1,0,'texto','10,999'])await assert.rejects(editLocalReference(db,company,'actor',{...body,revision:4,marketPrice:amount}),{code:'invalid_reference'});
 });
-test('API permite edição e pesquisa a usuários de consulta; pesquisa só na ação explícita',async()=>{
+test('API só permite edição e pesquisa explícita ao usuário autorizado',async()=>{
   globalThis.localPriceDb=dbFake();globalThis.explicitResearches=0;
   const request=(body,role='reader')=>new Request('http://localhost/api',{method:'POST',headers:role?{authorization:'Bearer '+role}:{},body:JSON.stringify({empresaId:company,productId:id,...body})});
   assert.equal((await POST(request({},''))).status,401);let response=await POST(request({}));assert.equal(response.status,200);assert.equal(globalThis.explicitResearches,0);assert.equal(globalThis.localPriceDb.writes,0);
   assert.equal((await PATCH(request({action:'research',revision:3,requestKey:crypto.randomUUID()},''))).status,401);assert.equal(globalThis.explicitResearches,0);
-  response=await PATCH(request({action:'edit',revision:3,marketPrice:'250,00',requestKey:crypto.randomUUID()}));assert.equal(response.status,200);const saved=await response.json();assert.equal(saved.result.prices.market,250);assert.equal(saved.result.prices.minimum,125);assert.equal(saved.result.prices.medium,175);assert.equal(Math.round(saved.result.prices.ideal*100),22500);const reopened=await consultLocalPrice(globalThis.localPriceDb,company,'actor',{productId:id});assert.equal(reopened.prices.market,250);assert.equal(globalThis.localPriceDb.current.price_cents,25000);assert.equal(globalThis.localPriceDb.current.stock_quantity,7);
-  response=await PATCH(request({action:'research',revision:4,requestKey:crypto.randomUUID()},'reader'));assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');assert.equal(globalThis.explicitResearches,1);
+  assert.equal((await PATCH(request({action:'edit',revision:3,marketPrice:'250,00',requestKey:crypto.randomUUID()},'reader'))).status,403);
+  assert.equal((await PATCH(request({action:'research',revision:3,requestKey:crypto.randomUUID()},'reader'))).status,403);
+  assert.equal(globalThis.localPriceDb.writes,0);
+  response=await PATCH(request({action:'edit',revision:3,marketPrice:'250,00',requestKey:crypto.randomUUID()},'price-editor'));assert.equal(response.status,200);const saved=await response.json();assert.equal(saved.result.prices.market,250);assert.equal(saved.result.prices.minimum,125);assert.equal(saved.result.prices.medium,175);assert.equal(Math.round(saved.result.prices.ideal*100),22500);const reopened=await consultLocalPrice(globalThis.localPriceDb,company,'actor',{productId:id});assert.equal(reopened.prices.market,250);assert.equal(globalThis.localPriceDb.current.price_cents,25000);assert.equal(globalThis.localPriceDb.current.stock_quantity,7);
+  response=await PATCH(request({action:'research',revision:4,requestKey:crypto.randomUUID()},'price-editor'));assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');assert.equal(globalThis.explicitResearches,1);
   delete globalThis.localPriceDb;delete globalThis.explicitResearches;
 });
 test('SQL real: snapshot LOCAL nunca duplica produto, nem sem EAN, e não confirma/soma unidades',async()=>{
