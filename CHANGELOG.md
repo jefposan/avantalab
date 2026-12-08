@@ -1,3 +1,7 @@
+## 3.4.0.58 - 08/12/2026
+
+- Consulta por EAN em Novo produto usa o pop-up padrão e avisa no mesmo card quando a ficha não é localizada.
+
 ## 3.4.0.57 - 08/12/2026
 
 - Abre a preparação pelo produto salvo e retira o card permanente de Novo anúncio. A leitura de EAN fica no cadastro de Novo produto.

@@ -587,7 +587,7 @@ export default function ProductsStock(props: ListProps) {
       {creating && canManage ? <NewProductRegistration
         companyId={companyId}
         accountId={props.accounts.find(account => account.provider === 'mercado_livre' && account.status === 'connected')?.id || ''}
-        request={request} dark={dark} disabled={busy} onSave={onCommand} onCancel={() => setCreating(false)}
+        request={request} brand={brand} dark={dark} disabled={busy} onSave={onCommand} onCancel={() => setCreating(false)}
       /> : <>
       <CarregamentoDadosModulo ativo={loading} variante="local" esqueletos titulo="Produtos" mensagem="Carregando produtos…" corPrimaria={brand} temaEscuro={dark} />
       {!loading && !products.length && !error && <p className={styles.help} role="status">{publicationFilter !== 'all' ? 'Nenhum produto corresponde ao filtro de publicação neste estoque.' : query.trim() ? 'Nenhum produto encontrado para esta pesquisa.' : warehouseId ? 'Nenhum produto com saldo neste estoque.' : 'Nenhum produto cadastrado nesta empresa.'}</p>}

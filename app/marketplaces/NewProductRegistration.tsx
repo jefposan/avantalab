@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
+import ModalConfirmacao from '@/app/components/ModalConfirmacao';
 import CampoMoeda from '@/app/components/CampoMoeda';
 import { moedaDigitadaParaNumero } from '@/app/lib/formatters';
 import { Icon } from '@/app/projetos/components/Icon';
@@ -25,15 +26,16 @@ const empty: Draft = {
 };
 const dimensions = ['Altura da embalagem', 'Largura da embalagem', 'Comprimento da embalagem', 'Peso da embalagem'];
 type Props = {
-  companyId: string; accountId: string; dark: boolean; disabled: boolean; request: typeof marketplaceClientRequest;
+  companyId: string; accountId: string; brand?: string; dark: boolean; disabled: boolean; request: typeof marketplaceClientRequest;
   onSave: (command: { action: string; [key: string]: unknown }) => void; onCancel: () => void;
 };
 
-export default function NewProductRegistration({companyId, accountId, dark, disabled, request, onSave, onCancel}: Props) {
+export default function NewProductRegistration({companyId, accountId, brand, dark, disabled, request, onSave, onCancel}: Props) {
   const [draft, setDraft] = useState<Draft>(empty);
   const [aiSearch, setAiSearch] = useState<{ ean: string; ticket: unknown }>();
   const [aiFacts, setAiFacts] = useState<SuggestedFact[]>([]);
-  const showAi = Boolean(aiSearch && aiSearch.ean === draft.ean && !draft.catalogProductId);
+  const [eanDialog, setEanDialog] = useState<'loading' | 'not_found'>();
+  const showAi = !eanDialog && Boolean(aiSearch && aiSearch.ean === draft.ean && !draft.catalogProductId);
   const [manual, setManual] = useState(false);
   const [officialAttributes, setOfficialAttributes] = useState<string[]>([]);
   const [officialText, setOfficialText] = useState({ description: false, pictures: false });
@@ -128,6 +130,7 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
     const controller = new AbortController();
     active.current = controller;
     setLoading(true); setArmed(false); setFeedback('');
+    if (operation === 'ean') setEanDialog('loading');
     const input = operation === 'categories' ? { categorySearch: draft.name }
       : operation === 'category' ? { registrationCategory: selection, ean: draft.ean }
       : { ean: code, productId: selection || undefined, eanSearchQuery: searchByName || undefined, registrationLookup: true };
@@ -162,7 +165,8 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
             pictures: current.pictures || previous.pictures.join('\n'),
             attributes: current.attributes.length ? current.attributes : previous.attributes,
           }));
-          setFeedback(previous ? 'Dados anteriores encontrados. Revise a ficha e complete os campos.' : 'Ficha não localizada. Complete o cadastro manual.');
+          if (previous) setFeedback('Dados anteriores encontrados. Revise a ficha e complete os campos.');
+          else setEanDialog('not_found');
         } else setFeedback(result.notice || 'Selecione a ficha correspondente.');
         return;
       }
@@ -198,7 +202,10 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
       } else setFeedback(error instanceof Error ? error.message : 'Não foi possível consultar agora.');
     } finally {
       if (active.current === controller) active.current = null;
-      if (!controller.signal.aborted) setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+        if (operation === 'ean') setEanDialog(current => current === 'loading' ? undefined : current);
+      }
     }
   }
 
@@ -254,7 +261,7 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
             <BotaoAcaoCompacto disabled={catalogLocked || !accountId || !draft.ean} onClick={() => void lookup('ean')}>Pesquisar e preencher</BotaoAcaoCompacto>
             {showAi && <BotaoAcaoCompacto variante="primario" className={styles.registrationAiButton} onClick={() => void fillWithAI()}>Preencher com IA</BotaoAcaoCompacto>}
           </div>
-          <p className={styles.help} role="status">{remaining ? `Mercado Livre · nova consulta em ${remaining} s.` : loading ? (feedback || 'Consultando a ficha…') : feedback || (armed ? 'Passe o código no leitor e pressione Enter se o leitor não enviar a confirmação.' : !accountId ? 'Conecte uma conta do Mercado Livre para preencher a ficha pelo EAN. O cadastro manual está disponível.' : 'Revise os dados encontrados e complete os campos que faltarem.')}</p>
+          {!eanDialog && <p className={styles.help} role="status">{remaining ? `Mercado Livre · nova consulta em ${remaining} s.` : loading ? (feedback || 'Consultando a categoria…') : feedback || (armed ? 'Passe o código no leitor e pressione Enter se o leitor não enviar a confirmação.' : !accountId ? 'Conecte uma conta do Mercado Livre para preencher a ficha pelo EAN. O cadastro manual está disponível.' : 'Revise os dados encontrados e complete os campos que faltarem.')}</p>}
         </div>
         {manual && validEan(draft.ean) && <label className={styles.catalogField}>Preencher pelo XML da nota de entrada
           <input type="file" accept=".xml,application/xml,text/xml" onChange={event => void readSupplierInvoice(event.target.files?.[0])} />
@@ -326,6 +333,12 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
         <BotaoAcaoCompacto variante="primario" type="submit" disabled={busy || !draft.name.trim()}>Salvar produto</BotaoAcaoCompacto>
       </footer>
     </form>
+    <ModalConfirmacao aberto={!!eanDialog}
+      titulo="Consulta por EAN"
+      mensagem={eanDialog === 'not_found' ? 'Ficha não localizada. Complete o cadastro manual.' : 'Consultando o produto…'}
+      carregando={eanDialog === 'loading'} mostrarProgresso centralizarTexto ocultarCancelar
+      textoConfirmar="OK" corPrimaria={brand} darkMode={dark} variante="primaria"
+      aoCancelar={() => setEanDialog(undefined)} aoConfirmar={() => setEanDialog(undefined)} />
     <CatalogCandidateChooser aberto={!!candidates?.length} ean={draft.ean} candidates={candidates || []} dark={dark} onClose={() => setCandidates(undefined)} onChoose={id => { setCandidates(undefined); void lookup('ean',id,draft.ean,fallbackQuery); }} />
   </section>;
 }

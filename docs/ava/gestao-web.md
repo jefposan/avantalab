@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.57 -->
+<!-- ava-version: 3.4.0.58 -->
+
+> Revisão 3.4.0.58: Em Novo produto, aguarde a consulta por EAN. Se a ficha não for localizada, clique em OK e complete o cadastro manualmente ou use Preencher com IA quando disponível.
 
 > Revisão 3.4.0.57: Em Anúncios Marketplace, use Produtos cadastrados → Novo produto para ler o EAN e salvar a ficha. No produto salvo, clique em Preparar anúncio para abrir a preparação.
 

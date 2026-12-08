@@ -3435,3 +3435,5 @@ for (const ambiente of ['gestao-web', 'gestao-mobile'] as const) {
 }
 
 GUIAS['gestao-web'] += ' Em Anúncios Marketplace, leia o EAN em Produtos cadastrados → Novo produto e salve a ficha. Clique em Preparar anúncio no produto salvo para abrir Novo anúncio.';
+
+GUIAS['gestao-web'] += ' Em Novo produto, aguarde a consulta por EAN. Se o pop-up informar ficha não localizada, clique em OK e complete o cadastro manual ou use Preencher com IA quando disponível.';
