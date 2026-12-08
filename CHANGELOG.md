@@ -1,3 +1,7 @@
+## 3.4.0.35 - 08/12/2026
+
+- Anúncios Marketplace: mantém o peso da embalagem em kg no cadastro e converte para gramas inteiros ao validar e enviar ao Mercado Livre. Trata representações equivalentes como a mesma medida.
+
 ## 3.4.0.34 - 07/12/2026
 
 - Anúncios Marketplace: recupera o rascunho e o último resultado por produto no navegador, com os motivos por conta e retomada somente das contas recusadas. Confere a revisão do cadastro antes de restaurar campos editados.

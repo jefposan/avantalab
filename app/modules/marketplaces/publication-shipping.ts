@@ -17,13 +17,35 @@ export function publicationShippingKey(form: Partial<PublicationForm>) {
     form.packageDimensions?.height, form.packageDimensions?.width, form.packageDimensions?.length, form.packageDimensions?.weightKg]);
 }
 
+const packageWeightGrams = (kg: number) => Math.max(1, Math.ceil(Number((kg * 1000).toFixed(8))));
+
+export const packageWeightAttributeId = 'SELLER_PACKAGE_WEIGHT';
+
+export function packageWeightInKg(value: string) {
+  const kg = packageMeasureInBaseUnit(value, true);
+  return kg != null && kg <= 10000 ? kg : undefined;
+}
+
+export function localPackageWeightAttribute<T extends MeasuredAttribute & { value: string; valueId?: string }>(attribute: T) {
+  if (attribute.id !== packageWeightAttributeId) return attribute;
+  const kg = packageWeightInKg(attribute.value);
+  if (kg == null) return attribute;
+  const { valueId: _providerValueId, ...localAttribute } = attribute;
+  return { ...localAttribute, value: kg + ' kg' };
+}
+
+export function mercadoLivrePackageWeight(value: string) {
+  const kg = packageWeightInKg(value);
+  return kg == null ? undefined : packageWeightGrams(kg) + ' g';
+}
+
 export function publicationPackageIntegers(value: PackageDimensions | undefined) {
   if (!value || ![value.height, value.width, value.length, value.weightKg].every(n => typeof n === 'number' && Number.isFinite(n) && n > 0 && n <= 10000)) return null;
   return {
     height: Math.ceil(value.height!),
     width: Math.ceil(value.width!),
     length: Math.ceil(value.length!),
-    weightGrams: Math.max(1, Math.ceil(Number((value.weightKg! * 1000).toFixed(8)))),
+    weightGrams: packageWeightGrams(value.weightKg!),
   };
 }
 
@@ -107,5 +129,5 @@ export const packageDimensionFields = [
   ['height', 'SELLER_PACKAGE_HEIGHT', 'cm'],
   ['width', 'SELLER_PACKAGE_WIDTH', 'cm'],
   ['length', 'SELLER_PACKAGE_LENGTH', 'cm'],
-  ['weightKg', 'SELLER_PACKAGE_WEIGHT', 'g'],
+  ['weightKg', packageWeightAttributeId, 'g'],
 ] as const;

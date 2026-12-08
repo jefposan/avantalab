@@ -1,5 +1,6 @@
 import { catalogAttributes, safeHttpsImage, safeText, validEan, type PublicationForm } from './catalog-publication.ts';
 import { objectValue, type ListingSnapshot } from './listing-model.ts';
+import { localPackageWeightAttribute, packageWeightAttributeId, packageWeightInKg } from '../publication-shipping.ts';
 import { validProductPictures } from '../product-photos.ts';
 
 export type LocalProductLink = { stock_warehouse_id?:string|null; id: string; connection_id: string; provider: string; provider_listing_id: string; title: string; reported_stock: number | null; status: string; source_snapshot: Record<string, unknown>; updated_at: string; accountName?: string };
@@ -33,7 +34,7 @@ export function localProductData(raw: unknown) {
     invalidEan: !!eanText && !ean, description: safeText(input.description, 50000), pictures,
     price_cents: price, category_id: /^MLB\d+$/.test(safeText(input.categoryId, 30)) ? safeText(input.categoryId, 30) : '',
     catalog_product_id: /^MLB\d+$/.test(safeText(input.catalogProductId, 30)) ? safeText(input.catalogProductId, 30) : '',
-    attributes: catalogAttributes(input.attributes),
+    attributes: catalogAttributes(input.attributes).map(localPackageWeightAttribute),
   };
 }
 
@@ -51,16 +52,19 @@ export function productFromSnapshot(snapshot: ListingSnapshot) {
 }
 
 export function productFromPreparation(form: PublicationForm, product: { name: string; pictures: string[]; attributes: LocalProduct['attributes'] }) {
+  const attributes = { ...form.attributes };
+  const weightKg = packageWeightInKg(attributes[packageWeightAttributeId] || '');
+  if (weightKg != null) attributes[packageWeightAttributeId] = weightKg + ' kg';
   return {
     name: safeText(product.name, 220), ean: validEan(form.ean) || null, sku: '',
     description: safeText(form.description, 50000), pictures: [...new Set([form.pictureUrl, ...product.pictures,...form.additionalPictures||[]].flatMap(value => {
       const url = safeHttpsImage(value); return url ? [url] : [];
     }))].slice(0, 12),
-    category_id: safeText(form.categoryId, 30), catalog_product_id: '', attributes: product.attributes,
+    category_id: safeText(form.categoryId, 30), catalog_product_id: '', attributes: product.attributes.map(localPackageWeightAttribute),
     price_cents: Math.round(form.price * 100),
     publication_form: { ean: form.ean, productId: form.productId, categoryId: form.categoryId, price: form.price, stock: form.stock,
       listingType: form.listingType, shippingMode: form.shippingMode, freeShipping: form.freeShipping === true, condition: form.condition,
       warrantyType: form.warrantyType, warrantyTime: form.warrantyTime || '', description: form.description || '',
-      pictureUrl: form.pictureUrl || '', attributes: form.attributes || {} },
+      pictureUrl: form.pictureUrl || '', attributes },
   };
 }

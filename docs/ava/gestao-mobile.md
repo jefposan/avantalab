@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.34 -->
+<!-- ava-version: 3.4.0.35 -->
+
+> Revisão 3.4.0.35: Conversão de peso na Gestão Web, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.34: Retomada da preparação de anúncios na Gestão Web, sem impacto operacional neste aplicativo.
 

@@ -1,4 +1,4 @@
-import { checkSavedPackage } from '../publication-shipping';
+import { checkSavedPackage, localPackageWeightAttribute } from '../publication-shipping';
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { MarketplaceError } from './management-access';
@@ -29,7 +29,7 @@ function editableAttributes(raw: unknown, ean: string | null) {
       throw new MarketplaceError(400, 'identity_attribute', 'O EAN informado nas características deve ser exatamente o EAN do cadastro.');
     }
     const valueId = safeText(attribute.valueId, 80);
-    return { id, name, value, ...(valueId ? {valueId} : {}) };
+    return localPackageWeightAttribute({ id, name, value, ...(valueId ? {valueId} : {}) });
   });
 }
 

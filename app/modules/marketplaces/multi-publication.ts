@@ -36,9 +36,9 @@ export function sharedPublicationContent(form:Pick<PublicationForm,'description'
   const supplied=form.attributes?.[attribute.id];
   if(!expected||!supplied||supplied===expected)continue;
   const packageField=packageDimensionFields.find(([,id])=>id===attribute.id);
-  if(packageField&&!attribute.valueId){
+  if(packageField){
    const mass=packageField[0]==='weightKg';
-   const savedMeasure=packageMeasureInBaseUnit(expected,mass);
+   const savedMeasure=packageMeasureInBaseUnit(attribute.value,mass);
    if(savedMeasure!==undefined&&savedMeasure===packageMeasureInBaseUnit(supplied,mass))continue;
   }
   throw Error(attribute.id === 'BRAND'

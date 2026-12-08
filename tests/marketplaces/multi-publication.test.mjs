@@ -33,6 +33,9 @@ test('EAN, estoque e conteúdo não variam por conta; somente preço é individu
  const boxed={...product,attributes:[{id:'SELLER_PACKAGE_WEIGHT',value:'3,8 kg'},{id:'SELLER_PACKAGE_WIDTH',value:'350 mm'}]};
  assert.doesNotThrow(()=>sharedPublicationContent({...base,attributes:{SELLER_PACKAGE_WEIGHT:'3800 g',SELLER_PACKAGE_WIDTH:'35 cm'}},boxed));
  assert.throws(()=>sharedPublicationContent({...base,attributes:{SELLER_PACKAGE_WEIGHT:'3810 g'}},boxed),/SELLER_PACKAGE_WEIGHT/);
+ const kian = {...product,attributes:[{id:'SELLER_PACKAGE_WEIGHT',value:'1 kg',valueId:'provider-unit-id'}]};
+ assert.doesNotThrow(()=>sharedPublicationContent({...base,attributes:{SELLER_PACKAGE_WEIGHT:'1000 g'}},kian));
+ assert.throws(()=>sharedPublicationContent({...base,attributes:{SELLER_PACKAGE_WEIGHT:'999 g'}},kian),/SELLER_PACKAGE_WEIGHT/);
  assert.doesNotThrow(()=>sharedPublicationIdentity({...base,price:50},product));
  assert.notEqual(commercialPublicationKey(base),commercialPublicationKey({...base,price:50}));
  assert.equal(existingDestination([{connectionId,listingId:'MLB123',status:'paused',provider:'mercado_livre'}],connectionId),true);

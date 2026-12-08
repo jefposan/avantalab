@@ -308,7 +308,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
     setPreparing(true);setMessage('');setContentSaved(false);
     try{
       const shippingDraft = multiRef.current?.packageDimensionsToSave() ?? form.packageDimensions;
-      const dimensionsFromFields = { ...form.packageDimensions };
+      const dimensionsFromFields = { ...productPackageDimensions(prepared), ...form.packageDimensions };
       for (const [key,id] of packageDimensionFields) {
         const value = form.attributes?.[id];
         if (value && value !== savedContent?.attributes?.[id]) dimensionsFromFields[key] = packageMeasureInBaseUnit(value, key === 'weightKg');

@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.34 -->
+<!-- ava-version: 3.4.0.35 -->
+
+> Revisão 3.4.0.35: Cadastre em kg o peso da embalagem pronta. A integração com o Mercado Livre converte para gramas inteiros ao validar e publicar.
 
 > Revisão 3.4.0.34: Em Anúncios Marketplace, abra o mesmo produto e conta no mesmo navegador para retomar a ficha editada e a embalagem compartilhada. Use Último resultado para consultar a tentativa anterior e Revisar contas com falha para selecionar apenas as recusas. Se a ficha oficial mudou, os campos voltam do cadastro atualizado.
 

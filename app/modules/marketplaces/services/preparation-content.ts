@@ -5,7 +5,7 @@ import {getLocalProduct} from './local-products';
 import {prepareLocalProductPublication} from './mercadolivre-publication';
 import {objectValue} from './listing-model';
 import {safeHttpsImage,safeText} from './catalog-publication';
-import {packageDimensionFields,packageDimensionsText,type PackageDimensions} from '../publication-shipping';
+import {packageDimensionFields,packageDimensionsText,localPackageWeightAttribute,type PackageDimensions} from '../publication-shipping';
 import {MarketplaceError} from './management-access';
 export async function savePreparationContent(db:SupabaseClient,connection:SellerConnection,actor:string,input:Record<string,unknown>){
  const product=await getLocalProduct(db,connection.empresa_id,input.productId);
@@ -41,11 +41,12 @@ export async function savePreparationContent(db:SupabaseClient,connection:Seller
  if(!Array.isArray(form.additionalPictures)||form.additionalPictures.some(url=>!safeHttpsImage(url)))throw new MarketplaceError(400,'invalid_picture','Confira as novas fotos da preparação.');
  const pictures=[...new Set([...product.pictures,...form.additionalPictures as string[]])];if(pictures.length>12)throw new MarketplaceError(400,'picture_limit','Use até 12 fotos no cadastro.');
  if(typeof form.description!=='string'||form.description.length>50000||/<[^>]*>/.test(form.description))throw new MarketplaceError(400,'description','Use uma descrição em texto de até 50.000 caracteres.');
- const data={description:form.description,pictures,attributes,category_id:prepared.categoryId||product.category_id||''};
+ const storedAttributes = attributes.map(localPackageWeightAttribute);
+ const data={description:form.description,pictures,attributes:storedAttributes,category_id:prepared.categoryId||product.category_id||''};
  // O editor manual existente grava valores textuais e monta publication_form
  // a partir deles. Usar o mesmo contrato evita deixar valueId no cadastro e
  // value textual no formulário, que seriam recusados na conferência canônica.
- const saved=await db.rpc(renamed?'marketplace_product_editor_save':'marketplace_product_content_save',{p_empresa_id:connection.empresa_id,p_actor_id:actor,p_product_id:product.id,p_revision:product.revision,p_request_key:input.requestKey,p_data:renamed?{...data,name,sku:product.sku,ean:product.ean||'',price_cents:product.price_cents,attributes:attributes.map(({id,name,value})=>({id,name,value}))}:data});
+ const saved=await db.rpc(renamed?'marketplace_product_editor_save':'marketplace_product_content_save',{p_empresa_id:connection.empresa_id,p_actor_id:actor,p_product_id:product.id,p_revision:product.revision,p_request_key:input.requestKey,p_data:renamed?{...data,name,sku:product.sku,ean:product.ean||'',price_cents:product.price_cents,attributes:storedAttributes.map(({id,name,value})=>({id,name,value}))}:data});
  if(saved.error)throw new MarketplaceError(saved.error.code==='P0001'?409:503,'product_conflict',saved.error.code==='P0001'?saved.error.message:'Não foi possível salvar a ficha. Recarregue para conferir.');
  return prepareLocalProductPublication(db,connection,product.id,{});
 }

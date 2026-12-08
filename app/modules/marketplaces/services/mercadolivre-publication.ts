@@ -15,7 +15,7 @@ import { lookupProfileCatalogByEan } from './profile-catalog';
 import { listingIdIsValid, objectValue, uuidIsValid } from './listing-model';
 import { getLocalProduct, importLocalListing, productCommand } from './local-products';
 import { productFromPreparation } from './local-product-model';
-import { publicationPackageIntegers, publicationPackageDimensions, productPackageDimensions, packageDimensionFields } from '../publication-shipping';
+import { publicationPackageIntegers, publicationPackageDimensions, productPackageDimensions, packageDimensionFields, mercadoLivrePackageWeight, packageWeightAttributeId } from '../publication-shipping';
 import { estimatePublicationShipping, reviewPublicationShipping } from './mercadolivre-publication-shipping';
 
 const listingTypeIds = new Set(['free', 'gold_special', 'gold_pro']);
@@ -369,6 +369,14 @@ function publicationBody(form: PublicationForm, prepared: CatalogPreparation, mo
     if(!value)continue;
     const option = field.values.find((choice) => choice.id === value);
     attrs.push(option ? { id: field.id, value_id: option.id } : { id: field.id, value_name: value });
+  }
+  // Converte também o atributo textual quando a modalidade não usa a
+  // embalagem ME2. O formulário e a ficha continuam expressos em kg.
+  const weightIndex = attrs.findIndex(attribute => attribute.id === packageWeightAttributeId);
+  const weight = form.attributes?.[packageWeightAttributeId] || attrs[weightIndex]?.value_name || '';
+  const weightForProvider = mercadoLivrePackageWeight(weight);
+  if (weightIndex >= 0 && weightForProvider) {
+    attrs[weightIndex] = { id: packageWeightAttributeId, value_name: weightForProvider };
   }
   const dimensions = publicationPackageIntegers(publicationPackageDimensions(form, prepared));
   if (form.shippingMode === 'me2' && dimensions) {

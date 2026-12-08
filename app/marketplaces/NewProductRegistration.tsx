@@ -5,7 +5,7 @@ import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import CampoMoeda from '@/app/components/CampoMoeda';
 import { moedaDigitadaParaNumero } from '@/app/lib/formatters';
 import { Icon } from '@/app/projetos/components/Icon';
-import { checkSavedPackage, orientCatalogPackage, packageDimensionFields, productPackageDimensions } from '@/app/modules/marketplaces/publication-shipping';
+import { checkSavedPackage, orientCatalogPackage, packageDimensionFields, packageWeightInKg, productPackageDimensions } from '@/app/modules/marketplaces/publication-shipping';
 import { validEan, type CatalogPreparation } from '@/app/modules/marketplaces/services/catalog-publication';
 import type { marketplaceClientRequest } from './Anunciados';
 import MarketplaceSelect from './MarketplaceSelect';
@@ -85,7 +85,7 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
         .filter(item => !['GTIN','EAN','GTIN14','PRODUCT_GTIN','ITEM_CONDITION'].includes(item.id)).map(item => [item.id, item]));
       for (const [index, [key, id, unit]] of packageDimensionFields.entries()) {
         const amount = box?.[key];
-        if (amount != null) attributes.set(id, {id, name: dimensions[index], value: `${key === 'weightKg' ? Math.round(amount * 1000) : amount} ${unit}`});
+        if (amount != null) attributes.set(id, {id, name: dimensions[index], value: `${amount} ${key === 'weightKg' ? 'kg' : unit}`});
       }
       setSchema(result); setCategoryOptions(result.categories); setCandidates(undefined);
       patch({
@@ -180,10 +180,17 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
             })}
           </div></details>
           <details><summary>Embalagem, garantia e envio</summary><div className={styles.catalogFields}>
-            {packageDimensionFields.map(([,id,unit], index) => <label key={id} className={styles.catalogField}>{dimensions[index]} ({unit})<input inputMode="decimal" value={(attribute(id)?.value || '').replace(/\s*(cm|g)$/,'')} onChange={event => {
-              const value = event.target.value.replace(/[^\d,.]/g,'');
-              changeAttribute(id,dimensions[index],value ? `${value} ${unit}` : '');
-            }} /></label>)}
+            {packageDimensionFields.map(([key,id,unit], index) => {
+              const inputUnit = key === 'weightKg' ? 'kg' : unit;
+              const saved = attribute(id)?.value || '';
+              const value = key === 'weightKg' && /g$/i.test(saved) && !/kg$/i.test(saved)
+                ? String(packageWeightInKg(saved) ?? '').replace('.', ',')
+                : saved.replace(/\s*(?:cm|kg)$/i, '');
+              return <label key={id} className={styles.catalogField}>{dimensions[index]} ({inputUnit})<input inputMode="decimal" value={value} onChange={event => {
+                const digits = event.target.value.replace(/[^\d,.]/g,'');
+                changeAttribute(id, dimensions[index], digits ? digits + ' ' + inputUnit : '');
+              }} /></label>;
+            })}
             {pick('Garantia','warrantyType',[{id:'none',name:'Sem garantia'},{id:'seller',name:'Do vendedor'},{id:'factory',name:'De fábrica'}])}
             {draft.warrantyType && draft.warrantyType !== 'none' && field('Prazo de garantia','warrantyTime',40)}
             {pick('Forma de envio','shippingMode',schema?.shippingModes || [])}

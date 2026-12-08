@@ -1,4 +1,4 @@
-import { packageDimensionsText, packageFitWarning, publicationPackageDimensions, packageDimensionFields } from '../publication-shipping.ts';
+import { packageDimensionsText, packageFitWarning, publicationPackageDimensions, packageDimensionFields, mercadoLivrePackageWeight, packageWeightAttributeId } from '../publication-shipping.ts';
 import { isValidEan, normalizeEan } from './ean.ts';
 
 export type CatalogAttribute = { id: string; name: string; value: string; valueId?: string };
@@ -172,6 +172,10 @@ export function publicationErrors(form: PublicationForm, preparation: CatalogPre
   for (const attribute of preparation.requiredAttributes || []) {
     if (packageFields.has(attribute.id) && form.shippingMode === 'me2') continue;
     const value = form.attributes?.[attribute.id]?.trim();
+    if (attribute.id === packageWeightAttributeId) {
+      if (!value || !mercadoLivrePackageWeight(value)) errors['attribute:' + attribute.id] = 'Informe um peso de embalagem válido em kg.';
+      continue;
+    }
     if (!value || (attribute.values.length > 0 && !attribute.values.some((option) => option.id === value))) errors[`attribute:${attribute.id}`] = `Informe ${attribute.name}.`;
   }
   for(const attribute of preparation.optionalAttributes||[]){
@@ -179,6 +183,9 @@ export function publicationErrors(form: PublicationForm, preparation: CatalogPre
     const value=form.attributes?.[attribute.id]?.trim();if(!value)continue;
     if(value.length>(attribute.maxLength||1000))errors[`attribute:${attribute.id}`]=`${attribute.name}: reduza para até ${attribute.maxLength||1000} caracteres.`;
     else if(attribute.values.length&&!attribute.values.some(option=>option.id===value))errors[`attribute:${attribute.id}`]=`${attribute.name}: selecione uma opção válida.`;
+    else if(attribute.id === packageWeightAttributeId) {
+      if (!mercadoLivrePackageWeight(value)) errors['attribute:' + attribute.id] = 'Informe um peso de embalagem válido em kg.';
+    }
     else if(attribute.units?.length&&!attribute.units.some(unit=>value.endsWith(` ${unit}`)))errors[`attribute:${attribute.id}`]=`${attribute.name}: informe o número e uma unidade: ${attribute.units.join(', ')}.`;
   }
   return errors;
