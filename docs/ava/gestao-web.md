@@ -1,5 +1,6 @@
-<!-- ava-version: 3.4.0.51 -->
+<!-- ava-version: 3.4.0.52 -->
 
+> Revisão 3.4.0.52: Encaminhamento ao AvantaPreços independente preserva o endereço e o acesso existentes.
 > Revisão 3.4.0.51: AvantaPreços instalado verifica novas versões e atualiza automaticamente quando a tela inicial está livre. Em Configurações, marque Editar preços no usuário da consulta para liberar custo e referência. Use Salvar alterações no rodapé para gravar permissões. A chave Modo escuro aplica e salva o tema automaticamente.
 
 > Revisão 3.4.0.50: Em Anunciados, expanda o produto para comparar o valor da venda, custo, taxas, frete, líquido e lucro estimados por conta. Custo e referência salvos sincronizam entre telas abertas.

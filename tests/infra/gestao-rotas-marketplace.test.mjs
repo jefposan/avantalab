@@ -46,7 +46,7 @@ if (${JSON.stringify(hidden)}.some(file => fs.existsSync(file))) process.exit(4)
 if (${JSON.stringify(visible)}.some(file => !fs.existsSync(file))) process.exit(5);
 process.exit(7);`;
       const result = spawnSync(process.execPath, [launcher, process.execPath, '-e', check], {
-        cwd: directory, env: { ...process.env, MARKETPLACE_WEB_INDEPENDENTE: active, AVANTAPRECOS_WEB_INDEPENDENTE: pricingActive,
+        cwd: directory, env: { ...process.env, MARKETPLACE_TRANSFER_REQUEST: '', MARKETPLACE_WEB_INDEPENDENTE: active, AVANTAPRECOS_WEB_INDEPENDENTE: pricingActive,
           AVANTAPRECOS_ORIGIN: 'https://avanta-precos.vercel.app' }, encoding: 'utf8',
       });
       assert.equal(result.status, 7, result.stderr);

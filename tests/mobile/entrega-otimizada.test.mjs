@@ -52,5 +52,5 @@ test('mesmas URLs e cache protegido; desenvolvimento com fonte legível', async 
 });
 test('build gera distribuição depois das verificações e antes do Next', async () => {
   const pacote = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
-  assert.match(pacote.scripts.build, /verificar-notificacoes-perfil\.mjs && node scripts\/gerar-mobile-otimizado\.mjs && (?:node scripts\/gerar-vendas-otimizado\.mjs && )?next build/);
+  assert.match(pacote.scripts.build, /verificar-notificacoes-perfil\.mjs && node scripts\/gerar-mobile-otimizado\.mjs && (?:node scripts\/gerar-vendas-otimizado\.mjs && )?node scripts\/compilar-gestao\.mjs next build/);
 });

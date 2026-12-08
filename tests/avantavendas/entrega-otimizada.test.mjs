@@ -75,7 +75,7 @@ test('artefato ausente preserva acesso com original; traversal continua bloquead
 });
 test('build gera ambas entregas e inclui explicitamente os compactos no pacote serverless', async () => {
   const pacote = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
-  assert.match(pacote.scripts.build, /gerar-mobile-otimizado\.mjs && node scripts\/gerar-vendas-otimizado\.mjs && next build/);
+  assert.match(pacote.scripts.build, /gerar-mobile-otimizado\.mjs && node scripts\/gerar-vendas-otimizado\.mjs && node scripts\/compilar-gestao\.mjs next build/);
   const { default: config } = await import('../../next.config.ts');
   assert.ok(config.outputFileTracingIncludes['/avantavendas/recursos/*'].includes('./app/avantavendas/runtime-compacto/*.js'));
 });

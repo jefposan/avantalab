@@ -7,7 +7,7 @@ import {createSearchRenderFixture} from './price-search-render-harness.mjs';
 
 test('consulta_precos vê edição manual e pesquisa ativa; revisão e carregamento continuam protegidos',()=>{
  const result={status:'found',localProductId:crypto.randomUUID(),localProductRevision:1,ean:'7908103790527',product:{id:'LOCAL:test',name:'Produto teste',description:'',image:null,attributes:[]},prices:{market:200,minimum:100,medium:140,ideal:180}};
- const fixture=extra=>createSearchRenderFixture({company:{id:crypto.randomUUID(),nome:'Teste',perfil:'consulta_precos'},resultDetailsOpen:true,result,...extra}).render().html;
+ const fixture=extra=>createSearchRenderFixture({company:{id:crypto.randomUUID(),nome:'Teste',perfil:'consulta_precos',canEditPrices:true},resultDetailsOpen:true,result,...extra}).render().html;
  const html=fixture();assert.match(html,/Preço de referência/);assert.match(html,/Editar preço de referência/);
  const button=h=>h.match(/<button[^>]*aria-label="Atualizar preço"[^>]*>/)?.[0];
  assert.ok(button(html));assert.doesNotMatch(button(html),/disabled/);
@@ -62,6 +62,6 @@ test('referência única: lápis abre valor atual, Escape descarta rascunho e at
  view=fixture.render();let input=find(view.tree,n=>n.props?.id==='history-market-price');assert.equal(input.props.value,'200,00');
  input.props.onChange('250,00');assert.equal(fixture.state.marketPriceDraft,'250,00');assert.equal(fixture.state.result.prices.market,200,'digitar não confirma nem recalcula valores por conta própria');
  view=fixture.render();input=find(view.tree,n=>n.props?.id==='history-market-price');input.props.onKeyDown({key:'Escape'});assert.equal(fixture.state.editingReference,false);assert.equal(fixture.state.marketPriceDraft,'200,00');
- fixture.state.editingReference=true;fixture.state.savingPrice=true;view=fixture.render();assert.match(view.html,/Atualizando…/);assert.equal(find(view.tree,n=>n.props?.id==='history-market-price').props.disabled,true);
+ fixture.state.editingReference=true;fixture.state.savingPrice=true;view=fixture.render();assert.match(view.html,/aria-label="Atualizando referência"/);assert.equal(find(view.tree,n=>n.props?.id==='history-market-price').props.disabled,true);
  assert.equal(find(view.tree,n=>n.props?.type==='submit').props.disabled,true);
 });

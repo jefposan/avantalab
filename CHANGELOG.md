@@ -1,3 +1,7 @@
+## 3.4.0.52 - 08/12/2026
+
+- Ativa o AvantaPreços independente no endereço habitual do PWA e disponibiliza os ajustes de permissões e tema em Anúncios Marketplace.
+
 ## 3.4.0.51 - 08/12/2026
 
 - Mantém a altura dos campos de custo e referência durante a edição e aplica o tema claro ou escuro pela chave.
