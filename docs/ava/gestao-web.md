@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.44 -->
+<!-- ava-version: 3.4.0.45 -->
+
+> Revisão 3.4.0.45: Revalidar contas aparece em azul e Validar no Mercado Livre sem publicar em vermelho, lado a lado na preparação do anúncio.
 
 > Em Pendências, o aviso de cancelamento mostra a data confirmada pelo Mercado Livre, quando disponível. Abra Detalhes do cancelamento para consultar o EAN e o código do anúncio.
 

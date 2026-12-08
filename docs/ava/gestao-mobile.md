@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.44 -->
+<!-- ava-version: 3.4.0.45 -->
+
+> Revisão 3.4.0.45: Ajuste visual de Anúncios Marketplace Web, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.44: Ajuda nos botões de Novo anúncio na Gestão Web, sem impacto operacional neste aplicativo.
 

@@ -1093,6 +1093,16 @@
 .shippingDimensions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
 .publicationShipping summary { cursor: pointer; padding: 10px 0; }
 .multiPublication { display:grid;gap:12px;margin-block:20px;padding:18px;border-radius:16px;background:color-mix(in srgb,var(--brand) 6%,transparent);container:publication-accounts / inline-size; }
+.multiValidationActions { display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px; }
+.multiValidationActions > span { min-width:0; }
+.multiValidationActions button { width:100%;min-height:48px;padding:0;--av-action-on-brand:#fff; }
+.multiValidationActions button > span { min-height:48px;padding:7px 8px;white-space:normal;text-align:center;line-height:1.2; }
+.multiValidationReview { --brand:#003e73; }
+.multiValidationPreflight { --brand:#c90000; }
+.dark .multiValidationReview { --brand:#075894; }
+.dark .multiValidationPreflight { --brand:#be1717; }
+@container publication-accounts (max-width:360px) { .multiValidationActions svg { display:none; } }
+
 .multiAccountGrid { display:grid;grid-template-columns:minmax(0,1fr);gap:10px; }
 .multiAccountGrid .multiAccountOption { min-width:0;padding:10px;border-radius:12px;background:color-mix(in srgb,var(--brand) 3%,var(--surface,#fff));outline:1px solid transparent; }
 .multiAccountGrid .multiAccountOption:has(input:checked) { background:color-mix(in srgb,var(--brand) 10%,var(--surface,#fff));outline-color:color-mix(in srgb,var(--brand) 35%,transparent); }

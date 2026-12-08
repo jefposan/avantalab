@@ -1,3 +1,7 @@
+## 3.4.0.45 - 08/12/2026
+
+- Anúncios Marketplace: alinha os botões de conferência e pré-validação na mesma linha e diferencia as cores.
+
 ## 3.4.0.44 - 08/12/2026
 
 - Anúncios Marketplace: reorganiza os avisos de cancelamento e exibe a data confirmada pelo Mercado Livre, quando disponível.
