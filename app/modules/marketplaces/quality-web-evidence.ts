@@ -13,9 +13,10 @@ export type QualityIdentity={name:string;ean:string|null;brand?:string;model?:st
 export function verifyQualityWebFacts(html:string,input:QualityIdentity,candidates:QualityWebCandidate[],url:string):QualityFact[]{
  const canonical=sourceUrl(url);if(!canonical||html.length>2_000_000)return [];
  let title='',visible='',structured='';const products:Record<string,unknown>[]=[];
+ const tables:Node[]=[];
  const walkJson=(value:unknown,depth=0)=>{if(depth>15||products.length>20)return;if(Array.isArray(value)){value.forEach(v=>walkJson(v,depth+1));return;}const row=obj(value);if([row['@type']].flat().some(v=>typeof v==='string'&&/(?:^|[/#])Product$/.test(v)))products.push(row);else for(const v of Object.values(row))if(v&&typeof v==='object')walkJson(v,depth+1);};
  const nodeText=(node:Node):string=>['script','style','noscript','template'].includes(node.tagName||'')?'':node.value||(node.childNodes||[]).map(nodeText).join(' ');
- const walk=(node:Node,depth=0)=>{if(depth>120)return;const tag=node.tagName;if(tag==='script'){if(node.attrs?.some(a=>a.name==='type'&&a.value==='application/ld+json'))try{walkJson(JSON.parse((node.childNodes||[]).map(n=>n.value||'').join('')));}catch{}return;}if(['style','noscript','template'].includes(tag||''))return;if(tag==='h1'&&!title)title=nodeText(node);if(node.nodeName==='#text')visible+=' '+(node.value||'');for(const child of node.childNodes||[])walk(child,depth+1);};
+ const walk=(node:Node,depth=0)=>{if(depth>120)return;const tag=node.tagName;if(tag==='script'){if(node.attrs?.some(a=>a.name==='type'&&a.value==='application/ld+json'))try{walkJson(JSON.parse((node.childNodes||[]).map(n=>n.value||'').join('')));}catch{}return;}if(['style','noscript','template'].includes(tag||''))return;if(tag==='h1'&&!title)title=nodeText(node);if(input.requireExactEan&&tag==='table')tables.push(node);if(node.nodeName==='#text')visible+=' '+(node.value||'');for(const child of node.childNodes||[])walk(child,depth+1);};
  walk(parse(html));
  // Várias fichas numa vitrine não comprovam características de um único produto.
  if(products.length>1)return [];
@@ -36,13 +37,58 @@ export function verifyQualityWebFacts(html:string,input:QualityIdentity,candidat
  const anchors=[...new Set(words(input.name).match(/[a-z]{3,}/g)||[])].filter(w=>!ignored.has(w));
  const hits=anchors.filter(w=>words(identity).includes(w)).length;
  if(!input.requireExactEan&&!exactModel&&(hits<Math.min(2,anchors.length)||hits<anchors.length/2||!anchors.length))return [];
- if (!title || (input.requireExactEan ? !hasEan || (input.name && !matchesPriceOffer(identity,input.name)) : (!hasEan && !exactModel) || !matchesPriceOffer(identity,input.name))) return [];
+ if (!title) return [];
+ if (input.requireExactEan ? !hasEan : (!hasEan && !exactModel) || !matchesPriceOffer(identity,input.name)) return [];
  const variants = input.requireExactEan && new Set(all.match(/\b\d{13}\b/g) || []).size > 1;
  const corpus=words(all);
- return candidates.flatMap((candidate,i)=>{
+ const verified = candidates.flatMap((candidate,i)=>{
+
   const quote=text(candidate.evidence),value=text(candidate.value);
-  if (variants && /^(VOLTAGE|MODEL|TOTAL_CAPACITY|POWER)$/.test(candidate.field) && !quote.includes(input.ean || '')) return [];
+  if (variants && !quote.includes(input.ean || '')) {
+   const common = { POWER: /pot[eê]ncia/i, TOTAL_CAPACITY: /capacidade/i, PACKAGE_DIMENSIONS: /embalagem.*indiv/i, PACKAGE_WEIGHT: /embalagem.*indiv/i }[candidate.field as 'POWER'|'TOTAL_CAPACITY'|'PACKAGE_DIMENSIONS'|'PACKAGE_WEIGHT'];
+   if (!/^(NAME|BRAND)$/.test(candidate.field) && (!common?.test(quote) || /caixa master|embalagem master/i.test(quote))) return [];
+  }
   if(!value||value.length>1000||quote.length<8||quote.length>800||!corpus.includes(words(quote))||!compact(quote).includes(compact(value)))return [];
   return [{key:`web-${i}`,field:candidate.field,name:candidate.field,value,source:`Fonte consultada: ${new URL(canonical).hostname}`,sourceUrl:canonical,evidence:quote}];
  });
+ if (!input.requireExactEan) return verified;
+ const rows = (node:Node):Array<{label:string;value:string}> => {
+  if (node.tagName==='tr') {
+   const cells=(node.childNodes||[]).filter(child=>child.tagName==='th'||child.tagName==='td').map(cell=>nodeText(cell).trim());
+   if(cells.length>1)return [{label:cells[0],value:cells.slice(1).join(' ')}];
+  }
+  return (node.childNodes||[]).flatMap(rows);
+ };
+ const tableFacts: QualityFact[]=[];
+ function add(field:string,value:string,evidence:string){
+  tableFacts.push({key:`table-${tableFacts.length}`,field,name:field,value,evidence,source:`Fonte consultada: ${new URL(canonical!).hostname}`,sourceUrl:canonical!});
+ }
+ for(const table of tables){
+  const entries=rows(table);
+  const codes:string[]=entries.find(row=>/^(codigo de barras|ean|gtin)(?:\s|$)/.test(words(row.label)))?.value.match(/\b\d{13}\b/g)||[];
+  const variantIndex=codes.indexOf(input.ean||'');
+  for(const {label,value} of entries){
+   const normalized=words(label), evidence=`${label} ${value}`;
+   if(/^potencia(?:\s|$)/.test(normalized)&&/^\d+(?:[.,]\d+)?\s*w$/i.test(value))add('POWER',value,evidence);
+   if(/^capacidade(?:\s|$)/.test(normalized)&&/^\d+(?:[.,]\d+)?\s*l$/i.test(value))add('TOTAL_CAPACITY',value,evidence);
+   if(normalized==='descricao do produto' && /capacidade/i.test(value)){
+    const capacity=value.match(/capacidade (?:total )?de (\d+(?:[.,]\d+)?\s*l)\b/i);
+    if(capacity)add('TOTAL_CAPACITY',capacity[1],capacity[0]);
+   }
+   if(/medidas.*embalagem.*indiv/.test(normalized)&&/\[[lapcx ]+\]/i.test(label))add('PACKAGE_DIMENSIONS',value,evidence);
+   if(/peso.*embalagem.*indiv/.test(normalized)&&/^\d+(?:[.,]\d+)?\s*(kg|g)$/i.test(value))add('PACKAGE_WEIGHT',value,evidence);
+   if(variantIndex<0)continue;
+   if(/^(tensao|voltagem)$/.test(normalized)){
+    const values=value.match(/\b\d{2,3}\s*v\b/gi)||[];
+    if(values.length===codes.length)add('VOLTAGE',values[variantIndex],evidence+' · '+codes.join(' / '));
+   }
+   if(normalized==='modelo'){
+    const values=value.split(/\s*(?:[|/]|\s)\s*/).filter(Boolean);
+    if(values.length===codes.length&&values.every(model=>/^[a-z0-9-]{3,40}$/i.test(model)))add('MODEL',values[variantIndex],evidence+' · '+codes.join(' / '));
+   }
+  }
+ }
+ if(input.name && !matchesPriceOffer(identity,input.name,tableFacts.filter(fact=>['MODEL','VOLTAGE','POWER','TOTAL_CAPACITY'].includes(fact.field)).map(fact=>fact.value).join(' ')))return [];
+ return [...tableFacts,...verified];
+
 }

@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.62 -->
+<!-- ava-version: 3.4.0.63 -->
+
+> Revisão 3.4.0.63: Preencher com IA consulta a ficha técnica completa, considera a categoria se já estiver escolhida e aplica somente os dados confirmados. Revise as fontes e confira a embalagem real para envio.
 
 > Revisão 3.4.0.62: Sem impacto operacional.
 

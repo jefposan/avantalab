@@ -1,3 +1,7 @@
+## 3.4.0.63 - 08/12/2026
+
+- Amplia o preenchimento por IA para especificações, campos da categoria e embalagem individual com fontes verificadas, preservando os dados já preenchidos.
+
 ## 3.4.0.62 - 08/12/2026
 
 - Organiza as fontes da pesquisa com IA por página consultada e pelos campos correspondentes.

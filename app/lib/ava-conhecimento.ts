@@ -3441,3 +3441,5 @@ GUIAS['gestao-web'] += ' Em Novo produto, aguarde a consulta por EAN. Se o pop-u
 GUIAS['gestao-web'] += ' Em Novo produto, Navegar por categorias abre a árvore do Mercado Livre. Avance pelos grupos ou use Voltar um nível. Use Usar esta categoria para carregar os campos do nível final.';
 
 GUIAS['gestao-web'] += ' Em Produtos cadastrados, pesquise por nome ou EAN. Em Novo produto, digite nome ou EAN no mesmo campo e use Pesquisar e preencher. Na busca por nome, escolha a ficha correspondente.';
+
+GUIAS['gestao-web'] += ' Em Novo produto, Preencher com IA pesquisa especificações, características da categoria selecionada e medidas da embalagem individual. Revise os campos aplicados e as fontes antes de salvar. Campos preenchidos são preservados.';

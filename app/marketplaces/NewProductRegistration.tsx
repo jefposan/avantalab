@@ -19,7 +19,7 @@ type CategoryLevel = {
   options: Array<{ id: string; name: string }>;
   selectable: boolean;
 };
-type SuggestedFact = { field: string; name: string; value: string; sourceUrl: string };
+type SuggestedFact = { field: string; name: string; value: string; valueId?: string; sourceUrl: string };
 type Attribute = NonNullable<CatalogPreparation['product']>['attributes'][number];
 type Draft = {
   name: string; sku: string; ean: string; description: string; pictures: string; price: string; unitCost: string;
@@ -110,20 +110,24 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
     setFeedback('Pesquisando fontes para este EAN…');
     try {
       const response = await request('produtos/qualidade/ia', {
-        mode: 'registration', empresaId: companyId, ean: aiSearch.ean, name: draft.name, registrationTicket: aiSearch.ticket,
+        mode: 'registration', empresaId: companyId, ean: aiSearch.ean, name: draft.name, categoryId: draft.categoryId, connectionId: accountId, registrationTicket: aiSearch.ticket,
       }, AbortSignal.any([controller.signal, AbortSignal.timeout(85_000)]));
       if (controller.signal.aborted || response.ean !== aiSearch.ean || !Array.isArray(response.facts)) return;
       const facts = response.facts as SuggestedFact[];
       if (!facts.length) { setFeedback('A IA não confirmou dados para este EAN. Complete a ficha manualmente.'); return; }
-      const applied = facts.filter(fact => fact.field === 'NAME' ? !draft.name.trim() : !draft.attributes.some(item => item.id === fact.field));
+      const applied = facts.filter(fact => fact.field === 'NAME' ? !draft.name.trim()
+        : fact.field === 'DESCRIPTION' ? !draft.description.trim() : !draft.attributes.some(item => item.id === fact.field));
+      if (!applied.length) { setFeedback('Os dados confirmados já estão na ficha.'); return; }
+      const description = applied.find(fact => fact.field === 'DESCRIPTION')?.value;
+      const attributes = applied.filter(fact => !['NAME','DESCRIPTION'].includes(fact.field));
       setDraft(current => ({
         ...current,
         name: current.name || applied.find(fact => fact.field === 'NAME')?.value || '',
-        description: current.description || facts.map(fact => fact.name + ': ' + fact.value).join('\n'),
-        attributes: [...current.attributes, ...applied.filter(fact => fact.field !== 'NAME').map(fact => ({ id: fact.field, name: fact.name, value: fact.value }))],
+        description: current.description || description || '',
+        attributes: [...current.attributes, ...attributes.map(fact => ({ id: fact.field, name: fact.name, value: fact.value, valueId: fact.valueId }))],
       }));
-      setAiFacts(facts);
-      setFeedback('Sugestões preenchidas. Revise antes de salvar.');
+      setAiFacts(previous => [...new Map([...previous, ...applied].map(fact => [fact.field, fact])).values()]);
+      setFeedback(`${applied.length} ${applied.length === 1 ? 'campo preenchido' : 'campos preenchidos'}. Revise antes de salvar.`);
     } catch (error) {
       if (!controller.signal.aborted) setFeedback(error instanceof Error ? error.message : 'Não foi possível consultar a IA.');
     } finally {

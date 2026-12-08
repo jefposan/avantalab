@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {registerHooks} from 'node:module';
+import {registerHooks,stripTypeScriptTypes} from 'node:module';
+import {runInNewContext} from 'node:vm';
+import {packageDimensionFields,packageMeasureInBaseUnit} from '../../app/modules/marketplaces/publication-shipping.ts';
 import {existsSync,readFileSync} from 'node:fs';
 import {resolve,dirname} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -44,4 +46,28 @@ test('rascunho por EAN exige código na fonte e prova da voltagem na variante ce
  assert.equal(verifyQualityWebFacts(html,oster,[voltage],url).length,1);
  assert.equal(verifyQualityWebFacts(html,oster,[{...voltage,value:'220 V',evidence:'220 V EAN 7898700216097.'}],url).length,0);
  assert.equal(verifyQualityWebFacts(html, {...oster,ean:'7899882311471'},[voltage],url).length,0);
+});
+
+test('ficha da Oster recupera medidas individuais e alinha modelo e tensão ao EAN', () => {
+ const html = `<h1>Fritadeira Oven Fryer 12L Oster</h1><table>
+ <tr><th>Modelo</th><td>OFRT780-127</td><td>OFRT780-220</td></tr>
+ <tr><th>Tensão</th><td>127V / 220V</td></tr>
+ <tr><th>Código de barras</th><td>7898700216080 7898700216097</td></tr>
+ <tr><th>Potência</th><td>1800W</td></tr><tr><th>Capacidade</th><td>12 L</td></tr>
+ <tr><th>Medidas Embalagem Indiv. [LxAxP]</th><td>390x428x347 mm</td></tr>
+ <tr><th>Peso Embalagem Indiv. [Kg]</th><td>7,75 Kg</td></tr>
+ <tr><th>Peso Embalagem Master [Kg]</th><td>8,45 Kg</td></tr></table>`;
+ const get = ean => Object.fromEntries(verifyQualityWebFacts(html,{ean,name:'',requireExactEan:true},[],url).map(fact=>[fact.field,fact]));
+ const values = get('7898700216080');
+ assert.equal(values.MODEL.value,'OFRT780-127');
+ assert.equal(values.VOLTAGE.value,'127V');
+ assert.equal(get('7898700216097').VOLTAGE.value,'220V');
+ assert.equal(values.POWER.value,'1800W');
+ assert.equal(values.TOTAL_CAPACITY.value,'12 L');
+ const service=readFileSync('app/modules/marketplaces/services/registration-ai.ts','utf8');
+ const packageFacts=runInNewContext(stripTypeScriptTypes(service.slice(service.indexOf('function packageFacts'),service.indexOf('export async')))+'\npackageFacts',{packageDimensionFields,packageMeasureInBaseUnit});
+ assert.equal(Array.from(packageFacts(values.PACKAGE_DIMENSIONS),fact=>fact.value).join(','),'42.8 cm,39 cm,34.7 cm');
+ assert.equal(packageFacts(values.PACKAGE_WEIGHT)[0].value,'7.75 kg');
+ assert.equal(packageFacts({...values.PACKAGE_WEIGHT,evidence:'Peso da embalagem master 8,45 Kg'}).length,0);
+ assert.deepEqual(get('7899882311471'),{});
 });

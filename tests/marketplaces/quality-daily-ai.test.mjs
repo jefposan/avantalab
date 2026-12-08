@@ -67,7 +67,7 @@ test('fila diária, leases, tenant e última nota preservada em falha, leitura a
 test('abertura não aciona IA: revisão explícita e aplicação pelos validadores existentes',()=>{
  const ui=readFileSync('app/marketplaces/QualityAIReview.tsx','utf8');assert.doesNotMatch(ui,/useEffect/);assert.match(ui,/!reviewed/);assert.match(ui,/onlyMissing:true/);
  const service=readFileSync('app/modules/marketplaces/services/quality-ai.ts','utf8');assert.match(service,/researchQualityFacts/);assert.doesNotMatch(service,/gpt-5\.5|saveListingContent|saveCommonMercadoLivreEditor/);
- const research=readFileSync('app/modules/marketplaces/services/quality-web-research.ts','utf8');assert.match(research,/model:'gpt-5\.4-mini'/);assert.match(research,/max_tool_calls:2/);assert.match(research,/type:'web_search'/);
+ const research=readFileSync('app/modules/marketplaces/services/quality-web-research.ts','utf8');assert.match(research,/model:'gpt-5\.4-mini'/);assert.match(research,/const maxCalls=registration\?4:2/);assert.match(research,/type:'web_search'/);
  const crons=JSON.parse(readFileSync('vercel.json','utf8')).crons;assert.equal(crons.filter(c=>c.path==='/api/cron/marketplace-quality').length,1);
 });
 test('confirmação da IA sem custos internos e preparação separada das restrições de envio',()=>{
