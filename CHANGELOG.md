@@ -1,3 +1,7 @@
+## 3.4.0.53 - 08/12/2026
+
+- Limita a transferência de credenciais compartilhadas à etapa de pós-build, eliminando a execução duplicada.
+
 ## 3.4.0.52 - 08/12/2026
 
 - Ativa o AvantaPreços independente no endereço habitual do PWA e disponibiliza os ajustes de permissões e tema em Anúncios Marketplace.

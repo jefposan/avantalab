@@ -1,13 +1,7 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { mkdir, readdir, rename, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { avantaprecosRoutes, isAvantaprecosRoute, isForwardedRoute } from '../services/marketplace-web/management-routing.mjs';
-
-// As credenciais ficam nas variáveis sensíveis da Vercel. O exportador só
-// executa com uma solicitação temporária e cifra o envelope antes de gravá-lo.
-if (process.env.VERCEL_ENV === 'production' && process.env.MARKETPLACE_TRANSFER_REQUEST) {
-  execFileSync(process.execPath, ['services/marketplace-web/transfer-connections.mjs', 'export'], { stdio: 'inherit' });
-}
 
 const [command, ...args] = process.argv.slice(2);
 const independentListings = process.env.MARKETPLACE_WEB_INDEPENDENTE === '1';
