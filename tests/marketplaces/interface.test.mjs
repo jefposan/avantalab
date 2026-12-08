@@ -266,14 +266,14 @@ test('cancel closes details locally and restores focus without changing the list
 test('listing widths keep accessible actions visible when scrolling', () => {
   assert.match(css, /\.listingTable \{[^}]*min-width: 960px;[^}]*table-layout: fixed;/);
   assert.doesNotMatch(css, /min-width: 1150px|width: 280px/);
-  assert.match(listings, /<colgroup>[\s\S]*?width: 210[\s\S]*?<\/colgroup>/);
+  assert.match(listings, /<colgroup>[\s\S]*?210\]\.map[\s\S]*?<\/colgroup>/);
   assert.match(css, /\.listingTable \.listingActions \{[^}]*position: sticky; right: 0;/);
   assert.match(css, /\.dark \.listingTable \.listingActions \{[^}]*background:/);
   assert.match(listings, /aria-label=\{`Editar anúncio: \$\{item.title\}`\} title="Editar anúncio" aria-expanded=/);
   assert.match(listings, /onClick=\{\(\) => openEditing\(itemKey\)\}><Icon name="edit" size=\{18\}/);
   assert.match(css, /\.announcedListingLink \{[^}]*min-height: 44px;/);
   assert.match(listings, /Abrir no ML/);
-  assert.match(listings, /<tr id=\{reasonId\} hidden=\{!reasonOpen\}[^>]*>\s*<td colSpan=\{5\}>/);
+  assert.match(listings, /<tr id=\{reasonId\} hidden=\{!reasonOpen\}[^>]*>\s*<td colSpan=\{listingColumnCount\}>/);
   assert.match(css, /\.publicationReason p \{[^}]*white-space: pre-wrap;/);
   assert.match(read('app/projetos/components/Icon.tsx'), /edit:.*M16.5 3.5/);
 });

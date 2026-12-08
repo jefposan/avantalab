@@ -7,7 +7,7 @@ const hooks=registerHooks({resolve(s,c,next){
   if(s==='server-only')return mock('export {}');
   if(s==='next/server')return mock('export const NextResponse={json:(v,o)=>Response.json(v,o)}');
   if(s.endsWith('/management-access')||s==='./management-access')return mock(`export class MarketplaceError extends Error{constructor(status,code,message){super(message);this.status=status;this.code=code}};export function managementFailure(e){return Response.json({code:e.code},{status:e.status||503})};export async function authorizeMarketplace(){throw Error('Sem gravações no catálogo')}`);
-  if(s.endsWith('/price-access'))return mock(`export async function authorizePriceConsultation(req,id){if(req.headers.get('authorization')!=='Bearer valid'||id!=='company')throw Object.assign(Error('Negado'),{status:403});return {db:globalThis.catalogDb,empresaId:id}}`);
+  if(s.endsWith('/price-access'))return mock(`export function canManagePriceProductCost(){return true};export async function authorizePriceConsultation(req,id){if(req.headers.get('authorization')!=='Bearer valid'||id!=='company')throw Object.assign(Error('Negado'),{status:403});return {db:globalThis.catalogDb,empresaId:id}}`);
   if(s.endsWith('/local-price-consultation'))return mock(`export async function consultLocalPrice(){throw Error('Sem consulta ou gravação na listagem')};export async function editLocalReference(){throw Error('Sem edição')}`);
   if(s.endsWith('/local-product-price-research'))return mock(`export async function researchLocalProductPrice(){throw Error('Sem pesquisa externa')}`);
   if(s.startsWith('@/'))return next(new URL('../../'+s.slice(2)+'.ts',import.meta.url).href,c);

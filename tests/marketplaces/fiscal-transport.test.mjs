@@ -6,7 +6,7 @@ import ts from 'typescript';
 import { fiscalProviderProblem,isFiscalPath,FiscalProviderError } from './fiscal-service-harness.mjs';
 const source=readFileSync('app/modules/marketplaces/services/mercadolivre-management.ts','utf8'),ast=ts.createSourceFile('service.ts',source,ts.ScriptTarget.Latest,true);
 function transport(fetch){
- const exports={};const nodes=ast.statements.filter(n=>ts.isFunctionDeclaration(n)&&['mlRequest','mlBinaryRequest'].includes(n.name?.text));
+ const exports={};const nodes=ast.statements.filter(n=>ts.isFunctionDeclaration(n)&&['mlRequest','mlBinaryRequest','performMLRequest'].includes(n.name?.text));
  vm.runInNewContext(ts.transpileModule(nodes.map(n=>n.getText(ast)).join('\n'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{
   exports,fetch,accessToken:async()=> 'test-token',AbortSignal,Uint8Array,JSON,Error,MarketplaceError:class extends Error{constructor(status,code,message){super(message);this.status=status;this.code=code;}},fiscalProviderProblem,isFiscalPath,
  });return exports;

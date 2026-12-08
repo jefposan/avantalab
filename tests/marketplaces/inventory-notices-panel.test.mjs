@@ -15,6 +15,7 @@ test('alerta abre somente por clique, fecha durante atualização e renova conta
   const exports={};const source=ts.transpileModule(readFileSync('app/marketplaces/InventoryNotices.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
   runInNewContext(source,{exports,window,Error,document:{body:{}},CustomEvent,requestAnimationFrame:fn=>fn(),require(name){
     if(name==='react')return hooks;
+    if(name.endsWith('/formatters'))return{formatarDataISO:value=>value};
     if(name==='./StockSync')return{StockSyncDialog:'sync-dialog'};
     if(name==='./ImportStockChoice')return{default:'import-stock-choice'};
     if(name==='./Anunciados')return{marketplaceClientRequest:async()=>({})};

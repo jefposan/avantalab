@@ -7,7 +7,8 @@ export class MarketplaceError extends Error {
   code: string;
   fields?: Record<string, string>;
   details?: string;
-  constructor(status: number, code: string, message: string, fields?: Record<string, string>, details?: string, readonly retryAfterSeconds?: number) { super(message); this.status = status; this.code = code; this.fields = fields; this.details = details; }
+  readonly retryAfterSeconds?: number;
+  constructor(status: number, code: string, message: string, fields?: Record<string, string>, details?: string, retryAfterSeconds?: number) { super(message); this.status = status; this.code = code; this.fields = fields; this.details = details; this.retryAfterSeconds = retryAfterSeconds; }
 }
 export function managementFailure(error: unknown) {
   const retry = error instanceof MarketplaceError ? error.retryAfterSeconds : undefined;
