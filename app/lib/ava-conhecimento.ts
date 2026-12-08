@@ -3425,3 +3425,5 @@ GUIAS['gestao-web'] += ' Alterações salvas de custo e referência se refletem 
 GUIAS['gestao-web'] += ' O AvantaPreços instalado verifica novas versões e atualiza quando volta à tela inicial sem uma operação em andamento.';
 
 GUIAS['gestao-web'] += ' Em Configurações do AvantaPreços, Editar preços libera custo unitário e referência para cada usuário da consulta. Confirme a permissão no rodapé com Salvar alterações. A chave Modo escuro aplica e salva o tema automaticamente.';
+
+GUIAS['gestao-web'] += ' No AvantaPreços, a paginação seleciona o usuário editado, e Salvar alterações grava suas permissões. Use Novo usuário para criar um acesso. Consultas externas por EAN alternam as contas conectadas do perfil e respeitam a pausa do Mercado Livre. Quando o EAN não é encontrado no AvantaPreços, complete o cadastro em Novo produto na versão web. Fichas inativas com GTIN confirmado servem ao cadastro, sem vínculo de publicação.';

@@ -1,5 +1,6 @@
-<!-- ava-version: 3.4.0.53 -->
+<!-- ava-version: 3.4.0.54 -->
 
+> Revisão 3.4.0.54: Sem impacto operacional.
 > Revisão 3.4.0.53: Sem impacto operacional.
 > Revisão 3.4.0.52: Sem impacto operacional.
 > Revisão 3.4.0.51: Atualização automática do AvantaPreços instalado, sem impacto operacional neste aplicativo.

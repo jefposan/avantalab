@@ -30,6 +30,10 @@ type Props = {
 
 export default function NewProductRegistration({companyId, accountId, dark, disabled, request, onSave, onCancel}: Props) {
   const [draft, setDraft] = useState<Draft>(empty);
+  const [manual, setManual] = useState(false);
+  const [officialAttributes, setOfficialAttributes] = useState<string[]>([]);
+  const [officialText, setOfficialText] = useState({ description: false, pictures: false });
+  const catalogLocked = Boolean(draft.catalogProductId);
   const [schema, setSchema] = useState<CatalogPreparation>();
   const [candidates, setCandidates] = useState<CatalogPreparation['candidates']>();
   const [categoryOptions, setCategoryOptions] = useState<CatalogPreparation['categories']>();
@@ -61,6 +65,27 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
       ...current, attributes: [...current.attributes.filter(item => item.id !== id), ...(value.trim() ? [{ id, name, value, valueId }] : [])],
     }));
   }
+  async function readSupplierInvoice(file: File | undefined) {
+    const ean = validEan(draft.ean);
+    if (!file || !ean || file.size > 5_000_000 || catalogLocked) return;
+    const xml = await file.text().catch(() => '');
+    if (!xml || /<!DOCTYPE|<!ENTITY/i.test(xml)) {
+      setFeedback('Selecione um XML válido de nota fiscal.');
+      return;
+    }
+    const document = new DOMParser().parseFromString(xml, 'application/xml');
+    const rows = Array.from(document.getElementsByTagNameNS('*', 'prod'));
+    const read = (row: Element, field: string) => row.getElementsByTagNameNS('*', field)[0]?.textContent?.trim() || '';
+    const names = [...new Set(rows.filter(row => validEan(read(row, 'cEAN')) === ean).map(row => read(row, 'xProd')).filter(Boolean))];
+    if (names.length !== 1) {
+      setFeedback('O XML precisa conter uma descrição única para o EAN da unidade consultada.');
+      return;
+    }
+    setDraft(current => current.ean === ean ? { ...current, name: current.name || names[0].slice(0, 220) } : current);
+    setManual(true);
+    setFeedback('Dados da nota preenchidos. Revise a ficha antes de salvar.');
+  }
+
   async function lookup(operation: 'ean' | 'category' | 'categories', selection = '', code = draft.ean, searchByName = '') {
     if (!accountId || disabled || active.current || (operation === 'ean' && Date.now() < retryUntil)) return;
     setRetryUntil(0);
@@ -70,7 +95,7 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
     setLoading(true); setArmed(false); setFeedback('');
     const input = operation === 'categories' ? { categorySearch: draft.name }
       : operation === 'category' ? { registrationCategory: selection, ean: draft.ean }
-      : { ean: code, productId: selection || undefined, eanSearchQuery: searchByName || undefined };
+      : { ean: code, productId: selection || undefined, eanSearchQuery: searchByName || undefined, registrationLookup: true };
     try {
       const response = await request('preparar', { empresaId: companyId, connectionId: accountId, ...input }, AbortSignal.any([controller.signal, AbortSignal.timeout(50_000)]));
       if (controller.signal.aborted) return;
@@ -91,11 +116,26 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
       if (!result.product || result.status !== 'found') {
         setCandidates(result.candidates);
         setFallbackQuery(searchByName);
-        setFeedback(result.notice || 'EAN sem ficha disponível. Preencha o cadastro manualmente.');
+        if (!result.candidates?.length) {
+          setManual(true);
+          const previous = response.registrationDraft;
+          if (previous) setDraft(current => ({
+            ...current,
+            name: current.name || previous.name,
+            description: current.description || previous.description,
+            pictures: current.pictures || previous.pictures.join('\n'),
+            attributes: current.attributes.length ? current.attributes : previous.attributes,
+          }));
+          setFeedback(previous ? 'Dados anteriores encontrados. Revise a ficha e complete os campos.' : 'Ficha não localizada. Complete o cadastro manual.');
+        } else setFeedback(result.notice || 'Selecione a ficha correspondente.');
         return;
       }
       const product = result.product;
       const box = productPackageDimensions(result);
+      const exactCatalog = product.source === 'mercadolivre_catalog';
+      setManual(!exactCatalog);
+      setOfficialAttributes(exactCatalog ? product.attributes.map(item => item.id) : []);
+      setOfficialText({ description: exactCatalog && Boolean(product.description), pictures: exactCatalog && product.pictures.length > 0 });
       const attributes = new Map([...product.attributes, ...(result.presetAttributes || [])]
         .filter(item => !['GTIN','EAN','GTIN14','PRODUCT_GTIN','ITEM_CONDITION'].includes(item.id)).map(item => [item.id, item]));
       for (const [index, [key, id, unit]] of packageDimensionFields.entries()) {
@@ -111,6 +151,7 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
       setFeedback('Ficha localizada. Revise os dados e complete os campos que faltam.');
     } catch (error) {
       if (controller.signal.aborted) return;
+      if (operation === 'ean') setManual(true);
       const seconds = (error as { retryAfterSeconds?: number } | null)?.retryAfterSeconds;
       if (operation === 'ean' && seconds && seconds > 0) {
         const current = Date.now();
@@ -126,7 +167,7 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
 
   const attribute = (id: string) => draft.attributes.find(item => item.id === id);
   const field = (label: string, key: keyof Pick<Draft,'name'|'sku'|'categoryId'|'warrantyTime'>, maxLength: number) =>
-    <label className={styles.catalogField}>{label}<input maxLength={maxLength} value={draft[key]} required={key === 'name'} onChange={event => patch({ [key]: event.target.value })} /></label>;
+    <label className={styles.catalogField}>{label}<input maxLength={maxLength} value={draft[key]} required={key === 'name'} readOnly={catalogLocked && key === 'name'} onChange={event => patch({ [key]: event.target.value })} /></label>;
   const basics = [['BRAND','Marca'],['MODEL','Modelo'],['COLOR','Cor']];
   const attributeFields = [...new Map([
     ...draft.attributes.map(item => ({ id:item.id,name:item.name,values:[] })),
@@ -146,7 +187,8 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
       const warning = checkSavedPackage(draft.attributes);
       if (warning) { setFeedback(warning); return; }
       const {condition, warrantyTime, warrantyType, shippingMode, listingType} = draft;
-      onSave({...draft, action:'create', requestKey, price: draft.price ? moedaDigitadaParaNumero(draft.price) : null,
+      const submitter = (event.nativeEvent as SubmitEvent).submitter;
+      onSave({...draft, action:'create', validateAfterSave: submitter?.getAttribute('value') === 'validate', requestKey, price: draft.price ? moedaDigitadaParaNumero(draft.price) : null,
         unitCost: draft.unitCost ? moedaDigitadaParaNumero(draft.unitCost) : null,
         pictures: draft.pictures.split('\n').map(url => url.trim()).filter(Boolean),
         publicationDefaults: {condition, warrantyTime, warrantyType, shippingMode, listingType}});
@@ -155,7 +197,7 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
         <div className={styles.productDetailDisclosures}>
           <h4>Identificar pelo EAN</h4>
           <div className={styles.newProductEan}>
-            <label className={styles.catalogField}>EAN / GTIN<input ref={eanInput} inputMode="numeric" autoComplete="off" maxLength={14} value={draft.ean} onChange={event => {
+            <label className={styles.catalogField}>EAN / GTIN<input ref={eanInput} inputMode="numeric" autoComplete="off" maxLength={14} readOnly={catalogLocked} value={draft.ean} onChange={event => {
               const ean = event.target.value.replace(/\D/g, '').slice(0,14);
               if (schema?.product?.id) {
                 setDraft({...empty,ean}); setSchema(undefined); setCategoryOptions(undefined);
@@ -165,21 +207,27 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
               if (event.key === 'Enter') { event.preventDefault(); void lookup('ean','',event.currentTarget.value); }
               if (event.key === 'Escape') setArmed(false);
             }} /></label>
-            <BotaoAcaoCompacto variante="primario" aria-pressed={armed} onClick={() => {
+            {catalogLocked ? <BotaoAcaoCompacto onClick={() => {
+              setDraft(empty); setSchema(undefined); setOfficialAttributes([]); setOfficialText({ description: false, pictures: false }); setCategoryOptions(undefined); setFeedback(''); setManual(false);
+              requestAnimationFrame(() => eanInput.current?.focus());
+            }}>Consultar outro EAN</BotaoAcaoCompacto> : <BotaoAcaoCompacto variante="primario" aria-pressed={armed} onClick={() => {
               setArmed(true); eanInput.current?.focus(); eanInput.current?.select();
-            }}><Icon name="barcode" size={16} />Ler EAN</BotaoAcaoCompacto>
-            <BotaoAcaoCompacto disabled={!accountId || !draft.ean} onClick={() => void lookup('ean')}>Pesquisar e preencher</BotaoAcaoCompacto>
+            }}><Icon name="barcode" size={16} />Ler EAN</BotaoAcaoCompacto>}
+            <BotaoAcaoCompacto disabled={catalogLocked || !accountId || !draft.ean} onClick={() => void lookup('ean')}>Pesquisar e preencher</BotaoAcaoCompacto>
           </div>
           <p className={styles.help} role="status">{remaining ? `Mercado Livre · nova consulta em ${remaining} s.` : loading ? 'Consultando a ficha…' : feedback || (armed ? 'Passe o código no leitor e pressione Enter se o leitor não enviar a confirmação.' : !accountId ? 'Conecte uma conta do Mercado Livre para preencher a ficha pelo EAN. O cadastro manual está disponível.' : 'Revise os dados encontrados e complete os campos que faltarem.')}</p>
         </div>
-        <h4>Dados do produto</h4>
+        {manual && validEan(draft.ean) && <label className={styles.catalogField}>Preencher pelo XML da nota de entrada
+          <input type="file" accept=".xml,application/xml,text/xml" onChange={event => void readSupplierInvoice(event.target.files?.[0])} />
+        </label>}
+        <h4>{catalogLocked ? 'Dados do catálogo do Mercado Livre' : 'Dados do produto'}</h4>
         <div className={styles.catalogFields}>
           {field('Nome do produto','name',220)}
           {validEan(draft.ean) && !schema?.product && draft.name.trim().length >= 3 && <BotaoAcaoCompacto
             disabled={!accountId} onClick={() => void lookup('ean', '', draft.ean, draft.name)}>
             Buscar ficha pelo nome
           </BotaoAcaoCompacto>}
-          {basics.map(([id,label]) => <label key={id} className={styles.catalogField}>{label}<input value={attribute(id)?.value || ''} onChange={event => changeAttribute(id,label,event.target.value)} /></label>)}
+          {basics.map(([id,label]) => <label key={id} className={styles.catalogField}>{label}<input value={attribute(id)?.value || ''} readOnly={officialAttributes.includes(id)} onChange={event => changeAttribute(id,label,event.target.value)} /></label>)}
           {field('Código interno (opcional)','sku',80)}
           <label className={styles.catalogField}>Preço de referência<CampoMoeda value={draft.price} onChange={price => patch({price})} /></label>
           <label className={styles.catalogField}>Custo unitário<CampoMoeda value={draft.unitCost} onChange={unitCost => patch({unitCost})} /></label>
@@ -194,20 +242,20 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
           <BotaoAcaoCompacto disabled={!accountId || !/^MLB\d+$/.test(draft.categoryId)} onClick={() => void lookup('category',draft.categoryId)}>Carregar campos</BotaoAcaoCompacto>
         </div>
         <div className={styles.productDetailDisclosures}>
-          <details><summary>Descrição e fotos</summary><div className={styles.catalogFields}>
-            <label className={styles.catalogField}>Descrição<textarea rows={5} maxLength={50000} value={draft.description} onChange={event => patch({description:event.target.value})} /></label>
-            <label className={styles.catalogField}>Fotos · um endereço HTTPS por linha<textarea rows={5} value={draft.pictures} onChange={event => patch({pictures:event.target.value})} /></label>
+          <details open={manual || undefined}><summary>Descrição e fotos</summary><div className={styles.catalogFields}>
+            <label className={styles.catalogField}>Descrição<textarea rows={5} maxLength={50000} readOnly={officialText.description} value={draft.description} onChange={event => patch({description:event.target.value})} /></label>
+            <label className={styles.catalogField}>Fotos · um endereço HTTPS por linha<textarea rows={5} readOnly={officialText.pictures} value={draft.pictures} onChange={event => patch({pictures:event.target.value})} /></label>
           </div></details>
-          <details><summary>Características da categoria</summary><div className={styles.catalogFields}>
+          <details open={manual || undefined}><summary>Características da categoria</summary><div className={styles.catalogFields}>
             {!attributeFields.length && <p className={styles.help}>Selecione a categoria para carregar suas características.</p>}
             {attributeFields.map(item => {
               const label = item.name + (schema?.requiredAttributes?.some(required => required.id === item.id) ? ' (exigido para publicar)' : '');
               return item.values.length
-                ? <MarketplaceSelect key={item.id} label={label} value={attribute(item.id)?.valueId || ''} options={item.values.map(option => ({value:option.id,label:option.name}))} placeholder="Selecione" disabled={busy} onChange={id => changeAttribute(item.id,item.name,item.values.find(option => option.id === id)?.name || '',id)} />
-                : <label key={item.id} className={styles.catalogField}>{label}<input maxLength={1000} value={attribute(item.id)?.value || ''} onChange={event => changeAttribute(item.id,item.name,event.target.value)} /></label>;
+                ? <MarketplaceSelect key={item.id} label={label} value={attribute(item.id)?.valueId || ''} options={item.values.map(option => ({value:option.id,label:option.name}))} placeholder="Selecione" disabled={busy || officialAttributes.includes(item.id)} onChange={id => changeAttribute(item.id,item.name,item.values.find(option => option.id === id)?.name || '',id)} />
+                : <label key={item.id} className={styles.catalogField}>{label}<input maxLength={1000} value={attribute(item.id)?.value || ''} readOnly={officialAttributes.includes(item.id)} onChange={event => changeAttribute(item.id,item.name,event.target.value)} /></label>;
             })}
           </div></details>
-          <details><summary>Embalagem, garantia e envio</summary><div className={styles.catalogFields}>
+          <details open={manual || undefined}><summary>Embalagem, garantia e envio</summary><div className={styles.catalogFields}>
             {packageDimensionFields.map(([key,id,unit], index) => {
               const inputUnit = key === 'weightKg' ? 'kg' : unit;
               const saved = attribute(id)?.value || '';
@@ -220,14 +268,15 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
               }} /></label>;
             })}
             {pick('Garantia','warrantyType',[{id:'none',name:'Sem garantia'},{id:'seller',name:'Do vendedor'},{id:'factory',name:'De fábrica'}])}
-            {draft.warrantyType && draft.warrantyType !== 'none' && field('Prazo de garantia','warrantyTime',40)}
-            {pick('Forma de envio','shippingMode',schema?.shippingModes || [])}
-            {pick('Tipo de anúncio','listingType',schema?.listingTypes || [])}
+            {(manual || draft.warrantyType) && draft.warrantyType !== 'none' && field('Prazo de garantia','warrantyTime',40)}
+            {pick('Forma de envio','shippingMode',schema?.shippingModes?.length ? schema.shippingModes : [{id:'me2',name:'Mercado Envios'},{id:'me1',name:'Mercado Envios 1'},{id:'custom',name:'Envio por conta própria'},{id:'not_specified',name:'A combinar'}])}
+            {pick('Tipo de anúncio','listingType',schema?.listingTypes?.length ? schema.listingTypes : [{id:'free',name:'Grátis'},{id:'gold_special',name:'Clássico'},{id:'gold_pro',name:'Premium'}])}
           </div></details>
         </div>
       </fieldset>
       <footer className={styles.newProductFooter}><p className={styles.help}>O cadastro salvo fica disponível em Novo anúncio.</p>
         <BotaoAcaoCompacto disabled={disabled} onClick={onCancel}>Cancelar</BotaoAcaoCompacto>
+        {accountId && <BotaoAcaoCompacto type="submit" value="validate" disabled={busy || !draft.name.trim()}>Salvar e preparar validação</BotaoAcaoCompacto>}
         <BotaoAcaoCompacto variante="primario" type="submit" disabled={busy || !draft.name.trim()}>Salvar produto</BotaoAcaoCompacto>
       </footer>
     </form>

@@ -7,7 +7,7 @@ export type CatalogCandidate = {
   name: string;
   domainId: string;
   picture: string | null;
-  source?: 'mercadolivre_catalog' | 'profile_catalog' | 'marketplace_listing' | 'local_product';
+  source?: 'mercadolivre_catalog' | 'mercadolivre_inactive' | 'profile_catalog' | 'marketplace_listing' | 'local_product';
   /** Evidência retornada pela ficha, usada só na escolha explícita de ambiguidade. */
   attributes?: CatalogAttribute[];
   gtins?: string[];

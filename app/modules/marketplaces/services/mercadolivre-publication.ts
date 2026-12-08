@@ -26,7 +26,7 @@ function preparationIssue(error: unknown, code: string, denied: string, unavaila
   return { code, message: error instanceof MarketplaceError && error.code === 'provider_403' ? denied : unavailable };
 }
 
-type PreparationInput = { eanSearchQuery?: unknown; ean?: unknown; query?: unknown; productId?: unknown; categoryId?: unknown };
+type PreparationInput = { includeInactiveForRegistration?: boolean; eanSearchQuery?: unknown; ean?: unknown; query?: unknown; productId?: unknown; categoryId?: unknown };
 /** Sugestões oficiais pelo nome, com caminho completo para escolha humana. */
 export async function searchPublicationCategories(db: SupabaseClient, connection: SellerConnection, input: unknown) {
   const query = safeText(input, 220);
@@ -85,7 +85,7 @@ async function prepareCatalog(db: SupabaseClient, connection: SellerConnection, 
   }
   const ean = validEan(input.ean) || '';
   if (!ean && !seed) throw new MarketplaceError(400, 'invalid_ean', 'Informe um EAN/GTIN válido com dígito verificador.');
-  const identification = seed ? { status: 'found' as const, candidates: [], product: seed.product, notice: seed.product.source === 'local_product' ? 'Dados do cadastro preparados para a conta selecionada.' : 'Dados do anúncio original. Revise antes de publicar nesta conta.' } : await identifyMercadoLivreCatalog(db, connection, { ean, productId: input.productId, eanSearchQuery: input.eanSearchQuery });
+  const identification = seed ? { status: 'found' as const, candidates: [], product: seed.product, notice: seed.product.source === 'local_product' ? 'Dados do cadastro preparados para a conta selecionada.' : 'Dados do anúncio original. Revise antes de publicar nesta conta.' } : await identifyMercadoLivreCatalog(db, connection, { ean, productId: input.productId, eanSearchQuery: input.eanSearchQuery, includeInactiveForRegistration: input.includeInactiveForRegistration });
   const candidates = identification.candidates;
   let sourceNotice = identification.notice;
   let externalCategories: Array<{ id: string; name: string; domainId: string; attributes: Array<{ id: string; name: string; value: string }> }> = [];
@@ -450,7 +450,7 @@ export async function prepareMercadoLivrePublication(db: SupabaseClient, connect
     }
     return {...(await prepareMercadoLivreListingCopy(db, source, connection, sourceRef.listingId, { categoryId: form.categoryId,allowSameAccount:form.localProductId!=null })).result,...(form.localProductId!=null?{localProductId:String(form.localProductId),referencePriceCents,unitCostCents}:{})};
   }
-  const result = await prepareMercadoLivreCatalog(db, connection, form);
+  const result = await prepareMercadoLivreCatalog(db, connection, { ...form, includeInactiveForRegistration: false });
   if (!result.ean || !result.product || productPackageDimensions(result)) return result;
   const variants = [...new Set([result.ean, result.ean.padStart(14, '0'), result.ean.replace(/^0+/, '')])];
   const { data, error } = await db.from('marketplace_products').select('attributes')

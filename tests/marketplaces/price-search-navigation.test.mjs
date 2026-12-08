@@ -151,3 +151,17 @@ test('resultado do EAN mostra custo ao lado do preço de referência apenas com 
  assert.match(editor,/Editar custo unitário/);
  assert.match(editor,/Editar preço de referência/);
 });
+
+test('nova tentativa por modelo mantém o GTIN lido no envio ao Mercado Livre', async () => {
+ const f = fixture();
+ const ean = '7898700216080';
+ const query = 'Oster OFRT780 127 V';
+ const pending = f.consult({ean, query});
+ await flush();
+ f.calls[0].resolve({result:null});
+ await flush();
+ assert.deepEqual(JSON.parse(f.calls[1].options.body), {empresaId:'company', connectionId:'account', ean, query});
+ f.calls[1].resolve({result:{status:'not_found'}});
+ await pending;
+ assert.match(f.states.error, /Complete o cadastro na versão web/);
+});

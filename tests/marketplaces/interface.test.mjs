@@ -476,3 +476,14 @@ test('a publicação pode ser preparada para outra conta com revisão separada',
   assert.match(listings, /Nada é publicado nesta etapa/);
   assert.match(client, /onPublishInAnotherAccount/);
 });
+
+test('cadastro web abre a ficha manual e protege os dados oficiais quando encontra catálogo', () => {
+  const registration = read('app/marketplaces/NewProductRegistration.tsx');
+  assert.match(registration, /const exactCatalog = product.source === 'mercadolivre_catalog'/);
+  assert.match(registration, /setManual\(!exactCatalog\)/);
+  assert.match(registration, /readOnly=\{catalogLocked\}/);
+  assert.match(registration, /readOnly=\{officialAttributes.includes\(id\)\}/);
+  assert.match(registration, /<details open=\{manual \|\| undefined\}><summary>Descrição e fotos/);
+  assert.match(registration, /Salvar e preparar validação/);
+  assert.match(read('app/marketplaces/ProductsStock.tsx'), /props.onPrepare\(saved.product_id, publicationAccountId, null\)/);
+});

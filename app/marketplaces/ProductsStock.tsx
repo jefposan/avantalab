@@ -539,9 +539,13 @@ export default function ProductsStock(props: ListProps) {
         if(result.status==='updated'&&saved.product.links?.length)setListingUpdate({id:crypto.randomUUID(),productId:String(command.productId),fields:['price_cents']});
         return;
       } else {
-        await request(command.action === 'refresh_listing' ? 'produtos/atualizar' : 'produtos', { ...command, empresaId: companyId, requestKey: command.requestKey || crypto.randomUUID() });
-        if(active.current&&previousProduct&&listingFields.length)setListingUpdate({id:crypto.randomUUID(),productId:previousProduct.id,fields:listingFields});
-        if (active.current) { setMessage(command.action === 'merge' ? 'Anúncios vinculados. Estoque do destino preservado.' : command.action === 'confirm_stock' ? 'Estoque físico confirmado e registrado no histórico.' : command.action === 'refresh_listing' ? 'Ficha consultada. Dados disponíveis incluídos; estoque físico mantido.' : 'Cadastro salvo. Nenhum anúncio foi alterado.'); setCreating(false); }
+        const saved = await request(command.action === 'refresh_listing' ? 'produtos/atualizar' : 'produtos', { ...command, empresaId: companyId, requestKey: command.requestKey || crypto.randomUUID() });
+        if (active.current && command.action === 'create' && command.validateAfterSave === true && saved.product_id && publicationAccountId) {
+          setCreating(false);
+          setMessage('Cadastro salvo. Confira a preparação antes de publicar.');
+          requestAnimationFrame(() => props.onPrepare(saved.product_id, publicationAccountId, null));
+        } else if(active.current&&previousProduct&&listingFields.length)setListingUpdate({id:crypto.randomUUID(),productId:previousProduct.id,fields:listingFields});
+        else if (active.current) { setMessage(command.action === 'merge' ? 'Anúncios vinculados. Estoque do destino preservado.' : command.action === 'confirm_stock' ? 'Estoque físico confirmado e registrado no histórico.' : command.action === 'refresh_listing' ? 'Ficha consultada. Dados disponíveis incluídos; estoque físico mantido.' : 'Cadastro salvo. Nenhum anúncio foi alterado.'); setCreating(false); }
       }
       if (active.current) { setConfirmation(null); notifyProductStockChanged(companyId); if (!warehouseId) void countProducts(); await load(); }
     } catch (failure) { if (active.current) { setConfirmation(null); if (command.action === 'refresh_price') setPriceFeedback({productId:String(command.productId),message:failure instanceof Error ? failure.message : 'Não foi possível concluir a pesquisa de preço.',error:true}); if (command.action === 'recover_photos') setMessage(''); setActionError(command.action === 'refresh_price' && failure instanceof Error && ['TimeoutError','AbortError'].includes(failure.name) ? 'A pesquisa demorou e a resposta não foi confirmada. Atualize a lista para conferir a referência antes de tentar novamente.' : `${failure instanceof Error ? failure.message : 'Não foi possível salvar.'}${command.action === 'recover_photos' ? ' Atualize a lista para conferir as fotos já incluídas antes de repetir.' : ''}`); } }

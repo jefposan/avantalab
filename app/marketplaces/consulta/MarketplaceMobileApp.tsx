@@ -267,7 +267,7 @@ export default function MarketplaceMobileApp() {
   }
   const [ean, setEan] = useState('');
   const [query, setQuery] = useState('');
-  const [pendingInput, setPendingInput] = useState<{ ean?: string; query?: string }>({});
+  const [pendingInput, setPendingInput] = useState<{ ean?: string; query?: string; connectionId?: string }>({});
   const [candidates, setCandidates] = useState<CatalogCandidate[]>([]);
   const [result, setResult] = useState<Consultation | null>(null);
   const [resultDetailsOpen, setResultDetailsOpen] = useState(false);
@@ -540,7 +540,7 @@ export default function MarketplaceMobileApp() {
     return () => { ativo = false; consultationRunRef.current++; consultationBusyRef.current = false; window.cancelAnimationFrame(quadro); };
   }, [company?.id, loadHistory, request]);
 
-  const consult = useCallback(async (input: { ean?: string; query?: string; productId?: string; historyId?: string; lotRead?: LotRead }) => {
+  const consult = useCallback(async (input: { ean?: string; query?: string; productId?: string; connectionId?: string; historyId?: string; lotRead?: LotRead }) => {
     if (!company || consultationBusyRef.current || stockBusy) return;
     setSearchIsLocal(false);
     catalogAbortRef.current?.abort(); catalogAbortRef.current=null; setPricedProductsOpen(false);
@@ -552,7 +552,8 @@ export default function MarketplaceMobileApp() {
     if (!isHistoryRefresh) { setResult(null); setResultDetailsOpen(false); }
     setLoading(true); setCandidates([]); setSearchCancelable(true); setSearchNotice('');
     if (isHistoryRefresh) setResultError(''); else setError('');
-    const clean = input.ean ? { ean: normalizeEan(input.ean) } : { query: String(input.query || '').trim() };
+    const description = String(input.query || '').trim();
+    const clean: { ean?: string; query?: string } = input.ean ? { ean: normalizeEan(input.ean), ...(description ? { query: description } : {}) } : { query: description };
     setPendingInput(clean);
     try {
       const read = input.historyId ? null : input.lotRead || (input.productId ? pendingLotRead.current : await captureLotRead(clean.ean || clean.query || ''));
@@ -581,13 +582,18 @@ export default function MarketplaceMobileApp() {
           signal: controller.signal,
           body: JSON.stringify(continuation
             ? { continuation }
-            : { empresaId: company.id, connectionId: connectionId || undefined, ...clean, productId: input.productId, historyId: input.historyId, ...(input.historyId ? { refreshPrice: true } : {}) }),
+            : { empresaId: company.id, connectionId: input.connectionId || connectionId || undefined, ...clean, productId: input.productId, historyId: input.historyId, ...(input.historyId ? { refreshPrice: true } : {}) }),
         });
         const next = body.result as Consultation;
         if (run !== consultationRunRef.current) return;
-        if (next.status === 'choose') { setCandidates(next.candidates || []); setError(''); return; }
+        if (next.status === 'choose') {
+          setPendingInput({ ...clean, connectionId: body.selectionConnectionId });
+          setCandidates(next.candidates || []);
+          setError('');
+          return;
+        }
         if (next.status === 'not_found') {
-          setResult(null); setError('Produto não localizado. Confira o EAN ou tente pesquisar pela descrição na internet.');
+          setResult(null); setError(clean.ean ? 'Produto não localizado. Complete o cadastro na versão web.' : 'Produto não localizado no Mercado Livre. Confira a descrição e tente novamente.');
           return;
         }
         setResult(next); setCandidates([]);

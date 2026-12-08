@@ -43,7 +43,7 @@ test('configurações separam preços, aparência e faturamento',()=>{
     assert.equal(checkbox.includes('disabled=""'),financeRevenueEnabled===undefined);
   }
 });
-test('rodapé salva apenas os ajustes e cadastro mantém seu formulário e botão próprios',()=>{
+test('rodapé mantém um único salvar e cadastro exige abrir Novo usuário',()=>{
   const html=renderToStaticMarkup(React.createElement(Users,{companyId:'company',settings,settingsError:'',request,onClose(){},onSettingsSaved(){},onReloadSettings(){}}));
   const header=html.match(/<header[^>]*>(.*?)<\/header>/s)?.[1];assert.ok(header);assert.match(header,/>Configurações do AvantaPreços<\/h2>/);
   const settingsFormId=html.match(/<form id="([^"]+)"/)?.[1];
@@ -51,11 +51,8 @@ test('rodapé salva apenas os ajustes e cadastro mantém seu formulário e botã
   assert.ok(settingsFormId && footer?.includes(`form="${settingsFormId}"`));
   assert.equal((html.match(/Salvar alterações/g)||[]).length,1);
   assert.match(footer,/Salvar alterações/);
-  const form=html.match(/<form[^>]*aria-label="Criar usuário da consulta"[^>]*>(.*?)<\/form>/s)?.[1];assert.ok(form);
-  assert.equal((form.match(/<input /g)||[]).length,6);assert.match(form,/>Nome<input/);assert.match(form,/>Login<input/);assert.match(form,/>Senha<input/);assert.doesNotMatch(form,/>Salvar<\/span><\/button>/);
-  assert.match(form, /type="password"[^>]*placeholder="\*\*\*\*"/);
-  assert.doesNotMatch(form, /Vazia: manter senha|8 ou mais caracteres/);
-  assert.match(form,/<input type="checkbox"\/>Editar estoque/);assert.match(form,/<input type="checkbox"\/>Registrar vendas/);assert.match(form,/<input type="checkbox"\/>Editar preços/);assert.doesNotMatch(form,/checked=""/);
+  assert.match(html, /Novo usuário/);
+  assert.doesNotMatch(html, /aria-label="Criar usuário da consulta"/);
   const css=readFileSync(resolve(root,'app/marketplaces/marketplaces.module.css'),'utf8');
   assert.match(css,/\.settingsModalScope \.userForm \{ grid-template-columns:minmax\(0,1\.15fr\) minmax\(0,\.85fr\) minmax\(0,1fr\) auto auto auto;/);
   assert.match(css,/\.settingsModalScope \.userFormActions \{ grid-column:auto;flex-wrap:nowrap;/);

@@ -29,12 +29,13 @@ export default function PriceUsersPanel({ companyId, onClose, settings, settings
   const [userPage, setUserPage] = useState(1);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [editing, setEditing] = useState<PriceUser | null>(null);
+  const [creating, setCreating] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [confirmDelete, setConfirmDelete] = useState('');
   const userEditDirty = Boolean(editing && (draft.nome !== editing.nome || draft.login !== editing.login || draft.senha || draft.can_edit_stock !== (editing.can_edit_stock === true) || draft.can_edit_prices !== (editing.can_edit_prices === true) || draft.can_register_sales !== (editing.can_register_sales === true)));
-  const hasUserDraft = editing ? userEditDirty : Boolean(draft.nome || draft.login || draft.senha || draft.can_edit_stock || draft.can_register_sales || draft.can_edit_prices);
+  const hasUserDraft = editing ? userEditDirty : creating && Boolean(draft.nome || draft.login || draft.senha || draft.can_edit_stock || draft.can_register_sales || draft.can_edit_prices);
   const settingsRequest = useCallback(async (path: string, options?: RequestInit) => {
     if (request) return request(path, options);
     const { data } = await supabase.auth.getSession();
@@ -58,32 +59,41 @@ export default function PriceUsersPanel({ companyId, onClose, settings, settings
       headers: { ...(options?.body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${token}` },
     });
     const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(body.message || 'Não foi possível concluir.');
+    if (!response.ok) throw new Error(body.message || body.mensagem || 'Não foi possível concluir.');
     return body;
   }, [companyId, request]);
 
+  const selectUser = useCallback((user: PriceUser | null) => {
+    setCreating(false);
+    setEditing(user);
+    setDraft(user ? { nome: user.nome, login: user.login, senha: '', can_edit_stock: user.can_edit_stock === true, can_edit_prices: user.can_edit_prices === true, can_register_sales: user.can_register_sales === true } : emptyDraft);
+    setMessage('');
+    setConfirmDelete('');
+  }, []);
+
+  function startCreate() {
+    selectUser(null);
+    setCreating(true);
+  }
+
+  function cancelEdit() {
+    selectUser(users[userPage - 1] ?? null);
+  }
+
   const load = useCallback(async () => {
     setLoading(true); setMessage('');
-    try { const body = await api(); const items = Array.isArray(body.users) ? body.users : []; setUsers(items); setUserPage(page => Math.min(page, Math.max(1, items.length))); return true; }
+    try { const body = await api(); const items = Array.isArray(body.users) ? body.users : []; setUsers(items); setUserPage(1); selectUser(items[0] ?? null); return true; }
     catch (error) { setMessage(error instanceof Error ? error.message : 'Não foi possível carregar os usuários.'); return false; }
     finally { setLoading(false); }
-  }, [api]);
+  }, [api, selectUser]);
 
   useEffect(() => {
     const quadro = window.requestAnimationFrame(() => { void load(); });
     return () => window.cancelAnimationFrame(quadro);
   }, [load]);
 
-  function startEdit(user: PriceUser) {
-    setEditing(user); setDraft({ nome: user.nome, login: user.login, senha: '', can_edit_stock: user.can_edit_stock === true, can_edit_prices: user.can_edit_prices === true, can_register_sales: user.can_register_sales === true }); setMessage(''); setConfirmDelete('');
-  }
-
-  function cancelEdit() {
-    setEditing(null); setDraft(emptyDraft); setMessage(''); setConfirmDelete('');
-  }
-
   async function save(event: FormEvent) {
-    event.preventDefault(); if (saving) return; setSaving(true); setMessage('');
+    event.preventDefault(); if (saving || loading || !hasUserDraft) return; setSaving(true); setMessage('');
     const target = editing;
     const submitted = { ...draft };
     try {
@@ -91,7 +101,8 @@ export default function PriceUsersPanel({ companyId, onClose, settings, settings
       if (target && result.user?.id !== target.id) throw new Error('Não foi possível confirmar o usuário atualizado. Reabra as configurações para conferir antes de salvar novamente.');
       if (target) {
         setUsers(current => current.map(user => user.id === target.id ? result.user : user));
-        setEditing(result.user); setDraft({ nome: result.user.nome, login: result.user.login, senha: '', can_edit_stock: result.user.can_edit_stock === true, can_edit_prices: result.user.can_edit_prices === true, can_register_sales: result.user.can_register_sales === true });
+        selectUser(result.user);
+        setMessage('Alterações do usuário salvas.');
       } else { setEditing(null); setDraft(emptyDraft); await load(); }
       if (canSaveSettings) (document.getElementById(settingsFormId) as HTMLFormElement | null)?.requestSubmit();
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Não foi possível salvar.'); }
@@ -108,8 +119,10 @@ export default function PriceUsersPanel({ companyId, onClose, settings, settings
   }
 
   function changeUserPage(delta: number) {
-    if (saving || loading || userEditDirty) return;
-    cancelEdit(); setUserPage(page => page + delta);
+    if (saving || loading || hasUserDraft) return;
+    const page = userPage + delta;
+    selectUser(users[page - 1] ?? null);
+    setUserPage(page);
   }
 
   const close = () => { if (!saving && settingsStatus !== 'saving') onClose(); };
@@ -119,7 +132,8 @@ export default function PriceUsersPanel({ companyId, onClose, settings, settings
       {settings ? <PriceCalculationSettings key={companyId} formId={settingsFormId} companyId={companyId} settings={settings} request={settingsRequest} onReload={onReloadSettings} onSaved={onSettingsSaved} onStatus={setSettingsStatus} onCanSave={setCanSaveSettings} appearance={{ temaEscuro: dark, corPrimaria: brand }} saveAppearance={saveAppearance} /> : <div role={settingsError ? 'alert' : 'status'}>{settingsError || 'Carregando configurações…'}{settingsError && <BotaoAcaoCompacto onClick={onReloadSettings}>Tentar novamente</BotaoAcaoCompacto>}</div>}
       {companyId === OFFERS_COMPANY && <RecebimentoPixSettings companyId={companyId} request={settingsRequest} />}
       <section className={styles.priceUsersSector} aria-labelledby="price-users-section-title">
-      <div className={styles.priceUsersHeading}><h3 id="price-users-section-title">Usuários da consulta <span>{users.length}</span></h3>{users.length > 1 && <nav aria-label="Páginas dos usuários" className={styles.priceUsersPagination}><BotaoAcaoCompacto somenteIcone aria-label="Usuário anterior" disabled={saving || loading || userEditDirty || userPage <= 1} onClick={() => changeUserPage(-1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg></BotaoAcaoCompacto><span role="status">{userPage} de {users.length}</span><BotaoAcaoCompacto somenteIcone aria-label="Próximo usuário" disabled={saving || loading || userEditDirty || userPage >= users.length} onClick={() => changeUserPage(1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></BotaoAcaoCompacto></nav>}</div>
+      <div className={styles.priceUsersHeading}><h3 id="price-users-section-title">Usuários da consulta <span>{users.length}</span></h3>{users.length > 1 && <nav aria-label="Páginas dos usuários" className={styles.priceUsersPagination}><BotaoAcaoCompacto somenteIcone aria-label="Usuário anterior" disabled={saving || loading || hasUserDraft || userPage <= 1} onClick={() => changeUserPage(-1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg></BotaoAcaoCompacto><span role="status">{userPage} de {users.length}</span><BotaoAcaoCompacto somenteIcone aria-label="Próximo usuário" disabled={saving || loading || hasUserDraft || userPage >= users.length} onClick={() => changeUserPage(1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></BotaoAcaoCompacto></nav>}<BotaoAcaoCompacto type="button" onClick={startCreate} disabled={saving || loading || creating || hasUserDraft}>Novo usuário</BotaoAcaoCompacto></div>
+      {(editing || creating) && <>
       <p id="price-user-edit-scope" className={styles.help}>{editing ? `Editando somente: ${editing.nome} (${editing.login})` : 'Novo usuário — as opções abaixo pertencem somente ao novo acesso.'}</p>
       <form id={userFormId} key={editing?.id || 'new-user'} className={styles.userForm} onSubmit={save} aria-describedby="price-user-edit-scope" aria-label={editing ? 'Editar usuário da consulta' : 'Criar usuário da consulta'}>
         <label>Nome<input disabled={saving} value={draft.nome} onChange={(event) => setDraft((value) => ({ ...value, nome: event.target.value }))} autoComplete="off" placeholder="Nome do usuário" /></label>
@@ -128,14 +142,14 @@ export default function PriceUsersPanel({ companyId, onClose, settings, settings
         <label className={styles.stockPermission}><input type="checkbox" disabled={saving} checked={draft.can_edit_stock} onChange={event => { const checked = event.target.checked; setDraft(value => ({ ...value, can_edit_stock: checked })); }} />Editar estoque</label>
         <label className={styles.stockPermission}><input type="checkbox" disabled={saving} checked={draft.can_register_sales} onChange={event => { const checked = event.target.checked; setDraft(value => ({ ...value, can_register_sales: checked })); }} />Registrar vendas</label>
         <label className={styles.stockPermission}><input type="checkbox" disabled={saving} checked={draft.can_edit_prices} onChange={event => { const checked = event.target.checked; setDraft(value => ({ ...value, can_edit_prices: checked })); }} />Editar preços</label>
-      </form>
+      </form></>}
       {message && <p className={styles.userMessage} role="status">{message}</p>}
       <div className={styles.userList} aria-label="Usuários cadastrados">
-        {loading ? <p>Carregando usuários…</p> : users.length ? users.slice(userPage - 1, userPage).map((user) => <article key={user.id} aria-label={`Usuário ${user.nome}, login ${user.login}`}><div><strong title={user.nome}>{user.nome}</strong><span title={user.login}>Login: {user.login}</span><span>Editar estoque: {user.can_edit_stock === true ? 'Permitido' : 'Não permitido'}</span><span>Registrar vendas: {user.can_register_sales === true ? 'Permitido' : 'Não permitido'}</span><span>Editar preços: {user.can_edit_prices === true ? 'Permitido' : 'Não permitido'}</span></div><div><BotaoAcaoCompacto disabled={saving} onClick={() => startEdit(user)}>Editar</BotaoAcaoCompacto><BotaoAcaoCompacto variante="destrutivo" data-confirming={confirmDelete === user.id || undefined} disabled={saving} onClick={() => void remove(user)}>{confirmDelete === user.id ? 'Confirmar exclusão' : 'Excluir'}</BotaoAcaoCompacto></div></article>) : <p>Nenhum usuário cadastrado.</p>}
+        {loading ? <p>Carregando usuários…</p> : users.length ? users.slice(userPage - 1, userPage).map((user) => <article key={user.id} aria-label={`Usuário ${user.nome}, login ${user.login}`}><div><strong title={user.nome}>{user.nome}</strong><span title={user.login}>Login: {user.login}</span><span>Editar estoque: {user.can_edit_stock === true ? 'Permitido' : 'Não permitido'}</span><span>Registrar vendas: {user.can_register_sales === true ? 'Permitido' : 'Não permitido'}</span><span>Editar preços: {user.can_edit_prices === true ? 'Permitido' : 'Não permitido'}</span></div><div><BotaoAcaoCompacto disabled={saving} onClick={() => selectUser(user)}>Editar</BotaoAcaoCompacto><BotaoAcaoCompacto variante="destrutivo" data-confirming={confirmDelete === user.id || undefined} disabled={saving} onClick={() => void remove(user)}>{confirmDelete === user.id ? 'Confirmar exclusão' : 'Excluir'}</BotaoAcaoCompacto></div></article>) : <p>Nenhum usuário cadastrado.</p>}
       </div>
       </section>
       <footer className={styles.marketplaceSettingsFooter}>
-        {(editing || hasUserDraft) && <BotaoAcaoCompacto type="button" disabled={saving || settingsStatus === 'saving'} onClick={cancelEdit}>Cancelar</BotaoAcaoCompacto>}
+        {(creating || userEditDirty) && <BotaoAcaoCompacto type="button" disabled={saving || settingsStatus === 'saving'} onClick={cancelEdit}>Cancelar</BotaoAcaoCompacto>}
         <BotaoAcaoCompacto variante="primario" type="submit" form={hasUserDraft ? userFormId : settingsFormId}
           disabled={saving || settingsStatus === 'saving' || (!hasUserDraft && (!settings || !canSaveSettings))}>
           {saving || settingsStatus === 'saving' ? 'Salvando…' : 'Salvar alterações'}

@@ -1,3 +1,12 @@
+## 3.4.0.54 - 08/12/2026
+
+- Cadastro web por EAN protege os dados oficiais, abre a ficha manual quando o catálogo não localiza e recupera dados do histórico ou do XML da nota para revisão.
+- AvantaPreços orienta concluir o cadastro pela web quando a leitura não encontra o produto.
+
+- Configurações do AvantaPreços vinculam as permissões ao usuário exibido e reservam a criação para Novo usuário.
+- Consultas externas por EAN alternam as contas conectadas do perfil e respeitam a pausa compartilhada do Mercado Livre.
+- AvantaPreços amplia a identificação por GTIN no Mercado Livre e permite refinar a consulta com o modelo, preservando o EAN.
+
 ## 3.4.0.53 - 08/12/2026
 
 - Limita a transferência de credenciais compartilhadas à etapa de pós-build, eliminando a execução duplicada.

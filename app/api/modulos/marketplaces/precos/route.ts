@@ -148,7 +148,8 @@ export async function POST(request: Request) {
       }
       return NextResponse.json({ result: refreshed.result }, { headers: { 'Cache-Control': 'no-store' } });
     }
-    const connection = await resolveMercadoLivreConnection(db, empresaId, input.connectionId);
+    const rotatePriceAccount = Boolean(input.ean && !input.productId && !resumed);
+    const connection = await resolveMercadoLivreConnection(db, empresaId, input.connectionId, rotatePriceAccount);
     let result = await consultMercadoLivrePrice(db, connection, {
       ean: input.ean,
       query: input.query,
@@ -208,7 +209,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ result: { ...result, historyId: saved.id, consultedAt: saved.last_researched_at || saved.created_at } }, { headers: { 'Cache-Control': 'no-store' } });
     }
 
-    return NextResponse.json({ result }, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json({ result, ...(result.status === 'choose' ? { selectionConnectionId: connection.id } : {}) }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     return managementFailure(error);
   }

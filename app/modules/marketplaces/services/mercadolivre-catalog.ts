@@ -45,7 +45,7 @@ function searchTerm(input: { ean?: unknown; query?: unknown }) {
 export async function identifyMercadoLivreCatalog(
   db: SupabaseClient,
   connection: SellerConnection,
-  input: { ean?: unknown; query?: unknown; productId?: unknown; eanSearchQuery?: unknown },
+  input: { ean?: unknown; query?: unknown; productId?: unknown; eanSearchQuery?: unknown; includeInactiveForRegistration?: boolean },
 ): Promise<CatalogIdentification> {
   if (!process.env.MARKETPLACE_SECRETS_KEY) {
     throw new MarketplaceError(503, 'integration_not_configured', 'A conexão do Mercado Livre não está configurada neste ambiente.');
@@ -92,6 +92,31 @@ export async function identifyMercadoLivreCatalog(
       candidates.push(confirmed);
     }
   }
+  if (!candidates.length && term.ean && input.includeInactiveForRegistration) {
+    // Ficha inativa pode fornecer dados de cadastro, mas seu ID não é publicável.
+    const inactive = objectValue(await mlRequest(db, connection, `/products/search?${new URLSearchParams({
+      site_id: 'MLB', status: 'inactive', limit: '5', product_identifier: term.ean,
+    })}`));
+    const rows = Array.isArray(inactive.results) ? inactive.results : [];
+    const details = await Promise.all(rows.slice(0, 5).map(async row => {
+      const id = safeText(objectValue(row).id, 30);
+      if (!/^MLB\d+$/.test(id)) return null;
+      const raw = objectValue(await mlRequest(db, connection, `/products/${id}`).catch(error => {
+        if (error instanceof MarketplaceError && error.code === 'provider_404') return null;
+        throw error;
+      }));
+      const codes = new Set(catalogGtins(raw.attributes).map(code => code.replace(/^0+/, '')));
+      if (raw.id !== id || raw.status !== 'inactive' || codes.size !== 1 || !codes.has(term.ean.replace(/^0+/, ''))) return null;
+      const product = catalogCandidate({ ...raw, status: 'active' });
+      return product && { ...product, attributes: catalogAttributes(raw.attributes), pictures: catalogPictures(raw.pictures), description: safeText(objectValue(raw.short_description).content || raw.short_description, 5000), raw };
+    }));
+    const matches = [...new Map(details.flatMap(product => product ? [[product.id, product] as const] : [])).values()];
+    if (matches.length === 1) {
+      const product = matches[0];
+      return { status: 'found', ean: term.ean, candidates: [], product: { ...product, id: `ML-INACTIVE:${product.id}`, source: 'mercadolivre_inactive' }, notice: 'Ficha inativa do Mercado Livre usada no cadastro.' };
+    }
+  }
+
   if (!candidates.length) {
     return {
       status: 'not_found',
@@ -125,6 +150,9 @@ export async function identifyMercadoLivreCatalog(
   }
 
   const gtins=catalogGtins(detail.attributes);
+  if (term.ean && gtins.length && !gtins.some(code => code.replace(/^0+/, '') === term.ean.replace(/^0+/, ''))) {
+    return { status: 'not_found', ean: term.ean, candidates: [], notice: 'A ficha devolvida pelo Mercado Livre tem um GTIN diferente do código lido.' };
+  }
   const returnedIdentifier=validEan(search.product_identifier);
   const identifierEvidence=term.ean&&returnedIdentifier&&returnedIdentifier.replace(/^0+/,'')===term.ean.replace(/^0+/,'')&&candidates.length===1&&search.results.length===1&&objectValue(search.paging).total===1
     ? {ean:term.ean,productId:product.id}:undefined;

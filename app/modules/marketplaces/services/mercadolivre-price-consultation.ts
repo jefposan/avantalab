@@ -83,7 +83,7 @@ export async function consultMercadoLivrePrice(
   percentages: PricePercentages = DEFAULT_PRICE_PERCENTAGES,
   control?: PriceSearchControl,
 ): Promise<PriceConsultationResult> {
-  let identification = await identifyMercadoLivreCatalog(db, connection, input);
+  let identification = await identifyMercadoLivreCatalog(db, connection, { ...input, eanSearchQuery: input.ean ? input.query : undefined, includeInactiveForRegistration: true });
 
   // Um EAN pode não existir no catálogo público, mas estar cadastrado no perfil
   // da empresa. Mantemos essa identificação disponível para a busca assistida.

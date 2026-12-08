@@ -1,5 +1,6 @@
-<!-- ava-version: 3.4.0.53 -->
+<!-- ava-version: 3.4.0.54 -->
 
+> Revisão 3.4.0.54: Consultas externas por EAN alternam as contas conectadas e respeitam a pausa do Mercado Livre. Ao consultar um EAN, o AvantaPreços também pode usar uma ficha inativa do Mercado Livre com GTIN confirmado para preencher o cadastro. Se a busca falhar, o AvantaPreços orienta concluir o cadastro na versão web.
 > Revisão 3.4.0.53: Sem impacto operacional.
 > Revisão 3.4.0.52: Sem impacto operacional.
 > Revisão 3.4.0.51: Atualização automática do AvantaPreços instalado, sem impacto operacional neste aplicativo.

@@ -31,7 +31,13 @@ export async function loadConnection(db: SupabaseClient, company: string, id: un
   return data as SellerConnection;
 }
 
-export async function resolveMercadoLivreConnection(db: SupabaseClient, company: string, requestedId?: unknown) {
+export async function resolveMercadoLivreConnection(db: SupabaseClient, company: string, requestedId?: unknown, rotatePriceAccount = false) {
+  if (rotatePriceAccount) {
+    const { data: id, error } = await db.rpc('marketplace_next_price_account', { p_empresa_id: company });
+    if (error) throw new MarketplaceError(503, 'database', 'Não foi possível escolher a próxima conta do Mercado Livre.');
+    if (!id) throw new MarketplaceError(409, 'marketplace_not_connected', 'Esta empresa ainda não possui uma conta do Mercado Livre conectada.');
+    return loadConnection(db, company, id);
+  }
   if (requestedId != null && String(requestedId).trim()) return loadConnection(db, company, requestedId);
   const { data, error } = await db.from('marketplace_connections')
     .select('id')
