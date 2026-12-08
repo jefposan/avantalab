@@ -2,6 +2,7 @@
 import {suggestedPriceCents,type PricePercentages} from '@/app/modules/marketplaces/price-settings';
 
 import { useCallback, useEffect, useState } from 'react';
+import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import CampoBusca from '@/app/components/CampoBusca';
 import MagaluMultiPublication from './MagaluMultiPublication';
 import CarregamentoDadosModulo from '@/app/components/CarregamentoDadosModulo';
@@ -23,7 +24,7 @@ type Template = { id: string; name: string; attributes: MagaluCategoryField[]; d
 type Progress = { requestKey: string; sku: string; title: string; status: string; stage: string; errorCode: string | null };
 type Props = { pricePercentages?:PricePercentages|null; multiAccountEnabled?:boolean; companyId: string; brand?: string; dark?: boolean; accountId: string; accounts: MarketplaceAccount[]; canManage: boolean; accountSelectionLocked: boolean; catalogAuthorizationEnabled: boolean;
   onSelectAccount: (id: string) => void; onBusyChange: (busy: boolean) => void; onPriceReferenceChange?: (reference: number | null | undefined) => void; onPublished: () => void;
-  copyRequest: ListingCopyRequest | null; onCopyHandled: () => void };
+  copyRequest: ListingCopyRequest | null; onCopyHandled: () => void; onClosePreparation?: () => void };
 
 const emptyForm = (): MagaluPublicationForm => ({ productId: '', revision: 0, categoryId: '', sku: '', title: '', brand: '', description: '',
   ean: '', imageUrl: '', condition: 'NEW', priceCents: 0, stock: 0, productHeight: 0, productWidth: 0, productLength: 0,
@@ -35,7 +36,7 @@ const stageText: Record<string, string> = {
   stock_submitting: 'Conferindo o estoque inicial', stock_accepted: 'Estoque recebido; aguardando publicação pelo Magalu',
 };
 
-export default function MagaluListing({ pricePercentages=null, multiAccountEnabled=false, companyId, brand, dark = false, accountId: selectedAccountId, accounts, canManage, accountSelectionLocked, catalogAuthorizationEnabled, onSelectAccount, onBusyChange, onPriceReferenceChange, onPublished, copyRequest, onCopyHandled }: Props) {
+export default function MagaluListing({ pricePercentages=null, multiAccountEnabled=false, companyId, brand, dark = false, accountId: selectedAccountId, accounts, canManage, accountSelectionLocked, catalogAuthorizationEnabled, onSelectAccount, onBusyChange, onPriceReferenceChange, onPublished, copyRequest, onCopyHandled, onClosePreparation }: Props) {
   const accountId=selectedAccountId||accounts.find(account=>account.provider==='magalu'&&account.status==='connected'&&account.magalu_catalog_authorized)?.id||'';
   const [query, setQuery] = useState('');
   const [products, setProducts] = useState<LocalProduct[]>([]);
@@ -202,6 +203,7 @@ export default function MagaluListing({ pricePercentages=null, multiAccountEnabl
   return <>
     <CarregamentoDadosModulo ativo={preparing} titulo="Preparando anúncio…" mensagem="Carregando os dados do produto e as opções da conta. Aguarde um instante." corPrimaria={brand} temaEscuro={dark} />
     <div className={styles.magaluListing} inert={preparing} aria-busy={preparing}>
+    {onClosePreparation && <BotaoAcaoCompacto disabled={busy || preparing} onClick={onClosePreparation}>Fechar preparação</BotaoAcaoCompacto>}
     {!product&&<MarketplaceAccountPicker label="Publicar na conta Magalu" value={accountId} options={accountsReady.map(account => ({ id: account.id, name: accountDisplayName(account), detail: accountReferenceDetail(account) }))}
       placeholder={accountsReady.length ? 'Selecione uma loja' : 'Nenhuma loja autorizada'} disabled={accountSelectionLocked || busy || !!progress} onChange={onSelectAccount} />}
     {!selected && <p className={styles.help}>Conecte a loja Magalu no quadro ao lado para testar a publicação.</p>}
@@ -210,7 +212,7 @@ export default function MagaluListing({ pricePercentages=null, multiAccountEnabl
       : 'Esta loja está conectada para vendas e pós-venda. A publicação aguarda a liberação das permissões de catálogo no aplicativo Magalu; reconectar agora não libera o envio.'}</p>}
     {selected && eligible && <>
       <p className={styles.help}>A publicação usa um cadastro local com estoque físico confirmado. Cada envio pede sua confirmação e pode levar alguns minutos para aparecer no Magalu.</p>
-      {!progress && <><div className={styles.magaluSearchRow}><CampoBusca id="magalu-product-search" aria-label="Buscar produto local" value={query} onChange={setQuery} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void searchProducts(); } }} placeholder="Busque por nome, SKU ou EAN" rotuloLimpar="Limpar pesquisa de produto" />
+      {!onClosePreparation && !progress && <><div className={styles.magaluSearchRow}><CampoBusca id="magalu-product-search" aria-label="Buscar produto local" value={query} onChange={setQuery} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void searchProducts(); } }} placeholder="Busque por nome, SKU ou EAN" rotuloLimpar="Limpar pesquisa de produto" />
         <button type="button" className={styles.primary} disabled={busy || !canManage} onClick={() => void searchProducts()}>Buscar cadastro</button></div>
         {products.length > 0 && <MarketplaceSelect id="magalu-product" label="Produto do cadastro local" value={product?.id || ''} options={products.map(item => ({ value: item.id, label: item.name, detail: item.sku }))}
           onChange={id => void loadProduct(id)} placeholder="Selecione o produto" disabled={busy} />}</>}

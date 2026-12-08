@@ -25,7 +25,7 @@ test('preparar é compartilhado entre estoque e produtos; atalho aparece para pr
   assert.match(source, /onPrepareAnnouncement=\{\(\) => prepareFromProduct\(product\.id, publicationAccountId\)\}/);
   assert.match(source, /canManage && !visibleLinks\.length && \(product\.stock_quantity != null \|\| product\.allocations/);
   const client = readFileSync('app/marketplaces/MarketplacesClient.tsx', 'utf8');
-  assert.match(client, /setSelectedAccount\(targetConnectionId\); setCopyRequest/);
+  assert.match(client, /openPreparation\(\{ id: crypto.randomUUID\(\), localProductId, targetConnectionId/);
   assert.match(client, /getElementById\('new-listing-title'\)/);
   assert.match(client, /scrollMarketplacePreparation\(title\)/);
 });

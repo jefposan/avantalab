@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.56 -->
+<!-- ava-version: 3.4.0.57 -->
+
+> Revisão 3.4.0.57: Sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.56: No AvantaPreços, o resultado fica estável até nova consulta. Venda e Reserva conferem o saldo na abertura.
 

@@ -30,7 +30,7 @@ import { accountDisplayName, accountReferenceDetail } from './account-identifica
 import type { LocalProduct } from '@/app/modules/marketplaces/services/local-product-model';
 
 export type ListingCopyRequest = { id: string; targetConnectionId: string; publicationReview?:boolean; newAccountsOnly?:boolean; reviewField?:string|null } & ({ sourceConnectionId: string; listingId: string; localProductId?: never } | { localProductId: string; sourceConnectionId?: never; listingId?: never });
-type Props = { preparationScope?: string; multiAccountEnabled?: boolean; companyId: string; brand?: string; dark?: boolean; marketplaceName?: string; marketplaceAvailable?: boolean; accountId: string; accounts: MarketplaceAccount[]; accountSelectionLocked: boolean; onSelectAccount: (id: string) => void; onBusyChange: (busy: boolean) => void; onPriceReferenceChange?: (reference: number | null | undefined) => void; canManage: boolean; onPublished: () => void; copyRequest: ListingCopyRequest | null; onCopyHandled: () => void; simulation?: { request: typeof marketplaceClientRequest } };
+type Props = { preparationScope?: string; multiAccountEnabled?: boolean; companyId: string; brand?: string; dark?: boolean; marketplaceName?: string; marketplaceAvailable?: boolean; accountId: string; accounts: MarketplaceAccount[]; accountSelectionLocked: boolean; onSelectAccount: (id: string) => void; onBusyChange: (busy: boolean) => void; onPriceReferenceChange?: (reference: number | null | undefined) => void; canManage: boolean; onPublished: () => void; copyRequest: ListingCopyRequest | null; onCopyHandled: () => void; onClosePreparation?: () => void; simulation?: { request: typeof marketplaceClientRequest } };
 const initial = (): PublicationForm => ({ ean: '', productId: '', categoryId: '', price: 0, stock: -1, listingType: '', shippingMode: '', condition: '', warrantyType: '', description: '', attributes: {} });
 const routineLocalNotices = new Set([
   'Dados do cadastro preparados para a conta selecionada.',
@@ -64,7 +64,7 @@ function fichaAlterada(form: PublicationForm, name: string) {
     form.pictureUrl, form.additionalPictures || [], form.packageDimensions, form.listingType, form.shippingMode, form.condition, form.warrantyType, form.warrantyTime]);
 }
 
-export default function NewListing({ multiAccountEnabled=false, preparationScope, companyId, brand, dark = false, marketplaceName = 'Mercado Livre', marketplaceAvailable = true, accountId: selectedAccountId, accounts, accountSelectionLocked, onSelectAccount, onBusyChange, onPriceReferenceChange, canManage, onPublished, copyRequest, onCopyHandled, simulation }: Props) {
+export default function NewListing({ multiAccountEnabled=false, preparationScope, companyId, brand, dark = false, marketplaceName = 'Mercado Livre', marketplaceAvailable = true, accountId: selectedAccountId, accounts, accountSelectionLocked, onSelectAccount, onBusyChange, onPriceReferenceChange, canManage, onPublished, copyRequest, onCopyHandled, onClosePreparation, simulation }: Props) {
   // O adaptador de teste substitui TODAS as operações, inclusive a cotação de frete.
   const request = simulation ? simulation.request : marketplaceClientRequest;
   const accountId=selectedAccountId||accounts.find(account=>account.status==='connected')?.id||'';
@@ -566,6 +566,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
     setPublicationSummary('');
     setPublicationSucceeded(false);
     setPublicationNeedsReview(false);
+    if (publicationSucceeded && !publicationNeedsReview && !pendingPanelOpen) onClosePreparation?.();
   }
 
   return <>
@@ -620,7 +621,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
     <div className={styles.newListing} inert={preparing&&!photoUploading || publishing} aria-busy={preparing&&!photoUploading || publishing}>
     <div className={`${styles.form} ${styles.preparationSearch}`} data-preparation-search data-multi-account={multiAccount || undefined}>
       {!multiAccount&&<MarketplaceAccountPicker label="Conta" value={accountId} options={connectedAccounts.map((account) => ({ id: account.id, name: accountDisplayName(account), detail: accountReferenceDetail(account) }))} placeholder={connectedAccounts.length ? 'Selecione uma conta' : 'Nenhuma conta conectada'} disabled={accountSelectionLocked || preparing || publishing || !!prepared} onChange={onSelectAccount} />}
-      {!prepared && <div className={styles.eanField}>
+      {!onClosePreparation && !prepared && <div className={styles.eanField}>
         <label htmlFor="new-search-description">Produto cadastrado</label>
         <CampoBusca id="new-search-description" autoComplete="off" maxLength={120} disabled={preparing || publishing || searchingProducts} value={searchDescription}
           onChange={value => { setSearchDescription(value); setProductResults(undefined); setMessage(''); }}
@@ -628,10 +629,10 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
           placeholder="Nome, código interno ou EAN" rotuloLimpar="Limpar pesquisa de produto" />
       </div>}
       <div className={styles.newListingTopActions}>
-        {!prepared && <BotaoAcaoCompacto variante="primario" aria-busy={searchingProducts} disabled={!canManage || !selectedAccount || preparing || publishing || searchingProducts || !searchDescription.trim()} onClick={() => void searchLocalProducts()}>{searchingProducts ? 'Pesquisando…' : 'Pesquisar'}</BotaoAcaoCompacto>}
-        <BotaoAcaoCompacto disabled={!hasCancellableDraft || publishing || preparing || searchingProducts} onClick={clearPreparation}>Cancelar anúncio</BotaoAcaoCompacto>
+        {!onClosePreparation && !prepared && <BotaoAcaoCompacto variante="primario" aria-busy={searchingProducts} disabled={!canManage || !selectedAccount || preparing || publishing || searchingProducts || !searchDescription.trim()} onClick={() => void searchLocalProducts()}>{searchingProducts ? 'Pesquisando…' : 'Pesquisar'}</BotaoAcaoCompacto>}
+        <BotaoAcaoCompacto disabled={(!onClosePreparation && !hasCancellableDraft) || publishing || preparing || searchingProducts} onClick={onClosePreparation ?? clearPreparation}>Cancelar anúncio</BotaoAcaoCompacto>
       </div>
-      {!prepared && productResults && <div className={`${styles.catalogWide} ${styles.newListingLocalResults}`}>
+      {!onClosePreparation && !prepared && productResults && <div className={`${styles.catalogWide} ${styles.newListingLocalResults}`}>
         {productResults.products.length ? <><MarketplaceSelect label="Selecione o produto cadastrado" placeholder="Selecione" value="" disabled={preparing || searchingProducts} onChange={id => void selectLocalProduct(id)}
           options={productResults.products.map(product => ({value:product.id,label:product.name,detail:[product.sku,product.ean].filter(Boolean).join(' · ')}))} />
           {productResults.total > 25 && <div className={styles.localPagination}>
@@ -784,7 +785,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
         <details className={styles.preparationPreviewDetails}><summary>Descrição e características</summary><p>{form.description || 'Descrição ainda não preenchida.'}</p><dl><div><dt>Categoria completa</dt><dd>{prepared.categories?.find(category => category.id === form.categoryId)?.path || prepared.categories?.find(category => category.id === form.categoryId)?.name || 'A confirmar'}</dd></div></dl>{previewAttributes.length > 0 && <dl>{previewAttributes.map(attribute => <div key={attribute.name}><dt>{attribute.name}</dt><dd>{attribute.value}</dd></div>)}</dl>}</details>
       </aside>
       <div className={styles.preparationActions} role="group" aria-label="Ações do anúncio">
-        <Tooltip texto="Fecha o formulário do anúncio."><BotaoAcaoCompacto className={styles.preparationCancel} disabled={!hasCancellableDraft || publishing || preparing} onClick={clearPreparation}>Fechar preparação</BotaoAcaoCompacto></Tooltip>
+        <Tooltip texto="Fecha o formulário do anúncio."><BotaoAcaoCompacto className={styles.preparationCancel} disabled={!hasCancellableDraft || publishing || preparing} onClick={onClosePreparation ?? clearPreparation}>Fechar preparação</BotaoAcaoCompacto></Tooltip>
         <Tooltip texto="Consulta novamente os dados e requisitos do produto."><BotaoAcaoCompacto id="new-preparation" className={styles.preparationReview} disabled={!canManage || !selectedAccount || preparing || publishing || !!publishedId} onClick={() => void prepare(form.ean, product.id, form.categoryId)}>Revalidar dados</BotaoAcaoCompacto></Tooltip>
         {multiAccount && <Tooltip texto="Mostra o que falta e indica onde corrigir."><BotaoAcaoCompacto disabled={publishing || preparing} onClick={() => setPendingPanelOpen(true)}>{`Pendências (${pendingCount})`}</BotaoAcaoCompacto></Tooltip>}
         {activeAttempt && publicationOutcomes.length > 0 && <Tooltip texto="Mostra o resultado da última tentativa e o motivo de cada pendência."><BotaoAcaoCompacto className={styles.preparationReview} disabled={preparing || publishing} onClick={()=>{setPublicationSummary(activeAttempt.summary);setPublicationNeedsReview(true);setPublicationSucceeded(true);}}>Último resultado</BotaoAcaoCompacto></Tooltip>}

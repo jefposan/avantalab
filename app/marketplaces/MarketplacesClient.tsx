@@ -136,6 +136,25 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
   const [publicationBusy, setPublicationBusy] = useState(false);
   const [newListingPriceReference, setNewListingPriceReference] = useState<number | null | undefined>(undefined);
   const [copyRequest, setCopyRequest] = useState<ListingCopyRequest | null>(null);
+  const preparationScope = `${companyId}:${marketplace}`;
+  const [activePreparationScope, setActivePreparationScope] = useState('');
+  const preparationTrigger = useRef<HTMLElement | null>(null);
+  const closePreparation = useCallback(() => {
+    setActivePreparationScope('');
+    setCopyRequest(null);
+    setNewListingPriceReference(undefined);
+    setPublicationBusy(false);
+    requestAnimationFrame(() => {
+      if (preparationTrigger.current?.isConnected) preparationTrigger.current.focus();
+    });
+  }, []);
+  function openPreparation(next: ListingCopyRequest) {
+    preparationTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setNewListingPriceReference(undefined);
+    setActivePreparationScope(preparationScope);
+    setSelectedAccount(next.targetConnectionId);
+    setCopyRequest(next);
+  }
   const scrollToNewListing = useCallback(() => {
     requestAnimationFrame(() => {
       const title = document.getElementById('new-listing-title');
@@ -748,7 +767,7 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
 
   const prepareLocalProduct = (localProductId: string, targetConnectionId: string, reviewField?: string|null, newAccountsOnly?: boolean) => {
     if (publicationBusy || accountSelectionLocked || !marketplaceAccounts.some(account => account.id === targetConnectionId && publicationAccountAvailable(account))) return;
-    setSelectedAccount(targetConnectionId); setCopyRequest({ id: crypto.randomUUID(), localProductId, targetConnectionId, publicationReview: reviewField !== undefined, reviewField, newAccountsOnly });
+    openPreparation({ id: crypto.randomUUID(), localProductId, targetConnectionId, publicationReview: reviewField !== undefined, reviewField, newAccountsOnly });
   };
   const completePublication = () => {
     setCopyRequest(null); setPublicationBusy(false); setRefreshKey(value => value + 1);
@@ -800,7 +819,7 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
     <nav data-product-focus-navigation className={styles.marketplaceSelector} data-marketplace-selector aria-label="Selecionar marketplace">
         <h2 className={styles.srOnly}>Marketplace</h2>
         <div className={styles.providerGrid}>
-          {providers.map((provider) => <button key={provider.id} type="button" data-provider={provider.id} disabled={connecting || accountSelectionLocked || publicationBusy || disconnecting || !!identificationAccountId} className={`${styles.provider} ${marketplace === provider.id ? styles.providerSelected : ''}`} onClick={() => { setMarketplace(provider.id); setRenewAccount(null); setConnectionNotice(''); }} aria-pressed={marketplace === provider.id}>
+          {providers.map((provider) => <button key={provider.id} type="button" data-provider={provider.id} disabled={connecting || accountSelectionLocked || publicationBusy || disconnecting || !!identificationAccountId} className={`${styles.provider} ${marketplace === provider.id ? styles.providerSelected : ''}`} onClick={() => { if(provider.id!==marketplace)closePreparation(); setMarketplace(provider.id); setRenewAccount(null); setConnectionNotice(''); }} aria-pressed={marketplace === provider.id}>
             <strong className={styles.providerName}>{provider.name}</strong>
             <Image className={styles.providerLogo} src={`/images/marketplaces/${provider.logo}`} alt="" width={provider.width} height={provider.height} unoptimized />
             {!provider.available && <small className={styles.providerAvailability}>{provider.selectable ? 'Em preparação' : 'Em breve'}</small>}
@@ -869,12 +888,12 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
         </div>
       </article>
 
-      <article className={`${styles.panel} ${styles.preparationPage}`} aria-labelledby="new-listing-title">
+      {activePreparationScope === preparationScope && <article className={`${styles.panel} ${styles.preparationPage}`} aria-labelledby="new-listing-title">
         <div id="new-listing-heading" className={`${styles.panelHeading} ${styles.newListingHeading}`}><div><h2 id="new-listing-title" tabIndex={-1}>Novo anúncio</h2></div>{newListingPriceReference !== undefined && <PreparationPriceReference id="new-listing-price-reference" reference={newListingPriceReference} percentages={priceSettings.settings?.percentages??null}/>}</div>
         {marketplace === 'magalu'
-          ? <MagaluListing key={`${companyId}:${publicationAccountId}`} companyId={companyId} brand={empresa.corPrimaria} dark={effectiveDark} accountId={publicationAccountId} accounts={marketplaceAccounts} catalogAuthorizationEnabled={magaluCatalogAuthorizationEnabled} accountSelectionLocked={accountSelectionLocked || !!identificationAccountId || connecting} onSelectAccount={setSelectedAccount} onBusyChange={setPublicationBusy} onPriceReferenceChange={setNewListingPriceReference} pricePercentages={priceSettings.settings?.percentages??null} canManage={canManage && !connecting} multiAccountEnabled onPublished={completePublication} copyRequest={copyRequest} onCopyHandled={handleCopyPrepared} />
-          : <NewListing key={panelOrder.scope ?? companyId} companyId={companyId} preparationScope={panelOrder.scope ?? undefined} brand={empresa.corPrimaria} dark={effectiveDark} marketplaceName={selectedProvider.name} accountId={publicationAccountId} marketplaceAvailable={selectedProvider.available} accounts={marketplaceAccounts} accountSelectionLocked={accountSelectionLocked || !!identificationAccountId || connecting} onSelectAccount={setSelectedAccount} onBusyChange={setPublicationBusy} onPriceReferenceChange={setNewListingPriceReference} canManage={canManage && selectedProvider.available && !connecting} multiAccountEnabled onPublished={completePublication} copyRequest={copyRequest} onCopyHandled={handleCopyPrepared} />}
-      </article>
+          ? <MagaluListing key={`${companyId}:${publicationAccountId}`} companyId={companyId} brand={empresa.corPrimaria} dark={effectiveDark} accountId={publicationAccountId} accounts={marketplaceAccounts} catalogAuthorizationEnabled={magaluCatalogAuthorizationEnabled} accountSelectionLocked={accountSelectionLocked || !!identificationAccountId || connecting} onSelectAccount={setSelectedAccount} onBusyChange={setPublicationBusy} onPriceReferenceChange={setNewListingPriceReference} pricePercentages={priceSettings.settings?.percentages??null} canManage={canManage && !connecting} multiAccountEnabled onPublished={completePublication} copyRequest={copyRequest} onCopyHandled={handleCopyPrepared} onClosePreparation={closePreparation} />
+          : <NewListing key={panelOrder.scope ?? companyId} companyId={companyId} preparationScope={panelOrder.scope ?? undefined} brand={empresa.corPrimaria} dark={effectiveDark} marketplaceName={selectedProvider.name} accountId={publicationAccountId} marketplaceAvailable={selectedProvider.available} accounts={marketplaceAccounts} accountSelectionLocked={accountSelectionLocked || !!identificationAccountId || connecting} onSelectAccount={setSelectedAccount} onBusyChange={setPublicationBusy} onPriceReferenceChange={setNewListingPriceReference} canManage={canManage && selectedProvider.available && !connecting} multiAccountEnabled onPublished={completePublication} copyRequest={copyRequest} onCopyHandled={handleCopyPrepared} onClosePreparation={closePreparation} />}
+      </article>}
     </section>
 
     <AvantaKanban className={styles.panelOrder} order={panelOrder.order} onOrderChange={panelOrder.change} disabled={!panelOrder.ready || publicationBusy || priceUsersOpen || !!disconnectAccount} items={[
@@ -894,8 +913,7 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
           requestAnimationFrame(()=>{const account=document.getElementById(`marketplace-account-${id}`);account?.scrollIntoView({block:'center'});account?.focus({preventScroll:true});});
         }} noticeTarget={noticeTarget?.panel==='listing'?noticeTarget:undefined} accountNames={accounts} readAccounts={readAccounts} magaluCatalogCheck={publicationAccountId ? magaluCatalogChecks[publicationAccountId] || 'checking' : undefined} dark={effectiveDark} brand={empresa.corPrimaria} onAccountsLoaded={loadAccounts} onAccountSelectionLockedChange={setAccountSelectionLocked} onPublishInAnotherAccount={(sourceConnectionId, listingId, targetConnectionId) => {
       if (publicationBusy) { setConnectionNotice('Conclua ou limpe a preparação em Novo anúncio antes de abrir outra.'); return; }
-      setSelectedAccount(targetConnectionId);
-      setCopyRequest({ id: crypto.randomUUID(), sourceConnectionId, listingId, targetConnectionId });
+      openPreparation({ id: crypto.randomUUID(), sourceConnectionId, listingId, targetConnectionId });
     }} refreshKey={refreshKey} reorderHandle={handle} /> },
     ]} />
     {blocoRolavel && <BotaoProximoScroll

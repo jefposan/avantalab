@@ -3433,3 +3433,5 @@ GUIAS['gestao-web'] += ' Em Novo produto, Preencher com IA aparece após uma bus
 for (const ambiente of ['gestao-web', 'gestao-mobile'] as const) {
   GUIAS[ambiente] += ' No AvantaPreços, o resultado permanece na tela até uma nova consulta. Use Atualizar preço para pesquisar novamente. Venda e Reserva consultam a disponibilidade atual ao abrir.';
 }
+
+GUIAS['gestao-web'] += ' Em Anúncios Marketplace, leia o EAN em Produtos cadastrados → Novo produto e salve a ficha. Clique em Preparar anúncio no produto salvo para abrir Novo anúncio.';

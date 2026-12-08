@@ -198,7 +198,11 @@ test('expansão individual de produtos tem face de 24px e alvo de 48px sem alter
   assert.match(css, /\.panelHeadingActions \{ --heading-control-height: 48px;/);
 });
 
-test('Novo anúncio pesquisa o cadastro local por nome ou EAN', () => {
+test('Novo anúncio abre pelo produto salvo e mantém a busca de EAN no cadastro', () => {
+  assert.match(client, /activePreparationScope === preparationScope && <article/);
+  assert.match(client, /openPreparation\(\{ id: crypto.randomUUID\(\), localProductId, targetConnectionId/);
+  assert.match(newListing, /!onClosePreparation && !prepared && <div className=\{styles.eanField\}/);
+  assert.match(newListing, /onClick=\{onClosePreparation \?\? clearPreparation\}/);
   assert.match(newListing, /request\(`produtos\?/);
   assert.match(newListing, /request\('produtos\/preparar'/);
   assert.match(newListing, /response.result.localProductId !== productId/);

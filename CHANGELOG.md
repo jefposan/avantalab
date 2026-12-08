@@ -1,3 +1,7 @@
+## 3.4.0.57 - 08/12/2026
+
+- Abre a preparação pelo produto salvo e retira o card permanente de Novo anúncio. A leitura de EAN fica no cadastro de Novo produto.
+
 ## 3.4.0.56 - 08/12/2026
 
 - AvantaPreços mantém a consulta estável e confere o saldo atual ao abrir venda ou reserva.
