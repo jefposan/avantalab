@@ -12,6 +12,7 @@ import MarketplaceSelect from './MarketplaceSelect';
 import CatalogCandidateChooser from './CatalogCandidateChooser';
 import styles from './marketplaces.module.css';
 
+type SuggestedFact = { field: string; name: string; value: string; sourceUrl: string };
 type Attribute = NonNullable<CatalogPreparation['product']>['attributes'][number];
 type Draft = {
   name: string; sku: string; ean: string; description: string; pictures: string; price: string; unitCost: string;
@@ -30,6 +31,9 @@ type Props = {
 
 export default function NewProductRegistration({companyId, accountId, dark, disabled, request, onSave, onCancel}: Props) {
   const [draft, setDraft] = useState<Draft>(empty);
+  const [aiSearch, setAiSearch] = useState<{ ean: string; ticket: unknown }>();
+  const [aiFacts, setAiFacts] = useState<SuggestedFact[]>([]);
+  const showAi = Boolean(aiSearch && aiSearch.ean === draft.ean && !draft.catalogProductId);
   const [manual, setManual] = useState(false);
   const [officialAttributes, setOfficialAttributes] = useState<string[]>([]);
   const [officialText, setOfficialText] = useState({ description: false, pictures: false });
@@ -86,9 +90,40 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
     setFeedback('Dados da nota preenchidos. Revise a ficha antes de salvar.');
   }
 
+  async function fillWithAI() {
+    if (!showAi || !aiSearch || disabled || active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    setLoading(true);
+    setFeedback('Pesquisando fontes para este EAN…');
+    try {
+      const response = await request('produtos/qualidade/ia', {
+        mode: 'registration', empresaId: companyId, ean: aiSearch.ean, name: draft.name, registrationTicket: aiSearch.ticket,
+      }, AbortSignal.any([controller.signal, AbortSignal.timeout(85_000)]));
+      if (controller.signal.aborted || response.ean !== aiSearch.ean || !Array.isArray(response.facts)) return;
+      const facts = response.facts as SuggestedFact[];
+      if (!facts.length) { setFeedback('A IA não confirmou dados para este EAN. Complete a ficha manualmente.'); return; }
+      const applied = facts.filter(fact => fact.field === 'NAME' ? !draft.name.trim() : !draft.attributes.some(item => item.id === fact.field));
+      setDraft(current => ({
+        ...current,
+        name: current.name || applied.find(fact => fact.field === 'NAME')?.value || '',
+        description: current.description || facts.map(fact => fact.name + ': ' + fact.value).join('\n'),
+        attributes: [...current.attributes, ...applied.filter(fact => fact.field !== 'NAME').map(fact => ({ id: fact.field, name: fact.name, value: fact.value }))],
+      }));
+      setAiFacts(facts);
+      setFeedback('Sugestões preenchidas. Revise antes de salvar.');
+    } catch (error) {
+      if (!controller.signal.aborted) setFeedback(error instanceof Error ? error.message : 'Não foi possível consultar a IA.');
+    } finally {
+      if (active.current === controller) active.current = null;
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }
+
   async function lookup(operation: 'ean' | 'category' | 'categories', selection = '', code = draft.ean, searchByName = '') {
     if (!accountId || disabled || active.current || (operation === 'ean' && Date.now() < retryUntil)) return;
     setRetryUntil(0);
+    if (operation === 'ean') setAiSearch(undefined);
     if (operation === 'ean' && !validEan(code)) { setFeedback('Confira o EAN informado.'); return; }
     const controller = new AbortController();
     active.current = controller;
@@ -118,6 +153,7 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
         setFallbackQuery(searchByName);
         if (!result.candidates?.length) {
           setManual(true);
+          if (response.registrationTicket) setAiSearch({ ean: code, ticket: response.registrationTicket });
           const previous = response.registrationDraft;
           if (previous) setDraft(current => ({
             ...current,
@@ -130,6 +166,7 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
         } else setFeedback(result.notice || 'Selecione a ficha correspondente.');
         return;
       }
+      setAiFacts([]);
       const product = result.product;
       const box = productPackageDimensions(result);
       const exactCatalog = product.source === 'mercadolivre_catalog';
@@ -196,8 +233,9 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
       <fieldset disabled={busy} className={styles.newProductFields}>
         <div className={styles.productDetailDisclosures}>
           <h4>Identificar pelo EAN</h4>
-          <div className={styles.newProductEan}>
+          <div className={showAi ? styles.newProductEanWithAi : styles.newProductEan}>
             <label className={styles.catalogField}>EAN / GTIN<input ref={eanInput} inputMode="numeric" autoComplete="off" maxLength={14} readOnly={catalogLocked} value={draft.ean} onChange={event => {
+              setAiSearch(undefined); setAiFacts([]);
               const ean = event.target.value.replace(/\D/g, '').slice(0,14);
               if (schema?.product?.id) {
                 setDraft({...empty,ean}); setSchema(undefined); setCategoryOptions(undefined);
@@ -208,14 +246,15 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
               if (event.key === 'Escape') setArmed(false);
             }} /></label>
             {catalogLocked ? <BotaoAcaoCompacto onClick={() => {
-              setDraft(empty); setSchema(undefined); setOfficialAttributes([]); setOfficialText({ description: false, pictures: false }); setCategoryOptions(undefined); setFeedback(''); setManual(false);
+              setDraft(empty); setAiSearch(undefined); setAiFacts([]); setSchema(undefined); setOfficialAttributes([]); setOfficialText({ description: false, pictures: false }); setCategoryOptions(undefined); setFeedback(''); setManual(false);
               requestAnimationFrame(() => eanInput.current?.focus());
             }}>Consultar outro EAN</BotaoAcaoCompacto> : <BotaoAcaoCompacto variante="primario" aria-pressed={armed} onClick={() => {
               setArmed(true); eanInput.current?.focus(); eanInput.current?.select();
             }}><Icon name="barcode" size={16} />Ler EAN</BotaoAcaoCompacto>}
             <BotaoAcaoCompacto disabled={catalogLocked || !accountId || !draft.ean} onClick={() => void lookup('ean')}>Pesquisar e preencher</BotaoAcaoCompacto>
+            {showAi && <BotaoAcaoCompacto variante="primario" className={styles.registrationAiButton} onClick={() => void fillWithAI()}>Preencher com IA</BotaoAcaoCompacto>}
           </div>
-          <p className={styles.help} role="status">{remaining ? `Mercado Livre · nova consulta em ${remaining} s.` : loading ? 'Consultando a ficha…' : feedback || (armed ? 'Passe o código no leitor e pressione Enter se o leitor não enviar a confirmação.' : !accountId ? 'Conecte uma conta do Mercado Livre para preencher a ficha pelo EAN. O cadastro manual está disponível.' : 'Revise os dados encontrados e complete os campos que faltarem.')}</p>
+          <p className={styles.help} role="status">{remaining ? `Mercado Livre · nova consulta em ${remaining} s.` : loading ? (feedback || 'Consultando a ficha…') : feedback || (armed ? 'Passe o código no leitor e pressione Enter se o leitor não enviar a confirmação.' : !accountId ? 'Conecte uma conta do Mercado Livre para preencher a ficha pelo EAN. O cadastro manual está disponível.' : 'Revise os dados encontrados e complete os campos que faltarem.')}</p>
         </div>
         {manual && validEan(draft.ean) && <label className={styles.catalogField}>Preencher pelo XML da nota de entrada
           <input type="file" accept=".xml,application/xml,text/xml" onChange={event => void readSupplierInvoice(event.target.files?.[0])} />
@@ -233,6 +272,13 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
           <label className={styles.catalogField}>Custo unitário<CampoMoeda value={draft.unitCost} onChange={unitCost => patch({unitCost})} /></label>
           {pick('Condição','condition',schema?.conditions?.length ? schema.conditions : [{id:'new',name:'Novo'},{id:'used',name:'Usado'},{id:'refurbished',name:'Recondicionado'},{id:'open_box',name:'Caixa aberta'}])}
         </div>
+        {aiFacts.length > 0 && <aside className={styles.productDetailDisclosures} aria-label="Fontes da pesquisa">
+          <h4>Fontes da pesquisa</h4>
+          {[...new Set(aiFacts.map(fact => fact.sourceUrl))].map(url => <p key={url}>
+            <a href={url} target="_blank" rel="noopener noreferrer">{new URL(url).hostname} ↗</a>
+            {' · '}{aiFacts.filter(fact => fact.sourceUrl === url).map(fact => fact.name).join(', ')}
+          </p>)}
+        </aside>}
         <h4>Ficha para publicação · Mercado Livre</h4>
         <div className={styles.newProductEan}>
           {categoryOptions?.length
@@ -251,7 +297,7 @@ export default function NewProductRegistration({companyId, accountId, dark, disa
             {attributeFields.map(item => {
               const label = item.name + (schema?.requiredAttributes?.some(required => required.id === item.id) ? ' (exigido para publicar)' : '');
               return item.values.length
-                ? <MarketplaceSelect key={item.id} label={label} value={attribute(item.id)?.valueId || ''} options={item.values.map(option => ({value:option.id,label:option.name}))} placeholder="Selecione" disabled={busy || officialAttributes.includes(item.id)} onChange={id => changeAttribute(item.id,item.name,item.values.find(option => option.id === id)?.name || '',id)} />
+                ? <MarketplaceSelect key={item.id} label={label} value={attribute(item.id)?.valueId || item.values.find(option => option.name.toLocaleLowerCase('pt-BR') === attribute(item.id)?.value.toLocaleLowerCase('pt-BR'))?.id || ''} options={item.values.map(option => ({value:option.id,label:option.name}))} placeholder="Selecione" disabled={busy || officialAttributes.includes(item.id)} onChange={id => changeAttribute(item.id,item.name,item.values.find(option => option.id === id)?.name || '',id)} />
                 : <label key={item.id} className={styles.catalogField}>{label}<input maxLength={1000} value={attribute(item.id)?.value || ''} readOnly={officialAttributes.includes(item.id)} onChange={event => changeAttribute(item.id,item.name,event.target.value)} /></label>;
             })}
           </div></details>

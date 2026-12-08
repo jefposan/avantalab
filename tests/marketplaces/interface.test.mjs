@@ -487,3 +487,11 @@ test('cadastro web abre a ficha manual e protege os dados oficiais quando encont
   assert.match(registration, /Salvar e preparar validação/);
   assert.match(read('app/marketplaces/ProductsStock.tsx'), /props.onPrepare\(saved.product_id, publicationAccountId, null\)/);
 });
+
+test('preenchimento com IA só é oferecido após resposta sem ficha para o EAN atual', () => {
+  const ui = read('app/marketplaces/NewProductRegistration.tsx');
+  const api = read('app/api/modulos/marketplaces/preparar/route.ts');
+  assert.match(ui, /aiSearch\.ean === draft\.ean && !draft\.catalogProductId/);
+  assert.match(ui, /\{showAi && <BotaoAcaoCompacto[^>]*?variante="primario"/);
+  assert.match(api, /ean && result\.status === 'not_found' && !result\.candidates\?\.length/);
+});

@@ -1788,3 +1788,20 @@
     min-height: 26px; height: 26px; font-size: 12px;
   }
 }
+
+.newProductEanWithAi {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  gap: 8px;
+  align-items: end;
+  padding-block: 8px;
+}
+.registrationAiButton {
+  --brand: #003e73;
+  --av-action-on-brand: #fff;
+}
+@media (max-width: 760px) {
+  .newProductEanWithAi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .newProductEanWithAi > :first-child { grid-column: 1 / -1; }
+  .newProductEanWithAi button > span { white-space: normal; }
+}

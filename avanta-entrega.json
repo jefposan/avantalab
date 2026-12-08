@@ -1,9 +1,9 @@
 {
-  "baseDeploymentId": "dpl_FZcjEfrr5BQmSH5fEzfuJsCSyxtn",
+  "baseDeploymentId": "dpl_6MoYLwN9wUKDb1oChmnb8fUkEGwi",
   "migrations": [
     {
-      "path": "supabase/migrations/20261208213000_marketplace_price_user_edit_permission.sql",
-      "sha256": "6a575296492d81dcf85c87de1bc340acd3049ad265e3a927e1036aed9a5d181e"
+      "path": "supabase/migrations/20261208230000_marketplace_registration_ai.sql",
+      "sha256": "c2d684f9b90dfcab20567c7cee354699a8934dc4e3f1ba30bba9cec9b5525e4e"
     }
   ]
 }

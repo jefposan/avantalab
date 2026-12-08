@@ -1,3 +1,7 @@
+## 3.4.0.55 - 08/12/2026
+
+- Adiciona preenchimento assistido com IA em Novo produto somente quando a consulta por EAN não encontra ficha. Exibe fontes para revisão antes de salvar.
+
 ## 3.4.0.54 - 08/12/2026
 
 - Cadastro web por EAN protege os dados oficiais, abre a ficha manual quando o catálogo não localiza e recupera dados do histórico ou do XML da nota para revisão.

@@ -37,3 +37,11 @@ test('preenchimento complementar é definido no cadastro; contas adicionais perm
  const ui=readFileSync('app/marketplaces/QualityAIReview.tsx','utf8');assert.match(ui,/Preencher ficha técnica/);assert.match(ui,/data.suggestions.length>0/);assert.match(ui,/href=\{s.sourceUrl\}/);
  const service=readFileSync('app/modules/marketplaces/services/mercadolivre-publication.ts','utf8');assert.match(service,/prepared.optionalAttributes/);assert.match(service,/if\(!value\)continue/);
 });
+test('rascunho por EAN exige código na fonte e prova da voltagem na variante certa', () => {
+ const oster = {name:'',ean:'7898700216080',requireExactEan:true};
+ const html = '<h1>Fritadeira Oster OFRT780</h1><p>127 V EAN 7898700216080. 220 V EAN 7898700216097.</p>';
+ const voltage = {field:'VOLTAGE',value:'127 V',evidence:'127 V EAN 7898700216080.',source_url:url};
+ assert.equal(verifyQualityWebFacts(html,oster,[voltage],url).length,1);
+ assert.equal(verifyQualityWebFacts(html,oster,[{...voltage,value:'220 V',evidence:'220 V EAN 7898700216097.'}],url).length,0);
+ assert.equal(verifyQualityWebFacts(html, {...oster,ean:'7899882311471'},[voltage],url).length,0);
+});

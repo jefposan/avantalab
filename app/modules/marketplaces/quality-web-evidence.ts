@@ -8,7 +8,7 @@ const words=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowe
 const text=(v:unknown)=>typeof v==='string'?v.trim():'';
 const obj=(v:unknown):Record<string,unknown>=>v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};
 export type QualityWebCandidate={field:string;value:string;source_url:string;evidence:string};
-export type QualityIdentity={name:string;ean:string|null;brand?:string;model?:string};
+export type QualityIdentity={name:string;ean:string|null;brand?:string;model?:string;requireExactEan?:boolean};
 /** Verifica a página lida, não apenas a URL declarada pelo modelo. Sem JS ou inferências. */
 export function verifyQualityWebFacts(html:string,input:QualityIdentity,candidates:QualityWebCandidate[],url:string):QualityFact[]{
  const canonical=sourceUrl(url);if(!canonical||html.length>2_000_000)return [];
@@ -35,11 +35,13 @@ export function verifyQualityWebFacts(html:string,input:QualityIdentity,candidat
  const ignored=new Set(['para','com','sem','dos','das','cor','novo','nova','produto','original','preto','preta','branco','branca','prata']);
  const anchors=[...new Set(words(input.name).match(/[a-z]{3,}/g)||[])].filter(w=>!ignored.has(w));
  const hits=anchors.filter(w=>words(identity).includes(w)).length;
- if(!exactModel&&(hits<Math.min(2,anchors.length)||hits<anchors.length/2||!anchors.length))return [];
- if(!title||(!hasEan&&!exactModel)||!matchesPriceOffer(identity,input.name))return [];
+ if(!input.requireExactEan&&!exactModel&&(hits<Math.min(2,anchors.length)||hits<anchors.length/2||!anchors.length))return [];
+ if (!title || (input.requireExactEan ? !hasEan || (input.name && !matchesPriceOffer(identity,input.name)) : (!hasEan && !exactModel) || !matchesPriceOffer(identity,input.name))) return [];
+ const variants = input.requireExactEan && new Set(all.match(/\b\d{13}\b/g) || []).size > 1;
  const corpus=words(all);
  return candidates.flatMap((candidate,i)=>{
   const quote=text(candidate.evidence),value=text(candidate.value);
+  if (variants && /^(VOLTAGE|MODEL|TOTAL_CAPACITY|POWER)$/.test(candidate.field) && !quote.includes(input.ean || '')) return [];
   if(!value||value.length>1000||quote.length<8||quote.length>800||!corpus.includes(words(quote))||!compact(quote).includes(compact(value)))return [];
   return [{key:`web-${i}`,field:candidate.field,name:candidate.field,value,source:`Fonte consultada: ${new URL(canonical).hostname}`,sourceUrl:canonical,evidence:quote}];
  });

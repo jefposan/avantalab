@@ -1,5 +1,6 @@
-<!-- ava-version: 3.4.0.54 -->
+<!-- ava-version: 3.4.0.55 -->
 
+> Revisão 3.4.0.55: Em Novo produto, Preencher com IA aparece após consultar um EAN sem ficha. Revise as sugestões e as fontes antes de salvar.
 > Revisão 3.4.0.54: Em Configurações do AvantaPreços, a paginação seleciona o usuário que será alterado. Grave no rodapé. Use Novo usuário para cadastrar outro acesso. Na leitura de EAN em Novo produto, campos oficiais ficam protegidos. Sem ficha oficial, revise todos os campos, aproveite o histórico ou o XML da nota e use Salvar e preparar validação.
 > Revisão 3.4.0.53: Sem impacto operacional.
 > Revisão 3.4.0.52: Encaminhamento ao AvantaPreços independente preserva o endereço e o acesso existentes.

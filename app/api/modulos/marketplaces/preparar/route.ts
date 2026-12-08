@@ -5,13 +5,16 @@ import { prepareMercadoLivreCatalog, prepareMercadoLivrePublication, searchPubli
 
 import { readPreviousRegistrationDraft } from '@/app/modules/marketplaces/services/registration-ean-draft';
 
+import { validEan } from '@/app/modules/marketplaces/services/catalog-publication';
+import { sealMarketplaceSecret } from '@/app/modules/marketplaces/services/secret-vault';
+
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { db, empresaId } = await authorizeMarketplace(request, body.empresaId, 'manage');
+    const { db, empresaId, usuario } = await authorizeMarketplace(request, body.empresaId, 'manage');
     const connection = await loadConnection(db, empresaId, body.connectionId);
     if (body.categorySearch !== undefined) {
       const categories = await searchPublicationCategories(db, connection, body.categorySearch);
@@ -32,7 +35,11 @@ export async function POST(request: Request) {
       const registrationDraft = !result.product && !result.candidates?.length
         ? await readPreviousRegistrationDraft(db, empresaId, body.ean)
         : null;
-      return NextResponse.json({ result, registrationDraft }, { headers: { 'Cache-Control': 'no-store' } });
+      const ean = validEan(body.ean);
+      const registrationTicket = ean && result.status === 'not_found' && !result.candidates?.length
+        ? sealMarketplaceSecret(JSON.stringify({ purpose: 'registration-ai', ean, company: empresaId, actor: usuario.id, expiresAt: Date.now() + 30 * 60_000 }))
+        : undefined;
+      return NextResponse.json({ result, registrationDraft, registrationTicket }, { headers: { 'Cache-Control': 'no-store' } });
     }
     const result = await prepareMercadoLivrePublication(db, connection, { ean: body.ean, query: body.query, eanSearchQuery: body.eanSearchQuery, productId: body.productId, categoryId: body.categoryId, copySource: body.copySource, localProductId: body.localProductId });
     return NextResponse.json({ result }, { headers: { 'Cache-Control': 'no-store' } });
