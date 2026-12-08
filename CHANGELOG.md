@@ -1,3 +1,7 @@
+## 3.4.0.37 - 08/12/2026
+
+- Saldão Aline: restringe o webhook oficial do Pix aos pedidos Pix do Saldão, para ignorar eventos associados a pagamentos com cartão.
+
 ## 3.4.0.36 - 08/12/2026
 
 - Saldão Aline: PWA independente com Pix, cartão parcelado e reconciliação de faturas. Checkout público desativado nesta entrega.

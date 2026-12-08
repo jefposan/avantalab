@@ -1,5 +1,6 @@
 import { criarConexaoPagamentoOfertasAsaas, type AmbientePagamentoOfertasAsaas } from '../../lib/asaas';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { OFFERS_COMPANY } from './catalog';
 
 const bancoPiloto = 'https://srpbzccrqfakdjunxljq.supabase.co';
 
@@ -13,9 +14,11 @@ export function dependenciasConciliacaoPixAsaas(db: SupabaseClient, chave: strin
   return {
     consultarCobranca: asaas.consultarCobranca,
     localizarPedido: async (pagamentoId: string) => {
-      const { data, error } = await db.from('ofertas_pix_asaas')
+      const consulta = db.from('ofertas_pix_asaas')
         .select('id, clienteId:cliente_id, referencia, valorCentavos:valor_centavos')
-        .eq('ambiente', ambiente).eq('pagamento_id', pagamentoId).maybeSingle();
+        .eq('ambiente', ambiente).eq('pagamento_id', pagamentoId);
+      if (ambiente === 'producao') consulta.eq('empresa_id', OFFERS_COMPANY).eq('metodo', 'PIX');
+      const { data, error } = await consulta.maybeSingle();
       if (error) throw error;
       return data;
     },
