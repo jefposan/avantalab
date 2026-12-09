@@ -26,7 +26,7 @@ function preparationIssue(error: unknown, code: string, denied: string, unavaila
   return { code, message: error instanceof MarketplaceError && error.code === 'provider_403' ? denied : unavailable };
 }
 
-type PreparationInput = { includeInactiveForRegistration?: boolean; eanSearchQuery?: unknown; ean?: unknown; query?: unknown; productId?: unknown; categoryId?: unknown };
+type PreparationInput = { exactEanOnly?: boolean; includeInactiveForRegistration?: boolean; eanSearchQuery?: unknown; ean?: unknown; query?: unknown; productId?: unknown; categoryId?: unknown };
 /** Sugestões oficiais pelo nome, com caminho completo para escolha humana. */
 export async function searchPublicationCategories(db: SupabaseClient, connection: SellerConnection, input: unknown, finalOnly = false) {
   const query = safeText(input, 220);
@@ -111,7 +111,7 @@ async function prepareCatalog(db: SupabaseClient, connection: SellerConnection, 
   }
   const ean = validEan(input.ean) || '';
   if (!ean && !seed) throw new MarketplaceError(400, 'invalid_ean', 'Informe um EAN/GTIN válido com dígito verificador.');
-  const identification = seed ? { status: 'found' as const, candidates: [], product: seed.product, notice: seed.product.source === 'local_product' ? 'Dados do cadastro preparados para a conta selecionada.' : 'Dados do anúncio original. Revise antes de publicar nesta conta.' } : await identifyMercadoLivreCatalog(db, connection, { ean, productId: input.productId, eanSearchQuery: input.eanSearchQuery, includeInactiveForRegistration: input.includeInactiveForRegistration });
+  const identification = seed ? { status: 'found' as const, candidates: [], product: seed.product, notice: seed.product.source === 'local_product' ? 'Dados do cadastro preparados para a conta selecionada.' : 'Dados do anúncio original. Revise antes de publicar nesta conta.' } : await identifyMercadoLivreCatalog(db, connection, { ean, productId: input.productId, eanSearchQuery: input.eanSearchQuery, exactEanOnly: input.exactEanOnly, includeInactiveForRegistration: input.includeInactiveForRegistration });
   const candidates = identification.candidates;
   let sourceNotice = identification.notice;
   let externalCategories: Array<{ id: string; name: string; domainId: string; attributes: Array<{ id: string; name: string; value: string }> }> = [];

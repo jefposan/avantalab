@@ -3428,7 +3428,7 @@ GUIAS['gestao-web'] += ' Em Configurações do AvantaPreços, Editar preços lib
 
 GUIAS['gestao-web'] += ' No AvantaPreços, a paginação seleciona o usuário editado, e Salvar alterações grava suas permissões. Use Novo usuário para criar um acesso. Consultas externas por EAN alternam as contas conectadas do perfil e respeitam a pausa do Mercado Livre. Quando o EAN não é encontrado no AvantaPreços, complete o cadastro em Novo produto na versão web. Fichas inativas com GTIN confirmado servem ao cadastro, sem vínculo de publicação.';
 
-GUIAS['gestao-web'] += ' Em Novo produto, Preencher com IA aparece após uma busca por EAN sem ficha. Revise os dados e as fontes. O produto fica no rascunho até Salvar produto.';
+GUIAS['gestao-web'] += ' Em Novo produto, Preencher com IA aparece após a consulta concluída por EAN sem ficha ativa. Pesquisar e preencher permite repetir a consulta. Se a busca falhar ou for limitada, o sistema informa que ficou inconclusiva. Revise os dados e as fontes. O produto fica no rascunho até Salvar produto.';
 
 for (const ambiente of ['gestao-web', 'gestao-mobile'] as const) {
   GUIAS[ambiente] += ' No AvantaPreços, o resultado permanece na tela até uma nova consulta. Use Atualizar preço para pesquisar novamente. Venda e Reserva consultam a disponibilidade atual ao abrir.';

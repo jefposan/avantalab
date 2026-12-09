@@ -23,6 +23,11 @@ test('Oster 127 V é recuperada pela busca complementar e a variante 220 V é de
   const correct=detail('MLB123','7898700216080'), wrong=detail('MLB124','7898700216097');
   const db={paths:[],search:{results:[]},fallback:{results:[wrong,correct]},details:{'/products/MLB123':correct,'/products/MLB124':wrong}};
   const ean=correct.attributes[0].value_name;
+  const exact = await identifyMercadoLivreCatalog(db, {}, { ean, exactEanOnly: true });
+  assert.equal(exact.status, 'not_found');
+  assert.equal(db.paths.length, 1);
+  assert.match(db.paths[0], /product_identifier=7898700216080/);
+  db.paths.length = 0;
   const result=await identifyMercadoLivreCatalog(db,{}, {ean});
   assert.equal(result.product?.id,correct.id);
   assert.equal(result.identifierEvidence,undefined);

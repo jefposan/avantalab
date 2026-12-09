@@ -1,3 +1,7 @@
+## 3.4.0.69 - 08/12/2026
+
+- Anúncios Marketplace: liberar o preenchimento por IA após a primeira consulta concluída sem ficha ativa por EAN, com nova pesquisa manual disponível e aviso distinto para falhas.
+
 ## 3.4.0.68 - 08/12/2026
 
 - Exibe a categoria em linha inteira e alinha as três ações iguais na linha abaixo, com destaque ao passar o mouse.

@@ -30,7 +30,7 @@ export type CatalogIdentification = {
   identifierEvidence?: {ean:string;productId:string};
 };
 
-function searchTerm(input: { ean?: unknown; query?: unknown }) {
+function searchTerm(input: { exactEanOnly?: boolean; ean?: unknown; query?: unknown }) {
   if (input.ean != null && String(input.ean).trim()) {
     const ean = validEan(input.ean);
     if (!ean) throw new MarketplaceError(400, 'invalid_ean', 'Informe um EAN/GTIN válido com dígito verificador.');
@@ -66,7 +66,7 @@ export async function identifyMercadoLivreCatalog(
 
   const selectedId = safeText(input.productId, 30);
   const matchingDetails = new Map<string, Record<string, unknown>>();
-  if (!candidates.length && term.ean) {
+  if (!candidates.length && term.ean && !input.exactEanOnly) {
     const text = safeText(input.eanSearchQuery, 120).replace(/\s+/g, ' ');
     const fallback = objectValue(await mlRequest(db, connection, `/products/search?${new URLSearchParams({
       site_id: 'MLB', status: 'active', limit: '5', q: text.length >= 3 ? text : term.ean,
@@ -92,7 +92,7 @@ export async function identifyMercadoLivreCatalog(
       candidates.push(confirmed);
     }
   }
-  if (!candidates.length && term.ean && input.includeInactiveForRegistration) {
+  if (!candidates.length && term.ean && !input.exactEanOnly && input.includeInactiveForRegistration) {
     // Ficha inativa pode fornecer dados de cadastro, mas seu ID não é publicável.
     const inactive = objectValue(await mlRequest(db, connection, `/products/search?${new URLSearchParams({
       site_id: 'MLB', status: 'inactive', limit: '5', product_identifier: term.ean,

@@ -301,8 +301,8 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
         const current = Date.now();
         setNow(current);
         setRetryUntil(current + seconds * 1000);
-        setFeedback('Pode consultar o EAN novamente.');
-      } else setFeedback(error instanceof Error ? error.message : 'Não foi possível consultar agora.');
+        setFeedback('Consulta inconclusiva. Você pode pesquisar novamente.');
+      } else setFeedback(operation === 'ean' ? 'Não foi possível concluir a consulta. Pesquise novamente.' : error instanceof Error ? error.message : 'Não foi possível consultar agora.');
     } finally {
       if (active.current === controller) active.current = null;
       if (!controller.signal.aborted) {
@@ -363,7 +363,7 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
             }}>Consultar outro produto</BotaoAcaoCompacto> : <BotaoAcaoCompacto variante="primario" aria-pressed={armed} onClick={() => {
               setArmed(true); eanInput.current?.focus(); eanInput.current?.select();
             }}><Icon name="barcode" size={16} />Ler EAN</BotaoAcaoCompacto>}
-            <BotaoAcaoCompacto disabled={catalogLocked || !accountId || !identification.trim()} onClick={() => void lookup('ean')}>Pesquisar e preencher</BotaoAcaoCompacto>
+            <BotaoAcaoCompacto disabled={catalogLocked || !accountId || !identification.trim() || remaining > 0} onClick={() => void lookup('ean')}>Pesquisar e preencher</BotaoAcaoCompacto>
             {showAi && <BotaoAcaoCompacto variante="primario" className={styles.registrationAiButton} onClick={() => void fillWithAI()}>Preencher com IA</BotaoAcaoCompacto>}
           </div>
           {!eanDialog && <p className={styles.help} role="status">{remaining ? `Mercado Livre · nova consulta em ${remaining} s.` : loading ? (feedback || 'Consultando a categoria…') : feedback || (armed ? 'Passe o código no leitor e pressione Enter se o leitor não enviar a confirmação.' : !accountId ? 'Conecte uma conta do Mercado Livre para pesquisar a ficha por nome ou EAN. O cadastro manual está disponível.' : 'Revise os dados encontrados e complete os campos que faltarem.')}</p>}
@@ -481,7 +481,7 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
     </form>
     <ModalConfirmacao aberto={!!eanDialog}
       titulo="Consulta de produto"
-      mensagem={eanDialog === 'not_found' ? 'Ficha não localizada. Complete o cadastro manual.' : 'Consultando o produto…'}
+      mensagem={eanDialog === 'not_found' ? 'Ficha não localizada. Você pode preencher com IA, pesquisar novamente ou completar o cadastro manualmente.' : 'Consultando o produto…'}
       carregando={eanDialog === 'loading'} mostrarProgresso centralizarTexto ocultarCancelar
       textoConfirmar="OK" corPrimaria={brand} darkMode={dark} variante="primaria"
       aoCancelar={() => setEanDialog(undefined)} aoConfirmar={() => setEanDialog(undefined)} />

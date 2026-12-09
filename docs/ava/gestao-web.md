@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.68 -->
+<!-- ava-version: 3.4.0.69 -->
+
+> Revisão 3.4.0.69: Em Novo produto no Marketplace, uma consulta concluída sem ficha ativa por EAN libera Preencher com IA. Pesquisar e preencher continua disponível. Falha ou limite da consulta é informado separadamente.
 
 > Revisão 3.4.0.68: Sem impacto operacional.
 

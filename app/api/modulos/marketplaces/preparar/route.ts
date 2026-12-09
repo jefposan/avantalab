@@ -36,7 +36,7 @@ export async function POST(request: Request) {
         const result = await prepareMercadoLivreCatalog(db, connection, { query: body.registrationName, productId: body.productId });
         return NextResponse.json({ result }, { headers: { 'Cache-Control': 'no-store' } });
       }
-      const result = await prepareMercadoLivreCatalog(db, connection, { ean: body.ean, eanSearchQuery: body.eanSearchQuery, productId: body.productId, includeInactiveForRegistration: true }).catch(async error => {
+      const result = await prepareMercadoLivreCatalog(db, connection, { ean: body.ean, productId: body.productId, exactEanOnly: true }).catch(async error => {
         if (!['catalog_search_wait', 'provider_403', 'provider_429'].includes(error?.code)) throw error;
         const registrationDraft = await readPreviousRegistrationDraft(db, empresaId, body.ean);
         if (!registrationDraft) throw error;
