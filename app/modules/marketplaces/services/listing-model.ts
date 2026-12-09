@@ -13,6 +13,7 @@ export type ListingSnapshot = {
   warnings: string[];
   description?:string;
   pictures?: string[];
+  tags?: string[];
 };
 export const listingIdIsValid = (id: unknown): id is string => typeof id === 'string' && /^MLB\d{6,20}$/.test(id);
 export const uuidIsValid = (id: unknown): id is string => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
@@ -48,6 +49,7 @@ export function normalizeListing(item: Record<string, unknown>, seller: string, 
   const attribute = (id: string) => textValue(attrs.find((attr) => attr.id === id)?.value_name) || null;
   return {
     id: item.id, title: textValue(item.title), status: textValue(item.status),
+    tags: arrayValue(item.tags).filter((value): value is string => typeof value === 'string'),
     substatus: arrayValue(item.sub_status).filter((value): value is string => typeof value === 'string'), permalink,
     price: numberValue(item.price), currency: textValue(item.currency_id) || 'BRL', stock: numberValue(item.available_quantity), sold: numberValue(item.sold_quantity),
     category: textValue(item.category_id), listingType: textValue(item.listing_type_id), condition: mercadoLivreItemCondition(item),

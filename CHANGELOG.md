@@ -1,3 +1,7 @@
+## 3.4.0.84 - 09/12/2026
+
+- Anúncios Marketplace: mostrar o motivo de pausa no resumo do produto e na situação de cada conta.
+
 ## 3.4.0.83 - 09/12/2026
 
 - Anúncios Marketplace: recolher e expandir os quadros de frete e mover as ações de validação e a confirmação do produto para depois do frete.

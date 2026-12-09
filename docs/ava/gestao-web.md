@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.83 -->
+<!-- ava-version: 3.4.0.84 -->
+
+> Revisão 3.4.0.84: Em Anunciados, confira o motivo da pausa no resumo e em Ver anúncios para consultar a situação de cada conta.
 
 > Revisão 3.4.0.83: Use a seta do quadro de frete para recolher ou expandir. Revalidar contas e Validar no Mercado Livre sem publicar ficam depois dos quadros, seguidos da confirmação do produto.
 

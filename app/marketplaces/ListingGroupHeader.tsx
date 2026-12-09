@@ -1,5 +1,6 @@
 'use client';
 import type {ListingGroup} from '@/app/modules/marketplaces/listing-groups';
+import {listingPauseReason} from '@/app/modules/marketplaces/listing-sale-state';
 import {listingGroupSummary} from '@/app/modules/marketplaces/listing-groups';
 import {productPublicationState} from '@/app/modules/marketplaces/local-product-publications';
 import {formatarMoeda} from '@/app/lib/formatters';
@@ -15,7 +16,18 @@ export default function ListingGroupHeader({group,provider,open,disabled,onToggl
  const summary=listingGroupSummary(group);
  const differentPrices=summary.prices.length>1||summary.prices.some(range=>range.min!==range.max);
  const labels:Record<string,string>={active:'ativo',paused:'pausado',closed:'encerrado',inactive:'inativo',deleted:'excluído',under_review:'em revisão'};
- const statuses=<div className={styles.announcedGroupStatuses} aria-label={summary.statuses.map(([status,count])=>`${count} ${labels[status]||status}${count>1&&status!=='under_review'?'s':''}`).join(' · ')}>{summary.statuses.map(([status,count])=><span key={status} data-status={status}>{status==='paused'&&<span aria-hidden="true">Ⅱ - </span>}{count} {labels[status]||status}{count>1&&status!=='under_review'?'s':''}</span>)}</div>;
+ const pauseReasons=new Map<string,number>();
+ for(const row of group.listings){
+  if(row.status==='paused'&&!row.snapshot.substatus?.includes('deleted')){
+   const reason=listingPauseReason(row.snapshot);
+   pauseReasons.set(reason,(pauseReasons.get(reason)||0)+1);
+  }
+ }
+ const statuses=<div className={styles.announcedGroupStatuses} aria-label="Situação dos anúncios">{summary.statuses.flatMap(([status,count])=>
+  status==='paused'
+   ? [...pauseReasons].map(([reason,total])=><span key={reason} data-status="paused">{count===1?'Pausado':`${total} ${total===1?'pausado':'pausados'}`} · {reason}</span>)
+   : [<span key={status} data-status={status}>{count} {labels[status]||status}{count>1&&status!=='under_review'?'s':''}</span>]
+ )}</div>;
  const reviewCount=group.publicationReviews?.filter(row=>row.status!=='published').length || 0;
  const price=(value:number,currency:string)=>currency==='BRL'?formatarMoeda(value):`${currency} ${value.toFixed(2)}`;
  const publication=productPublicationState(group.listings.map(row=>({provider,provider_listing_id:row.snapshot.id,status:row.snapshot.substatus?.includes('deleted')?'deleted':row.status})));

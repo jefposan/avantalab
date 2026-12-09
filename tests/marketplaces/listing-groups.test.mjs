@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
+import {listingPauseReason} from '../../app/modules/marketplaces/listing-sale-state.ts';
 import {listingGroupSummary,unlinkedListingGroups} from '../../app/modules/marketplaces/listing-groups.ts';
 test('resumo distingue anúncios/contas, situações e preços sem somar o estoque',()=>{
  const listings=[['one','a',580,'active'],['two','b',580,'active'],['two','c',652.08,'paused']].map(([connectionId,id,price,status])=>({connectionId,status,snapshot:{id,price,currency:'BRL',stock:2,substatus:[]}}));
@@ -56,4 +57,14 @@ test('consulta agrupa antes de paginar, respeita empresa/filtros e preserva o sa
  await db.query("update marketplace_publication_reviews set status='published' where empresa_id=$1",[company]);
  assert.equal((await read([a,b,c,d],'','review_publication')).total,0);
  }finally{await db.close();}
+});
+
+test('motivo de pausa usa o retorno do marketplace e não presume falta de estoque',()=>{
+ assert.equal(listingPauseReason({substatus:['out_of_stock']}),'Sem estoque');
+ assert.equal(listingPauseReason({substatus:['out_of_stock','paused_by_seller']}),'Pelo vendedor');
+ assert.equal(listingPauseReason({substatus:['picture_downloading_pending']}),'Fotos em processamento');
+ assert.equal(listingPauseReason({tags:['moderation_penalty']}),'Restrição do Mercado Livre');
+ assert.equal(listingPauseReason({tags:['moderation_penalty','PAUSED_PREVENTION_PRICE']}),'Alteração incomum de preço');
+ assert.equal(listingPauseReason({substatus:['ABANDONED_ITEM_PERFORMANCE_WARNING']}),'Anúncio sem vendas');
+ assert.equal(listingPauseReason({stock:0}),'Motivo não informado');
 });

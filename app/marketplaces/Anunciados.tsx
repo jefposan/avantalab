@@ -46,6 +46,7 @@ import PublicationReviewPanel,{publicationReviewLabels} from './PublicationRevie
 import type {PublicationReview} from '@/app/modules/marketplaces/publication-review';
 import AnnouncedAccountProfit, { announcedProfitColumns } from './AnnouncedAccountProfit';
 import ListingGroupHeader from './ListingGroupHeader';
+import {listingPauseReason} from '@/app/modules/marketplaces/listing-sale-state';
 import {unlinkedListingGroups,type ListingGroup} from '@/app/modules/marketplaces/listing-groups';
 
 export type MarketplaceAccount = { id: string; catalog_import_enabled?: boolean; provider?: MarketplaceId; local_label?: string | null; local_label_updated_at?: string | null; seller_reference: string; seller_name: string | null; status: string; connected_at?:string|null; last_error_code?: string | null; last_synced_at: string | null; expires_at: string | null; magalu_catalog_authorized?: boolean };
@@ -426,7 +427,7 @@ export default function Anunciados({ noticeTarget, companyId, percentages=null, 
           </div>;
           return <Fragment key={itemKey}><tr className={styles.listingRow} data-marketplace-detail={`announced:${itemKey}`} id={`listing-header-${itemKey}`}>
           <th scope="row" className={expanded === itemKey && editing ? styles.editingListingTitle : undefined}><div className={styles.announcedAccountIdentity}><strong>{accountDisplayName(sourceAccount)}</strong>{expanded === itemKey && editing && <small className={styles.editingListingLabel}>Em edição</small>}</div></th>
-          <td><strong className={styles.announcedStatus} data-state={rowStatus}>{statusNames[rowStatus] || rowStatus}</strong>{operations?.count ? <><small>{operations.count} pedido(s) em andamento</small><small>{operations.labels.join(' / ')}</small></> : null}{item.stock===0&&<small>Sem estoque</small>}</td><td className={styles.announcedAmount}>{money(item.price, item.currency)}</td>
+          <td><strong className={styles.announcedStatus} data-state={rowStatus}>{statusNames[rowStatus] || rowStatus}</strong>{rowStatus==='paused'&&<small>{listingPauseReason(item)}</small>}{operations?.count ? <><small>{operations.count} pedido(s) em andamento</small><small>{operations.labels.join(' / ')}</small></> : null}{item.stock===0&&rowStatus!=='paused'&&<small>Sem estoque</small>}</td><td className={styles.announcedAmount}>{money(item.price, item.currency)}</td>
           {showProfitColumns && (item.currency === 'BRL' && ['active', 'paused'].includes(operationalStatus || rowStatus)
             ? <AnnouncedAccountProfit listing={item} unitCostCents={unitCostCents} />
             : announcedProfitColumns.map(label => <td key={label}>—</td>))}

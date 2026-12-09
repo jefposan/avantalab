@@ -16,3 +16,15 @@ export function listingSaleState({ status, substatus, stock }: { status?: unknow
   if (status === 'active') return processingPictures ? 'Anúncio ativo, com fotos em processamento' : 'Anúncio ativo';
   return 'Situação de venda ainda não confirmada';
 }
+
+/** Motivo confirmado pelo provedor. Estoque zero, sozinho, não identifica a causa da pausa. */
+export function listingPauseReason({substatus, tags}:{substatus?:string[];tags?:string[]}) {
+ const flags = new Set([...(substatus || []), ...(tags || [])].map(value=>value.toLowerCase()));
+ if(flags.has('paused_by_seller')) return 'Pelo vendedor';
+ if(flags.has('out_of_stock')) return 'Sem estoque';
+ if(flags.has('picture_download_pending') || flags.has('picture_downloading_pending')) return 'Fotos em processamento';
+ if(flags.has('paused_prevention_price')) return 'Alteração incomum de preço';
+ if(flags.has('abandoned_item_performance_warning')) return 'Anúncio sem vendas';
+ if(flags.has('moderation_penalty')) return 'Restrição do Mercado Livre';
+ return 'Motivo não informado';
+}
