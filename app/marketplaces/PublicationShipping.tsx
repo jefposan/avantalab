@@ -42,7 +42,7 @@ export default function PublicationShipping({ unitCostCents, shared = false, pac
   useEffect(() => {
     if (disabled || packagingPending || !eligible || (result?.key === key && result.quote)) return;
     const controller = new AbortController();
-    const timer = setTimeout(async () => {
+    async function consult() {
       try {
         const response = await request('publicar/frete', { empresaId: companyId, connectionId: accountId, form }, AbortSignal.any([controller.signal,AbortSignal.timeout(50_000)])) as { quote: PublicationShippingQuote };
         if (controller.signal.aborted) return;
@@ -52,8 +52,9 @@ export default function PublicationShipping({ unitCostCents, shared = false, pac
       } catch (failure) {
         if (!controller.signal.aborted) { setResult({ key, error: failure instanceof Error ? failure.message : 'Não foi possível consultar o frete.' }); onReviewRef.current({ shippingQuoteToken: undefined }); }
       }
-    }, 650);
-    return () => { clearTimeout(timer); controller.abort(); };
+    }
+    void consult();
+    return () => controller.abort();
     // O fingerprint contém todos os parâmetros logísticos; token e ciência não disparam outra consulta.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, eligible, disabled, packagingPending, retry, request]);

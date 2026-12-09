@@ -1,3 +1,7 @@
+## 3.4.0.81 - 09/12/2026
+
+- Anúncios Marketplace: iniciar a conferência e o cálculo do frete sem atraso fixo. Cada conta pronta consulta seu frete sem aguardar as demais.
+
 ## 3.4.0.80 - 09/12/2026
 
 - Gestão: ativar os encaminhamentos do PWA de ofertas para o projeto independente, preservando endereços, sessão e conexões compartilhadas; retirar as entradas redundantes do build e manter reversão pela flag.

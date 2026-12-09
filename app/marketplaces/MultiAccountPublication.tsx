@@ -72,14 +72,14 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
   const drafts=Object.fromEntries(targets.map(id=>[id,publicationMode!=='same'&&reviewsRef.current[id]?.draftKey===signature?reviewsRef.current[id].form:draftForm]));
   setReviews(current=>Object.fromEntries(Object.entries(current).map(([id,row])=>[id,targets.includes(id)?{...row,sourceKey:undefined}:row])));
   setValidating(true);setError('');
-  const timer=setTimeout(()=>void validateDestinations<Review>(targets,controller.signal,async(id,signal)=>{
+  void validateDestinations<Review>(targets,controller.signal,async(id,signal)=>{
    const draft=drafts[id];
    return await request('publicacao-multiconta',{action:'review',empresaId:companyId,connectionId:id,form:{...draft,shippingQuoteToken:undefined,acknowledgeUnavailableShippingCost:false}},signal) as Review;
   },(id,data,failure)=>{
    if(data){setReviews(current=>({...current,[id]:{...data,costUnavailable:true,sourceKey:signature,draftKey:signature,reviewKey:crypto.randomUUID()}}));setResults(current=>({...current,[id]:''}));setTechnical(current=>({...current,[id]:''}));}
    else {setResults(current=>({...current,[id]:failure instanceof Error?failure.message:'Não foi possível validar esta conta. Clique em Revalidar contas.'}));setTechnical(current=>({...current,[id]:(failure as {details?:string}|undefined)?.details||''}));}
-  }).finally(()=>{if(!controller.signal.aborted)setValidating(false);}),650);
-  return()=>{clearTimeout(timer);controller.abort();};
+  }).finally(()=>{if(!controller.signal.aborted)setValidating(false);});
+  return()=>controller.abort();
   // Somente mudança de rascunho/seleção ou tentativa explícita: nunca polling ou token de frete.
  },[companyId,signature,selectionKey,linksKey,eligibleKey,loaded,disabled,validationRetry,request]);
  const accountsToReview=selected.filter(id=>!existingDestination(lockedLinks,id)&&!['published','pending'].includes(reviews[id]?.status||''));
@@ -272,7 +272,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
   <label className={styles.multiAccountOption}><input ref={selectAllRef} type="checkbox" checked={allSelectableAccountsSelected} aria-checked={someSelectableAccountsSelected&&!allSelectableAccountsSelected?'mixed':allSelectableAccountsSelected} disabled={disabled||busy||!loaded||!selectableAccounts.length} onChange={event=>setSelected(current=>event.target.checked?[...new Set([...current,...selectableAccounts.map(account=>account.id)])]:current.filter(id=>!selectableAccounts.some(account=>account.id===id)))}/><span>Todos<small>Selecionar todas as novas contas</small></span></label>
   {eligible.map(account=>{const existing=existingDestination(lockedLinks,account.id)||reviews[account.id]?.status==='published';return <label key={account.id} className={styles.multiAccountOption}><input type="checkbox" checked={existing||selected.includes(account.id)} disabled={existing||disabled||busy||!loaded||reviews[account.id]?.status==='pending'} onChange={event=>setSelected(current=>event.target.checked?[...current,account.id]:current.filter(id=>id!==account.id))}/><span>{accountDisplayName(account)}<small>{existing?'Já anunciado · seleção bloqueada':reviews[account.id]?.status==='pending'?'Envio pendente · confira antes de repetir':'Nova publicação'}</small></span></label>;})}
   </div>
-  <p role="status">{validating?'Validando automaticamente as contas selecionadas. Depois, o frete será consultado por conta…':selected.length?'As contas selecionadas são validadas automaticamente. Confira abaixo as pendências e o frete de cada destino.':'Selecione as contas para iniciar a validação automática.'}</p>
+  <p role="status">{validating?'Validando as contas selecionadas e consultando o frete conforme cada uma fica pronta…':selected.length?'As contas selecionadas são validadas automaticamente. Confira abaixo as pendências e o frete de cada destino.':'Selecione as contas para iniciar a validação automática.'}</p>
   <div className={styles.multiValidationActions} role="group" aria-label="Ações de validação">
    <Tooltip texto="Confere novamente os requisitos e o frete das contas selecionadas.">
     <BotaoAcaoCompacto variante="primario" className={styles.multiValidationReview} disabled={disabled||busy||validating||!loaded||!selected.length} onClick={()=>setValidationRetry(n=>n+1)}>
@@ -316,7 +316,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
         <h4 className={styles.multiAccountReviewHeading}>{accountName}<SellerReputationDot accountId={id} /></h4>
         {current ? <>
           <PublicationShipping unitCostCents={unitCostCents} shared idPrefix={`destination-${id}`} companyId={companyId} accountId={id}
-            reviewId={`${batch.current}:${current.reviewKey||''}`} form={current.form} disabled={busy||disabled||validating} packagingPending={!!current.errors.packageDimensions}
+            reviewId={`${batch.current}:${current.reviewKey||''}`} form={current.form} disabled={busy||disabled} packagingPending={!!current.errors.packageDimensions}
             onReview={(change,costUnavailable,missingPackaging)=>patch(id,change,costUnavailable,missingPackaging)} request={request}/>
           {!!errors.length && <ul className={styles.catalogErrors}>{errors.map(([field,message])=><li key={field}>{message}</li>)}</ul>}
         </> : <>
@@ -341,7 +341,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
     </div>}
    </div><p className={styles.help}>Descrição, ficha, garantia, tipo, modalidade de envio e condição seguem o formulário principal.</p>{Object.keys(destinationErrors(row)).length>0&&<ul className={styles.catalogErrors} aria-label={`Pendências de ${accountDisplayName(account)}`}>{Object.entries(destinationErrors(row)).map(([key,message])=><li key={key}><span id={`destination-${id}-error-${key}`}>{message}</span> <Tooltip texto="Leva ao campo relacionado a esta pendência."><BotaoAcaoCompacto variante="discreto" disabled={busy||disabled||validating} onClick={()=>focusField(id,key)}>Conferir cadastro</BotaoAcaoCompacto></Tooltip></li>)}</ul>}</>}
    {technical[id]&&<details><summary>Detalhes técnicos (última tentativa)</summary><p className={styles.publicationDiagnostic}>{technical[id]}</p></details>}
-   {!row.status?.match(/published|pending/)&&<PublicationShipping unitCostCents={unitCostCents} idPrefix={`destination-${id}`} companyId={companyId} accountId={id} reviewId={`${batch.current}:${row.reviewKey||''}`} form={row.form} disabled={busy||disabled||validating} packagingPending={!!row.errors.packageDimensions} onReview={(change,costUnavailable,missingPackaging)=>patch(id,change,costUnavailable,missingPackaging)} request={request}/>}
+   {!row.status?.match(/published|pending/)&&<PublicationShipping unitCostCents={unitCostCents} idPrefix={`destination-${id}`} companyId={companyId} accountId={id} reviewId={`${batch.current}:${row.reviewKey||''}`} form={row.form} disabled={busy||disabled||row.sourceKey!==signature} packagingPending={!!row.errors.packageDimensions} onReview={(change,costUnavailable,missingPackaging)=>patch(id,change,costUnavailable,missingPackaging)} request={request}/>}
   </section>;})}
   {!newAccountsOnly&&!onlyConnectionId&&lockedLinks.length>0&&<fieldset className={styles.multiUpdateChoice}><legend>Preço nos anúncios já publicados</legend><p className={styles.help}>{baseline.current!==commercialPublicationKey(form)?'O preço foi alterado. ':''}O conteúdo existente será preservado. Atualizar o preço é uma decisão separada.</p>
    <label className={styles.multiAccountOption}><input type="radio" name={`existing-${form.localProductId}`} value="no" checked={updateChoice==='no'} disabled={busy||disabled} onChange={()=>setUpdateChoice('no')}/>Somente publicar nas novas contas; manter os existentes</label>

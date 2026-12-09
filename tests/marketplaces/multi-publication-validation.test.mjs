@@ -23,8 +23,9 @@ function harness({defer=false}={}){
   if(name==='react')return {forwardRef:fn=>p=>fn(p,{}),useImperativeHandle(_ref,create){handle=create()},useRef(value){const i=cursor++;return states[i]??={current:value}},useState(initial){const i=cursor++;if(!(i in states))states[i]=typeof initial==='function'?initial():initial;return [states[i],v=>states[i]=typeof v==='function'?v(states[i]):v]},useEffect(fn,deps){const i=ec++,old=effects[i];if(!old||deps.some((d,n)=>!Object.is(d,old.deps[n])))pending.push(()=>{old?.cleanup?.();effects[i]={deps,cleanup:fn()}})}};
   if(name.endsWith('multi-publication-validation'))return helpers;if(name.endsWith('/catalog-publication'))return catalog;if(name.endsWith('/multi-publication'))return multi;
   if(name.endsWith('/listing-sale-state'))return {listingSaleState};
-  if(name==='./SellerReputation')return {SellerReputationDot:'seller-reputation'};
   if(name==='./PublicationShipping')return {default:'shipping',ShippingDimensions:'shipping-dimensions'};
+  if(name==='./SellerReputation')return {SellerReputationDot:'seller-reputation'};
+
   if(name.endsWith('/Icon'))return {Icon:'icon'};if(name.endsWith('/Tooltip'))return {default:'tooltip'};if(name.includes('BotaoAcaoCompacto'))return {default:'button'};if(name.includes('CampoMoeda'))return {default:'money'};if(name.includes('formatters'))return {moedaDigitadaParaNumero:s=>Number(s.replace(',','.'))};
   if(name==='./account-identification')return {accountDisplayName:a=>a?.seller_name||'Conta'};if(name.endsWith('.module.css'))return {default:{}};if(name==='./Anunciados')return {};return require(name);
  }});
@@ -35,11 +36,11 @@ function harness({defer=false}={}){
  async function run(){const tasks=[...timers.values()];timers.clear();tasks.forEach(fn=>fn());await settle();}
  return {props,calls,focused,busy,deferred,mount,select,run,render,settle,timers,nodes:()=>all(tree),publish:()=>handle.publish(),reviewFailedAccounts:ids=>handle.reviewFailedAccounts(ids),focusPackaging:id=>handle.focusPackaging(id),packageDimensionsToSave:()=>handle.packageDimensionsToSave(),unmount:()=>effects.forEach(e=>e?.cleanup?.())};
 }
-test('selecionar contas valida automaticamente com debounce, sem publicar, e oferece somente preço por conta',async()=>{
- const h=harness();await h.mount();await h.select(0);await h.select(1);assert.equal(h.calls.length,1);await h.run();assert.equal(h.calls.filter(c=>c.body.action==='review').length,2);assert.equal(h.nodes().filter(n=>n.type==='money').length,2);assert.deepEqual(h.busy,[]);h.render();h.render();assert.equal(h.timers.size,0);h.unmount();
+test('selecionar contas valida automaticamente sem atraso, sem publicar, e oferece somente preço por conta',async()=>{
+ const h=harness();await h.mount();await h.select(0);await h.select(1);assert.equal(h.calls.filter(c=>c.body.action==='review'&&!c.signal.aborted).length,2);await h.run();assert.equal(h.nodes().filter(n=>n.type==='money').length,2);assert.deepEqual(h.busy,[]);h.render();h.render();assert.equal(h.timers.size,0);h.unmount();
 });
 test('mudar rascunho cancela leituras antigas e ignora resposta atrasada',async()=>{
- const h=harness({defer:true});await h.mount();await h.select(0);await h.run();const old=h.deferred[0];h.props.form={...h.props.form,price:200};h.render();h.render();assert.equal(old.signal.aborted,true);await h.run();const fresh=h.deferred[1];old.resolve({form:old.body.form,prepared,errors:{}});await h.settle();assert.equal(h.nodes().filter(n=>n.type==='money').length,0);fresh.resolve({form:fresh.body.form,prepared,errors:{}});await h.settle();assert.equal(h.nodes().find(n=>n.type==='money').props.value,'200,00');h.unmount();
+ const h=harness({defer:true});await h.mount();await h.select(0);await h.run();const old=h.deferred.findLast(r=>!r.signal.aborted);h.props.form={...h.props.form,price:200};h.render();h.render();assert.equal(old.signal.aborted,true);await h.run();const fresh=h.deferred.findLast(r=>!r.signal.aborted);old.resolve({form:old.body.form,prepared,errors:{}});await h.settle();assert.equal(h.nodes().filter(n=>n.type==='money').length,0);fresh.resolve({form:fresh.body.form,prepared,errors:{}});await h.settle();assert.equal(h.nodes().find(n=>n.type==='money').props.value,'200,00');h.unmount();
 });
 test('recusa de validação oferece revalidar, sem repetir automaticamente nem publicar',async()=>{
  const h=harness();h.props.request=async(path,body)=>{h.calls.push({path,body});if(body.action==='context')return {links:[]};throw Error('Conta sem permissão para esta categoria')};await h.mount();await h.select(0);await h.run();assert.ok(h.nodes().some(n=>n.props?.children==='Conta sem permissão para esta categoria'));const count=h.calls.length;h.render();h.render();assert.equal(h.calls.length,count);assert.equal(h.timers.size,0);h.unmount();
@@ -256,5 +257,18 @@ test('validação no Mercado Livre consulta só as contas selecionadas e não cr
  assert.deepEqual(h.calls.filter(call=>call.body.action==='preflight').map(call=>call.body.connectionId),['a']);
  assert.ok(!h.calls.some(call=>['begin_review','publish','update'].includes(call.body.action)));
  assert.match(result[0].summary,/Nenhum anúncio foi enviado/);
+ h.unmount();
+});
+
+test('frete da primeira conta começa enquanto a segunda ainda está em validação',async()=>{
+ const h=harness({defer:true});
+ await h.mount();await h.select(0);await h.select(1);
+ const active=h.deferred.filter(review=>!review.signal.aborted);
+ assert.equal(active.length,2);
+ active[0].resolve({form:active[0].body.form,prepared,errors:{}});
+ await h.settle();
+ const first=h.nodes().find(node=>node.type==='shipping'&&node.props.accountId==='a');
+ assert.equal(first.props.disabled,false);
+ assert.equal(h.nodes().some(node=>node.type==='shipping'&&node.props.accountId==='b'),false);
  h.unmount();
 });

@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.80 -->
+<!-- ava-version: 3.4.0.81 -->
+
+> Revisão 3.4.0.81: Na preparação, o frete é consultado assim que a conta e os dados de envio estão prontos.
 
 > Revisão 3.4.0.80: Sem impacto operacional. O PWA de ofertas mantém o endereço e os produtos existentes; as rotas passam a executar no projeto independente, mantendo autenticação e OAuth na Gestão.
 

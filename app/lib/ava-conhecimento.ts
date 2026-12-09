@@ -3469,3 +3469,5 @@ GUIAS['gestao-web'] += ' Use Gerenciar fotos na barra de edição do anúncio el
 GUIAS['gestao-mobile'] += ' No AvantaPreços móvel, digite a busca abaixo dos filtros Estoque e Ordenar por. Na ficha, Estoque disponível mostra os saldos antes dos botões de movimentação.';
 
 // 3.4.0.80: Encaminhamento do PWA de ofertas para o projeto independente. Mesmo endereço e projeção pública; autenticação, concessões e OAuth mantidos na Gestão. A expansão para outros perfis continua pendente de definição.
+
+GUIAS['gestao-web'] += ' Na preparação de Anúncios Marketplace, o frete de cada conta é consultado assim que seus dados de envio estiverem prontos.';

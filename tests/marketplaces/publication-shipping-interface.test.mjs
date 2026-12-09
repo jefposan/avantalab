@@ -27,13 +27,12 @@ function harness() {
     },
   });
   const render = () => { cursor = 0; effectCursor = 0; tree = exported.default(props); pending.splice(0).forEach(fn => fn()); return tree; };
-  const start = () => { const entry = [...timers.entries()].find(([, timer]) => timer.delay === 650); assert.ok(entry); timers.delete(entry[0]); entry[1].fn(); };
   const resolveQuote = async (request, overrides = {}) => { request.resolve({ quote: { policy: 'mandatory', freeShipping: true, sellerCost: 58.75, token: 'proof', dimensionsSource: 'category', notice: '', expiresAt: new Date(Date.now() + 600000).toISOString(), ...overrides } }); await new Promise(setImmediate); render(); };
-  return { props, render, start, requests, patches, resolveQuote, nodes: () => all(tree), unmount: () => effectStates.forEach(effect => effect?.cleanup?.()) };
+  return { props, render, requests, patches, resolveQuote, nodes: () => all(tree), unmount: () => effectStates.forEach(effect => effect?.cleanup?.()) };
 }
 
 test('frete obrigatório é marcado/bloqueado, custo em destaque e uma só consulta após a marcação automática', async () => {
-  const h = harness(); h.render(); h.start(); assert.equal(h.requests[0].path, 'publicar/frete');
+  const h = harness(); h.render(); assert.equal(h.requests[0].path, 'publicar/frete');
   await h.resolveQuote(h.requests[0]); h.render();
   const checkbox = h.nodes().find(node => node.type === 'input' && node.props.type === 'checkbox');
   assert.equal(checkbox.props.checked, true); assert.equal(checkbox.props.disabled, true);
@@ -44,10 +43,10 @@ test('frete obrigatório é marcado/bloqueado, custo em destaque e uma só consu
 });
 
 test('opção facultativa invalida estimativa ao mudar; custo ausente exige ciência, sem exibir zero', async () => {
-  const h = harness(); h.render(); h.start(); await h.resolveQuote(h.requests[0], { policy: 'optional', freeShipping: false });
+  const h = harness(); h.render(); await h.resolveQuote(h.requests[0], { policy: 'optional', freeShipping: false });
   let checkbox = h.nodes().find(node => node.type === 'input' && node.props.type === 'checkbox');
   assert.equal(checkbox.props.disabled, false); checkbox.props.onChange({ target: { checked: true } }); h.render();
-  assert.equal(h.props.form.shippingQuoteToken, undefined); h.start();
+  assert.equal(h.props.form.shippingQuoteToken, undefined);
   await h.resolveQuote(h.requests[1], { sellerCost: null });
   assert.ok(h.nodes().some(node => node.props?.children === 'Indisponível'));
   const acknowledgement = h.nodes().filter(node => node.type === 'input' && node.props.type === 'checkbox').at(-1);
@@ -56,8 +55,8 @@ test('opção facultativa invalida estimativa ao mudar; custo ausente exige ciê
 });
 
 test('trocar conta cancela consulta e ignora resposta antiga; campos insuficientes não consultam', async () => {
-  const h = harness(); h.render(); h.start(); h.props.accountId = 'other'; h.props.form = { ...h.props.form, price: 220 }; h.render();
-  assert.equal(h.requests[0].signal.aborted, true); h.start();
+  const h = harness(); h.render(); h.props.accountId = 'other'; h.props.form = { ...h.props.form, price: 220 }; h.render();
+  assert.equal(h.requests[0].signal.aborted, true);
   await h.resolveQuote(h.requests[0]); assert.equal(h.props.form.shippingQuoteToken, undefined);
   await h.resolveQuote(h.requests[1], { policy: 'unknown', freeShipping: false, sellerCost: null, token: undefined });
   assert.equal(h.props.form.shippingQuoteToken, undefined); h.unmount();
@@ -65,18 +64,17 @@ test('trocar conta cancela consulta e ignora resposta antiga; campos insuficient
 });
 
 test('renderização de outra conta não aborta frete; recusa não causa loop e nova revisão renova estimativa',async()=>{
- const h=harness();h.render();h.start();const initial=h.requests[0],previous=h.props.onReview;
+ const h=harness();h.render();const initial=h.requests[0],previous=h.props.onReview;
  h.props.onReview=(...args)=>previous(...args);h.render();assert.equal(initial.signal.aborted,false);
  initial.reject(Error('Frete temporariamente indisponível'));await new Promise(setImmediate);h.render();h.render();assert.equal(h.requests.length,1);assert.ok(h.nodes().some(n=>n.props?.children==='Frete temporariamente indisponível'));
- const retry=h.nodes().find(n=>n.type==='button'&&n.props.children==='Atualizar estimativa');retry.props.onClick();h.render();h.start();await h.resolveQuote(h.requests[1]);
- h.props.reviewId='nova-revisao';h.render();h.start();assert.equal(h.requests.length,3);h.unmount();
+ const retry=h.nodes().find(n=>n.type==='button'&&n.props.children==='Atualizar estimativa');retry.props.onClick();h.render();await h.resolveQuote(h.requests[1]);
+ h.props.reviewId='nova-revisao';h.render();assert.equal(h.requests.length,3);h.unmount();
 });
 
 test('o custo salvo recalcula o lucro da preparação aberta sem solicitar novo frete', async () => {
   const h = harness();
   h.props.unitCostCents = 10000;
   h.render();
-  h.start();
   await h.resolveQuote(h.requests[0], { profitability: publicationShipping.estimatePublicationProfit(198, 10000, 20, 10) });
   assert.ok(JSON.stringify(h.render()).includes('R$ 68,00'));
   h.props.unitCostCents = 17000;
