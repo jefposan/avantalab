@@ -3471,3 +3471,5 @@ GUIAS['gestao-mobile'] += ' No AvantaPreços móvel, digite a busca abaixo dos f
 // 3.4.0.80: Encaminhamento do PWA de ofertas para o projeto independente. Mesmo endereço e projeção pública; autenticação, concessões e OAuth mantidos na Gestão. A expansão para outros perfis continua pendente de definição.
 
 GUIAS['gestao-web'] += ' Na preparação de Anúncios Marketplace, o frete de cada conta é consultado assim que seus dados de envio estiverem prontos.';
+
+GUIAS['gestao-web'] += ' A espera do leitor de EAN não é aplicada à reconfirmação da origem de catálogo na preparação, no frete ou na publicação.';

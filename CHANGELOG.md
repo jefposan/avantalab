@@ -1,3 +1,7 @@
+## 3.4.0.82 - 09/12/2026
+
+- Anúncios Marketplace: reconfirmar a origem do catálogo durante a preparação, o frete e a publicação sem a fila da leitura de EAN.
+
 ## 3.4.0.81 - 09/12/2026
 
 - Anúncios Marketplace: iniciar a conferência e o cálculo do frete sem atraso fixo. Cada conta pronta consulta seu frete sem aguardar as demais.

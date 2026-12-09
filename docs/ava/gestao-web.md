@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.81 -->
+<!-- ava-version: 3.4.0.82 -->
+
+> Revisão 3.4.0.82: A espera da busca por EAN fica no fluxo de consulta e cadastro. A reconfirmação do catálogo na preparação do anúncio e no frete é imediata.
 
 > Revisão 3.4.0.81: Na preparação, o frete é consultado assim que a conta e os dados de envio estão prontos.
 

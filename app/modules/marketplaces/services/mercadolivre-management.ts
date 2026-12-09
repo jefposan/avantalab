@@ -109,6 +109,12 @@ export async function mlRequest(db: SupabaseClient, connection: SellerConnection
   return perform();
 }
 
+/** Reconfirma uma origem já registrada durante a publicação, sem a fila da busca por leitura de EAN. */
+export function confirmPublicationCatalogByEan(db: SupabaseClient, connection: SellerConnection, ean: string) {
+  const query = new URLSearchParams({ site_id: 'MLB', status: 'active', limit: '5', product_identifier: ean });
+  return performMLRequest(db, connection, `/products/search?${query}`);
+}
+
 async function performMLRequest(db: SupabaseClient, connection: SellerConnection, path: string, method = 'GET', body?: unknown, options?: { xml: string }, diagnostic?:{signal:AbortSignal;observe:(evidence:MLReadDiagnostic)=>void}, singleAttempt = false): Promise<unknown> {
   if (!path.startsWith('/') || path.startsWith('//')) throw new Error('Invalid API path');
   if(diagnostic&&(method!=='GET'||body!==undefined||options!==undefined))throw new Error('Diagnóstico permite somente GET sem corpo.');

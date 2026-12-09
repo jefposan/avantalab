@@ -7,7 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { MarketplaceError } from './management-access';
 import {readPriceSettings} from './price-settings';
 import {suggestedPriceCents} from '../price-settings';
-import { loadConnection, mlRequest, recordPublishedListing, type SellerConnection } from './mercadolivre-management';
+import { confirmPublicationCatalogByEan, loadConnection, mlRequest, recordPublishedListing, type SellerConnection } from './mercadolivre-management';
 import { catalogAttributes, catalogCandidate, catalogPictures, catalogGtins, publicationErrors, safeHttpsImage, safeText, validEan, warrantyDuration, type CatalogPreparation, type PublicationForm } from './catalog-publication';
 import { normalizarTexto } from '@/app/lib/formatters';
 import { identifyMercadoLivreCatalog } from './mercadolivre-catalog';
@@ -516,7 +516,7 @@ export async function prepareLocalProductPublication(db: SupabaseClient, connect
       if (!gtins.length && candidate && variantMatches) {
         // Algumas fichas oficiais omitem GTIN, conforme diagnóstico em produção.
         // Reconfirmar a procedência pela busca exata atual; nunca por título.
-        const search = objectValue(await mlRequest(db, connection, `/products/search?${new URLSearchParams({ site_id: 'MLB', status: 'active', limit: '5', product_identifier: local.ean })}`));
+        const search = objectValue(await confirmPublicationCatalogByEan(db, connection, local.ean));
         const matches = safeArray(search.results);
         const only = matches.length === 1 ? catalogCandidate(matches[0]) : null;
         const total = objectValue(search.paging).total;

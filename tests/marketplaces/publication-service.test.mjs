@@ -613,6 +613,11 @@ for(const scenario of ['unique','ambiguous','different','wrong-total','wrong-ech
  const name='Cafeteira Elétrica Electrolux 600ml Capacidade 15 xicaras Jarra Inox filtro permanente removivel corta pingos função manter aquecido ECM12 - INOX';
  const local=localFixture({ean:code,name,attributes:[{id:'BRAND',value:'Electrolux'},{id:'MODEL',value:'ECM12'},{id:'COLOR',value:'Cinza'},{id:'VOLTAGE',value:'127V'}]});
  const db=database({marketplace_products:[local],marketplace_price_product_sources:[{empresa_id:company,product_id:local.id,source_key:`mercado_livre:${productId}`}]}),mock=provider();let searches=0;
+ const originalRpc=db.rpc.bind(db);
+ db.rpc=(name,...args)=>{
+  if(name==='marketplace_catalog_search_claim')assert.fail('Preparação, frete e publicação não usam a fila do leitor de EAN.');
+  return originalRpc(name,...args);
+ };
  const item={id:productId,name,status:'active',domain_id:'MLB-REFRIGERATORS',attributes:[{id:'BRAND',name:'Marca',value_name:'Electrolux'},...(scenario==='missing-model'?[]:[{id:'MODEL',name:'Modelo',value_name:'ECM12'}]),{id:'COLOR',name:'Cor',value_name:'Cinza'},...(scenario==='missing-voltage'?[]:[{id:'VOLTAGE',name:'Voltagem',value_name:scenario==='wrong-voltage'?'220V':'127V'}])]};
  globalThis.fetch=async(input,options={})=>{
   const url=new URL(input),path=url.pathname;
