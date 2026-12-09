@@ -1,3 +1,7 @@
+## 3.4.0.89 - 09/12/2026
+
+- Anúncios Marketplace: agrupar as características localizadas com os campos complementares e a descrição na ficha técnica.
+
 ## 3.4.0.88 - 09/12/2026
 
 - Anúncios Marketplace: destacar as quatro seções da preparação com faixas escuras e os cabeçalhos das contas em azul-claro.

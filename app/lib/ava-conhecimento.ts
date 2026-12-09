@@ -3487,3 +3487,5 @@ GUIAS['gestao-web'] += ' Em Formato do anúncio, o Catálogo do Mercado Livre é
 GUIAS['gestao-web'] += ' Revisão 3.4.0.87: Recebimento no PWA oferece ativação autenticada da conta preparada e teste privado com produto, preço e estoque reais. Checkout público continua fechado. O pagador efetua o pagamento; só confirmação no servidor comprova recebimento. Conta anterior preservada para pedidos antigos e reversão.';
 
 GUIAS['gestao-web'] += ' Na preparação de Anúncios Marketplace, o EAN cadastrado aparece no topo. Para anunciar outro EAN, cadastre o produto antes de preparar. Cancelar anúncio fica abaixo da prévia.';
+
+GUIAS['gestao-web'] += ' Na preparação de anúncios, abra Características localizadas na seção Ficha técnica e descrição.';

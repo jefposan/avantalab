@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.88 -->
+<!-- ava-version: 3.4.0.89 -->
+
+> Revisão 3.4.0.89: Na preparação de anúncios, abra Características localizadas na seção Ficha técnica e descrição.
 
 > Revisão 3.4.0.88: Na preparação de anúncios, confira o EAN cadastrado no topo. Para anunciar um produto com outro EAN, cadastre-o em Produtos cadastrados. Cancelar anúncio fica abaixo da prévia.
 
