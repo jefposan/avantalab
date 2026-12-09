@@ -1171,6 +1171,9 @@
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
+.multiAccountReview > div.multiAccountReviewHeading { display:flex;align-items:center;justify-content:space-between;gap:12px; }
+.multiAccountReviewHeading h4 { margin:0;font:inherit; }
+.sharedShippingToggle { display:flex;align-items:center;background:#17324c;border-radius:8px;padding:8px 10px; }
 .multiPublicationMode { display:grid;gap:10px;border:0;margin:4px 0 0;padding:12px 0;min-width:0; }
 .multiPublicationMode legend { padding:0;font-weight:600; }
 .multiPublicationMode .multiAccountOption { min-width:0;border-radius:12px;padding:10px;background:color-mix(in srgb,var(--brand) 3%,var(--surface,#fff));outline:1px solid transparent; }

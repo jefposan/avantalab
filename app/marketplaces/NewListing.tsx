@@ -571,6 +571,16 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
     if (publicationSucceeded && !publicationNeedsReview && !pendingPanelOpen) onClosePreparation?.();
   }
 
+  const productConfirmation = (
+    <div className={styles.catalogMatchArea} data-invalid={!!errors.match || undefined}>
+        <div className={styles.catalogMatchRow}>
+          <label className={styles.catalogMatch}><input id="catalog-match" type="checkbox" checked={matched} aria-invalid={!!errors.match} aria-describedby={errors.match ? 'catalog-match-error' : undefined} onChange={(event) => { setMatched(event.target.checked); setErrors((current) => ({ ...current, match: '' })); }} />{form.localProductId ? 'Confirmo o produto e os dados desta publicação.' : 'Confirmo o produto e a quantidade física informada. Este será o estoque inicial do cadastro local.'}</label>
+          {!publishedId && <PublicationInfo id="new-publication-match-info" title="Confirmação do produto"
+            buttonLabel="Informações sobre a confirmação do produto" message={publicationGuidance} messageId="new-publication-readiness" />}
+        </div>
+        {errors.match && <p id="catalog-match-error" className={styles.catalogMatchError} role="alert">{errors.match}</p>}
+      </div>
+  );
   return <>
     <ModalConfirmacao aberto={publishing || publicationSucceeded || pendingPanelOpen}
       titulo={publishing ? (simulation ? 'Simulando publicação…' : 'Publicando…') : showOutcomes && (pendingPanelOpen || issueGroups.size) ? 'Pendências da publicação' : simulation ? 'Simulação concluída' : publicationNeedsReview ? 'Resultado da publicação' : 'Publicação concluída'}
@@ -732,15 +742,8 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
 
       </div>
       {Object.values(errors).filter(Boolean).length > 0 && <ul id="catalog-errors" className={styles.catalogErrors} role="alert" tabIndex={-1} aria-label="Campos que precisam de ajuste">{Object.entries(errors).filter(([, error]) => error).map(([field, error]) => <li key={field}><span>{error}</span> <BotaoAcaoCompacto variante="discreto" onClick={() => focusFirstError({ [field]: error })}>Conferir campo</BotaoAcaoCompacto></li>)}</ul>}
-      <div className={styles.catalogMatchArea} data-invalid={!!errors.match || undefined}>
-        <div className={styles.catalogMatchRow}>
-          <label className={styles.catalogMatch}><input id="catalog-match" type="checkbox" checked={matched} aria-invalid={!!errors.match} aria-describedby={errors.match ? 'catalog-match-error' : undefined} onChange={(event) => { setMatched(event.target.checked); setErrors((current) => ({ ...current, match: '' })); }} />{form.localProductId ? 'Confirmo o produto e os dados desta publicação.' : 'Confirmo o produto e a quantidade física informada. Este será o estoque inicial do cadastro local.'}</label>
-          {!publishedId && <PublicationInfo id="new-publication-match-info" title="Confirmação do produto"
-            buttonLabel="Informações sobre a confirmação do produto" message={publicationGuidance} messageId="new-publication-readiness" />}
-        </div>
-        {errors.match && <p id="catalog-match-error" className={styles.catalogMatchError} role="alert">{errors.match}</p>}
-      </div>
-      {multiAccount&&<MultiAccountPublication key={reviewDestination?.accountId ?? 'multiconta'} ref={multiRef} newAccountsOnly={!!newAccountsProduct && newAccountsProduct === form.localProductId} onlyConnectionId={reviewDestination?.productId===form.localProductId?reviewDestination?.accountId:undefined} companyId={companyId} form={form} unitCostCents={prepared.unitCostCents} productRevision={prepared.localProductRevision} accounts={accounts} confirmed={matched} disabled={preparing} onBusyChange={setPublishing} onPendingChange={setLivePending} onPackageDraftChange={setPackageDraftChanged} onSharedPackageEdit={dimensions=>setSharedDraft({dimensions})} onReviewResult={recordReview} onCompleted={summary=>{completePreparation();setPublicationSummary(summary);setPublicationSucceeded(true);onPublished();}} sourceConnectionId={form.copySource?.connectionId} sourceListingId={form.copySource?.listingId} request={request}/>}
+      {!multiAccount && productConfirmation}
+      {multiAccount&&<MultiAccountPublication key={reviewDestination?.accountId ?? 'multiconta'} ref={multiRef} newAccountsOnly={!!newAccountsProduct && newAccountsProduct === form.localProductId} onlyConnectionId={reviewDestination?.productId===form.localProductId?reviewDestination?.accountId:undefined} companyId={companyId} form={form} unitCostCents={prepared.unitCostCents} productRevision={prepared.localProductRevision} accounts={accounts} confirmed={matched} productConfirmation={productConfirmation} disabled={preparing} onBusyChange={setPublishing} onPendingChange={setLivePending} onPackageDraftChange={setPackageDraftChanged} onSharedPackageEdit={dimensions=>setSharedDraft({dimensions})} onReviewResult={recordReview} onCompleted={summary=>{completePreparation();setPublicationSummary(summary);setPublicationSucceeded(true);onPublished();}} sourceConnectionId={form.copySource?.connectionId} sourceListingId={form.copySource?.listingId} request={request}/>}
       {publishedId && connectedAccounts.filter((account) => account.id !== accountId).length > 0 && <div className={styles.publishAnotherAccount}>
         <MarketplaceAccountPicker label="Publicar esta ficha em outra conta" value={copyTargetId} options={connectedAccounts.filter((account) => account.id !== accountId).map((account) => ({ id: account.id, name: accountDisplayName(account), detail: accountReferenceDetail(account) }))} placeholder="Selecione a conta de destino" disabled={preparing || publishing} onChange={setCopyTargetId} />
         <button type="button" disabled={!copyTargetId || preparing || publishing} onClick={() => void prepareForAnotherAccount()}>Preparar em outra conta</button>

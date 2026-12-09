@@ -1,7 +1,8 @@
 'use client';
 import { SellerReputationDot } from './SellerReputation';
-import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react';
+import {forwardRef,useEffect,useImperativeHandle,useRef,useState,type ReactNode} from 'react';
 import {listingSaleState} from '@/app/modules/marketplaces/listing-sale-state';
+import BotaoExpandirCard from '@/app/components/BotaoExpandirCard';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import Tooltip from '@/app/components/Tooltip';
 import { Icon } from '@/app/projetos/components/Icon';
@@ -26,10 +27,16 @@ export type AccountPublicationOutcome = {
 };
 export type MultiAccountPublicationHandle={publish:()=>Promise<void>; focusPackaging:(id:string)=>void; focusIssue:(id:string,field:string)=>void; packageDimensionsToSave:()=>PublicationForm['packageDimensions']; reviewFailedAccounts:(ids:string[])=>void};
 type Review=DestinationReview;
-type Props={newAccountsOnly?:boolean;onlyConnectionId?:string;companyId:string;form:PublicationForm;unitCostCents?:number|null;productRevision?:number;accounts:MarketplaceAccount[];confirmed:boolean;disabled:boolean;onBusyChange:(busy:boolean)=>void;onCompleted:(summary:string)=>void;onReviewResult:(summary:string, outcomes:AccountPublicationOutcome[])=>void;onPendingChange?:(outcomes:AccountPublicationOutcome[])=>void;onPackageDraftChange?:(changed:boolean)=>void;onSharedPackageEdit?:(dimensions:PublicationForm['packageDimensions'])=>void;sourceConnectionId?:string;sourceListingId?:string;request?:typeof marketplaceClientRequest};
-export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAccountPublication({newAccountsOnly=false,onlyConnectionId,companyId,form,unitCostCents,productRevision,accounts,confirmed,disabled,onBusyChange,onCompleted,onReviewResult,onPendingChange,onPackageDraftChange,onSharedPackageEdit,sourceConnectionId,sourceListingId,request=marketplaceClientRequest},ref){
+type Props={newAccountsOnly?:boolean;onlyConnectionId?:string;companyId:string;form:PublicationForm;unitCostCents?:number|null;productRevision?:number;accounts:MarketplaceAccount[];confirmed:boolean;productConfirmation?:ReactNode;disabled:boolean;onBusyChange:(busy:boolean)=>void;onCompleted:(summary:string)=>void;onReviewResult:(summary:string, outcomes:AccountPublicationOutcome[])=>void;onPendingChange?:(outcomes:AccountPublicationOutcome[])=>void;onPackageDraftChange?:(changed:boolean)=>void;onSharedPackageEdit?:(dimensions:PublicationForm['packageDimensions'])=>void;sourceConnectionId?:string;sourceListingId?:string;request?:typeof marketplaceClientRequest};
+export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAccountPublication({newAccountsOnly=false,onlyConnectionId,companyId,form,unitCostCents,productRevision,accounts,confirmed,productConfirmation,disabled,onBusyChange,onCompleted,onReviewResult,onPendingChange,onPackageDraftChange,onSharedPackageEdit,sourceConnectionId,sourceListingId,request=marketplaceClientRequest},ref){
  const [links,setLinks]=useState<PublicationDestination[]>([]),[loaded,setLoaded]=useState(false),[error,setError]=useState(''),[selected,setSelected]=useState<string[]>(()=>onlyConnectionId?[onlyConnectionId]:[]),[reviews,setReviews]=useState<Record<string,Review>>({}),[publicationMode,setPublicationMode]=useState<'same'|'different'|''>(''),[updateChoice,setUpdateChoice]=useState(''),[busy,setBusy]=useState(false),[results,setResults]=useState<Record<string,string>>({}),[refresh,setRefresh]=useState(0);
  const [coverAccount, setCoverAccount] = useState('');
+ const [collapsedShipping, setCollapsedShipping] = useState<Record<string, boolean>>({});
+ function shippingToggle(id:string, label:string){
+  return <BotaoExpandirCard variante="cabecalho" modo="lista" contexto={label}
+    expandido={!collapsedShipping[id]} controlsId={`shipping-panel-${id}`}
+    onClick={()=>setCollapsedShipping(current=>({...current,[id]:!current[id]}))}/>;
+ }
  const packageScope = JSON.stringify([form.localProductId, form.productId, productRevision, form.packageDimensions]);
  const [shippingOverrides,setShippingOverrides]=useState<Pick<PublicationForm,'freeShipping'|'packageDimensions'> & {scope?:string}>({});
  const sharedShipping: Pick<PublicationForm,'freeShipping'|'packageDimensions'> = shippingOverrides.scope === packageScope ? shippingOverrides : {};
@@ -107,6 +114,10 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
  },[pendingRows,busy,disabled,validating,loaded,pendingReady]);
  const pendingPackagingFocus=useRef<string|null>(null);
  function focusField(id:string,field:string,focusInput=false){
+  if(['packageDimensions','freeShipping','shippingAcknowledgement'].includes(field)){
+   const panel=field==='packageDimensions'&&publicationMode==='same'?'shared':id;
+   if(collapsedShipping[panel])setCollapsedShipping(current=>({...current,[panel]:false}));
+  }
   requestAnimationFrame(()=>{
    const packaging=field==='packageDimensions';
    const target=packaging&&publicationMode==='same'?'shared-packageDimensions':destinationFieldId(id,field);
@@ -127,7 +138,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
  async function publish(validateOnly=false){
   if(lock.current||disabled||!loaded)return;
   if(validating){setError('Aguarde a validação automática das contas selecionadas. Nenhum anúncio foi enviado.');return;}
-  if(!confirmed){setError('Marque a confirmação do produto e dos dados antes de publicar.');requestAnimationFrame(()=>focusPublicationField('catalog-match',root.current));return;}
+  if(!confirmed){setError('Marque Confirmo o produto e os dados desta publicação para continuar.');requestAnimationFrame(()=>focusPublicationField('catalog-match',root.current));return;}
   if(selected.length&&!publicationMode){setError('Informe se as publicações serão iguais ou distintas antes de publicar.');requestAnimationFrame(()=>focusPublicationField('publication-mode',root.current));return;}
   const targets=selected.filter(id=>(!onlyConnectionId||id===onlyConnectionId)&&!existingDestination(lockedLinks,id)&&reviews[id]?.status!=='published'&&reviews[id]?.status!=='pending');
   const retryUpdates=!validateOnly&&!newAccountsOnly&&!onlyConnectionId&&updateChoice==='yes'&&selected.some(id=>reviews[id]?.status==='published')&&lockedLinks.some(link=>!results[`${link.connectionId}:${link.listingId}`]?.startsWith('Atualizado'));
@@ -273,18 +284,6 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
   {eligible.map(account=>{const existing=existingDestination(lockedLinks,account.id)||reviews[account.id]?.status==='published';return <label key={account.id} className={styles.multiAccountOption}><input type="checkbox" checked={existing||selected.includes(account.id)} disabled={existing||disabled||busy||!loaded||reviews[account.id]?.status==='pending'} onChange={event=>setSelected(current=>event.target.checked?[...current,account.id]:current.filter(id=>id!==account.id))}/><span>{accountDisplayName(account)}<small>{existing?'Já anunciado · seleção bloqueada':reviews[account.id]?.status==='pending'?'Envio pendente · confira antes de repetir':'Nova publicação'}</small></span></label>;})}
   </div>
   <p role="status">{validating?'Validando as contas selecionadas e consultando o frete conforme cada uma fica pronta…':selected.length?'As contas selecionadas são validadas automaticamente. Confira abaixo as pendências e o frete de cada destino.':'Selecione as contas para iniciar a validação automática.'}</p>
-  <div className={styles.multiValidationActions} role="group" aria-label="Ações de validação">
-   <Tooltip texto="Confere novamente os requisitos e o frete das contas selecionadas.">
-    <BotaoAcaoCompacto variante="primario" className={styles.multiValidationReview} disabled={disabled||busy||validating||!loaded||!selected.length} onClick={()=>setValidationRetry(n=>n+1)}>
-     <Icon name="refresh" />Revalidar contas
-    </BotaoAcaoCompacto>
-   </Tooltip>
-   <Tooltip texto="Pede ao Mercado Livre para validar o anúncio sem colocá-lo no ar.">
-    <BotaoAcaoCompacto variante="primario" className={styles.multiValidationPreflight} disabled={disabled||busy||validating||!loaded||!accountsToReview.length} onClick={()=>void publish(true)}>
-     <Icon name="check" />{busy?'Validando contas…':'Validar no Mercado Livre sem publicar'}
-    </BotaoAcaoCompacto>
-   </Tooltip>
-  </div>
   {!loaded&&error&&<Tooltip texto="Tenta carregar novamente as contas e os anúncios vinculados."><BotaoAcaoCompacto onClick={()=>setRefresh(value=>value+1)}>Tentar novamente</BotaoAcaoCompacto></Tooltip>}
   {!!selected.length&&<fieldset id="publication-mode" className={styles.multiPublicationMode}><legend>Como serão as publicações?</legend><p className={styles.help}>O conteúdo, as fotos, a ficha, o EAN e o saldo continuam iguais. Escolha se o preço e a conferência de frete serão coletivos ou ajustados por conta.</p>
    <label className={styles.multiAccountOption}><input type="radio" name={`publication-mode-${form.localProductId}`} checked={publicationMode==='same'} disabled={busy||disabled} onChange={()=>choosePublicationMode('same')}/><span>Publicações iguais<small>Usar o preço e as condições do formulário principal em todas as contas.</small></span></label>
@@ -294,9 +293,10 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
     <section className={styles.publicationShipping} aria-label="Configuração de frete compartilhada">
       <div className={styles.shippingHeading}>
         <strong>Frete compartilhado</strong>
+        <div className={styles.sharedShippingToggle}>{shippingToggle('shared','frete compartilhado')}</div>
         {form.shippingMode==='me2' && <Tooltip texto="Consulta novamente os valores de frete de cada conta."><BotaoAcaoCompacto disabled={disabled||busy||validating||!accountsToReview.length} onClick={()=>setValidationRetry(n=>n+1)}>Atualizar estimativas</BotaoAcaoCompacto></Tooltip>}
       </div>
-      {form.shippingMode==='me2' ? <>
+      <div hidden={!!collapsedShipping.shared} id="shipping-panel-shared">{form.shippingMode==='me2' ? <>
         <p className={styles.help}>Configure uma vez e confira a regra e o custo de cada conta abaixo.</p>
         <label className={styles.catalogField}>Frete grátis para o comprador
           <select value={sharedShipping.freeShipping===undefined?'automatic':String(sharedShipping.freeShipping)} disabled={disabled||busy}
@@ -305,7 +305,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
           </select>
         </label>
         <ShippingDimensions id="shared-packageDimensions" dimensions={sharedShipping.packageDimensions??form.packageDimensions} disabled={disabled||busy} onChange={packageDimensions=>{setSharedShipping({packageDimensions});onSharedPackageEdit?.(packageDimensions);}} />
-      </> : <p className={styles.help}>Selecione Mercado Envios em Venda e entrega para consultar o frete por conta.</p>}
+      </> : <p className={styles.help}>Selecione Mercado Envios em Venda e entrega para consultar o frete por conta.</p>}</div>
     </section>
     {accountsToReview.map(id=>{
       const row=reviews[id];
@@ -313,11 +313,11 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
       const current=row?.sourceKey===signature?row:undefined;
       const errors=current?Object.entries(errorsFor(current)):[];
       return <section key={id} id={`destination-${id}-review`} tabIndex={-1} className={styles.multiAccountReview} aria-label={`Revisão de ${accountName}`}>
-        <h4 className={styles.multiAccountReviewHeading}>{accountName}<SellerReputationDot accountId={id} /></h4>
+        <div className={styles.multiAccountReviewHeading}><h4>{accountName}<SellerReputationDot accountId={id} /></h4>{current&&shippingToggle(id,`frete de ${accountName}`)}</div>
         {current ? <>
-          <PublicationShipping unitCostCents={unitCostCents} shared idPrefix={`destination-${id}`} companyId={companyId} accountId={id}
+          <div id={`shipping-panel-${id}`} hidden={!!collapsedShipping[id]}><PublicationShipping unitCostCents={unitCostCents} shared idPrefix={`destination-${id}`} companyId={companyId} accountId={id}
             reviewId={`${batch.current}:${current.reviewKey||''}`} form={current.form} disabled={busy||disabled} packagingPending={!!current.errors.packageDimensions}
-            onReview={(change,costUnavailable,missingPackaging)=>patch(id,change,costUnavailable,missingPackaging)} request={request}/>
+            onReview={(change,costUnavailable,missingPackaging)=>patch(id,change,costUnavailable,missingPackaging)} request={request}/></div>
           {!!errors.length && <ul className={styles.catalogErrors}>{errors.map(([field,message])=><li key={field}>{message}</li>)}</ul>}
         </> : <>
           <p role="status">{results[id]||'Aguardando validação automática…'}</p>
@@ -326,7 +326,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
       </section>;
     })}
   </>}
-  {publicationMode==='different'&&selected.filter(id=>!existingDestination(lockedLinks,id)).map(id=>{const row=reviews[id],account=eligible.find(account=>account.id===id);if(!row)return <section key={id} id={`destination-${id}-review`} tabIndex={-1} className={styles.multiAccountReview} aria-label={`Preparação de ${accountDisplayName(account)}`}><h4 className={styles.multiAccountReviewHeading}>{accountDisplayName(account)}</h4><p role="status">{results[id]||'Aguardando validação automática…'}</p></section>;return <section key={id} id={`destination-${id}-review`} tabIndex={-1} className={styles.multiAccountReview} aria-label={`Preparação de ${accountDisplayName(account)}`}><h4 className={styles.multiAccountReviewHeading}>{accountDisplayName(account)}</h4>
+  {publicationMode==='different'&&selected.filter(id=>!existingDestination(lockedLinks,id)).map(id=>{const row=reviews[id],account=eligible.find(account=>account.id===id);if(!row)return <section key={id} id={`destination-${id}-review`} tabIndex={-1} className={styles.multiAccountReview} aria-label={`Preparação de ${accountDisplayName(account)}`}><h4 className={styles.multiAccountReviewHeading}>{accountDisplayName(account)}</h4><p role="status">{results[id]||'Aguardando validação automática…'}</p></section>;return <section key={id} id={`destination-${id}-review`} tabIndex={-1} className={styles.multiAccountReview} aria-label={`Preparação de ${accountDisplayName(account)}`}><div className={styles.multiAccountReviewHeading}><h4>{accountDisplayName(account)}</h4>{!row.status?.match(/published|pending/)&&shippingToggle(id,`frete de ${accountDisplayName(account)}`)}</div>
    {(results[id]||row?.message)&&<p role="status">{results[id]||row?.message}</p>}
    {row&&!row.status?.match(/published|pending/)&&<><div className={styles.catalogFields}>
     <label className={styles.catalogField}>Preço nesta conta<CampoMoeda id={`destination-${id}-price`} value={row.form.price>0?row.form.price.toFixed(2).replace('.',','):''} aria-invalid={!!row.errors.price} aria-describedby={row.errors.price?`destination-${id}-error-price`:undefined} disabled={busy||disabled||validating} onChange={value=>patch(id,{price:moedaDigitadaParaNumero(value)??0,shippingQuoteToken:undefined,acknowledgeUnavailableShippingCost:false})}/></label>
@@ -341,13 +341,26 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
     </div>}
    </div><p className={styles.help}>Descrição, ficha, garantia, tipo, modalidade de envio e condição seguem o formulário principal.</p>{Object.keys(destinationErrors(row)).length>0&&<ul className={styles.catalogErrors} aria-label={`Pendências de ${accountDisplayName(account)}`}>{Object.entries(destinationErrors(row)).map(([key,message])=><li key={key}><span id={`destination-${id}-error-${key}`}>{message}</span> <Tooltip texto="Leva ao campo relacionado a esta pendência."><BotaoAcaoCompacto variante="discreto" disabled={busy||disabled||validating} onClick={()=>focusField(id,key)}>Conferir cadastro</BotaoAcaoCompacto></Tooltip></li>)}</ul>}</>}
    {technical[id]&&<details><summary>Detalhes técnicos (última tentativa)</summary><p className={styles.publicationDiagnostic}>{technical[id]}</p></details>}
-   {!row.status?.match(/published|pending/)&&<PublicationShipping unitCostCents={unitCostCents} idPrefix={`destination-${id}`} companyId={companyId} accountId={id} reviewId={`${batch.current}:${row.reviewKey||''}`} form={row.form} disabled={busy||disabled||row.sourceKey!==signature} packagingPending={!!row.errors.packageDimensions} onReview={(change,costUnavailable,missingPackaging)=>patch(id,change,costUnavailable,missingPackaging)} request={request}/>}
+   {!row.status?.match(/published|pending/)&&<div id={`shipping-panel-${id}`} hidden={!!collapsedShipping[id]}><PublicationShipping unitCostCents={unitCostCents} idPrefix={`destination-${id}`} companyId={companyId} accountId={id} reviewId={`${batch.current}:${row.reviewKey||''}`} form={row.form} disabled={busy||disabled||row.sourceKey!==signature} packagingPending={!!row.errors.packageDimensions} onReview={(change,costUnavailable,missingPackaging)=>patch(id,change,costUnavailable,missingPackaging)} request={request}/></div>}
   </section>;})}
   {!newAccountsOnly&&!onlyConnectionId&&lockedLinks.length>0&&<fieldset className={styles.multiUpdateChoice}><legend>Preço nos anúncios já publicados</legend><p className={styles.help}>{baseline.current!==commercialPublicationKey(form)?'O preço foi alterado. ':''}O conteúdo existente será preservado. Atualizar o preço é uma decisão separada.</p>
    <label className={styles.multiAccountOption}><input type="radio" name={`existing-${form.localProductId}`} value="no" checked={updateChoice==='no'} disabled={busy||disabled} onChange={()=>setUpdateChoice('no')}/>Somente publicar nas novas contas; manter os existentes</label>
    <label className={styles.multiAccountOption}><input type="radio" name={`existing-${form.localProductId}`} value="yes" checked={updateChoice==='yes'} disabled={busy||disabled} onChange={()=>setUpdateChoice('yes')}/>Também atualizar somente o preço dos anúncios existentes</label>
    {updateChoice==='yes'&&lockedLinks.map(link=><p key={`${link.connectionId}:${link.listingId}`} className={styles.help}>{accountDisplayName(eligible.find(account=>account.id===link.connectionId))} · {link.listingId}{results[`${link.connectionId}:${link.listingId}`]?` — ${results[`${link.connectionId}:${link.listingId}`]}`:''}</p>)}
   </fieldset>}
+  <div className={styles.multiValidationActions} role="group" aria-label="Ações de validação">
+   <Tooltip texto="Confere novamente os requisitos e o frete das contas selecionadas.">
+    <BotaoAcaoCompacto variante="primario" className={styles.multiValidationReview} disabled={disabled||busy||validating||!loaded||!selected.length} onClick={()=>setValidationRetry(n=>n+1)}>
+     <Icon name="refresh" />Revalidar contas
+    </BotaoAcaoCompacto>
+   </Tooltip>
+   <Tooltip texto="Pede ao Mercado Livre para validar o anúncio sem colocá-lo no ar.">
+    <BotaoAcaoCompacto variante="primario" className={styles.multiValidationPreflight} disabled={disabled||busy||validating||!loaded||!accountsToReview.length} onClick={()=>void publish(true)}>
+     <Icon name="check" />{busy?'Validando contas…':'Validar no Mercado Livre sem publicar'}
+    </BotaoAcaoCompacto>
+   </Tooltip>
+  </div>
+  {productConfirmation}
   {error&&<p className={styles.connectionMessage} role="alert">{error}</p>}
  </section>;
 });

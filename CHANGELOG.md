@@ -1,3 +1,7 @@
+## 3.4.0.83 - 09/12/2026
+
+- Anúncios Marketplace: recolher e expandir os quadros de frete e mover as ações de validação e a confirmação do produto para depois do frete.
+
 ## 3.4.0.82 - 09/12/2026
 
 - Anúncios Marketplace: reconfirmar a origem do catálogo durante a preparação, o frete e a publicação sem a fila da leitura de EAN.

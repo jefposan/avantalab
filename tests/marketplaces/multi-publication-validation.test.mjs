@@ -24,6 +24,7 @@ function harness({defer=false}={}){
   if(name.endsWith('multi-publication-validation'))return helpers;if(name.endsWith('/catalog-publication'))return catalog;if(name.endsWith('/multi-publication'))return multi;
   if(name.endsWith('/listing-sale-state'))return {listingSaleState};
   if(name==='./PublicationShipping')return {default:'shipping',ShippingDimensions:'shipping-dimensions'};
+  if(name.includes('BotaoExpandirCard'))return {default:'shipping-toggle'};
   if(name==='./SellerReputation')return {SellerReputationDot:'seller-reputation'};
 
   if(name.endsWith('/Icon'))return {Icon:'icon'};if(name.endsWith('/Tooltip'))return {default:'tooltip'};if(name.includes('BotaoAcaoCompacto'))return {default:'button'};if(name.includes('CampoMoeda'))return {default:'money'};if(name.includes('formatters'))return {moedaDigitadaParaNumero:s=>Number(s.replace(',','.'))};
@@ -34,7 +35,7 @@ function harness({defer=false}={}){
  async function mount(){render();await settle();}
  async function select(index){all(render()).filter(n=>n.type==='input'&&n.props.type==='checkbox')[index+1].props.onChange({target:{checked:true}});render();render();const mode=all(tree).filter(n=>n.type==='input'&&n.props.type==='radio'&&n.props.name?.startsWith('publication-mode-'))[1];mode.props.onChange();render();render();}
  async function run(){const tasks=[...timers.values()];timers.clear();tasks.forEach(fn=>fn());await settle();}
- return {props,calls,focused,busy,deferred,mount,select,run,render,settle,timers,nodes:()=>all(tree),publish:()=>handle.publish(),reviewFailedAccounts:ids=>handle.reviewFailedAccounts(ids),focusPackaging:id=>handle.focusPackaging(id),packageDimensionsToSave:()=>handle.packageDimensionsToSave(),unmount:()=>effects.forEach(e=>e?.cleanup?.())};
+ return {props,calls,focused,busy,deferred,mount,select,run,render,settle,timers,nodes:()=>all(tree),publish:()=>handle.publish(),reviewFailedAccounts:ids=>handle.reviewFailedAccounts(ids),focusPackaging:id=>handle.focusPackaging(id),focusIssue:(id,field)=>handle.focusIssue(id,field),packageDimensionsToSave:()=>handle.packageDimensionsToSave(),unmount:()=>effects.forEach(e=>e?.cleanup?.())};
 }
 test('selecionar contas valida automaticamente sem atraso, sem publicar, e oferece somente preço por conta',async()=>{
  const h=harness();await h.mount();await h.select(0);await h.select(1);assert.equal(h.calls.filter(c=>c.body.action==='review'&&!c.signal.aborted).length,2);await h.run();assert.equal(h.nodes().filter(n=>n.type==='money').length,2);assert.deepEqual(h.busy,[]);h.render();h.render();assert.equal(h.timers.size,0);h.unmount();
@@ -271,4 +272,23 @@ test('frete da primeira conta começa enquanto a segunda ainda está em validaç
  assert.equal(first.props.disabled,false);
  assert.equal(h.nodes().some(node=>node.type==='shipping'&&node.props.accountId==='b'),false);
  h.unmount();
+});
+
+test('quadros de frete recolhem individualmente e preservam a cotação antes das ações e da confirmação',async()=>{
+ const h=harness();
+ h.props.productConfirmation={type:'product-confirmation',props:{}};
+ await h.mount();await h.select(0);await h.run();
+ const panelId='shipping-panel-a';
+ const toggle=()=>h.nodes().find(n=>n.type==='shipping-toggle'&&n.props.controlsId===panelId);
+ const panel=()=>h.nodes().find(n=>n.props?.id===panelId);
+ assert.equal(toggle().props.expandido,true);
+ const shippingIndex=h.nodes().findIndex(n=>n.type==='shipping');
+ const actionsIndex=h.nodes().findIndex(n=>n.props?.['aria-label']==='Ações de validação');
+ const confirmationIndex=h.nodes().findIndex(n=>n.type==='product-confirmation');
+ assert.ok(shippingIndex>=0&&shippingIndex<actionsIndex&&actionsIndex<confirmationIndex);
+ const calls=h.calls.length;
+ toggle().props.onClick();h.render();assert.equal(panel().props.hidden,true);
+ assert.ok(h.nodes().some(n=>n.type==='shipping'&&n.props.accountId==='a'));
+ h.focusIssue('a','freeShipping');h.render();assert.equal(panel().props.hidden,false);
+ assert.equal(h.calls.length,calls);h.unmount();
 });

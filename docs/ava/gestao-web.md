@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.82 -->
+<!-- ava-version: 3.4.0.83 -->
+
+> Revisão 3.4.0.83: Use a seta do quadro de frete para recolher ou expandir. Revalidar contas e Validar no Mercado Livre sem publicar ficam depois dos quadros, seguidos da confirmação do produto.
 
 > Revisão 3.4.0.82: A espera da busca por EAN fica no fluxo de consulta e cadastro. A reconfirmação do catálogo na preparação do anúncio e no frete é imediata.
 

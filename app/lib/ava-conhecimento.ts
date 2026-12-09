@@ -3473,3 +3473,5 @@ GUIAS['gestao-mobile'] += ' No AvantaPreços móvel, digite a busca abaixo dos f
 GUIAS['gestao-web'] += ' Na preparação de Anúncios Marketplace, o frete de cada conta é consultado assim que seus dados de envio estiverem prontos.';
 
 GUIAS['gestao-web'] += ' A espera do leitor de EAN não é aplicada à reconfirmação da origem de catálogo na preparação, no frete ou na publicação.';
+
+GUIAS['gestao-web'] += ' Na preparação de várias contas, use as setas para mostrar ou ocultar os quadros de frete. As duas ações de validação ficam abaixo do frete, seguidas da confirmação do produto.';
