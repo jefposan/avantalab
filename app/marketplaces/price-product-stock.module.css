@@ -33,18 +33,23 @@
 .stock button:focus-visible, .stock input:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .stock { container-type: inline-size; }
 .compactSummary { padding-top:0;padding-bottom:6px;margin-bottom:8px; }
-.balanceTotals {margin:0 0 4px;}
-.balanceTotals > div {min-height:44px;background:color-mix(in srgb,currentColor 6%,transparent);}
+.balanceSummary {min-width:0;margin:0 0 4px;padding:5px 10px 7px;border:1px solid color-mix(in srgb,currentColor 21%,transparent);border-radius:14px;}
+.balanceSummary legend {margin-inline-start:8px;padding-inline:7px;font-size:12px;font-weight:500;line-height:16px;color:color-mix(in srgb,currentColor 80%,transparent);}
+.balanceTotals {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 0;margin:0;}
+.balanceTotals > div {min-width:0;padding:0 9px;border-inline-start:1px solid color-mix(in srgb,currentColor 16%,transparent);}
+.balanceTotals > div:nth-child(3n+1) {padding-inline-start:0;border-inline-start:0;}
+.balanceTotals dt {font-size:12px;overflow-wrap:anywhere;}
+.balanceTotals dd {margin:2px 0 0;font-size:17px;font-weight:700;line-height:1.15;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
+.balanceTotals > div:first-child dd {color:var(--brand,currentColor);}
+.stock[data-stock-dark] .balanceTotals > div:first-child dd {color:inherit;}
 .balanceControls {display:flex;align-items:center;justify-content:flex-end;gap:8px;}
 .balanceControls > div {flex:1;padding:0;}
 .refreshBalance { flex-shrink: 0; }
 .refreshBalance svg { display: block; flex: none; width: 20px; height: 20px; aspect-ratio: 1; overflow: visible; }
 .balanceActions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .balanceActions button[data-av-action="compact"] { min-width: 0; padding-inline: 0; }
-.balanceActions button > span { padding-inline: 3px; font-size: 12px; color: #fff; border-color: transparent; }
-.balanceActions .adjustBalance > span { background: #064573; }
-.balanceActions .addBalance > span { background: linear-gradient(rgb(0 0 0 / 33%), rgb(0 0 0 / 33%)), var(--av-ean-reading-background); }
-.balanceActions .sellBalance > span { background: #7b3eb3; }
+.balanceActions button > span {padding-inline:3px;font-size:12px;}
+.stock.compactSummary .balanceActions button.reserveBalance[data-stock-action] > span {color:inherit;background:transparent;border-color:color-mix(in srgb,currentColor 30%,transparent);box-shadow:none;}
 @container (max-width: 290px) { .balanceActions { gap: 4px; }.balanceActions button > span { font-size: 11px; padding-inline: 2px; } }
 .form { display: grid; gap: 12px; margin-top: 8px; padding:12px; border-radius:18px; background:color-mix(in srgb,currentColor 3%,transparent); border:1px solid color-mix(in srgb,var(--stock-accent) 18%,transparent); }
 .form label { font-size: 12px; font-weight:500; }
@@ -83,9 +88,7 @@
 .form :is(input,select,textarea):focus-visible { outline:2px solid var(--brand,currentColor);outline-offset:2px; }
 @container (max-width: 270px) { .quantityRow { grid-template-columns:minmax(0,1fr) 70px;gap:6px; }.form { padding:10px; }.editorHeading { margin:-10px -10px 0;padding-inline:10px; }.editorTag { display:none; }.form .warehouseFields select { font-size:13px; } }
 
-.balanceActions .reserveBalance > span {background:#875900;color:#fff;}
 .reservedBadge {display:inline-block;font-size:11px;font-weight:600;background:#875900;color:#fff;border-radius:8px;padding:3px 6px;margin-top:4px;}
-.balanceTotals > div:first-child {background:var(--brand,#003e73);color:var(--av-action-on-brand,#fff);}
 @container (max-width: 270px) { .balanceActions {grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;} }
 
 .stock button[data-stock-action="reservation"] {--stock-action-color:#875900;}

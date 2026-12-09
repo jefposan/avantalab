@@ -8,7 +8,6 @@ import type { LotsRequest } from './usePriceLotCapture';
 import { notifyProductStockChanged, PRODUCT_STOCK_CHANGED } from './product-stock-events';
 import { priceStockState } from '../modules/marketplaces/price-stock-state';
 import styles from './price-product-stock.module.css';
-import postStyles from './product-post.module.css';
 import DirectSaleActions from './DirectSaleActions';
 import ReservationActions from './ReservationActions';
 import {DIRECT_SALES_CHANGED} from '@/app/modules/marketplaces/direct-sales';
@@ -134,18 +133,21 @@ function StockController({ companyId, historyId, productId, request, disabled, o
     } catch (reason) { if (alive.current) setError(`${reason instanceof Error ? reason.message : 'Não foi possível confirmar o estoque.'} Atualize para conferir o saldo antes de uma nova alteração. Repetir Concluir mantém a mesma tentativa, sem somar unidades.`); }
     finally { locked.current = false; if (alive.current) { setSaving(false); onBusyChange?.(false); } }
   }
-  return <section className={`${styles.stock} ${compactSummary ? styles.compactSummary : ''}`} data-stock-presentation="numeric-v2" data-stock-detail-card={detailCard || undefined} aria-label="Estoque do produto consultado" aria-busy={loading || saving}>
+  return <section className={`${styles.stock} ${compactSummary ? styles.compactSummary : ''}`} data-stock-presentation="numeric-v2" data-stock-dark={dark || undefined} data-stock-detail-card={detailCard || undefined} aria-label="Estoque do produto consultado" aria-busy={loading || saving}>
     {loading ? <p role="status">Conferindo cadastro e estoque…</p> : stock && state ? <>
       {stock.importStockReview && <><p role="status">Estoque a confirmar</p>{!editing&&stock.canManage&&<BotaoAcaoCompacto disabled={busy||requiredWarehouseMissing||stock.warehousesReady===false} data-stock-action="confirm" onClick={openBalanceConfirmation}>Confirmar saldo {reviewBalance}</BotaoAcaoCompacto>}</>}
       {compactSummary ? <>
-        <dl className={`${postStyles.stockOptions} ${styles.balanceTotals}`} aria-label="Saldos por estoque">
-          <div className={postStyles.stockIndicator}><dt>Total</dt><dd>{totalLabel}</dd></div>
-          {stock.warehousesReady&&warehouses.map(w=><div className={postStyles.stockIndicator} key={w.id} aria-label={`${w.name}: ${w.quantity??0} unidades`} data-quantity={w.quantity??0}><dt>{w.name}{w.is_online&&w.name.toLowerCase()!=='online'?' · Online':''}</dt><dd>{`${w.quantity??0} un.`}</dd>{!!w.reservedQuantity&&<small className={styles.reservedBadge}>Reservado · {w.reservedQuantity} un.</small>}</div>)}
-        </dl>
+        <fieldset className={styles.balanceSummary}>
+          <legend>Estoque disponível</legend>
+          <dl className={styles.balanceTotals} aria-label="Saldos por estoque">
+          <div><dt>Total</dt><dd>{totalLabel}</dd></div>
+          {stock.warehousesReady&&warehouses.map(w=><div key={w.id} aria-label={`${w.name}: ${w.quantity??0} unidades`} data-quantity={w.quantity??0}><dt>{w.name}{w.is_online&&w.name.toLowerCase()!=='online'?' · Online':''}</dt><dd>{`${w.quantity??0} un.`}</dd>{!!w.reservedQuantity&&<small className={styles.reservedBadge}>Reservado · {w.reservedQuantity} un.</small>}</div>)}
+          </dl>
+        </fieldset>
         {refreshContainer ? createPortal(<BotaoAcaoCompacto somenteIcone className={styles.refreshBalance} aria-label={syncing?"Atualizando saldos…":"Sincronizar e atualizar saldos"} disabled={busy} onClick={()=>void synchronizeAndRefresh()}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></BotaoAcaoCompacto>,refreshContainer) :         <div className={styles.balanceControls}><BotaoAcaoCompacto somenteIcone className={styles.refreshBalance} aria-label={syncing?"Atualizando saldos…":"Sincronizar e atualizar saldos"} disabled={busy} onClick={()=>void synchronizeAndRefresh()}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></BotaoAcaoCompacto></div>}
         {!editing && <div className={styles.balanceActions}>
           <BotaoAcaoCompacto ref={trigger} className={styles.adjustBalance} disabled={!stock.canManage || busy || requiredWarehouseMissing || stock.warehousesReady === false} onClick={() => openStockEditor('set')}>Ajustar estoque</BotaoAcaoCompacto>
-          <BotaoAcaoCompacto className={styles.addBalance} disabled={!stock.canManage || busy || !selected || requiredWarehouseMissing || stock.warehousesReady === false} onClick={() => openStockEditor('add')}>Adicionar saldo</BotaoAcaoCompacto>
+          <BotaoAcaoCompacto variante="primario" className={styles.addBalance} disabled={!stock.canManage || busy || !selected || requiredWarehouseMissing || stock.warehousesReady === false} onClick={() => openStockEditor('add')}>Adicionar saldo</BotaoAcaoCompacto>
           <BotaoAcaoCompacto ref={saleTrigger} className={styles.sellBalance} disabled={busy || !canSell || saleRequest > 0} onClick={() => setSaleRequest(1)}>Venda</BotaoAcaoCompacto>
           <ReservationActions readOnOpen className={styles.reserveBalance} companyId={companyId} productId={stock.productId} request={request} disabled={!!busy} dark={dark} brand={brand} onChanged={()=>{directRefresh.current=true;setRefresh(value=>value+1);}} onBusyChange={onBusyChange}/>
         </div>}

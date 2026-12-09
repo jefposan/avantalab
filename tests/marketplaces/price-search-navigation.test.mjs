@@ -112,7 +112,7 @@ test('catálogo descarta resposta cancelada, possui limite e estado de erro/repe
 test('render real separa catálogo da consulta externa, mantém retorno e cabeçalho fora da lista rolável',()=>{
  const item={id:'test',name:'Produto demonstração',ean:'7898649372113',pictures:[],allocations:[],price_cents:1000};
  const f=createSearchRenderFixture({query:'Produto',pricedProductsOpen:true,catalogSearchRequested:true,pricedProducts:[item],catalogTotal:1,loadedCatalogKey:JSON.stringify(['fictitious','',1,'alpha','all',0])});
- const html=f.render().html;assert.match(html,/Pesquisar na base da empresa/);assert.match(html,/Voltar/);assert.match(html,/Base da empresa/);assert.match(html,/Resultados da pesquisa/);assert.match(html,/Limpar resultados/);assert.match(html,/Ordenar produtos/);assert.match(html,/Produto demonstração/);assert.match(html,/aria-label="Lista de produtos da empresa"/);assert.doesNotMatch(html,/result-title|manual-ean|product-query|Pesquisar na internet|Ler EAN|Ler etiqueta|Criar Lote|Últimas consultas/);
+ const html=f.render().html;assert.match(html,/Pesquisar na base da empresa/);assert.match(html,/Voltar/);assert.match(html,/Resultados da pesquisa/);assert.match(html,/Limpar resultados/);assert.match(html,/Ordenar por/);assert.match(html,/Produto demonstração/);assert.match(html,/aria-label="Lista de produtos da empresa"/);assert.doesNotMatch(html,/result-title|manual-ean|product-query|Pesquisar na internet|Ler EAN|Ler etiqueta|Criar Lote|Últimas consultas/);
  const waitingFixture=createSearchRenderFixture({pricedProductsOpen:true,catalogSearchRequested:true,pricedProductsLoading:true,loading:true});const waiting=waitingFixture.render();assert.match(waiting.html,/Cancelar pesquisa/);assert.doesNotMatch(waiting.html,/manual-ean/);
  const flatten=node=>Array.isArray(node)?node.flatMap(flatten):node&&typeof node==='object'?[node,...flatten(node.props?.children)]:[];
  const progress=flatten(waiting.tree).find(node=>node.type?.name==='PriceSearchProgress');assert.ok(progress);progress.props.onCancel({type:'click'});assert.equal(waitingFixture.state.pricedProductsOpen,true);
@@ -130,7 +130,7 @@ test('abrir carrega lista local A–Z sem termo; limpar restaura lista e voltar 
 test('visualizar estoque mostra seleção e quantidade específica; voltar preserva filtro e abrir todos redefine',()=>{
  const scope='saldao';
  const renderFixture=createSearchRenderFixture({pricedProductsOpen:true,catalogSearchRequested:true,catalogWarehouseId:scope,catalogWarehouses:[{id:scope,name:'SALDÃO',is_online:false}],pricedProducts:[{id:'p',name:'Produto com saldo',ean:null,pictures:[],selected_stock_quantity:4,price_cents:1000}],catalogTotal:1,loadedCatalogKey:JSON.stringify(['fictitious','',1,'alpha',scope,0])});
- const html=renderFixture.render().html;assert.match(html,/Visualizar produtos/);assert.match(html,/SALDÃO: 4 un\./);assert.match(html,/Produto com saldo/);
+ const html=renderFixture.render().html;assert.match(html,/aria-label="Estoque"/);assert.match(html,/aria-label="Ordenar por"/);assert.match(html,/SALDÃO: 4 un\./);assert.match(html,/Produto com saldo/);
  const f=fixture();f.env.resultFromCatalog=true;f.env.catalogWarehouseId=scope;f.back();assert.equal(f.env.catalogWarehouseId,scope);f.catalog();assert.equal(f.states.catalogWarehouseId,'all');
 });
 

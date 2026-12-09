@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.78 -->
+<!-- ava-version: 3.4.0.79 -->
+
+> Revisão 3.4.0.79. Sem impacto operacional neste ambiente.
 
 > Revisão 3.4.0.78: Sem impacto operacional. A separação do PWA de ofertas preserva o endereço, os produtos públicos e a instalação existentes. Os acessos e as conexões continuam compartilhados com a Gestão.
 

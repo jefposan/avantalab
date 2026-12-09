@@ -1,3 +1,7 @@
+## 3.4.0.79 - 09/12/2026
+
+- AvantaPreços móvel: compacta filtros e posiciona a busca abaixo deles. Na ficha, diferencia o resumo de saldo das ações de estoque e mantém os botões de post e preço.
+
 ## 3.4.0.78 - 09/12/2026
 
 - PWA de ofertas: executar catálogo e arte no projeto independente e preparar encaminhamento reversível da Gestão, com preview pela fila oficial. Preservar URLs, instalação e escopo público existente.
