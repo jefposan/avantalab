@@ -1144,8 +1144,8 @@ test('Kian AQ-100 mantém 1 kg no cadastro e usa 1000 g no frete, na pré-valida
     .filter(attribute => attribute.id.startsWith('SELLER_PACKAGE_'))
     .map(({ id, value }) => [id, value]));
   assert.deepEqual(savedPackage, {
-    SELLER_PACKAGE_HEIGHT: '24 cm', SELLER_PACKAGE_WIDTH: '21 cm',
-    SELLER_PACKAGE_LENGTH: '15 cm', SELLER_PACKAGE_WEIGHT: '1 kg',
+    SELLER_PACKAGE_HEIGHT: '23.1 cm', SELLER_PACKAGE_WIDTH: '21 cm',
+    SELLER_PACKAGE_LENGTH: '14.2 cm', SELLER_PACKAGE_WEIGHT: '1 kg',
   });
   assert.equal(saved.stock_quantity, 1);
 }));

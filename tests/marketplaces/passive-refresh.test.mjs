@@ -63,7 +63,7 @@ test('eventos automáticos não propagam refreshKey às listas; popup continua n
   assert.doesNotMatch(listings, /synchronizeRef.current\(true\)|setInterval\(|addEventListener\('visibilitychange'/);
   assert.match(listings, /setSyncing\(true\); setError\(''\); setSyncNotice\(''\)/);
   assert.match(listings, /if\(!silent\)setLoading\(true\)/);
-  assert.match(listings, /if \(!controller.signal.aborted && !silent\) setLoading\(false\)/);
+  assert.match(listings, /if \(listController.current === controller && !controller.signal.aborted\) setLoading\(false\)/);
   assert.match(listings, /loadListRef.current\(true,true\)/);
 });
 test('Todos e Online autorizam atualização periódica, e o Saldão fica estável', async()=>{

@@ -88,7 +88,7 @@ test('Magalu inicia consulta real de anúncios, sem converter presença vazia/er
 });
 test('Anunciados ML usa indicador na carga inicial; atualização manual fica só no botão, sem falso vazio', () => {
   const source = readFileSync(resolve(root, 'app/marketplaces/Anunciados.tsx'), 'utf8');
-  assert.match(source, /<CarregamentoDadosModulo ativo={loading} variante="local"/);
+  assert.match(source, /<CarregamentoDadosModulo ativo={loading && !visibleRows.length} variante="local"/);
   assert.match(source, /!visibleRows.length && !loading && <p/);
   assert.match(source, /\{syncing \? 'Atualizando…' : 'Atualizar'\}/);
   assert.doesNotMatch(source,/aria-busy=\{loading\|\|syncing\}|disabled=\{syncing\|\|acting\}/);

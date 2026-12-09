@@ -67,8 +67,11 @@ test('editor carrega os tipos autorizados e recalcula a taxa no preço seleciona
   assert.match(feeRoute, /readMercadoLivreListingTypeFee/);
 });
 test('ações de publicação ficam disponíveis na própria edição e preservam alterações não salvas', () => {
-  assert.match(form, /<\/form>\s*\{onListingAction[\s\S]*?aria-label="Situação do anúncio"[\s\S]*?availableLifecycleActions\.map/);
-  assert.match(form, /const lifecycleActions: Record<string, ListingAction\[]> = \{ active: \['pause', 'close'\], paused: \['resume', 'close'\], closed: \['delete'\] \}/);
+  assert.match(form, /<form[\s\S]*?className=\{styles\.actionBar\}[\s\S]*?\{onListingAction && availableLifecycleActions\.map[\s\S]*?onClick=\{\(\) => onListingAction\(action\)\}[\s\S]*?<\/form>/);
+  assert.match(form, /const lifecycleActions: Record<string, ListingAction\[]> = \{ active: \['pause'\], paused: \['resume'\], closed: \['delete'\] \}/);
+  assert.match(form, /canCloseMercadoLivreListing\(snapshot.status, snapshot.substatus\) \? \['close' as const\] : \[\]/);
+  assert.match(form, /snapshot.substatus.includes\('deleted'\) \? \[\]/);
+  assert.match(form, /filter\(action => editor\?\.provider !== 'magalu' \|\| action === 'pause' \|\| action === 'resume'\)/);
   assert.match(form, /'Excluir definitivamente'/);
   assert.match(form, /const lifecycleDisabled = loading \|\| saving \|\| stale \|\| dirty;/);
   assert.match(form, /Salve ou cancele as alterações antes de mudar a situação do anúncio\./);

@@ -39,3 +39,36 @@ test('catálogo, metadados e imagem executam no pacote sem proxy para APIs da Ge
   assert.match(image, /@\/app\/modules\/ofertas\/imagem-publica/);
   for (const source of [catalog, page, image]) assert.doesNotMatch(source, /responderSaldao|handler\.mjs|fetch\(/);
 });
+
+
+test('agendador recusa ausência ou erro de autorização antes de abrir banco; desligado retorna 404', async () => {
+  const { registerHooks } = await import('node:module');
+  const hooks = registerHooks({ resolve(specifier, context, next) {
+    if (specifier === '@/app/modules/ofertas/checkout-publico-asaas') {
+      return {url: 'data:text/javascript,export function bancoCheckoutPublicoAsaas(){throw new Error("Banco não pode ser chamado neste teste");}', shortCircuit: true};
+    }
+    if (specifier === '@/app/modules/ofertas/reconciliar-pix-asaas') {
+      return {url: 'data:text/javascript,export function reconciliarLoteCartaoOficial(){throw new Error("Pagamento não pode ser chamado");} export const reconciliarLotePixAsaas=reconciliarLoteCartaoOficial;', shortCircuit: true};
+    }
+    return next(specifier, context);
+  }});
+  const oldSecret=process.env.CRON_SECRET, oldActive=process.env.SALDAO_ASAAS_AGENDADOR_OFICIAL;
+  try {
+    const { GET } = await import('./app/api/cron/saldao-pagamentos/route.ts');
+    process.env.CRON_SECRET='segredo-ficticio-exclusivo-do-teste';
+    process.env.SALDAO_ASAAS_AGENDADOR_OFICIAL='1';
+    for (const headers of [{}, {authorization:'Bearer incorreto'}]) {
+      assert.equal((await GET(new Request('https://pwa.test/api/cron/saldao-pagamentos',{headers}))).status,401);
+    }
+    process.env.SALDAO_ASAAS_AGENDADOR_OFICIAL='0';
+    assert.equal((await GET(new Request('https://pwa.test/api/cron/saldao-pagamentos', {
+      headers:{authorization:'Bearer segredo-ficticio-exclusivo-do-teste'},
+    }))).status,404);
+    delete process.env.CRON_SECRET;
+    assert.equal((await GET(new Request('https://pwa.test/api/cron/saldao-pagamentos'))).status,401);
+  } finally {
+    if(oldSecret===undefined)delete process.env.CRON_SECRET;else process.env.CRON_SECRET=oldSecret;
+    if(oldActive===undefined)delete process.env.SALDAO_ASAAS_AGENDADOR_OFICIAL;else process.env.SALDAO_ASAAS_AGENDADOR_OFICIAL=oldActive;
+    hooks.deregister();
+  }
+});
