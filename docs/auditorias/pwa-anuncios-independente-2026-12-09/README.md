@@ -1,4 +1,4 @@
-# Separação do PWA de ofertas — 3.4.0.78
+# Separação do PWA de ofertas — PWA 3.4.0.78 / Gestão 3.4.0.80
 
 PADRÃO AVANTA 1.25.0 na main, com referência canônica local 1.23.1 consultada.
 Base inicial `7e33e8da2aa81e658a345b45c36488e678c49225`; atualização paralela
@@ -156,3 +156,41 @@ Essa entrega foi preservada integralmente. A ativação passa a 3.4.0.80; não h
 novo upload do PWA por causa dessa atualização de versão. O manifesto dele
 agora registra como base o deployment 78 já publicado. A única publicação
 necessária da Gestão ainda será enviada com o SHA exato da main atualizada.
+
+## Produção e rotas após a troca
+
+- Gestão 3.4.0.80: `dpl_DkgPNFvPcEYr7wWRnB3LnnXKghVX`, READY/PROMOTED,
+  domínio `avantalab.com.br` confirmado; fonte
+  `cf766662594b94b765c252e28a98aeab9253a574`.
+- PWA 3.4.0.78: `dpl_xQbaWsAJJqYRqjS5FTfoabPnoeBr`, READY/PROMOTED,
+  domínio `avanta-saldao-aline.vercel.app` confirmado.
+- Houve somente um upload efetivo da Gestão. A tentativa anterior foi bloqueada
+  antes de enviar; a guarda da main não foi contornada.
+- Gate completo remoto da Gestão: 3630 testes, 3624 aprovados, zero falhas,
+  6 ignorados pelo conjunto; verificadores, compilação e TypeScript aprovados.
+  O log confirma 76 entradas encaminhadas aos três projetos independentes,
+  incluindo as 7 do PWA. Os callbacks compartilhados continuam na Gestão.
+- Auditoria pública após promoção: **68/68 verificações aprovadas**, cobrindo
+  todas as 11 entradas de rota do pacote, os 3 documentos, imagens e arquivos
+  de build, nos dois endereços, conforme `rotas-validacao.json`.
+- Os dois endereços retornaram 101 produtos idênticos; o novo cadastro apareceu
+  normalmente, sem cópia de banco. Preços, saldos e imagens continuaram iguais.
+  Tentar mudar a empresa pela query não altera a projeção. Nenhum campo interno
+  foi retornado. Checkout permanece inativo.
+- O contrato da API privada sem sessão é **403 forbidden**, confirmado no
+  `authorizeMarketplace`; a expectativa inicial de 401 do roteiro foi corrigida
+  sem alterar o produto. Anúncios e AvantaPreços continuam com HTTP 200 e seus
+  próprios prefixos de recursos. Gestão não existe no projeto do PWA (404).
+- Cron e simulador local foram conferidos por OPTIONS, sem executar seus
+  handlers. Webhooks recusam GET (405). Consulta de pedido inválido retorna
+  404; não houve POST de cobrança ou reconciliação financeira.
+- Navegador após publicação: busca e ficha do Kian funcionaram no endereço
+  preservado, com foto, preço, ação de compra e compartilhamento habilitado.
+  Layout em 390×844 conferido; viewport restaurado. A aba da Gestão disponível
+  estava sem sessão, inclusive a já aberta; não foi forçado outro login. A
+  validação autenticada anterior ao encaminhamento está registrada acima;
+  não se afirma revalidação autenticada ao vivo após a troca.
+
+A etapa final é um preview do PWA extraído novamente da main, depois da troca,
+com leitura da fila/histórico da Gestão no mesmo intervalo. Isso comprova o
+isolamento do build sem gerar outra publicação de produção da Gestão.
