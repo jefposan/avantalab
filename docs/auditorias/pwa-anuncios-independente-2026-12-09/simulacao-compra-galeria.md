@@ -40,3 +40,9 @@ DTO público inclui todas as fotos válidas (até 12, limite do cadastro), mante
 - Produto Oster `3e0f0201-62b7-4e36-b8dc-d7a30ddb82a4`: capa própria e oito URLs no DTO em ambas as origens. No navegador público, as oito imagens completaram carregamento; botão avançou para Foto 2 de 8. Atualizar retornou Ofertas atualizadas e preservou a foto selecionada.
 - Pop-up público de contato conferido: topo rgb(207,2,1), texto branco. Confirmação local final sem título genérico de pedido, com cabeçalho Compra confirmada, cópia e botão Agendar o envio ou retirada.
 - Abas locais de confirmação e estoque de teste permaneceram abertas para revisão. A aba anterior de teste com cobrança real foi fechada. Nenhuma cobrança real foi emitida nesta simulação.
+
+## Aprovação do responsável
+
+Em 09/12/2026 (America/Sao_Paulo), após conferir a confirmação atualizada, o responsável informou: “tudo testado, pode seguir”. Validação da simulação sem cobrança concluída: cabeçalho colorido, pedido copiável, agendamento pelo WhatsApp e baixa única no estoque fictício.
+
+Deployment servido reconfirmado: `dpl_HApqRugmof35rXZVsvxUxhapykCN`, READY, domínio oficial e identificação 3.4.0.90 corretos. Não foi necessária nova publicação após a aprovação. A aprovação da demonstração não foi registrada como liquidação real do Asaas; checkout público permanece fechado. Rotas legadas com callbacks ou consumidores anteriores seguem preservadas.
