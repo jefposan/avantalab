@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.98 -->
+<!-- ava-version: 3.4.0.99 -->
+
+> Revisão 3.4.0.99: sem impacto operacional; compra do PWA concentrada nos detalhes do produto.
 
 > Revisão 3.4.0.98: sem impacto operacional; acionamento do gesto e filtro do PWA revisados.
 

@@ -177,10 +177,7 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
       <span className={styles.previewDetails}>Ver detalhes <span aria-hidden="true">›</span></span>
      </div>
     </a>
-    {checkoutAtivo&&<div className={styles.previewBuy} role="group" aria-label={'Comprar '+offer.name}>
-      {online&&online.quantity>0&&online.links.length>0&&<BotaoAcaoCompacto variante="primario" disabled={!!error} onClick={()=>abrirCompra(offer,'online',Math.min(...online.links.map(link=>link.priceCents)))}>Comprar novo</BotaoAcaoCompacto>}
-      {clearance&&clearance.quantity>0&&clearance.priceCents&&<BotaoAcaoCompacto variante="primario" disabled={!!error} onClick={()=>abrirCompra(offer,'saldao',clearance.priceCents!)}>Comprar Saldão</BotaoAcaoCompacto>}
-    </div>}
+
     </article>;
    })}
   </section>}

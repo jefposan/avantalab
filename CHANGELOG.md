@@ -1,3 +1,7 @@
+# 3.4.0.99 — PWA: comprar somente nos detalhes do produto
+
+- Retirar botões de compra da vitrine. Abrir o produto primeiro; compra local e Mercado Livre permanecem nos detalhes.
+
 # 3.4.0.98 — PWA: corrigir acionamento do gesto de atualização
 
 - Aceitar arraste vertical no topo também sobre links, imagens e botões; ao arrastar, impedir clique acidental ao soltar. Toques sem arraste permanecem normais.

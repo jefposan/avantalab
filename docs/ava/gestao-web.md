@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.98 -->
+<!-- ava-version: 3.4.0.99 -->
+
+> Revisão 3.4.0.99: No PWA, abra o produto pela vitrine para acessar Comprar aqui e Mercado Livre. A vitrine não tem botões de compra.
 
 > Revisão 3.4.0.98: No PWA, puxar para atualizar funciona também iniciando o gesto sobre logo, links, imagens ou botões no topo; tocar sem arrastar conserva a ação original. Produto de saldo usa a mesma estrela de Produto novo, sem lupa.
 
