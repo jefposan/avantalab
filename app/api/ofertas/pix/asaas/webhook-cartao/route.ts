@@ -1,3 +1,4 @@
+import { configuracaoValidacaoPrivadaAsaas, eventoPrivadoPermitido } from '@/app/modules/ofertas/validacao-privada-asaas';
 import { bancoCheckoutPublicoAsaas } from '@/app/modules/ofertas/checkout-publico-asaas';
 import { tokenWebhookAsaasValido } from '@/app/lib/asaas-webhook-auth';
 import { OFFERS_COMPANY } from '@/app/modules/ofertas/catalog';
@@ -7,21 +8,36 @@ import { conectarBancoPixAsaasSandbox } from '@/app/modules/ofertas/pix-asaas-sa
 import { carregarRecebedorPagamentoAsaas } from '@/app/modules/ofertas/recebedor-pix-asaas';
 
 export async function POST(request: Request) {
-  const oficial = process.env.VERCEL_ENV === 'production' && process.env.SALDAO_ASAAS_WEBHOOKS_OFICIAIS === '1';
+  const privado = configuracaoValidacaoPrivadaAsaas();
+  const global = !privado && process.env.VERCEL_ENV === 'production' && process.env.SALDAO_ASAAS_WEBHOOKS_OFICIAIS === '1';
+  const oficial = global || !!privado;
   const ambiente = oficial ? 'producao' as const : 'sandbox' as const;
   const token = oficial ? process.env.SALDAO_ASAAS_CARTAO_WEBHOOK_TOKEN : process.env.SALDAO_ASAAS_SANDBOX_CARTAO_WEBHOOK_TOKEN;
   if (!token || token.length < 32) return new Response(null, { status: 404 });
   if (!tokenWebhookAsaasValido(request.headers.get('asaas-access-token'), [token])) {
     return new Response(null, { status: 401 });
   }
+  if (!global && privado && !eventoPrivadoPermitido(await request.clone().json().catch(() => null), 'CREDIT_CARD')) return new Response(null, { status: 200 });
+
   const db = oficial ? bancoCheckoutPublicoAsaas() : conectarBancoPixAsaasSandbox(
     process.env.SALDAO_ASAAS_SANDBOX_DB_URL, process.env.SALDAO_ASAAS_SANDBOX_DB_KEY,
   );
   if (!db) return new Response(null, { status: 404 });
   try {
-    const conta = await carregarRecebedorPagamentoAsaas(db, ambiente);
-    if (!conta) return new Response(null, { status: 503 });
     const evento = await request.clone().json().catch(() => null);
+    let carteira: string | undefined;
+    if (oficial) {
+      const referencia = evento?.payment?.externalReference ?? evento?.checkout?.externalReference;
+      if (typeof referencia !== 'string' || !/^[a-f0-9-]{36}$/i.test(referencia)) return new Response(null, { status: 200 });
+      const pedido = await db.from('ofertas_pix_asaas').select('carteira_id')
+        .eq('empresa_id', OFFERS_COMPANY).eq('ambiente', ambiente).eq('metodo', 'CREDIT_CARD').eq('referencia', referencia).maybeSingle();
+      if (pedido.error) throw pedido.error;
+      if (!pedido.data) return new Response(null, { status: 200 });
+      carteira = pedido.data.carteira_id;
+      if (!global && carteira !== privado?.carteira) return new Response(null, { status: 422 });
+    }
+    const conta = await carregarRecebedorPagamentoAsaas(db, ambiente, carteira);
+    if (!conta) return new Response(null, { status: 503 });
     if (evento?.event === 'PAYMENT_CONFIRMED' || evento?.event === 'PAYMENT_RECEIVED') {
       return await processarWebhookFaturaCartao(evento, db, conta, ambiente);
     }

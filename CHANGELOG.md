@@ -1,3 +1,9 @@
+# 3.4.0.87 — PWA: ativação da emissora Asaas e validação privada
+
+- Ativação autenticada da carteira preparada e dos dois avisos, com checkout público fechado.
+- Credencial legada preservada; conciliação escolhe a carteira vinculada ao pedido.
+- Teste privado na Gestão usa produto, preço e reserva reais, sem abrir o checkout. Pagamento exige ação do pagador; emissão não equivale a confirmação.
+
 ## 3.4.0.86 - 09/12/2026
 
 - Anúncios Marketplace: escolher Catálogo do Mercado Livre ou Anúncio próprio em conjunto ou por conta. Em publicações distintas, alinhar formato, preço e troca de capa, com ícone e destaque visual no botão de capa.

@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.86 -->
+<!-- ava-version: 3.4.0.87 -->
+
+> Revisão 3.4.0.87: No Recebimento no PWA, gestor ou administrador ativa a conta preparada sem abrir o checkout público. Preparar teste privado permite escolher produto e pagar uma cobrança real; a confirmação registra a venda e baixa o estoque. A emissora anterior permanece para pedidos antigos e reversão. Não informar pagamento concluído apenas pela emissão.
 
 > Revisão 3.4.0.86: Formato do anúncio fica antes do frete. Escolha um formato nas publicações iguais ou por conta nas distintas. Com ficha compatível, Catálogo do Mercado Livre é o padrão.
 

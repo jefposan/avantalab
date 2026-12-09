@@ -1,1 +1,1 @@
-export { GET, POST } from '@/app/modules/ofertas/recebimento-api';
+export { GET, POST, PATCH } from '@/app/modules/ofertas/recebimento-api';

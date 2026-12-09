@@ -54,10 +54,16 @@ export async function reconciliarLotePixAsaas(db: SupabaseClient, ambiente: Ambi
     p_empresa: OFFERS_COMPANY, p_ambiente: ambiente, p_limite: 10,
   });
   if (lote.error || !Array.isArray(lote.data)) throw new Error('Fila Pix indisponível');
-  const resultados = await Promise.allSettled(lote.data.map(row => reconciliarPedidoPixAsaas(db, conta, {
+  const resultados = await Promise.allSettled(lote.data.map(async row => {
+    const pedido = await db.from('ofertas_pix_asaas').select('carteira_id').eq('id', row.id).eq('empresa_id', OFFERS_COMPANY).eq('ambiente', ambiente).single();
+    if (pedido.error) throw pedido.error;
+    const emissora = await carregarRecebedorPagamentoAsaas(db, ambiente, pedido.data.carteira_id);
+    if (!emissora) return 'indisponivel';
+    return reconciliarPedidoPixAsaas(db, emissora, {
     id: row.id, referencia: row.referencia, clienteId: row.cliente_id,
     valorCentavos: row.valor_centavos, pagamento_id: row.pagamento_id,
-  }, ambiente)));
+  }, ambiente);
+  }));
   const falhas = resultados.filter(r => r.status === 'rejected' ||
     r.value === 'indisponivel' || r.value === 'divergente').length;
   return { consultados: resultados.length, falhas };
@@ -75,7 +81,8 @@ export async function reconciliarLoteCartaoOficial(db: SupabaseClient) {
   const semVinculo = await db.rpc('ofertas_retirar_faturas_sem_vinculo', { p_empresa: OFFERS_COMPANY });
   if (semVinculo.error || !Array.isArray(semVinculo.data)) throw new Error('Fila de faturas sem vínculo indisponível');
   const resultados = await Promise.allSettled([...lote.data.map(async row => {
-    if (row.carteira_id !== conta.carteira) return 'divergente';
+    const conta = await carregarRecebedorPagamentoAsaas(db, 'producao', row.carteira_id);
+    if (!conta) return 'indisponivel';
     const base = { p_pedido: row.id, p_checkout: row.checkout_id };
     return reconciliarCartaoAsaas({
       id: row.id, checkoutId: row.checkout_id, referencia: row.referencia,
@@ -94,8 +101,14 @@ export async function reconciliarLoteCartaoOficial(db: SupabaseClient) {
         if (error) throw error;
       },
     });
-  }), ...filaFaturas.data.map(row => reconciliarFatura(db, conta, row)),
-    ...semVinculo.data.map(row => recuperarFatura(db, conta, row))]);
+  }), ...filaFaturas.data.map(async row => {
+      const emissora = await carregarRecebedorPagamentoAsaas(db, 'producao', row.carteira_id);
+      return emissora ? reconciliarFatura(db, emissora, row) : 'indisponivel';
+    }),
+    ...semVinculo.data.map(async row => {
+      const emissora = await carregarRecebedorPagamentoAsaas(db, 'producao', row.carteira_id);
+      return emissora ? recuperarFatura(db, emissora, row) : 'indisponivel';
+    })]);
   const falhas = resultados.filter(r => r.status === 'rejected' || r.value === 'indisponivel' || r.value === 'divergente').length;
   return { consultados: resultados.length, falhas };
 }

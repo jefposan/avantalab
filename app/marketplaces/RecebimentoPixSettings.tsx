@@ -3,6 +3,7 @@
 import { type FormEvent, useEffect, useId, useState } from 'react';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import type { PriceSettingsRequest } from './usePriceSettings';
+import RecebimentoPrivado from './RecebimentoPrivado';
 import styles from './marketplaces.module.css';
 
 const endpoint = '/api/modulos/marketplaces/recebimento-pix';
@@ -80,7 +81,7 @@ export default function RecebimentoPixSettings({ companyId, request }: { company
     <div className={styles.priceUsersHeading}><h3 id={titulo}>Recebimento no PWA</h3></div>
     <p role="status">{ambiente === 'sandbox'
       ? (validada ? 'Conta de teste validada no Asaas Sandbox.' : 'Conecte a conta de teste do Asaas.')
-      : (preparada ? 'Nova conta validada e aguardando ativação.' : 'Conecte a conta Asaas do titular que vai emitir e receber as vendas por Pix e cartão.')}</p>
+      : (preparada && preparada === validada ? 'Conta preparada ativada como emissora. Checkout público permanece fechado.' : preparada ? 'Nova conta validada e aguardando ativação.' : 'Conecte a conta Asaas do titular que vai emitir e receber as vendas por Pix e cartão.')}</p>
     {ambiente === 'producao' && validada && <p>Carteira em uso, final {validada.slice(-8)}.</p>}
     {ambiente === 'producao' && preparada && <p>Carteira preparada, final {preparada.slice(-8)}.</p>}
     {ambiente === 'producao' && <p><a href="https://www.asaas.com/conta-digital" target="_blank" rel="noreferrer">Criar conta no Asaas</a></p>}
@@ -89,6 +90,7 @@ export default function RecebimentoPixSettings({ companyId, request }: { company
       <label>{ambiente === 'sandbox' ? 'Chave do Asaas Sandbox' : 'Chave de produção do Asaas'} <input required type="password" value={chave} onChange={e => setChave(e.target.value)} disabled={salvando} autoComplete="new-password" /></label>
       <div className={styles.userFormActions}><BotaoAcaoCompacto variante="primario" type="submit" disabled={salvando}>{salvando ? 'Validando…' : 'Validar e salvar conta'}</BotaoAcaoCompacto></div>
     </form>
+    {ambiente === 'producao' && preparada && <RecebimentoPrivado key={companyId + preparada} companyId={companyId} carteira={preparada} atual={validada} request={request} aoAtivar={setValidada} />}
     {erro && <p role="alert" className={styles.userMessage}>{erro}</p>}
   </section>;
 }

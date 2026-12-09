@@ -43,12 +43,12 @@ export function checkoutPublicoAsaasAtivo() {
       process.env.SALDAO_ASAAS_CHECKOUT_IDENTIDADE_SECRET].every(chave => (chave?.length ?? 0) >= 32);
 }
 
-export async function iniciarCheckoutPublicoAsaas(request: Request, origemCheckout = origem) {
-  if (!checkoutPublicoAsaasAtivo()) return new Response(null, { status: 404, headers });
+export async function iniciarCheckoutPublicoAsaas(request: Request, origemCheckout = origem, testePrivado?: { ator: string }) {
+  if (!testePrivado && !checkoutPublicoAsaasAtivo()) return new Response(null, { status: 404, headers });
   if (request.headers.get('origin') !== origemCheckout) return new Response(null, { status: 403, headers });
   const db = bancoCheckoutPublicoAsaas();
   const segredo = process.env.SALDAO_ASAAS_CHECKOUT_IDENTIDADE_SECRET;
-  const ator = process.env.SALDAO_ASAAS_CHECKOUT_ATOR;
+  const ator = testePrivado?.ator ?? process.env.SALDAO_ASAAS_CHECKOUT_ATOR;
   if (!db || !segredo || segredo.length < 32 || !ator || !uuid.test(ator)) return new Response(null, { status: 503, headers });
   const corpo = await request.text();
   if (corpo.length > 4096) return new Response(null, { status: 413, headers });
@@ -68,15 +68,18 @@ export async function iniciarCheckoutPublicoAsaas(request: Request, origemChecko
   const pendente = Response.json({ status: 'aguardando_cobranca' }, { status: 202, headers });
 
   try {
-    const conta = await carregarRecebedorPagamentoAsaas(db, 'producao');
+    let conta = await carregarRecebedorPagamentoAsaas(db, 'producao');
     if (!conta) return new Response(null, { status: 503, headers });
-    const { carteira, asaas } = conta;
+    let { carteira, asaas } = conta;
     const consulta = await db.from('ofertas_pix_asaas')
       .select('id,valor_centavos,carteira_id,comprador_hash,canal,metodo,pagamento_id,cliente_id,confirmado_em,cancelado_em,revisao_necessaria_em,reserva_id')
       .eq('id', dados.tentativa).eq('empresa_id', OFFERS_COMPANY).eq('ambiente', 'producao').maybeSingle();
     if (consulta.error) throw consulta.error;
     const anterior = consulta.data;
     if (anterior) {
+      conta = await carregarRecebedorPagamentoAsaas(db, 'producao', anterior.carteira_id);
+      if (!conta) return new Response(null, { status: 503, headers });
+      ({ carteira, asaas } = conta);
       const reserva = await db.from('marketplace_stock_reservations').select('product_id')
         .eq('empresa_id', OFFERS_COMPANY).eq('id', anterior.reserva_id).single();
       if (reserva.error) throw reserva.error;

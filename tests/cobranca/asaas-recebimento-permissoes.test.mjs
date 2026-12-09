@@ -31,14 +31,14 @@ const hooks = registerHooks({ resolve(s, ctx, next) {
   if (s === '@/app/modules/marketplaces/services/management-access') return next(new URL('../../app/modules/marketplaces/services/management-access.ts', import.meta.url).href, ctx);
   return next(s, ctx);
 } });
-const { GET, POST } = await import('../../app/modules/ofertas/recebimento-api.ts');
+const { GET, POST, PATCH } = await import('../../app/modules/ofertas/recebimento-api.ts');
 hooks.deregister();
 const originals = { VERCEL_ENV: process.env.VERCEL_ENV, SALDAO_ASAAS_AJUSTES_PRODUCAO: process.env.SALDAO_ASAAS_AJUSTES_PRODUCAO, NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL };
 process.env.VERCEL_ENV = 'production'; process.env.SALDAO_ASAAS_AJUSTES_PRODUCAO = '1'; process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://banco-oficial.example';
 test.after(() => { for (const [key, value] of Object.entries(originals)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } delete globalThis.__asaasReceiptFixture; });
 function request(method = 'GET', tenant = company) {
   return new Request('https://avantalab.com.br/api/modulos/marketplaces/recebimento-pix?empresaId=' + tenant, {
-    method, ...(method === 'POST' ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ empresaId: tenant, chave: '$aact_prod_' + 'x'.repeat(30), role: 'gestor_master' }) } : {}),
+    method, ...(['POST', 'PATCH'].includes(method) ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ empresaId: tenant, chave: '$aact_prod_' + 'x'.repeat(30), role: 'gestor_master' }) } : {}),
   });
 }
 test('autorizador real bloqueia anônimo, operadores e consulta antes de ler carteira ou chamar Asaas', async () => {
@@ -46,6 +46,7 @@ test('autorizador real bloqueia anônimo, operadores e consulta antes de ler car
     role = denied; calls = []; saved = [];
     assert.equal((await GET(request())).status, 403);
     assert.equal((await POST(request('POST'))).status, 403);
+    assert.equal((await PATCH(request('PATCH'))).status, 403);
     assert.deepEqual(calls, []); assert.deepEqual(saved, []);
   }
 });
@@ -65,7 +66,8 @@ test('gestor e administrador consultam apenas identificação pública e salvam 
 test('outra empresa, módulo inativo e emissora atual não podem ser conectados como conta nova', async () => {
   role = 'gestor_master'; calls = []; saved = [];
   assert.equal((await POST(request('POST', crypto.randomUUID()))).status, 404); assert.deepEqual(calls, []);
-  active = false; assert.equal((await POST(request('POST'))).status, 403); assert.deepEqual(saved, []);
+  active = false; assert.equal((await POST(request('POST'))).status, 403);
+    assert.equal((await PATCH(request('PATCH'))).status, 403); assert.deepEqual(saved, []);
   active = true; current = { identificador_publico: wallet };
   assert.equal((await POST(request('POST'))).status, 409); assert.deepEqual(saved, []); current = null;
 });

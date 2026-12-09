@@ -30,9 +30,9 @@ export async function GET(request: Request) {
       const { data, error } = await acesso.db.from('cofre_integracoes')
         .select('finalidade,identificador_publico,atualizado_em')
         .eq('empresa_id', acesso.empresaId).eq('ambiente', acesso.ambiente)
-        .eq('integracao', integracaoRecebedorAsaas).in('finalidade', [finalidadeRecebedorAsaas, finalidadeContaEmPreparacao]);
+        .eq('integracao', integracaoRecebedorAsaas).in('finalidade', [finalidadeRecebedorAsaas, 'chave-api-pix', finalidadeContaEmPreparacao]);
       if (error) throw error;
-      const atual = data.find(registro => registro.finalidade === finalidadeRecebedorAsaas);
+      const atual = data.find(registro => registro.finalidade === finalidadeRecebedorAsaas) ?? data.find(registro => registro.finalidade === 'chave-api-pix');
       const preparada = data.find(registro => registro.finalidade === finalidadeContaEmPreparacao);
       return Response.json({
         ambiente: acesso.ambiente,
@@ -100,4 +100,15 @@ export async function POST(request: Request) {
   } catch (error) {
     return managementFailure(error);
   }
+}
+
+/** Todas as ações privadas reutilizam sessão e permissão de conexões da Gestão. */
+export async function PATCH(request: Request) {
+  try {
+    const dados = await request.json().catch(() => null);
+    const acesso = await autorizar(request, dados?.empresaId);
+    if (acesso.ambiente !== 'producao') throw new MarketplaceError(404, 'unavailable', 'Operação indisponível.');
+    const { operarRecebimentoPrivado } = await import('./recebimento-privado');
+    return await operarRecebimentoPrivado(acesso, dados);
+  } catch (error) { return managementFailure(error); }
 }

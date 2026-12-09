@@ -246,9 +246,14 @@ export function criarConexaoPagamentoOfertasAsaas(ambiente: AmbientePagamentoOfe
   return {
     identificarContaRecebedora,
     consultarWebhooks() {
-      return asaasFetch<{ hasMore?: boolean; data: Array<{ url?: string; enabled?: boolean; interrupted?: boolean; events?: string[] }> }>(
+      return asaasFetch<{ hasMore?: boolean; data: Array<{ id?: string; url?: string; enabled?: boolean; interrupted?: boolean; sendType?: string; events?: string[] }> }>(
         '/webhooks?limit=100', consulta(), conexao,
       );
+    },
+    ativarWebhookDePagamento(id: string) {
+      if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id)) throw new Error('Webhook inválido');
+      return asaasFetch('/webhooks/' + id, { ...consulta(), method: 'PUT',
+        body: JSON.stringify({ enabled: true, interrupted: false }) }, conexao);
     },
     criarWebhookDePagamento(dados: { name: string; url: string; email: string; authToken: string; events: readonly string[] }) {
       return asaasFetch('/webhooks', {
