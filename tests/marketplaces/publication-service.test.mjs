@@ -636,6 +636,30 @@ for(const scenario of ['unique','ambiguous','different','wrong-total','wrong-ech
  if(accepted){await publishMercadoLivreCatalog(db,connection(),'actor',crypto.randomUUID(),prepared.form);assert.ok(searches>=3,'preparação, frete e envio reconfirmam o EAN');assert.ok(mock.sequence.includes('POST /items/validate'));}
 }));
 
+test('produto com ficha oficial permite validar formato próprio sem enviar vínculo ao catálogo',()=>environment(async()=>{
+ const local=localFixture({ean,catalog_product_id:productId});
+ const db=database({marketplace_products:[local]}),mock=provider(),bodies=[];
+ globalThis.fetch=async(input,options)=>{
+  const url=new URL(input);
+  if(url.pathname==='/items/validate'){bodies.push(JSON.parse(options.body));return Response.json({});}
+  return mock.fetch(input,options);
+ };
+ const {form}=await prepareLocalProductPublication(db,connection(),local.id);
+ const draft={...shippingForm(),...form,price:198,condition:'new',stock:3,listingType:'gold_special',shippingMode:'not_specified',warrantyType:'none'};
+ for(const publicationFormat of [undefined,'catalog','own']){
+  await validateMercadoLivrePublication(db,connection(),{...draft,publicationFormat});
+ }
+ const [defaultCatalog,catalog,own]=bodies;
+ assert.deepEqual(defaultCatalog,catalog);
+ assert.equal(catalog.catalog_listing,true);
+ assert.equal(catalog.catalog_product_id,productId);
+ assert.equal(own.catalog_listing,undefined);
+ assert.equal(own.catalog_product_id,undefined);
+ assert.equal(own.title??own.family_name,local.name);
+ assert.equal(own.pictures[0].source,local.pictures[0]);
+ assert.equal(mock.sequence.includes('POST /items'),false);
+}));
+
 test('cadastro mínimo sem fotos, EAN, categoria ou saldo abre rascunho sem nenhuma escrita', () => environment(async () => {
   const local = localFixture({ pictures: [], ean: null, category_id: '', description: '', stock_quantity: null, price_cents: null, publication_form: {} });
   const db = database({ marketplace_products: [local] }), mock = provider();

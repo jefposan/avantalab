@@ -57,7 +57,7 @@ export async function estimatePublicationShipping(db: SupabaseClient, connection
   try {
     const attributes = Array.isArray(body.attributes) ? body.attributes : [];
     const response = objectValue(await mlRequest(db, connection, `/users/${connection.seller_reference}/shipping_modes`, 'POST', {
-      site_id: 'MLB', seller_id: Number(connection.seller_reference), title: prepared.product!.name,
+      site_id: 'MLB', seller_id: Number(connection.seller_reference), title: body.title ?? body.family_name ?? prepared.product!.name,
       item_price: form.price, item_currency: 'BRL', category_id: form.categoryId,
       catalog: { domain_id: prepared.product!.domainId, attributes },
       sale_terms: body.sale_terms, listing_type_id: form.listingType, buying_mode: 'buy_it_now', condition: form.condition,

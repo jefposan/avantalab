@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.85 -->
+<!-- ava-version: 3.4.0.86 -->
+
+> Revisão 3.4.0.86: Sem impacto operacional.
 
 > Revisão 3.4.0.85: Revisão da conexão Asaas e encaminhamento do PWA independente, sem impacto operacional neste ambiente; não anunciar liberação do checkout público.
 

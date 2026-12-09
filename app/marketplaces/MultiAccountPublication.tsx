@@ -9,12 +9,23 @@ import { Icon } from '@/app/projetos/components/Icon';
 import CampoMoeda from '@/app/components/CampoMoeda';
 import PublicationShipping,{ShippingDimensions} from './PublicationShipping';
 import {moedaDigitadaParaNumero} from '@/app/lib/formatters';
-import {publicationErrors,type PublicationForm} from '@/app/modules/marketplaces/services/catalog-publication';
+import {publicationErrors,publicationFormatFor,type PublicationForm,type PublicationFormat} from '@/app/modules/marketplaces/services/catalog-publication';
 import {existingDestination,listingBlocksNewPublication,commercialPublicationKey,type PublicationDestination} from '@/app/modules/marketplaces/multi-publication';
 import {marketplaceClientRequest,type MarketplaceAccount} from './Anunciados';
 import {accountDisplayName} from './account-identification';
 import {destinationErrors,destinationFieldId,focusPublicationField,validateDestinations,type DestinationReview} from './multi-publication-validation';
 import styles from './marketplaces.module.css';
+
+function PublicationFormatField({id,catalogAvailable,value,disabled,onChange}:{id:string;catalogAvailable:boolean;value?:PublicationFormat;disabled:boolean;onChange:(value:PublicationFormat)=>void}){
+ return <label className={`${styles.catalogField} ${styles.publicationFormatField}`} htmlFor={id}>
+  Formato do anúncio
+  <select id={id} value={value ?? (catalogAvailable ? 'catalog' : 'own')} disabled={disabled||!catalogAvailable}
+    onChange={event=>onChange(event.target.value==='catalog'?'catalog':'own')}>
+   {(catalogAvailable||value==='catalog')&&<option value="catalog" disabled={!catalogAvailable}>Catálogo do Mercado Livre</option>}
+   <option value="own">Anúncio próprio</option>
+  </select>
+ </label>;
+}
 
 export type AccountPublicationOutcome = {
   accountId: string;
@@ -27,8 +38,8 @@ export type AccountPublicationOutcome = {
 };
 export type MultiAccountPublicationHandle={publish:()=>Promise<void>; focusPackaging:(id:string)=>void; focusIssue:(id:string,field:string)=>void; packageDimensionsToSave:()=>PublicationForm['packageDimensions']; reviewFailedAccounts:(ids:string[])=>void};
 type Review=DestinationReview;
-type Props={newAccountsOnly?:boolean;onlyConnectionId?:string;companyId:string;form:PublicationForm;unitCostCents?:number|null;productRevision?:number;accounts:MarketplaceAccount[];confirmed:boolean;productConfirmation?:ReactNode;disabled:boolean;onBusyChange:(busy:boolean)=>void;onCompleted:(summary:string)=>void;onReviewResult:(summary:string, outcomes:AccountPublicationOutcome[])=>void;onPendingChange?:(outcomes:AccountPublicationOutcome[])=>void;onPackageDraftChange?:(changed:boolean)=>void;onSharedPackageEdit?:(dimensions:PublicationForm['packageDimensions'])=>void;sourceConnectionId?:string;sourceListingId?:string;request?:typeof marketplaceClientRequest};
-export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAccountPublication({newAccountsOnly=false,onlyConnectionId,companyId,form,unitCostCents,productRevision,accounts,confirmed,productConfirmation,disabled,onBusyChange,onCompleted,onReviewResult,onPendingChange,onPackageDraftChange,onSharedPackageEdit,sourceConnectionId,sourceListingId,request=marketplaceClientRequest},ref){
+type Props={catalogAvailable?:boolean;newAccountsOnly?:boolean;onlyConnectionId?:string;companyId:string;form:PublicationForm;unitCostCents?:number|null;productRevision?:number;accounts:MarketplaceAccount[];confirmed:boolean;productConfirmation?:ReactNode;disabled:boolean;onBusyChange:(busy:boolean)=>void;onCompleted:(summary:string)=>void;onReviewResult:(summary:string, outcomes:AccountPublicationOutcome[])=>void;onPendingChange?:(outcomes:AccountPublicationOutcome[])=>void;onPackageDraftChange?:(changed:boolean)=>void;onSharedPackageEdit?:(dimensions:PublicationForm['packageDimensions'])=>void;sourceConnectionId?:string;sourceListingId?:string;request?:typeof marketplaceClientRequest};
+export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAccountPublication({catalogAvailable=false,newAccountsOnly=false,onlyConnectionId,companyId,form,unitCostCents,productRevision,accounts,confirmed,productConfirmation,disabled,onBusyChange,onCompleted,onReviewResult,onPendingChange,onPackageDraftChange,onSharedPackageEdit,sourceConnectionId,sourceListingId,request=marketplaceClientRequest},ref){
  const [links,setLinks]=useState<PublicationDestination[]>([]),[loaded,setLoaded]=useState(false),[error,setError]=useState(''),[selected,setSelected]=useState<string[]>(()=>onlyConnectionId?[onlyConnectionId]:[]),[reviews,setReviews]=useState<Record<string,Review>>({}),[publicationMode,setPublicationMode]=useState<'same'|'different'|''>(''),[updateChoice,setUpdateChoice]=useState(''),[busy,setBusy]=useState(false),[results,setResults]=useState<Record<string,string>>({}),[refresh,setRefresh]=useState(0);
  const [coverAccount, setCoverAccount] = useState('');
  const [collapsedShipping, setCollapsedShipping] = useState<Record<string, boolean>>({});
@@ -38,12 +49,12 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
     onClick={()=>setCollapsedShipping(current=>({...current,[id]:!current[id]}))}/>;
  }
  const packageScope = JSON.stringify([form.localProductId, form.productId, productRevision, form.packageDimensions]);
- const [shippingOverrides,setShippingOverrides]=useState<Pick<PublicationForm,'freeShipping'|'packageDimensions'> & {scope?:string}>({});
- const sharedShipping: Pick<PublicationForm,'freeShipping'|'packageDimensions'> = shippingOverrides.scope === packageScope ? shippingOverrides : {};
- function setSharedShipping(update:Pick<PublicationForm,'freeShipping'|'packageDimensions'>) {
+ const [shippingOverrides,setShippingOverrides]=useState<Pick<PublicationForm,'freeShipping'|'packageDimensions'|'publicationFormat'> & {scope?:string}>({});
+ const sharedShipping: Pick<PublicationForm,'freeShipping'|'packageDimensions'|'publicationFormat'> = shippingOverrides.scope === packageScope ? shippingOverrides : {};
+ function setSharedShipping(update:Pick<PublicationForm,'freeShipping'|'packageDimensions'|'publicationFormat'>) {
   setShippingOverrides(current=>({...(current.scope === packageScope ? current : {}),...update,scope:packageScope}));
  }
- const sharedForm={...form,freeShipping:sharedShipping.freeShipping,packageDimensions:sharedShipping.packageDimensions??form.packageDimensions};
+ const sharedForm={...form,publicationFormat:sharedShipping.publicationFormat,freeShipping:sharedShipping.freeShipping,packageDimensions:sharedShipping.packageDimensions??form.packageDimensions};
  const draftForm=publicationMode==='same'?sharedForm:form;
  const signature=JSON.stringify([draftForm,productRevision]);
  const batch=useRef(crypto.randomUUID()),lock=useRef(false),baseline=useRef(commercialPublicationKey(form));
@@ -115,12 +126,12 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
  const pendingPackagingFocus=useRef<string|null>(null);
  function focusField(id:string,field:string,focusInput=false){
   if(['packageDimensions','freeShipping','shippingAcknowledgement'].includes(field)){
-   const panel=field==='packageDimensions'&&publicationMode==='same'?'shared':id;
+   const panel=['packageDimensions','publicationFormat'].includes(field)&&publicationMode==='same'?'shared':id;
    if(collapsedShipping[panel])setCollapsedShipping(current=>({...current,[panel]:false}));
   }
   requestAnimationFrame(()=>{
    const packaging=field==='packageDimensions';
-   const target=packaging&&publicationMode==='same'?'shared-packageDimensions':destinationFieldId(id,field);
+   const target=field==='publicationFormat'&&publicationMode==='same'?'shared-publicationFormat':packaging&&publicationMode==='same'?'shared-packageDimensions':destinationFieldId(id,field);
    const exists=!!root.current?.ownerDocument.getElementById(target);
    if(packaging&&(!exists||disabled||busy||(publicationMode==='different'&&validating))){
     pendingPackagingFocus.current=id;
@@ -153,64 +164,67 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
    const fields = row?.sourceKey===signature ? errorsFor(row) : {form:results[id]||'Clique em Revalidar contas para concluir a validação.'};
    return {id,fields};
   });
-  const blocked = localIssues.find(({fields})=>Object.keys(fields).length);
+  const blocked = localIssues.filter(({fields})=>Object.keys(fields).length);
+  const candidates = localIssues.filter(({fields})=>!Object.keys(fields).length).map(({id})=>id);
   for(const id of selected)if(reviews[id]?.status==='published'&&results[id])addOutcome(id,'Publicado',results[id]);
-  if(blocked){
-   for(const {id,fields} of localIssues){
-    const issue=Object.values(fields)[0];
-    addOutcome(id,issue?'Não publicado':'Validado',issue,fields);
-   }
-   const field=Object.keys(blocked.fields)[0];
-   setError(`${accountName(blocked.id)}: ${blocked.fields[field]}`);
-   focusField(blocked.id,field);
+  for(const {id,fields} of blocked)addOutcome(id,'Não publicado',Object.values(fields)[0],fields);
+  if(!candidates.length&&!retryUpdates){
+   const issue=blocked[0];
+   if(issue){const field=Object.keys(issue.fields)[0];setError(`${accountName(issue.id)}: ${issue.fields[field]}`);focusField(issue.id,field);}
+   for(const link of lockedLinks)addOutcome(link.connectionId,'Já anunciado',`${link.listingId} · sem alteração.`);
    onReviewResult(summary(),outcomes);
    return;
   }
   if(!validateOnly&&!newAccountsOnly&&!onlyConnectionId&&lockedLinks.length&&!updateChoice){setError('Informe se os anúncios existentes devem receber o novo preço.');return;}
-  lock.current=true;setBusy(true);if(!validateOnly)onBusyChange(true);setError('');let failed=false,failedField:{id:string;field:string}|undefined;
+  lock.current=true;setBusy(true);if(!validateOnly)onBusyChange(true);setError('');
+  let failed=blocked.length>0;
+  let failedField=blocked[0] ? {id:blocked[0].id,field:Object.keys(blocked[0].fields)[0]} : undefined;
+  let approved:string[]=[];
   const priceAttempts = new Set<string>();
   try{
-   if (targets.length) {
+   if (candidates.length) {
     const preflightFailures = new Map<string, Error & { fields?: Record<string,string>; details?: string }>();
     const preflightDetails = new Map<string,string>();
-    await validateDestinations(targets, new AbortController().signal,
+    await validateDestinations(candidates, new AbortController().signal,
       (id, signal)=>request('publicacao-multiconta',{action:'preflight',empresaId:companyId,connectionId:id,form:reviews[id].form,...(validateOnly?{validationOnly:true}:{})},signal),
       (id, value, failure)=>{
         if(typeof value?.details==='string' && value.details) preflightDetails.set(id,value.details);
         if(failure) preflightFailures.set(id, failure instanceof Error ? failure : new Error('Não foi possível validar esta conta.'));
       }, true);
-    if(preflightFailures.size){
-     for(const id of targets){
-      const detail=preflightFailures.get(id);
-      if(!detail){
-       addOutcome(id,'Validado','Envio aguardando correção das pendências.');
-       continue;
-      }
-      const fields=detail.fields||{};
-      addOutcome(id,'Não publicado',detail.message,fields,detail.details);
-      if(!failedField)failedField={id,field:Object.keys(fields)[0]||'form'};
-      setReviews(current=>({...current,[id]:{...current[id],status:'failed',message:detail.message,errors:{...current[id].errors,...fields}}}));
-      setResults(current=>({...current,[id]:detail.message}));
-      setTechnical(current=>({...current,[id]:detail.details||''}));
+    approved=candidates.filter(id=>!preflightFailures.has(id));
+    for(const id of candidates){
+     const detail=preflightFailures.get(id);
+     if(!detail){
+      if(validateOnly)addOutcome(id,'Validado','Ficha aceita na validação do Mercado Livre.',undefined,preflightDetails.get(id));
+      continue;
      }
+     failed=true;
+     const fields=detail.fields||{};
+     addOutcome(id,'Não publicado',detail.message,fields,detail.details);
+     if(!failedField)failedField={id,field:Object.keys(fields)[0]||'form'};
+     setReviews(current=>({...current,[id]:{...current[id],status:'failed',message:detail.message,errors:{...current[id].errors,...fields}}}));
+     setResults(current=>({...current,[id]:detail.message}));
+     setTechnical(current=>({...current,[id]:detail.details||''}));
+    }
+    if(validateOnly){
+     for(const link of lockedLinks)addOutcome(link.connectionId,'Já anunciado',`${link.listingId} · sem alteração.`);
+     onReviewResult('Validação concluída. Nenhum anúncio foi enviado.',outcomes);
+     return;
+    }
+    if(!approved.length){
      for(const link of lockedLinks)addOutcome(link.connectionId,'Já anunciado',`${link.listingId} · sem alteração.`);
      onReviewResult(summary(),outcomes);
      return;
     }
-    if(validateOnly){
-     for(const id of targets)addOutcome(id,'Validado','Ficha aceita na validação do Mercado Livre.',undefined,preflightDetails.get(id));
-     onReviewResult('Validação concluída. Nenhum anúncio foi enviado.',outcomes);
-     return;
-    }
     try {
      await request('publicacao-multiconta',{action:'begin_review',empresaId:companyId,productId:form.localProductId,batchKey:batch.current,
-      targets:targets.map(connectionId=>({connectionId,form:reviews[connectionId].form}))});
+      targets:approved.map(connectionId=>({connectionId,form:reviews[connectionId].form}))});
     } catch (failure) {
      setError(failure instanceof Error ? failure.message : 'Não foi possível registrar os destinos. Nenhum anúncio foi enviado.');
      return;
     }
    }
-   for(const id of targets){try{const row=reviews[id];const response=await request('publicacao-multiconta',{action:'publish',empresaId:companyId,connectionId:id,batchKey:batch.current,form:row.form});if(response.status!=='published')throw Error('A publicação não foi confirmada.');const message = `${response.listing.id} · ${listingSaleState(response.listing)}`;
+   for(const id of approved){try{const row=reviews[id];const response=await request('publicacao-multiconta',{action:'publish',empresaId:companyId,connectionId:id,batchKey:batch.current,form:row.form});if(response.status!=='published'||!response.listing?.id)throw Object.assign(Error('A publicação não foi confirmada.'),{code:'publication_uncertain'});const message = `${response.listing.id} · ${listingSaleState(response.listing)}`;
     addOutcome(id,'Publicado',`${message}.`);
     setReviews(current=>({...current,[id]:{...current[id],status:'published',message}}));
     setResults(current=>({...current,[id]:message}));}
@@ -233,12 +247,13 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
     if (!priceAttempts.has(`${link.connectionId}:${link.listingId}`)) addOutcome(link.connectionId,'Já anunciado',`${link.listingId} · sem alteração.`);
    }
    for (const id of selected.filter(id=>reviews[id]?.status==='pending')) addOutcome(id,'Aguardando confirmação');
+   if(blocked[0])setError(`${accountName(blocked[0].id)}: ${Object.values(blocked[0].fields)[0]}`);
    if(!failed&&!selected.some(id=>reviews[id]?.status==='pending'))onCompleted(summary());
    else {
     onReviewResult(summary(),outcomes);
     window.dispatchEvent(new CustomEvent('avanta:publication-review-changed',{detail:{companyId}}));
    }
-  }finally{lock.current=false;setBusy(false);if(!validateOnly)onBusyChange(false);if(failedField&&!validateOnly){const target=failedField;if(target.field!=='packageDimensions')setPublicationMode('different');requestAnimationFrame(()=>focusField(target.id,target.field));}}
+  }finally{lock.current=false;setBusy(false);if(!validateOnly)onBusyChange(false);if(failedField&&!validateOnly){const target=failedField;if(!blocked.length&&target.field!=='packageDimensions')setPublicationMode('different');requestAnimationFrame(()=>focusField(target.id,target.field));}}
  }
  function packageDimensionsToSave(){
   if(publicationMode==='same')return sharedForm.packageDimensions;
@@ -277,7 +292,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
  }
  useImperativeHandle(ref,()=>({publish,focusPackaging:id=>focusField(id,'packageDimensions',true),focusIssue:(id,field)=>focusField(id,field,field==='packageDimensions'),packageDimensionsToSave,reviewFailedAccounts}));
  return <section ref={root} className={styles.multiPublication} aria-label="Contas de destino da publicação" aria-busy={busy||validating}>
-  <h3>Onde anunciar</h3><p className={styles.help}>Escolha as novas contas. O conteúdo, as fotos, a ficha, o EAN e o saldo Online vêm do mesmo cadastro; o preço e as opções de frete podem variar em Publicações distintas.</p>
+  <h3>Onde anunciar</h3><p className={styles.help}>Escolha as novas contas. O conteúdo, as fotos, a ficha, o EAN e o saldo Online vêm do mesmo cadastro; o formato, o preço e as opções de frete podem variar em Publicações distintas.</p>
   {!loaded&&<p role="status">Conferindo anúncios vinculados…</p>}
   <div className={styles.multiAccountGrid} role="group" aria-label="Contas disponíveis">
   <label className={styles.multiAccountOption}><input ref={selectAllRef} type="checkbox" checked={allSelectableAccountsSelected} aria-checked={someSelectableAccountsSelected&&!allSelectableAccountsSelected?'mixed':allSelectableAccountsSelected} disabled={disabled||busy||!loaded||!selectableAccounts.length} onChange={event=>setSelected(current=>event.target.checked?[...new Set([...current,...selectableAccounts.map(account=>account.id)])]:current.filter(id=>!selectableAccounts.some(account=>account.id===id)))}/><span>Todos<small>Selecionar todas as novas contas</small></span></label>
@@ -285,11 +300,13 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
   </div>
   <p role="status">{validating?'Validando as contas selecionadas e consultando o frete conforme cada uma fica pronta…':selected.length?'As contas selecionadas são validadas automaticamente. Confira abaixo as pendências e o frete de cada destino.':'Selecione as contas para iniciar a validação automática.'}</p>
   {!loaded&&error&&<Tooltip texto="Tenta carregar novamente as contas e os anúncios vinculados."><BotaoAcaoCompacto onClick={()=>setRefresh(value=>value+1)}>Tentar novamente</BotaoAcaoCompacto></Tooltip>}
-  {!!selected.length&&<fieldset id="publication-mode" className={styles.multiPublicationMode}><legend>Como serão as publicações?</legend><p className={styles.help}>O conteúdo, as fotos, a ficha, o EAN e o saldo continuam iguais. Escolha se o preço e a conferência de frete serão coletivos ou ajustados por conta.</p>
+  {!!selected.length&&<fieldset id="publication-mode" className={styles.multiPublicationMode}><legend>Como serão as publicações?</legend><p className={styles.help}>Escolha se o formato, o preço e o frete serão definidos em conjunto ou por conta.</p>
    <label className={styles.multiAccountOption}><input type="radio" name={`publication-mode-${form.localProductId}`} checked={publicationMode==='same'} disabled={busy||disabled} onChange={()=>choosePublicationMode('same')}/><span>Publicações iguais<small>Usar o preço e as condições do formulário principal em todas as contas.</small></span></label>
    <label className={styles.multiAccountOption}><input type="radio" name={`publication-mode-${form.localProductId}`} checked={publicationMode==='different'} disabled={busy||disabled} onChange={()=>choosePublicationMode('different')}/><span>Publicações distintas<small>Exibir um card para ajustar o preço e conferir o frete de cada conta.</small></span></label>
   </fieldset>}
   {publicationMode==='same'&&<>
+    <PublicationFormatField id="shared-publicationFormat" catalogAvailable={catalogAvailable} value={sharedShipping.publicationFormat}
+      disabled={disabled||busy} onChange={publicationFormat=>setSharedShipping({publicationFormat})}/>
     <section className={styles.publicationShipping} aria-label="Configuração de frete compartilhada">
       <div className={styles.shippingHeading}>
         <strong>Frete compartilhado</strong>
@@ -328,18 +345,31 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
   </>}
   {publicationMode==='different'&&selected.filter(id=>!existingDestination(lockedLinks,id)).map(id=>{const row=reviews[id],account=eligible.find(account=>account.id===id);if(!row)return <section key={id} id={`destination-${id}-review`} tabIndex={-1} className={styles.multiAccountReview} aria-label={`Preparação de ${accountDisplayName(account)}`}><h4 className={styles.multiAccountReviewHeading}>{accountDisplayName(account)}</h4><p role="status">{results[id]||'Aguardando validação automática…'}</p></section>;return <section key={id} id={`destination-${id}-review`} tabIndex={-1} className={styles.multiAccountReview} aria-label={`Preparação de ${accountDisplayName(account)}`}><div className={styles.multiAccountReviewHeading}><h4>{accountDisplayName(account)}</h4>{!row.status?.match(/published|pending/)&&shippingToggle(id,`frete de ${accountDisplayName(account)}`)}</div>
    {(results[id]||row?.message)&&<p role="status">{results[id]||row?.message}</p>}
-   {row&&!row.status?.match(/published|pending/)&&<><div className={styles.catalogFields}>
-    <label className={styles.catalogField}>Preço nesta conta<CampoMoeda id={`destination-${id}-price`} value={row.form.price>0?row.form.price.toFixed(2).replace('.',','):''} aria-invalid={!!row.errors.price} aria-describedby={row.errors.price?`destination-${id}-error-price`:undefined} disabled={busy||disabled||validating} onChange={value=>patch(id,{price:moedaDigitadaParaNumero(value)??0,shippingQuoteToken:undefined,acknowledgeUnavailableShippingCost:false})}/></label>
-   </div><div id={`destination-${id}-pictureUrl`} tabIndex={-1}>
-    <BotaoAcaoCompacto disabled={busy || disabled || validating || row.prepared.product?.source === 'mercadolivre_catalog' || (row.prepared.product?.pictures.length ?? 0) < 2}
-      aria-expanded={coverAccount === id} onClick={() => setCoverAccount(current => current === id ? '' : id)}>Trocar capa</BotaoAcaoCompacto>
-    {coverAccount === id && row.prepared.product?.source !== 'mercadolivre_catalog' && <div className={styles.catalogFields}>
+   {!row.status?.match(/published|pending/)&&<>
+    <div className={styles.distinctPublicationFields}>
+     <PublicationFormatField id={`destination-${id}-publicationFormat`}
+       catalogAvailable={row.prepared.product?.source==='mercadolivre_catalog'} value={row.form.publicationFormat}
+       disabled={disabled||busy||validating} onChange={publicationFormat=>patch(id,{publicationFormat,
+         pictureUrl:form.pictureUrl,useAccountCover:false,shippingQuoteToken:undefined,acknowledgeUnavailableShippingCost:false})}/>
+     <label className={styles.catalogField}>Preço nesta conta<CampoMoeda id={`destination-${id}-price`} value={row.form.price>0?row.form.price.toFixed(2).replace('.',','):''} aria-invalid={!!row.errors.price} aria-describedby={row.errors.price?`destination-${id}-error-price`:undefined} disabled={busy||disabled||validating} onChange={value=>patch(id,{price:moedaDigitadaParaNumero(value)??0,shippingQuoteToken:undefined,acknowledgeUnavailableShippingCost:false})}/></label>
+     <div id={`destination-${id}-pictureUrl`} tabIndex={-1}>
+      <BotaoAcaoCompacto className={styles.publicationCoverButton} disabled={busy || disabled || validating || publicationFormatFor(row.form,row.prepared.product?.source) === 'catalog' || (row.prepared.product?.pictures.length ?? 0) < 2}
+        aria-expanded={coverAccount === id} onClick={() => setCoverAccount(current => current === id ? '' : id)}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+         <rect x="3" y="4" width="18" height="16" rx="3" />
+         <circle cx="9" cy="9" r="1.5" />
+         <path d="m4 17 5-5 3 3 4-4 4 4" />
+        </svg>
+        Trocar capa</BotaoAcaoCompacto>
+     </div>
+    </div>
+    {coverAccount === id && publicationFormatFor(row.form,row.prepared.product?.source) === 'own' && <div className={styles.catalogFields}>
       {row.prepared.product?.pictures.map((url, index) => <BotaoAcaoCompacto key={url} disabled={busy || disabled || validating}
         aria-pressed={row.form.pictureUrl === url} onClick={() => { patch(id,{pictureUrl:url,useAccountCover:true});setCoverAccount(''); }}>
         <img src={url} width={48} height={48} alt="" /> Usar foto {index + 1}
       </BotaoAcaoCompacto>)}
     </div>}
-   </div><p className={styles.help}>Descrição, ficha, garantia, tipo, modalidade de envio e condição seguem o formulário principal.</p>{Object.keys(destinationErrors(row)).length>0&&<ul className={styles.catalogErrors} aria-label={`Pendências de ${accountDisplayName(account)}`}>{Object.entries(destinationErrors(row)).map(([key,message])=><li key={key}><span id={`destination-${id}-error-${key}`}>{message}</span> <Tooltip texto="Leva ao campo relacionado a esta pendência."><BotaoAcaoCompacto variante="discreto" disabled={busy||disabled||validating} onClick={()=>focusField(id,key)}>Conferir cadastro</BotaoAcaoCompacto></Tooltip></li>)}</ul>}</>}
+   <p className={styles.help}>Descrição, ficha, garantia, tipo, modalidade de envio e condição seguem o formulário principal.</p>{Object.keys(destinationErrors(row)).length>0&&<ul className={styles.catalogErrors} aria-label={`Pendências de ${accountDisplayName(account)}`}>{Object.entries(destinationErrors(row)).map(([key,message])=><li key={key}><span id={`destination-${id}-error-${key}`}>{message}</span> <Tooltip texto="Leva ao campo relacionado a esta pendência."><BotaoAcaoCompacto variante="discreto" disabled={busy||disabled||validating} onClick={()=>focusField(id,key)}>Conferir cadastro</BotaoAcaoCompacto></Tooltip></li>)}</ul>}</>}
    {technical[id]&&<details><summary>Detalhes técnicos (última tentativa)</summary><p className={styles.publicationDiagnostic}>{technical[id]}</p></details>}
    {!row.status?.match(/published|pending/)&&<div id={`shipping-panel-${id}`} hidden={!!collapsedShipping[id]}><PublicationShipping unitCostCents={unitCostCents} idPrefix={`destination-${id}`} companyId={companyId} accountId={id} reviewId={`${batch.current}:${row.reviewKey||''}`} form={row.form} disabled={busy||disabled||row.sourceKey!==signature} packagingPending={!!row.errors.packageDimensions} onReview={(change,costUnavailable,missingPackaging)=>patch(id,change,costUnavailable,missingPackaging)} request={request}/></div>}
   </section>;})}

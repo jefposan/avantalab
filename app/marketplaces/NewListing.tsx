@@ -617,10 +617,10 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
         </details>}
         {otherOutcomes.length>0 && <ul className={styles.publicationOutcomeList}>
           {otherOutcomes.map((row, index) => {
-            const status = row.status==='Validado' ? 'Pronta' : row.status;
+            const status = row.status==='Validado' ? 'Validado · Sem envio' : row.status;
             return <li key={`${row.accountId}-${index}`}>
               <strong>{row.account}</strong>
-              <span className={styles.publicationOutcomeStatus} data-status={status}>{status}</span>
+              <span className={styles.publicationOutcomeStatus} data-status={row.status}>{status}</span>
               {row.status!=='Validado' && row.message && <p>{row.message}</p>}
             </li>;
           })}
@@ -743,7 +743,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
       </div>
       {Object.values(errors).filter(Boolean).length > 0 && <ul id="catalog-errors" className={styles.catalogErrors} role="alert" tabIndex={-1} aria-label="Campos que precisam de ajuste">{Object.entries(errors).filter(([, error]) => error).map(([field, error]) => <li key={field}><span>{error}</span> <BotaoAcaoCompacto variante="discreto" onClick={() => focusFirstError({ [field]: error })}>Conferir campo</BotaoAcaoCompacto></li>)}</ul>}
       {!multiAccount && productConfirmation}
-      {multiAccount&&<MultiAccountPublication key={reviewDestination?.accountId ?? 'multiconta'} ref={multiRef} newAccountsOnly={!!newAccountsProduct && newAccountsProduct === form.localProductId} onlyConnectionId={reviewDestination?.productId===form.localProductId?reviewDestination?.accountId:undefined} companyId={companyId} form={form} unitCostCents={prepared.unitCostCents} productRevision={prepared.localProductRevision} accounts={accounts} confirmed={matched} productConfirmation={productConfirmation} disabled={preparing} onBusyChange={setPublishing} onPendingChange={setLivePending} onPackageDraftChange={setPackageDraftChanged} onSharedPackageEdit={dimensions=>setSharedDraft({dimensions})} onReviewResult={recordReview} onCompleted={summary=>{completePreparation();setPublicationSummary(summary);setPublicationSucceeded(true);onPublished();}} sourceConnectionId={form.copySource?.connectionId} sourceListingId={form.copySource?.listingId} request={request}/>}
+      {multiAccount&&<MultiAccountPublication key={reviewDestination?.accountId ?? 'multiconta'} ref={multiRef} newAccountsOnly={!!newAccountsProduct && newAccountsProduct === form.localProductId} onlyConnectionId={reviewDestination?.productId===form.localProductId?reviewDestination?.accountId:undefined} companyId={companyId} form={form} unitCostCents={prepared.unitCostCents} productRevision={prepared.localProductRevision} accounts={accounts} catalogAvailable={prepared.product?.source==='mercadolivre_catalog'} confirmed={matched} productConfirmation={productConfirmation} disabled={preparing} onBusyChange={setPublishing} onPendingChange={setLivePending} onPackageDraftChange={setPackageDraftChanged} onSharedPackageEdit={dimensions=>setSharedDraft({dimensions})} onReviewResult={recordReview} onCompleted={summary=>{completePreparation();setPublicationSummary(summary);setPublicationSucceeded(true);onPublished();}} sourceConnectionId={form.copySource?.connectionId} sourceListingId={form.copySource?.listingId} request={request}/>}
       {publishedId && connectedAccounts.filter((account) => account.id !== accountId).length > 0 && <div className={styles.publishAnotherAccount}>
         <MarketplaceAccountPicker label="Publicar esta ficha em outra conta" value={copyTargetId} options={connectedAccounts.filter((account) => account.id !== accountId).map((account) => ({ id: account.id, name: accountDisplayName(account), detail: accountReferenceDetail(account) }))} placeholder="Selecione a conta de destino" disabled={preparing || publishing} onChange={setCopyTargetId} />
         <button type="button" disabled={!copyTargetId || preparing || publishing} onClick={() => void prepareForAnotherAccount()}>Preparar em outra conta</button>

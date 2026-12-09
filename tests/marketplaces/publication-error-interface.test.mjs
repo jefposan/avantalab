@@ -204,11 +204,11 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
     const content=all(panel().props.conteudo);
     assert.ok(content.some(node=>node.props?.children==='Detalhes técnicos por conta'));
     assert.ok(content.some(node=>node.props?.children==='HTTP 400 · validação da embalagem'));
-    for(const label of ['JEFF','ADRIANO','ALINE','CIDY','Pronta'])assert.ok(content.some(node=>node.props?.children===label));
+    for(const label of ['JEFF','ADRIANO','ALINE','CIDY','Validado · Sem envio'])assert.ok(content.some(node=>node.props?.children===label));
     panel().props.aoConfirmar();render();assert.equal(panel().props.aberto,false);
     const beforeReopen=requests.length;
     button('Último resultado').props.onClick();render();assert.equal(panel().props.aberto,true);
-    for(const label of ['JEFF','ADRIANO','ALINE','CIDY','Pronta'])assert.ok(all(panel().props.conteudo).some(node=>node.props?.children===label));
+    for(const label of ['JEFF','ADRIANO','ALINE','CIDY','Validado · Sem envio'])assert.ok(all(panel().props.conteudo).some(node=>node.props?.children===label));
     all(panel().props.conteudo).find(node=>node.type==='button'&&node.props.children==='Revisar contas com falha').props.onClick();
     render();assert.equal(panel().props.aberto,false);
     assert.deepEqual(reviewed,[['1','2','3']]);assert.equal(requests.length,beforeReopen);

@@ -26,7 +26,7 @@ export type CatalogPreparation = {
   unitCostCents?: number | null;
   query?: string;
   gtins?: string[];
-  product?: CatalogCandidate & { attributes: CatalogAttribute[]; pictures: string[]; officialCatalogPictures?: string[]; description: string };
+  product?: CatalogCandidate & { attributes: CatalogAttribute[]; pictures: string[]; officialCatalogPictures?: string[]; ownTitle?: string; description: string };
   candidates?: CatalogCandidate[];
   categories?: Array<{ id: string; name: string; path?: string }>;
   categoryId?: string;
@@ -44,7 +44,15 @@ export type CatalogPreparation = {
   notice?: string;
 };
 
+export type PublicationFormat = 'catalog' | 'own';
+
+export function publicationFormatFor(form: Pick<PublicationForm, 'publicationFormat'>, source?: CatalogCandidate['source']): PublicationFormat {
+  if (form.publicationFormat) return form.publicationFormat;
+  return !['profile_catalog', 'marketplace_listing', 'local_product'].includes(source || '') ? 'catalog' : 'own';
+}
+
 export type PublicationForm = {
+  publicationFormat?: PublicationFormat;
   ean: string; productId: string; categoryId: string; price: number; stock: number;
   listingType: string; shippingMode: string; condition: string; warrantyType: string;
   warrantyTime?: string; description?: string; pictureUrl?: string; useAccountCover?: boolean; additionalPictures?:string[];
@@ -137,10 +145,15 @@ export function publicationErrors(form: PublicationForm, preparation: CatalogPre
   const sameLocal = !!preparation.localProductId && preparation.localProductId === form.localProductId;
   if ((!((sameCopy || sameLocal) && !preparation.ean && !form.ean) && !validEan(form.ean)) || form.ean !== preparation.ean) errors.ean = 'Valide novamente o EAN.';
   if (!preparation.product || form.productId !== preparation.product.id) errors.productId = 'Valide novamente o produto.';
+  const ownListing = publicationFormatFor(form, preparation.product?.source) === 'own';
+  if (form.publicationFormat === 'catalog' && preparation.product?.source !== 'mercadolivre_catalog') {
+    errors.publicationFormat = 'Use Anúncio próprio. A ficha oficial compatível não foi confirmada para esta publicação.';
+  }
   const titleLimit = preparation.constraints?.maxTitleLength;
+  const listingTitle = (ownListing ? preparation.product?.ownTitle : undefined) || preparation.product?.name || '';
   // O nome oficial do catálogo é controlado pelo ML. O limite de título da
   // categoria não autoriza renomear essa ficha; /items/validate decide o envio.
-  if (titleLimit && preparation.product && preparation.product.source !== 'mercadolivre_catalog' && Array.from(preparation.product.name).length > titleLimit) errors.title = `O nome do produto tem ${Array.from(preparation.product.name).length} caracteres; esta categoria permite até ${titleLimit}. Ajuste o nome antes de publicar.`;
+  if (titleLimit && preparation.product && ownListing && Array.from(listingTitle).length > titleLimit) errors.title = `O nome do produto tem ${Array.from(listingTitle).length} caracteres; esta categoria permite até ${titleLimit}. Ajuste o nome antes de publicar.`;
   if (!form.categoryId || !preparation.categories?.some((option) => option.id === form.categoryId)) errors.categoryId = 'Selecione uma categoria confirmada para este produto.';
   if (!Number.isFinite(form.price) || form.price <= 0 || Math.abs(Math.round(form.price * 100) - form.price * 100) > 0.0001) errors.price = 'Informe um preço válido em reais e centavos.';
   else if (preparation.constraints?.minimumPrice != null && form.price < preparation.constraints.minimumPrice) errors.price = `O preço mínimo desta categoria é R$ ${preparation.constraints.minimumPrice.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}.`;
@@ -158,10 +171,10 @@ export function publicationErrors(form: PublicationForm, preparation: CatalogPre
   }
   const descriptionLimit = preparation.constraints?.maxDescriptionLength || 50000;
   if (form.description && form.description.length > descriptionLimit) errors.description = `A descrição deve ter até ${descriptionLimit.toLocaleString('pt-BR')} caracteres.`;
-  if (preparation.product?.source === 'profile_catalog' || preparation.product?.source === 'local_product') {
+  if (preparation.product?.source === 'profile_catalog' || preparation.product?.source === 'local_product' || (ownListing && preparation.product?.source === 'mercadolivre_catalog')) {
     if (!form.pictureUrl || !safeHttpsImage(form.pictureUrl) || !preparation.product.pictures.includes(form.pictureUrl)) errors.pictureUrl = 'Selecione a imagem cadastrada para este produto no perfil.';
   } else if (preparation.product?.source !== 'mercadolivre_catalog' && form.pictureUrl && !safeCatalogImage(form.pictureUrl)) errors.pictureUrl = 'Use uma imagem HTTPS hospedada no Mercado Livre.';
-  if (form.useAccountCover && (preparation.product?.source === 'mercadolivre_catalog' || !form.pictureUrl ||
+  if (form.useAccountCover && (!ownListing || !form.pictureUrl ||
     !preparation.product?.pictures.includes(form.pictureUrl))) errors.pictureUrl = 'Trocar capa: selecione uma foto da galeria de um anúncio fora do catálogo.';
   const dimensions = publicationPackageDimensions(form, preparation);
   const packageFields = new Set<string>(packageDimensionFields.map(([, id]) => id));

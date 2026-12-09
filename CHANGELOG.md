@@ -1,3 +1,9 @@
+## 3.4.0.86 - 09/12/2026
+
+- Anúncios Marketplace: escolher Catálogo do Mercado Livre ou Anúncio próprio em conjunto ou por conta. Em publicações distintas, alinhar formato, preço e troca de capa, com ícone e destaque visual no botão de capa.
+
+- Anúncios Marketplace: publicar as contas aprovadas mesmo com falhas em outras, mostrar o número confirmado e distinguir validação sem envio.
+
 ## 3.4.0.85 - 09/12/2026
 
 - PWA de ofertas: recuperar a conexão Asaas pendente, identificar a carteira pela chave e salvar a nova emissora em preparação no cofre, sem alterar a conta em uso.

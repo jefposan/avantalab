@@ -1093,6 +1093,30 @@
 .shippingDimensions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
 .publicationShipping summary { cursor: pointer; padding: 10px 0; }
 .multiPublication { display:grid;gap:12px;margin-block:20px;padding:18px;border-radius:16px;background:color-mix(in srgb,var(--brand) 6%,transparent);container:publication-accounts / inline-size; }
+.distinctPublicationFields {
+ display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;align-items:end;gap:12px;
+}
+.distinctPublicationFields :is(input,select,button.publicationCoverButton) { height:44px;min-height:44px; }
+.distinctPublicationFields button.publicationCoverButton { padding:0; }
+.distinctPublicationFields .publicationCoverButton > span {
+ min-height:44px;border-radius:12px;border-color:color-mix(in srgb,var(--brand,#003e73) 42%,transparent);
+ background:color-mix(in srgb,var(--brand,#003e73) 12%,var(--surface,#fff));color:var(--text,#172b3e);
+}
+.dark .distinctPublicationFields .publicationCoverButton > span {
+ background:color-mix(in srgb,var(--brand,#003e73) 25%,#182235);color:#f8fafc;
+}
+@media (max-width:560px) {
+ .distinctPublicationFields { grid-template-columns:minmax(0,1fr) auto; }
+ .distinctPublicationFields > :first-child { grid-column:1 / -1; }
+ .distinctPublicationFields :is(input,select,button.publicationCoverButton) { height:48px;min-height:48px; }
+ .distinctPublicationFields .publicationCoverButton > span { min-height:48px; }
+}
+.publicationFormatField select {
+ width:100%;min-width:0;min-height:44px;padding:8px 12px;border:1px solid var(--border,#cbd5e1);
+ border-radius:12px;background:var(--surface,#fff);color:var(--text,#172b3e);font-size:14px;font-weight:500;
+}
+.dark .publicationFormatField select { background:#182235;color:#f8fafc;border-color:#475569; }
+.publicationFormatField select:focus-visible { outline:2px solid var(--brand,#003e73);outline-offset:2px; }
 .multiValidationActions { display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px; }
 .multiValidationActions > span { min-width:0; }
 .multiValidationActions button { width:100%;min-height:48px;padding:0;--av-action-on-brand:#fff; }
@@ -1461,7 +1485,7 @@
 .publicationIssueAccounts { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
 .publicationIssueAccounts > span { padding:4px 9px; border-radius:999px; background:#17324c; color:white; font-size:.75rem; font-weight:600; }
 .publicationIssueAction { display:flex; justify-content:flex-end; margin-top:6px; }
-.publicationOutcomeStatus[data-status="Pronta"] { background:#dcfce7; color:#166534; }
+.publicationOutcomeStatus[data-status="Validado"] { background:#dcfce7; color:#166534; }
 
 .linkedListingRow[data-analysis] {
   padding: 12px 16px;

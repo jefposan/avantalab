@@ -41,7 +41,7 @@ export function publicationMarginStatus(price: number, profitCents: number | nul
 /** Somente os dados que afetam a consulta; não contém sessão nem descrição. */
 export function publicationShippingKey(form: Partial<PublicationForm>) {
   return JSON.stringify([form.productId, form.localProductId, form.copySource?.connectionId, form.copySource?.listingId,
-    form.categoryId, form.price, form.listingType, form.shippingMode, form.condition, form.freeShipping === true,
+    form.categoryId, form.publicationFormat, form.price, form.listingType, form.shippingMode, form.condition, form.freeShipping === true,
     Object.entries(form.attributes || {}).sort(([a], [b]) => a.localeCompare(b)),
     form.packageDimensions?.height, form.packageDimensions?.width, form.packageDimensions?.length, form.packageDimensions?.weightKg]);
 }

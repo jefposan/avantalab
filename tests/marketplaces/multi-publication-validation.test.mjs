@@ -93,10 +93,15 @@ for(const partial of [false,true])test(`publicações iguais ${partial?'expõem 
 
 
 test('frete compartilhado revalida todas as contas e bloqueia regra conflitante sem mudar o modo',async()=>{
- const h=harness();await h.mount();await h.select(0);await h.select(1);await h.run();
+ const h=harness(),read=h.props.request;
+ h.props.request=async(path,body,signal)=>{
+  if(body.action==='publish'){h.calls.push({path,body});return {status:'published',listing:{id:'MLB123',status:'active',substatus:[]}};}
+  return read(path,body,signal);
+ };
+ await h.mount();await h.select(0);await h.select(1);await h.run();
  const same=()=>h.nodes().find(node=>node.type==='input'&&node.props.type==='radio');
  same().props.onChange();h.render();h.render();await h.run();
- h.nodes().find(node=>node.type==='select').props.onChange({target:{value:'false'}});
+ h.nodes().find(node=>node.type==='select'&&!node.props.id).props.onChange({target:{value:'false'}});
  h.nodes().find(node=>node.type==='shipping-dimensions').props.onChange({height:12,width:20,length:30,weightKg:2});
  h.render();
  assert.equal(h.packageDimensionsToSave().weightKg,2);h.render();await h.run();
@@ -112,11 +117,11 @@ test('frete compartilhado revalida todas as contas e bloqueia regra conflitante 
  h.render();await h.publish();h.render();
  assert.ok(same().props.checked);
  assert.ok(h.nodes().some(node=>node.props?.role==='alert'&&String(node.props.children).includes('CIDY: Esta conta exige frete grátis')));
- assert.ok(!h.calls.some(call=>call.body.action==='begin_review'||call.body.action==='publish'));
+ assert.deepEqual(h.calls.filter(call=>call.body.action==='publish').map(call=>call.body.connectionId),['a']);
  h.unmount();
 });
 
-test('exigência de embalagem na validação de uma conta impede todos os envios e mostra o resultado',async()=>{
+test('pendência na validação de uma conta permite publicar apenas a aprovada',async()=>{
  const h=harness(),read=h.props.request, summaries=[], outcomes=[];
  h.props.onReviewResult=(summary,rows)=>{summaries.push(summary);outcomes.push(...rows);};
  h.props.request=async(path,body,signal)=>{
@@ -124,20 +129,22 @@ test('exigência de embalagem na validação de uma conta impede todos os envios
    h.calls.push({path,body});
    throw Object.assign(Error('Informe altura, largura, comprimento e peso da embalagem.'),{fields:{packageDimensions:'Preencha as medidas.'}});
   }
+  if(body.action==='publish'){h.calls.push({path,body});return {status:'published',listing:{id:'MLB123',status:'active',substatus:[]}};}
   return read(path,body,signal);
  };
  await h.mount();await h.select(0);await h.select(1);await h.run();
  h.nodes().filter(node=>node.type==='shipping').forEach(node=>node.props.onReview({shippingQuoteToken:'proof'},false));h.render();
  await h.publish();
- assert.ok(!h.calls.some(call=>['begin_review','publish'].includes(call.body.action)));
- assert.match(summaries[0],/JEFF · Validado/);
+ assert.deepEqual(Array.from(h.calls.find(call=>call.body.action==='begin_review').body.targets,target=>target.connectionId),['a']);
+ assert.deepEqual(h.calls.filter(call=>call.body.action==='publish').map(call=>call.body.connectionId),['a']);
+ assert.match(summaries[0],/JEFF · Publicado · MLB123/);
  assert.match(summaries[0],/CIDY · Não publicado · Informe altura/);
  assert.equal(outcomes.find(row=>row.fields?.packageDimensions).accountId,'b');
  h.render();
  await h.publish();
  assert.equal(summaries.length,2,'a pendência reabre o painel na segunda tentativa');
  assert.equal(outcomes.filter(row=>row.fields?.packageDimensions).length,2);
- assert.ok(!h.calls.some(call=>['begin_review','publish'].includes(call.body.action)));
+ assert.equal(h.calls.filter(call=>call.body.action==='publish').length,1,'repetir não reenvia a conta confirmada');
 
  assert.equal(h.focused.at(-1),'destination-b-packageDimensions');
  h.focusPackaging('b');
@@ -291,4 +298,23 @@ test('quadros de frete recolhem individualmente e preservam a cotação antes da
  assert.ok(h.nodes().some(n=>n.type==='shipping'&&n.props.accountId==='a'));
  h.focusIssue('a','freeShipping');h.render();assert.equal(panel().props.hidden,false);
  assert.equal(h.calls.length,calls);h.unmount();
+});
+
+test('formato acompanha rascunho compartilhado ou conta distinta e invalida o frete antigo',async()=>{
+ const h=harness();h.props.catalogAvailable=true;
+ await h.mount();await h.select(0);await h.select(1);await h.run();
+ const shipping=id=>h.nodes().find(n=>n.type==='shipping'&&n.props.accountId===id);
+ const field=id=>{const node=h.nodes().find(n=>n.props?.id===id);return all(node.type(node.props)).find(n=>n.type==='select');};
+ shipping('a').props.onReview({shippingQuoteToken:'old'},false);h.render();
+ assert.equal(field('destination-a-publicationFormat').props.value,'catalog');
+ field('destination-a-publicationFormat').props.onChange({target:{value:'own'}});h.render();
+ assert.equal(shipping('a').props.form.publicationFormat,'own');
+ assert.equal(shipping('a').props.form.shippingQuoteToken,undefined);
+ assert.equal(field('destination-b-publicationFormat').props.value,'catalog');
+ h.nodes().find(n=>n.type==='input'&&n.props.type==='radio').props.onChange();
+ h.render();await h.run();
+ assert.equal(field('shared-publicationFormat').props.value,'catalog');
+ field('shared-publicationFormat').props.onChange({target:{value:'own'}});h.render();await h.run();
+ assert.ok(['a','b'].every(id=>shipping(id).props.form.publicationFormat==='own'));
+ h.unmount();
 });

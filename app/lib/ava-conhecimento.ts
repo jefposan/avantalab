@@ -3479,3 +3479,7 @@ GUIAS['gestao-web'] += ' Na preparação de várias contas, use as setas para mo
 GUIAS['gestao-web'] += ' Em Anunciados, o motivo da pausa aparece no resumo do produto e na situação por conta em Ver anúncios, quando informado pelo marketplace.';
 
 GUIAS['gestao-web'] += ' Revisão 3.4.0.85: Em Anúncios Marketplace, Configurações do AvantaPreços, Recebimento no PWA, gestor e administrador do Saldão podem validar a chave Asaas. O sistema identifica a carteira aprovada e guarda a nova credencial em preparação no cofre, sem trocar a conta emissora atual. A API executa no PWA independente, com autorização compartilhada. Avisos de Pix e cartão são preparados com filas pausadas. Após confirmação, o comprador combina retirada ou envio pelo contato do PWA com o pedido. Não afirmar que o checkout público foi liberado: depende de validação da nova conta e dos pagamentos.';
+
+GUIAS['gestao-web'] += ' Em Anúncios Marketplace, Publicar envia as contas aprovadas e mantém as contas com pendência para revisão. Confira o número dos anúncios confirmados no resultado. Validado · Sem envio significa que a conta passou na validação e o anúncio ainda não foi enviado.';
+
+GUIAS['gestao-web'] += ' Em Formato do anúncio, o Catálogo do Mercado Livre é o padrão quando a ficha oficial é compatível. Escolha Anúncio próprio uma vez nas publicações iguais ou separadamente por conta nas distintas. A escolha é conferida na validação sem envio.';

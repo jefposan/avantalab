@@ -8,7 +8,7 @@ import { MarketplaceError } from './management-access';
 import {readPriceSettings} from './price-settings';
 import {suggestedPriceCents} from '../price-settings';
 import { confirmPublicationCatalogByEan, loadConnection, mlRequest, recordPublishedListing, type SellerConnection } from './mercadolivre-management';
-import { catalogAttributes, catalogCandidate, catalogPictures, catalogGtins, publicationErrors, safeHttpsImage, safeText, validEan, warrantyDuration, type CatalogPreparation, type PublicationForm } from './catalog-publication';
+import { catalogAttributes, catalogCandidate, catalogPictures, catalogGtins, publicationErrors, publicationFormatFor, safeHttpsImage, safeText, validEan, warrantyDuration, type CatalogPreparation, type PublicationForm } from './catalog-publication';
 import { normalizarTexto } from '@/app/lib/formatters';
 import { identifyMercadoLivreCatalog } from './mercadolivre-catalog';
 import { lookupProfileCatalogByEan } from './profile-catalog';
@@ -415,14 +415,15 @@ function publicationBody(form: PublicationForm, prepared: CatalogPreparation, mo
       else attrs[previous] = attribute;
     }
   }
-  const catalogListing = !['profile_catalog', 'marketplace_listing', 'local_product'].includes(product.source || '');
+  const catalogListing = publicationFormatFor(form, product.source) === 'catalog';
+  const title = catalogListing ? product.name : product.ownTitle || product.name;
   const publicationPictures = catalogListing
     ? product.officialCatalogPictures ?? product.pictures
     : [form.pictureUrl, ...product.pictures, ...form.additionalPictures || []];
   const warranty = form.warrantyType === 'none' ? 'Sem garantia' : form.warrantyType === 'seller' ? 'Garantia do vendedor' : 'Garantia de fábrica';
   return {
     site_id: 'MLB', ...(catalogListing ? { catalog_product_id: product.id, catalog_listing: true } : {}), category_id: form.categoryId,
-    ...(model === 'user_products' ? { family_name: product.name } : { title: product.name }),
+    ...(model === 'user_products' ? { family_name: title } : { title }),
     price: form.price, currency_id: 'BRL', available_quantity: form.stock, buying_mode: 'buy_it_now',
     listing_type_id: form.listingType, ...(form.condition === 'new' || form.condition === 'used' ? { condition: form.condition } : {}),
     shipping: { mode: form.shippingMode, local_pick_up: false, free_shipping: form.freeShipping === true },
@@ -451,6 +452,7 @@ function parsePublicationForm(raw: unknown): PublicationForm {
       return dimension == null ? [] : [[key, typeof dimension === 'number' ? dimension : NaN]];
     })),
     description: typeof value.description === 'string' ? value.description.slice(0, 50001) : '',
+    publicationFormat: value.publicationFormat === 'catalog' || value.publicationFormat === 'own' ? value.publicationFormat : undefined,
     pictureUrl: safeText(value.pictureUrl, 2048), useAccountCover: value.useAccountCover === true, additionalPictures:Array.isArray(value.additionalPictures)?value.additionalPictures.slice(0,12).map(safeHttpsImage).filter((url):url is string=>!!url):[],attributes,
     ...(value.localProductId != null ? { localProductId: safeText(value.localProductId, 36) } : {}),
     ...(value.copySource != null ? { copySource: { connectionId: safeText(objectValue(value.copySource).connectionId, 36), listingId: safeText(objectValue(value.copySource).listingId, 30) } } : {}),
@@ -545,7 +547,7 @@ export async function prepareLocalProductPublication(db: SupabaseClient, connect
     const officialCatalogPictures = catalogPictures(detail.pictures);
     product = { ...candidate, source: 'mercadolivre_catalog', attributes: catalogAttributes(detail.attributes),
       pictures: pictures.length ? pictures : officialCatalogPictures, officialCatalogPictures,
-      picture: pictureUrl || candidate.picture, description: local.description };
+      picture: pictureUrl || candidate.picture, ownTitle: local.name, description: local.description };
   } else product = { id: local.id, name: local.name, domainId: '', picture: pictureUrl || null, source: 'local_product', pictures, description: local.description, attributes: local.attributes };
   let result: CatalogPreparation;
   try {
@@ -614,6 +616,9 @@ export async function quoteMercadoLivrePublicationShipping(db: SupabaseClient, c
   if (!Number.isFinite(form.price) || form.price <= 0 || !/^MLB\d+$/.test(form.categoryId) || !listingTypeIds.has(form.listingType) || !shippingNames[form.shippingMode] || !conditionNames[form.condition]) throw new MarketplaceError(400, 'shipping_fields', 'Preencha preço, categoria, tipo de anúncio, envio e condição para consultar o frete.');
   const prepared = await prepareMercadoLivrePublication(db, connection, form);
   if (prepared.status !== 'found' || !prepared.product || prepared.blockingIssues?.length) throw new MarketplaceError(409, 'shipping_preparation', 'Prepare o produto e resolva as pendências da categoria antes de consultar o frete.');
+  if (form.publicationFormat === 'catalog' && prepared.product.source !== 'mercadolivre_catalog') {
+    throw new MarketplaceError(409, 'catalog_changed', 'A ficha de catálogo precisa ser confirmada antes de estimar o frete.', {publicationFormat:'Selecione Anúncio próprio ou revalide a ficha oficial.'});
+  }
   // A garantia pode estar incompleta; não interfere na simulação logística.
   const body = publicationBody({ ...form, warrantyType: 'none' }, prepared, 'legacy');
   return estimatePublicationShipping(db, connection, form, prepared, body);
