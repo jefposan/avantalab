@@ -1,3 +1,9 @@
+## 3.4.0.72 - 08/12/2026
+
+- Anúncios Marketplace: salvar medidas ajustadas na preparação sem reenviar características bloqueadas que não foram editadas.
+
+- Anúncios Marketplace: preservar medidas físicas no cadastro e identificar em português os campos recusados na publicação multiconta.
+
 ## 3.4.0.71 - 08/12/2026
 
 - Anúncios Marketplace: mostrar a reputação oficial junto ao nome nas contas conectadas e na revisão de frete por conta.

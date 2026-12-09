@@ -3453,3 +3453,5 @@ GUIAS['gestao-web'] += ' Em Novo produto, revise as fotos sugeridas em Descriç�
 GUIAS['gestao-web'] += ' Em Novo produto de Anúncios Marketplace, Saldo inicial Online é opcional. Ao salvar com uma quantidade, o estoque Online é confirmado e a preparação carrega esse saldo.';
 
 GUIAS['gestao-web'] += ' No Anúncios Marketplace, consulte a reputação no indicador junto ao nome da conta em Contas conectadas ou na revisão de frete. Atualizar contas consulta novamente o nível oficial do Mercado Livre.';
+
+GUIAS['gestao-web'] += ' Os avisos em Anúncios Marketplace indicam o nome do campo em português quando identificado. Use Salvar alterações para gravar as medidas corrigidas na ficha local. O envio ao Mercado Livre converte as unidades e preserva os valores físicos cadastrados.';

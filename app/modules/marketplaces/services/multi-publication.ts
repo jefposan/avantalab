@@ -8,7 +8,7 @@ import {loadConnection,mlRequest,recordPublishedListing} from './mercadolivre-ma
 import {prepareMercadoLivrePublication,publishMercadoLivreCatalog} from './mercadolivre-publication';
 import {publicationErrors,warrantyDuration,type PublicationForm} from './catalog-publication';
 import {objectValue,uuidIsValid,normalizeListing} from './listing-model';
-import {sharedPublicationIdentity,sharedPublicationContent,existingDestination,commercialPublicationKey,type PublicationDestination} from '../multi-publication';
+import {sharedPublicationIdentity,sharedPublicationContent,SharedPublicationFieldError,existingDestination,commercialPublicationKey,type PublicationDestination} from '../multi-publication';
 import {readMercadoLivreEditor} from './mercadolivre-editor';
 
 export async function multiPublicationContext(db:SupabaseClient,company:string,productId:unknown){
@@ -69,7 +69,7 @@ export async function reviewMultiDestination(db:SupabaseClient,company:string,co
  const context=await multiPublicationContext(db,company,form.localProductId);
  const settings=await db.from('marketplace_inventory_settings').select('enabled').eq('empresa_id',company).maybeSingle();
  if(settings.error||!settings.data?.enabled)throw new MarketplaceError(409,'inventory_disabled','Ative a sincronização de estoque do perfil antes de anunciar o mesmo saldo em várias contas.');
- try{const w=form.condition==='open_box'?await saldaoPublicationStock(db,company,context.product.id):null;const product=w?{...context.product,stock_quantity:w.quantity,listing_stock_review_at:null,publication_form:{...context.product.publication_form,condition:'open_box'}}:context.product;sharedPublicationIdentity(form,product);sharedPublicationContent(form,product);}catch(error){throw new MarketplaceError(409,'shared_identity',String((error as Error).message));}
+ try{const w=form.condition==='open_box'?await saldaoPublicationStock(db,company,context.product.id):null;const product=w?{...context.product,stock_quantity:w.quantity,listing_stock_review_at:null,publication_form:{...context.product.publication_form,condition:'open_box'}}:context.product;sharedPublicationIdentity(form,product);sharedPublicationContent(form,product);}catch(error){if (!(error instanceof SharedPublicationFieldError)) throw error; throw new MarketplaceError(409,'shared_identity',error.message,{[error.field]:error.message});}
  const connection=await loadConnection(db,company,connectionId);
  if(existingDestination(context.links,connection.id))throw new MarketplaceError(409,'already_announced','Esta conta já tem anúncio deste produto e permanece marcada. Não será criado outro.');
  const prepared=await prepareMercadoLivrePublication(db,connection,form);
@@ -98,7 +98,7 @@ export async function publishMultiDestination(db:SupabaseClient,company:string,a
  const pending=await db.from('marketplace_publications').select('id,status,response_summary').eq('empresa_id',company).eq('connection_id',connection.id).contains('response_summary',{local_product_id:context.product.id}).in('status',['publishing','failed']);
  if(pending.error)throw new MarketplaceError(503,'publication_audit','Não foi possível conferir envios anteriores.');
  if(pending.data?.some(row=>row.status==='publishing'||!['provider_400','provider_403','invalid_fields'].includes(String(objectValue(row.response_summary).error_code))))throw new MarketplaceError(409,'publication_uncertain','Há um envio anterior sem confirmação nesta conta. Confira Anunciados antes de criar outro.');
- try{const w=form.condition==='open_box'?await saldaoPublicationStock(db,company,context.product.id):null;const product=w?{...context.product,stock_quantity:w.quantity,listing_stock_review_at:null,publication_form:{...context.product.publication_form,condition:'open_box'}}:context.product;sharedPublicationIdentity(form,product);sharedPublicationContent(form,product);}catch(error){throw new MarketplaceError(409,'shared_identity',(error as Error).message);}
+ try{const w=form.condition==='open_box'?await saldaoPublicationStock(db,company,context.product.id):null;const product=w?{...context.product,stock_quantity:w.quantity,listing_stock_review_at:null,publication_form:{...context.product.publication_form,condition:'open_box'}}:context.product;sharedPublicationIdentity(form,product);sharedPublicationContent(form,product);}catch(error){if (!(error instanceof SharedPublicationFieldError)) throw error; throw new MarketplaceError(409,'shared_identity',error.message,{[error.field]:error.message});}
  try{return await publishMercadoLivreCatalog(db,connection,actor,key,form);}
  catch(error){
   // Apenas recusa explícita, sem item criado, libera uma nova tentativa.

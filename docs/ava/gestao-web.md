@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.71 -->
+<!-- ava-version: 3.4.0.72 -->
+
+> Revisão 3.4.0.72: Os avisos na publicação identificam os campos da ficha em português. Use Salvar alterações na preparação para gravar as medidas físicas corrigidas no cadastro. A conversão para o Mercado Livre preserva os valores gravados.
 
 > Revisão 3.4.0.71: O indicador junto ao nome em Contas conectadas e na revisão de frete indica a reputação no Mercado Livre. Use Atualizar contas para consultar novamente.
 

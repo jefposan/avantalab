@@ -7,6 +7,7 @@ import {objectValue} from './listing-model';
 import {safeHttpsImage,safeText,warrantyDuration} from './catalog-publication';
 import {packageDimensionFields,packageDimensionsText,localPackageWeightAttribute,type PackageDimensions} from '../publication-shipping';
 import {MarketplaceError} from './management-access';
+import {publicationAttributeLabel} from './mercadolivre-validation-error';
 export async function savePreparationContent(db:SupabaseClient,connection:SellerConnection,actor:string,input:Record<string,unknown>){
  const product=await getLocalProduct(db,connection.empresa_id,input.productId);
  if(input.revision!==product.revision)throw new MarketplaceError(409,'product_conflict','O cadastro mudou. Recarregue a preparação antes de salvar.');
@@ -19,6 +20,7 @@ export async function savePreparationContent(db:SupabaseClient,connection:Seller
  if(form.name!==undefined&&titleLimit&&Array.from(name).length>titleLimit)throw new MarketplaceError(400,'invalid_fields',`Esta categoria permite até ${titleLimit} caracteres no nome.`,{title:`Reduza o nome para até ${titleLimit} caracteres.`});
  const fields=[...prepared.requiredAttributes||[],...prepared.optionalAttributes||[]],attributes=[...product.attributes];
  for(const [id,raw]of Object.entries(objectValue(form.attributes))){
+  if(form.packageDimensions !== undefined && packageDimensionFields.some(([, packageId]) => packageId === id))continue;
   const value=safeText(raw,1000);
   const index=attributes.findIndex(attribute=>attribute.id===id);
   const existing=attributes[index];
@@ -27,8 +29,17 @@ export async function savePreparationContent(db:SupabaseClient,connection:Seller
    if(index>=0 && field && !prepared.requiredAttributes?.some(required=>required.id===id))attributes.splice(index,1);
    continue;
   }
-  if(existing&&(existing.valueId||existing.value)===value)continue;if(!field)throw new MarketplaceError(400,'protected_field','Um campo não está liberado nesta categoria. Recarregue a ficha.');
-  const option=field.values.find(o=>o.id===value);if(field.values.length&&!option)throw new MarketplaceError(400,'invalid_fields',`${field.name}: selecione uma opção válida.`);
+  if(existing && (existing.valueId === value || existing.value === value))continue;
+  if(!field){
+   const label=publicationAttributeLabel(id,existing?.name || prepared.product?.attributes.find(attribute=>attribute.id===id)?.name);
+   const message=`${label}: este campo está bloqueado na ficha atual do Mercado Livre. Recarregue a preparação para conferir.`;
+   throw new MarketplaceError(400,'protected_field',message,{[`attribute:${id}`]:message});
+  }
+  const option=field.values.find(o=>o.id===value);
+  if(field.values.length&&!option){
+   const message=`${field.name}: selecione uma opção válida.`;
+   throw new MarketplaceError(400,'invalid_fields',message,{[`attribute:${id}`]:message});
+  }
   const attribute={id,name:field.name,value:option?.name||value,...(option?{valueId:option.id}:{})};const at=attributes.findIndex(a=>a.id===id);if(at<0)attributes.push(attribute);else attributes[at]=attribute;
  }
  if (form.packageDimensions !== undefined) {

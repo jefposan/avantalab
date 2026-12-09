@@ -32,10 +32,13 @@ test('EAN, estoque e conteúdo não variam por conta; somente preço é individu
  assert.throws(()=>sharedPublicationContent({...base,attributes:{BRAND:'Electrolux'}},{...product,attributes:[{id:'BRAND',value:'Kian'}]}),{message:'A marca deve ser a mesma do cadastro.'});
  const boxed={...product,attributes:[{id:'SELLER_PACKAGE_WEIGHT',value:'3,8 kg'},{id:'SELLER_PACKAGE_WIDTH',value:'350 mm'}]};
  assert.doesNotThrow(()=>sharedPublicationContent({...base,attributes:{SELLER_PACKAGE_WEIGHT:'3800 g',SELLER_PACKAGE_WIDTH:'35 cm'}},boxed));
- assert.throws(()=>sharedPublicationContent({...base,attributes:{SELLER_PACKAGE_WEIGHT:'3810 g'}},boxed),/SELLER_PACKAGE_WEIGHT/);
+ assert.throws(()=>sharedPublicationContent({...base,attributes:{SELLER_PACKAGE_WEIGHT:'3810 g'}},boxed),/Peso da embalagem/);
  const kian = {...product,attributes:[{id:'SELLER_PACKAGE_WEIGHT',value:'1 kg',valueId:'provider-unit-id'}]};
  assert.doesNotThrow(()=>sharedPublicationContent({...base,attributes:{SELLER_PACKAGE_WEIGHT:'1000 g'}},kian));
- assert.throws(()=>sharedPublicationContent({...base,attributes:{SELLER_PACKAGE_WEIGHT:'999 g'}},kian),/SELLER_PACKAGE_WEIGHT/);
+ const oster={...product,attributes:[{id:'SELLER_PACKAGE_HEIGHT',value:'43 cm'},{id:'SELLER_PACKAGE_LENGTH',value:'35 cm'}]};
+ assert.doesNotThrow(()=>sharedPublicationContent({...base,attributes:{SELLER_PACKAGE_HEIGHT:'42.8 cm',SELLER_PACKAGE_LENGTH:'34.7 cm'}},oster));
+ assert.throws(()=>sharedPublicationContent({...base,attributes:{SELLER_PACKAGE_HEIGHT:'41 cm'}},oster),{field:'packageDimensions',message:/Altura da embalagem/});
+ assert.throws(()=>sharedPublicationContent({...base,attributes:{SELLER_PACKAGE_WEIGHT:'999 g'}},kian),/Peso da embalagem/);
  assert.doesNotThrow(()=>sharedPublicationIdentity({...base,price:50},product));
  assert.notEqual(commercialPublicationKey(base),commercialPublicationKey({...base,price:50}));
  assert.equal(existingDestination([{connectionId,listingId:'MLB123',status:'paused',provider:'mercado_livre'}],connectionId),true);

@@ -68,13 +68,17 @@ export function mercadoLivrePackageWeight(value: string) {
   return kg == null ? undefined : packageWeightGrams(kg) + ' g';
 }
 
+export function publicationPackageMeasure(value: number, mass: boolean) {
+  return mass ? packageWeightGrams(value) : Math.ceil(value);
+}
+
 export function publicationPackageIntegers(value: PackageDimensions | undefined) {
   if (!value || ![value.height, value.width, value.length, value.weightKg].every(n => typeof n === 'number' && Number.isFinite(n) && n > 0 && n <= 10000)) return null;
   return {
-    height: Math.ceil(value.height!),
-    width: Math.ceil(value.width!),
-    length: Math.ceil(value.length!),
-    weightGrams: packageWeightGrams(value.weightKg!),
+    height: publicationPackageMeasure(value.height!, false),
+    width: publicationPackageMeasure(value.width!, false),
+    length: publicationPackageMeasure(value.length!, false),
+    weightGrams: publicationPackageMeasure(value.weightKg!, true),
   };
 }
 

@@ -5,6 +5,7 @@ import {MarketplaceError} from './management-access';
 import {uuidIsValid, objectValue, listingIdIsValid} from './listing-model';
 import {multiPublicationContext,publishMultiDestination,reserveMercadoLivreDestinationKey,reviewMultiDestination} from './multi-publication';
 import {loadConnection,mlRequest,saveListing} from './mercadolivre-management';
+import {publicationAttributeLabel} from './mercadolivre-validation-error';
 import {validateMercadoLivrePublication} from './mercadolivre-publication';
 
 const table = 'marketplace_publication_reviews';
@@ -12,11 +13,16 @@ const columns = 'connection_id,status,listing_id,message,details,field,destinati
 const conflict = 'empresa_id,product_id,connection_id';
 
 function toReview(row: Record<string, unknown>): PublicationReview {
+  const message = String(row.message || '');
+  const oldMismatch = /^A característica “([A-Z0-9_]+)” deve ser a mesma do cadastro\.$/.exec(message);
+  const attribute = oldMismatch?.[1];
+  const field = attribute?.startsWith('SELLER_PACKAGE_') ? 'packageDimensions' : attribute ? `attribute:${attribute}` : null;
   return {
     connectionId: String(row.connection_id), status: row.status as PublicationReviewStatus,
     listingId: typeof row.listing_id === 'string' ? row.listing_id : null,
-    message: String(row.message || ''), details: String(row.details || ''),
-    field: typeof row.field === 'string' ? row.field : null,
+    message: attribute ? `${publicationAttributeLabel(attribute)}: confira o valor salvo no cadastro e revalide a conta.` : message,
+    details: String(row.details || ''),
+    field: typeof row.field === 'string' ? row.field : field,
     destination: row.destination as PublicationReview['destination'],
   };
 }

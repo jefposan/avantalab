@@ -694,12 +694,13 @@ export async function publishMercadoLivreCatalog(db: SupabaseClient, connection:
   if (form.stock > local.stock_quantity) throw new MarketplaceError(409, 'physical_stock_exceeded', 'A quantidade do anúncio supera o estoque físico confirmado. Confira o cadastro.');
   if (form.stock !== local.stock_quantity) throw new MarketplaceError(409, 'physical_stock_changed', 'Use o saldo local atual no anúncio. Para alterar a quantidade, ajuste Produtos e estoque e prepare novamente.');
   }
-  const dimensions = form.shippingMode === 'me2' && publicationPackageIntegers(publicationPackageDimensions(form, prepared));
-  if (dimensions) {
+  const dimensions = publicationPackageDimensions(form, prepared);
+  if (form.shippingMode === 'me2' && publicationPackageIntegers(dimensions)) {
     const labels = { height: 'Altura da embalagem', width: 'Largura da embalagem', length: 'Comprimento da embalagem', weightKg: 'Peso da embalagem' };
     const changes = packageDimensionFields.flatMap(([key, id]) => {
       const mass = key === 'weightKg';
-      const value = mass ? dimensions.weightGrams / 1000 : dimensions[key];
+      const value = dimensions?.[key];
+      if (value == null) return [];
       const stored = local.attributes.find(attribute => attribute.id === id);
       if (packageMeasureInBaseUnit(stored?.value || '', mass) === value) return [];
       return [{ id, name: labels[key], value: `${value} ${mass ? 'kg' : 'cm'}` }];
