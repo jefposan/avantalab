@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.95 -->
+<!-- ava-version: 3.4.0.96 -->
+
+> Revisão 3.4.0.96: No PWA, puxar no topo ou tocar Atualizar mostra o anel azul e o fundo escuro da Gestão. A atualização mantém filtros e produto; falha preserva o conteúdo com nova tentativa.
 
 > Revisão 3.4.0.95: No produto aberto do PWA, ‹ Voltar fica na mesma linha do título Ofertas Saldão Aline.
 

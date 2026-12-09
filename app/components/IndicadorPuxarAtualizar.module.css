@@ -1,0 +1,12 @@
+.camada{position:fixed;inset:0;z-index:1000}
+.fundo{position:absolute;inset:0;background:#020617;transition:opacity .12s ease}
+.indicador{position:absolute;left:50%;display:flex;width:220px;max-width:100%;flex-direction:column;align-items:center;pointer-events:none;transform-origin:top center;transition:opacity .12s ease}
+.anel{position:relative;display:flex;width:88px;height:88px;align-items:center;justify-content:center;border-radius:999px;background:rgba(2,6,23,.58);box-shadow:0 12px 28px rgba(2,6,23,.26);backdrop-filter:blur(8px)}
+.svg{position:absolute;inset:0;transform:rotate(-90deg);transform-origin:center}
+.simbolo{position:relative;color:#e0f2fe;font-size:33px;font-weight:900;line-height:1}
+.texto{margin-top:12px;border:1px solid rgba(255,255,255,.24);border-radius:999px;background:rgba(2,6,23,.62);padding:8px 15px;color:#fff;font-size:13px;font-weight:900;text-transform:uppercase;letter-spacing:.05em;box-shadow:0 10px 24px rgba(2,6,23,.22);white-space:nowrap;transition:opacity .12s ease}
+.girando{animation:spin .72s linear infinite}
+.pronto{animation:ready .8s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(270deg)}}
+@keyframes ready{0%,100%{filter:drop-shadow(0 0 5px rgba(56,189,248,.35))}50%{filter:drop-shadow(0 0 12px rgba(56,189,248,.78))}}
+@media(prefers-reduced-motion:reduce){.fundo,.indicador,.texto{transition:none}.girando,.pronto{animation:none}}

@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.95 -->
+<!-- ava-version: 3.4.0.96 -->
+
+> Revisão 3.4.0.96: sem impacto operacional; indicador de atualização do PWA alinhado ao visual existente da Gestão.
 
 > Revisão 3.4.0.95: sem impacto operacional; posição e rótulo do retorno do PWA revisados.
 

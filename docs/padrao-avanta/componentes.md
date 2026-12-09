@@ -300,3 +300,7 @@ testes. Esta seção resume apenas a face dos controles.
 - Revisão 3.2.0.506: opções podem fornecer `selectedLabel` (valor confirmado) e `searchText` (termos auxiliares, incluindo documento sem máscara). `searchOnTypeOnly` abre resultados somente após digitação; `maxResults` limita a lista com orientação para refinar. Ambos são opt-in; o comportamento padrão permanece. `inputId`, `inputRef` e `invalid` integram foco e validação do formulário.
 
 - `BotaoProximoScroll` aceita `acao="voltar-topo"` optativa: círculo translúcido de 56px, seta para cima, canto inferior direito com área segura, sem borda e com maior transparência; aparece após 160px de rolagem e se oculta no topo ou durante modal/bloqueio. Mantém animação e acessibilidade oficiais, respeita movimento reduzido e não aparece na impressão. Demais usos continuam avançando como antes.
+
+### Atualização por gesto ou botão
+
+- Reutilizar `app/components/IndicadorPuxarAtualizar.tsx` em React para o visual de atualização da Gestão mobile: fundo escuro progressivo, anel azul de 88px, símbolo de recarga e textos Puxe para atualizar/Recarregar/Recarregando... abaixo do cabeçalho. Recebe distância, limite e estado da operação; não busca dados nem define o gesto. Gesto e botão devem usar o mesmo estado e manter conteúdo/contexto em caso de falha. Respeita movimento reduzido, anuncia o estado e impede toque concorrente durante a operação. Referência original preservada em `public/mobile-app.js`, `configurarPullToRefresh`. Primeira integração React: PWA de ofertas.

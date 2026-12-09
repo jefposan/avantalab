@@ -1,5 +1,9 @@
 # Histórico do PADRÃO AVANTA
 
+## 1.25.1 - 2026-12-09
+
+- Disponibiliza IndicadorPuxarAtualizar em React com o visual existente da Gestão mobile para gesto e botão, sem substituir o controlador imperativo.
+
 ## 1.25.0 - 2026-11-30
 
 - Padroniza a chavinha de modo escuro, a preferência compartilhada por perfil e o seletor de cor da Gestão.

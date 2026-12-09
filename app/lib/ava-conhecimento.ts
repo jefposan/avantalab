@@ -3501,3 +3501,5 @@ GUIAS['gestao-web'] += ' Revisão 3.4.0.92: Checkout público do PWA com Asaas A
 GUIAS['gestao-web'] += ' Revisão 3.4.0.94: PWA: filtros centralizados Todos, Produto novo e Produto de saldo. Abrir o produto mostra somente loading central até preparar o conteúdo; o botão Voltar aparece com o card pronto.';
 
 GUIAS['gestao-web'] += ' Revisão 3.4.0.95: No produto aberto do PWA, use ‹ Voltar na mesma linha de Ofertas Saldão Aline para retornar à vitrine.';
+
+GUIAS['gestao-web'] += ' Revisão 3.4.0.96: PWA: ao puxar no topo ou tocar Atualizar, o anel azul sobre fundo escuro indica a atualização. Produto e filtros são preservados, inclusive para nova tentativa após falha.';

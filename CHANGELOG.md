@@ -1,3 +1,9 @@
+# 3.4.0.96 — PWA: atualização com o indicador da Gestão mobile
+
+- Usar o fundo escuro e o anel azul do app AvantaLab ao puxar para atualizar e ao tocar no botão Atualizar.
+- Manter dados, produto e filtros durante atualização e falha; impedir duplicidade e preservar movimento reduzido.
+- Disponibilizar o indicador visual React compartilhado no PADRÃO AVANTA 1.25.1, sem publicar ou alterar o aplicativo Gestão.
+
 # 3.4.0.95 — PWA: alinhar Voltar com o título do produto
 
 - Exibir o botão ‹ Voltar ao lado de Ofertas Saldão Aline no produto aberto, preservando toque e preparação do conteúdo.
