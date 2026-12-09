@@ -307,7 +307,7 @@ export function criarConexaoPagamentoOfertasAsaas(ambiente: AmbientePagamentoOfe
         discountUpToSixInstallmentsPercentage?: number; discountUpToTwelveInstallmentsPercentage?: number;
       } } }>('/myAccount/fees/', consulta(), conexao);
     },
-    criarFaturaCartao(dados: { customer: string; totalCentavos: number; parcelas: number; dueDate: string; externalReference: string }) {
+    criarFaturaCartao(dados: { customer: string; totalCentavos: number; parcelas: number; dueDate: string; externalReference: string; callback?: { successUrl: string; autoRedirect: boolean } }) {
       const { customer, totalCentavos, parcelas, dueDate, externalReference } = dados;
       if (!/^cus_[a-zA-Z0-9_]+$/.test(customer) || !Number.isSafeInteger(totalCentavos) ||
           totalCentavos > 999999999 || !Number.isInteger(parcelas) || parcelas < 1 || parcelas > 10 ||
@@ -317,6 +317,7 @@ export function criarConexaoPagamentoOfertasAsaas(ambiente: AmbientePagamentoOfe
         ...consulta(), method: 'POST', body: JSON.stringify({
           customer, billingType: 'CREDIT_CARD', dueDate, externalReference,
           description: 'Saldão Aline — pedido do catálogo',
+          ...(dados.callback ? { callback: dados.callback } : {}),
           ...(parcelas === 1 ? { value: total } : { installmentCount: parcelas, totalValue: total }),
         }),
       }, conexao);
@@ -326,7 +327,7 @@ export function criarConexaoPagamentoOfertasAsaas(ambiente: AmbientePagamentoOfe
       return asaasFetch<{ data: CobrancaAvulsaAsaas[]; hasMore?: boolean }>(`/installments/${id}/payments?limit=20`, consulta(), conexao);
     },
     criarCheckoutCartao(dados: {
-      referencia: string; nome: string; valorCentavos: number;
+      referencia: string; nome: string; valorCentavos: number; metodo?: 'PIX' | 'CREDIT_CARD';
       callback: { successUrl: string; cancelUrl: string; expiredUrl: string };
     }) {
       if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(dados.referencia) ||
@@ -336,7 +337,7 @@ export function criarConexaoPagamentoOfertasAsaas(ambiente: AmbientePagamentoOfe
         ...consulta(),
         method: 'POST',
         body: JSON.stringify({
-          billingTypes: ['CREDIT_CARD'], chargeTypes: ['DETACHED'], minutesToExpire: 15,
+          billingTypes: [dados.metodo ?? 'CREDIT_CARD'], chargeTypes: ['DETACHED'], minutesToExpire: 15,
           externalReference: dados.referencia, callback: dados.callback,
           items: [{ name: dados.nome.trim().slice(0, 30), quantity: 1, value: dados.valorCentavos / 100 }],
         }),

@@ -133,7 +133,7 @@ export default function Catalog({vendedor}: {vendedor: VendedorPublico | null}){
     const clearance=filter==='online'?null:offer.clearance;
     const prices=[...(online?.links.map(link=>link.priceCents)??[]),...(clearance?.priceCents?[clearance.priceCents]:[])];
     const amount=prices.length?Math.min(...prices):null;
-    return <a key={offer.id} className={styles.previewCard} href={`?oferta=${encodeURIComponent(offer.id)}`}>
+    return <article key={offer.id} className={styles.previewCard}><a className={styles.previewOpen} href={`?oferta=${encodeURIComponent(offer.id)}`}>
      <div className={styles.previewPhoto}>{offer.image?<img src={offer.image} alt="" loading="lazy" referrerPolicy="no-referrer"/>:<span>Foto indisponível</span>}</div>
      <div className={styles.previewBody}>
       <h2>{offer.name}</h2>
@@ -147,7 +147,12 @@ export default function Catalog({vendedor}: {vendedor: VendedorPublico | null}){
       </div>
       <span className={styles.previewDetails}>Ver detalhes <span aria-hidden="true">›</span></span>
      </div>
-    </a>;
+    </a>
+    {checkoutAtivo&&<div className={styles.previewBuy} role="group" aria-label={'Comprar '+offer.name}>
+      {online&&online.quantity>0&&online.links.length>0&&<BotaoAcaoCompacto variante="primario" disabled={!!error} onClick={()=>abrirCompra(offer,'online',Math.min(...online.links.map(link=>link.priceCents)))}>Comprar novo</BotaoAcaoCompacto>}
+      {clearance&&clearance.quantity>0&&clearance.priceCents&&<BotaoAcaoCompacto variante="primario" disabled={!!error} onClick={()=>abrirCompra(offer,'saldao',clearance.priceCents!)}>Comprar Saldão</BotaoAcaoCompacto>}
+    </div>}
+    </article>;
    })}
   </section>}
   {focusId&&<section className={styles.list} aria-label="Produtos disponíveis">{shown.slice(0,limit).map(o=><article key={o.id} className={styles.card}>

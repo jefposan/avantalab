@@ -177,3 +177,16 @@ test('webhook usa a conta conectada e nasce com a fila interrompida', async (t) 
   assert.equal((await conta.criarWebhookDePagamento({ name: 'Pix', url: 'https://example.com/webhook',
     email: 'teste@example.com', authToken: 'p'.repeat(40), events: ['PAYMENT_RECEIVED'] })).ok, true);
 });
+
+test('validação técnica pode emitir Pix sem cliente e fatura de cartão retorna ao PWA sem capturar cartão',async(t)=>{
+ const conta=adapter.criarConexaoPagamentoOfertasAsaas('producao','$aact_prod_chave_loja');
+ const id='11111111-1111-4111-8111-111111111111',retorno='https://avantalab.com.br/ofertas/saldao-aline?pagamento='+id;
+ let etapa=0;
+ t.mock.method(global,'fetch',async(url,init)=>{
+  const body=JSON.parse(init.body);assert.equal(init.method,'POST');
+  if(etapa++===0){assert.equal(url,'https://api.asaas.com/v3/checkouts');assert.deepEqual(body.billingTypes,['PIX']);assert.equal(body.customer,undefined);assert.equal(body.customerData,undefined);return Response.json({id});}
+  assert.equal(url,'https://api.asaas.com/v3/payments');assert.equal(body.billingType,'CREDIT_CARD');assert.deepEqual(body.callback,{successUrl:retorno,autoRedirect:true});assert.equal(body.creditCard,undefined);assert.equal(body.creditCardHolderInfo,undefined);return Response.json({id:'pay_ficticio'});
+ });
+ assert.equal((await conta.criarCheckoutCartao({referencia:id,nome:'Teste técnico',valorCentavos:500,metodo:'PIX',callback:{successUrl:retorno,cancelUrl:retorno,expiredUrl:retorno}})).ok,true);
+ assert.equal((await conta.criarFaturaCartao({customer:'cus_teste',totalCentavos:5000,parcelas:1,dueDate:'2026-12-09',externalReference:id,callback:{successUrl:retorno,autoRedirect:true}})).ok,true);
+});

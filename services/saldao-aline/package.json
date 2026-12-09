@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "node copiar-ativos.mjs && next build --webpack",
+    "build": "node --conditions=react-server --import ../../scripts/carregar-servidor-typescript.mjs verificar-checkout-publico.mjs && node copiar-ativos.mjs && next build --webpack",
     "start": "next start -H 127.0.0.1 -p 4235",
     "test": "node --test handler.test.mjs"
   }

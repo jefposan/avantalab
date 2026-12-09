@@ -37,7 +37,7 @@ export async function cotarFaturaCartaoAsaas(asaas: Asaas, valor: number, parcel
 }
 
 export async function emitirFaturaCartaoAsaas(db: SupabaseClient, asaas: Asaas, dados: {
-  pedido: string; comprador: { nome: string; cpf: string }; plano: Plano;
+  pedido: string; comprador: { nome: string; cpf: string }; plano: Plano; retorno?: string;
 }) {
   const { pedido, comprador, plano } = dados;
   const cliente = await asaas.obterClienteDoPedido(pedido, { name: comprador.nome, cpfCnpj: comprador.cpf });
@@ -47,6 +47,7 @@ export async function emitirFaturaCartaoAsaas(db: SupabaseClient, asaas: Asaas, 
     .eq('cliente_id', 'fatura_cartao_pendente').eq('parcelas_fatura', plano.quantidade).is('cancelado_em', null).select('id').maybeSingle();
   if (preparo.error || !preparo.data) throw new Error('Pedido indisponível para emissão de fatura.');
   const cobranca = await asaas.criarFaturaCartao({
+    ...(dados.retorno ? { callback: { successUrl: dados.retorno, autoRedirect: true } } : {}),
     customer: cliente, totalCentavos: plano.total, parcelas: plano.quantidade, externalReference: pedido,
     dueDate: new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(Date.now()),
   });

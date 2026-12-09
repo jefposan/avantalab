@@ -6,6 +6,7 @@ import { cotarCheckoutOferta } from './cotacao-checkout';
 import { readPublicOffers } from './server';
 import { carregarRecebedorPagamentoAsaas } from './recebedor-pix-asaas';
 import { cotarFaturaCartaoAsaas, emitirFaturaCartaoAsaas, urlFaturaCartaoAsaas } from './emitir-fatura-cartao-asaas';
+import { conferirCheckoutPublico, configuracaoCheckoutPublicoValida } from './checkout-publico-prontidao';
 import { correspondeAoPedido } from './confirmar-pix-asaas';
 
 const origem = 'https://avantalab.com.br';
@@ -37,10 +38,7 @@ function dadosComprador(dados: { nome?: unknown; cpf?: unknown }) {
 }
 
 export function checkoutPublicoAsaasAtivo() {
-  return process.env.VERCEL_ENV === 'production' && process.env.SALDAO_ASAAS_CHECKOUT_PUBLICO === '1' &&
-    process.env.SALDAO_ASAAS_WEBHOOKS_OFICIAIS === '1' && process.env.SALDAO_ASAAS_AGENDADOR_OFICIAL === '1' &&
-    [process.env.SALDAO_ASAAS_PIX_WEBHOOK_TOKEN, process.env.SALDAO_ASAAS_CARTAO_WEBHOOK_TOKEN,
-      process.env.SALDAO_ASAAS_CHECKOUT_IDENTIDADE_SECRET].every(chave => (chave?.length ?? 0) >= 32);
+  return configuracaoCheckoutPublicoValida();
 }
 
 export async function iniciarCheckoutPublicoAsaas(request: Request, origemCheckout = origem, testePrivado?: { ator: string }) {
@@ -48,7 +46,8 @@ export async function iniciarCheckoutPublicoAsaas(request: Request, origemChecko
   if (request.headers.get('origin') !== origemCheckout) return new Response(null, { status: 403, headers });
   const db = bancoCheckoutPublicoAsaas();
   const segredo = process.env.SALDAO_ASAAS_CHECKOUT_IDENTIDADE_SECRET;
-  const ator = testePrivado?.ator ?? process.env.SALDAO_ASAAS_CHECKOUT_ATOR;
+  const prontidao = testePrivado ? null : await conferirCheckoutPublico(db);
+  const ator = testePrivado?.ator ?? prontidao?.ator;
   if (!db || !segredo || segredo.length < 32 || !ator || !uuid.test(ator)) return new Response(null, { status: 503, headers });
   const corpo = await request.text();
   if (corpo.length > 4096) return new Response(null, { status: 413, headers });
@@ -57,6 +56,9 @@ export async function iniciarCheckoutPublicoAsaas(request: Request, origemChecko
   if (!dados || ![dados.oferta, dados.tentativa].every(id => typeof id === 'string' && uuid.test(id)) ||
       !['online', 'saldao'].includes(dados.canal) || !['PIX','CREDIT_CARD'].includes(dados.metodo)) {
     return new Response(null, { status: 400, headers });
+  }
+  if (!testePrivado && dados.metodo === 'CREDIT_CARD' && process.env.SALDAO_ASAAS_FATURA_CARTAO === '1' && dados.parcelas === undefined) {
+    return Response.json({ mensagem: 'Escolha as parcelas antes de continuar.' }, { status: 422, headers });
   }
   const usaFatura = dados.metodo === 'CREDIT_CARD' && dados.parcelas !== undefined;
   if (usaFatura && (process.env.SALDAO_ASAAS_FATURA_CARTAO !== '1' ||
@@ -68,7 +70,7 @@ export async function iniciarCheckoutPublicoAsaas(request: Request, origemChecko
   const pendente = Response.json({ status: 'aguardando_cobranca' }, { status: 202, headers });
 
   try {
-    let conta = await carregarRecebedorPagamentoAsaas(db, 'producao');
+    let conta = prontidao?.conta ?? await carregarRecebedorPagamentoAsaas(db, 'producao');
     if (!conta) return new Response(null, { status: 503, headers });
     let { carteira, asaas } = conta;
     const consulta = await db.from('ofertas_pix_asaas')
@@ -135,7 +137,10 @@ export async function iniciarCheckoutPublicoAsaas(request: Request, origemChecko
     if (reserva.data !== 'novo') return pendente;
 
     if (plano) {
-      const url = await emitirFaturaCartaoAsaas(db, asaas, { pedido: dados.tentativa, comprador, plano });
+      const retorno = new URL('/ofertas/saldao-aline', origemCheckout);
+      retorno.searchParams.set('oferta', oferta.id);
+      retorno.searchParams.set('pagamento', dados.tentativa);
+      const url = await emitirFaturaCartaoAsaas(db, asaas, { pedido: dados.tentativa, comprador, plano, retorno: retorno.href });
       return url ? Response.json({ pedido: dados.tentativa, status: 'PENDING', url }, { headers }) : pendente;
     }
     if (dados.metodo === 'CREDIT_CARD') {

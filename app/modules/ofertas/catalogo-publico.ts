@@ -1,6 +1,5 @@
-import {lerTaxasFaturaCartaoAsaas} from '@/app/modules/ofertas/emitir-fatura-cartao-asaas';
-import {carregarRecebedorPagamentoAsaas} from '@/app/modules/ofertas/recebedor-pix-asaas';
 import {bancoCheckoutPublicoAsaas,checkoutPublicoAsaasAtivo} from '@/app/modules/ofertas/checkout-publico-asaas';
+import {conferirCheckoutPublico} from '@/app/modules/ofertas/checkout-publico-prontidao';
 import {NextResponse} from 'next/server';
 import {readPublicOffers} from '@/app/modules/ofertas/server';
 import {ofertaPixLocalId,simulacaoPixLocalAtiva} from '@/app/modules/ofertas/pix-local';
@@ -18,11 +17,11 @@ export async function GET(request: Request){
 
  try {
   const ofertas = await readPublicOffers();
-  const ativo = checkoutPublicoAsaasAtivo();
+  const configurado = checkoutPublicoAsaasAtivo();
+  const pronto = configurado ? await conferirCheckoutPublico(bancoCheckoutPublicoAsaas()) : null;
+  const ativo = !!pronto;
   const fatura = ativo && process.env.SALDAO_ASAAS_FATURA_CARTAO === '1';
-  const db = fatura ? bancoCheckoutPublicoAsaas() : null;
-  const conta = db ? await carregarRecebedorPagamentoAsaas(db, 'producao').catch(() => null) : null;
-  const taxasCartao = conta ? await lerTaxasFaturaCartaoAsaas(conta.asaas).catch(() => null) : null;
+  const taxasCartao = fatura ? pronto?.taxasCartao : null;
   return NextResponse.json({...ofertas, ...(ativo ? {pixAtivo:true, pagamentoOficial:true} : {}),
     ...(fatura ? {faturaCartao:true, taxasCartao} : {})},
     {headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});

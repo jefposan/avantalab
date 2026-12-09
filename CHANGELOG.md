@@ -1,3 +1,11 @@
+# 3.4.0.92 — PWA: liberar checkout público com a emissora Aline
+
+- Compra na vitrine e nos detalhes, com estoques Novo/Saldão separados e Pix/cartão pelo Asaas.
+- Verificação da carteira configurada, gestor ativo, cadastro aprovado, avisos e conciliação antes de liberar novas compras. Responsável das reservas vem da ativação autenticada no cofre.
+- Cartão por fatura com parcelamento e retorno ao PWA; confirmação financeira permanece por webhook/consulta ao Asaas.
+- Gate remoto confere emissão e cancelamento de checkouts técnicos Pix/cartão, sem pagamentos e sem reserva de produtos.
+- Retira a limitação dos dois pedidos privados e habilita a conciliação automática no projeto separado.
+
 ## 3.4.0.91 - 09/12/2026
 
 - Anúncios Marketplace: manter o frete compartilhado aberto e usar o seletor padrão para escolher a regra de frete grátis.

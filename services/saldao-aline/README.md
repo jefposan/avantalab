@@ -25,7 +25,14 @@ O PWA atual é uma projeção pública de uma única empresa autorizada, sem log
 Estoque e vendas usam os mesmos serviços e dados existentes. Webhooks de
 pagamento e rotas administrativas que possuem consumidores permanecem onde
 estão; este encaminhamento não muda a configuração do Asaas. Não há migrações.
-A publicação não ativa checkout, troca recebedor nem reconecta contas.
+Por padrão, o checkout permanece fechado. A entrega 3.4.0.92 libera a compra
+pública autorizada com a carteira Aline já existente no cofre, sem reconectar
+contas. A ativação exige as flags de checkout, webhooks, agendador e fatura,
+a carteira pública esperada e os segredos já existentes no projeto. O build de
+produção confere aprovação, responsável autorizado e webhooks; emite e cancela
+checkouts técnicos Pix/cartão, sem cliente, pagamento ou reserva de estoque.
+Qualquer falha impede a promoção. Os botões respeitam os preços e o estoque
+disponíveis; a confirmação financeira depende do Asaas, nunca do retorno do navegador.
 
 ## Preview e transição
 
