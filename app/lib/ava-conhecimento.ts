@@ -3451,3 +3451,5 @@ GUIAS['gestao-web'] += ' Em Novo produto, Preencher com IA também sugere uma ca
 GUIAS['gestao-web'] += ' Em Novo produto, revise as fotos sugeridas em Descrição e fotos. O campo aceita links HTTPS, um por linha. Use Adicionar fotos do computador no próprio cadastro. Ao salvar, os links externos viram cópias armazenadas pelo AvantaLab. Se algum link falhar, o formulário continua aberto para revisão.';
 
 GUIAS['gestao-web'] += ' Em Novo produto de Anúncios Marketplace, Saldo inicial Online é opcional. Ao salvar com uma quantidade, o estoque Online é confirmado e a preparação carrega esse saldo.';
+
+GUIAS['gestao-web'] += ' No Anúncios Marketplace, consulte a reputação no indicador junto ao nome da conta em Contas conectadas ou na revisão de frete. Atualizar contas consulta novamente o nível oficial do Mercado Livre.';

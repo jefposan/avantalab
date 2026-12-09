@@ -1,4 +1,5 @@
 'use client';
+import { SellerReputationDot } from './SellerReputation';
 import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react';
 import {listingSaleState} from '@/app/modules/marketplaces/listing-sale-state';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
@@ -311,7 +312,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
       const current=row?.sourceKey===signature?row:undefined;
       const errors=current?Object.entries(errorsFor(current)):[];
       return <section key={id} id={`destination-${id}-review`} tabIndex={-1} className={styles.multiAccountReview} aria-label={`Revisão de ${accountName}`}>
-        <h4 className={styles.multiAccountReviewHeading}>{accountName}</h4>
+        <h4 className={styles.multiAccountReviewHeading}>{accountName}<SellerReputationDot accountId={id} /></h4>
         {current ? <>
           <PublicationShipping unitCostCents={unitCostCents} shared idPrefix={`destination-${id}`} companyId={companyId} accountId={id}
             reviewId={`${batch.current}:${current.reviewKey||''}`} form={current.form} disabled={busy||disabled||validating} packagingPending={!!current.errors.packageDimensions}

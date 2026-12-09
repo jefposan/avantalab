@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.70 -->
+<!-- ava-version: 3.4.0.71 -->
+
+> Revisão 3.4.0.71: O indicador junto ao nome em Contas conectadas e na revisão de frete indica a reputação no Mercado Livre. Use Atualizar contas para consultar novamente.
 
 > Revisão 3.4.0.70: O campo Saldo inicial Online de Novo produto é opcional. Ao salvar com o campo preenchido, a quantidade física informada já fica confirmada para a preparação do anúncio.
 

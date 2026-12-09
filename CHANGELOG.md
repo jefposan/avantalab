@@ -1,3 +1,7 @@
+## 3.4.0.71 - 08/12/2026
+
+- Anúncios Marketplace: mostrar a reputação oficial junto ao nome nas contas conectadas e na revisão de frete por conta.
+
 ## 3.4.0.70 - 08/12/2026
 
 - Anúncios Marketplace: informar o saldo físico inicial Online ao salvar um novo produto.

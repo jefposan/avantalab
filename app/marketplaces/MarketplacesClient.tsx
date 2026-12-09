@@ -28,6 +28,7 @@ import { supabase } from '@/app/lib/supabase';
 import styles from './marketplaces.module.css';
 import AccountCleanup from './AccountCleanup';
 import Anunciados, { marketplaceClientRequest, type MarketplaceAccount } from './Anunciados';
+import { SellerReputationDot, SellerReputationProvider } from './SellerReputation';
 import {QualityCacheProvider} from './QualitySummary';
 import NewListing, { type ListingCopyRequest } from './NewListing';
 import MagaluListing from './MagaluListing';
@@ -125,6 +126,9 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
   const [selectedAccount, setSelectedAccount] = useState('');
   const [accounts, setAccounts] = useState<MarketplaceAccount[]>([]);
   const [connectedAccountsExpanded, setConnectedAccountsExpanded] = useState(false);
+  const [reputationRefresh, setReputationRefresh] = useState(0);
+  const reputationAccounts = accounts.filter(account => account.provider === 'mercado_livre' && account.status === 'connected')
+    .map(account => account.id).sort().join('|');
   const [canManageConnections, setCanManageConnections] = useState(false);
   const [magaluCatalogAuthorizationEnabled, setMagaluCatalogAuthorizationEnabled] = useState(false);
   const [magaluCatalogChecks, setMagaluCatalogChecks] = useState<Record<string, MagaluCatalogCheck>>({});
@@ -467,6 +471,7 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
     setConnectionNotice('');
     try {
       await refreshConnections();
+      setReputationRefresh(value => value + 1);
       setRefreshKey((value) => value + 1);
       setConnectionNotice('');
     } catch {
@@ -779,7 +784,10 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
   };
   const productContext = { accounts, publicationAccounts: marketplaceAccounts, percentages: priceSettings.settings?.percentages ?? null, preparationLocked: publicationBusy || accountSelectionLocked || !selectedProvider.available, onPrepare: prepareLocalProduct };
   return <AberturaModulo key={companyId} modulo="marketplaces" titulo="Anúncios em marketplaces" empresaId={companyId} pronta={aberturaPronta}>
-    <QualityCacheProvider companyId={companyId} request={marketplaceClientRequest}><main className={`${styles.page} ${effectiveDark ? styles.dark : ''}`} style={{ '--marketplace-brand': empresa.corPrimaria } as CSSProperties} ref={pageRef} onClickCapture={event => { captureMarketplaceDetailNavigation(companyId, event); captureMarketplacePanelExpansion(event); }}>
+    <QualityCacheProvider companyId={companyId} request={marketplaceClientRequest}>
+    <SellerReputationProvider key={companyId} companyId={companyId} accountSignature={reputationAccounts}
+      enabled={accessState === 'ready' && (connectedAccountsExpanded || activePreparationScope === preparationScope || reputationRefresh > 0)}
+      refresh={reputationRefresh}><main className={`${styles.page} ${effectiveDark ? styles.dark : ''}`} style={{ '--marketplace-brand': empresa.corPrimaria } as CSSProperties} ref={pageRef} onClickCapture={event => { captureMarketplaceDetailNavigation(companyId, event); captureMarketplacePanelExpansion(event); }}>
     <CarregamentoDadosModulo ativo={noticeOpening} escurecerFundo titulo={noticeTarget?.origin==='announced'?'Abrindo produto':'Abrindo pendência'} mensagem="Localizando e preparando o item…" corPrimaria={empresa.corPrimaria} temaEscuro={effectiveDark} onCancelar={cancelNoticeOpening} />
     <MarketplaceLiveMonitor key={companyId} companyId={companyId} brand={empresa.corPrimaria} dark={effectiveDark} onOpenSale={openAlertSale} />
     <ModuloHeader moduleTitle="Anúncios em marketplaces" empresa={{ ...empresa, temaEscuro: effectiveDark }} onBack={voltar} productFocusNavigation className={styles.salesHeader} returnTooltip="Voltar à Gestão" returnTooltipPosition="bottom" navigation={<SeletorModulos compact empresaId={companyId} moduloAtual="marketplaces" corPrimaria={empresa.corPrimaria} darkMode={effectiveDark} ocupado={publicationBusy || accountSelectionLocked || connecting || disconnecting || priceLotReading} />}>
@@ -863,7 +871,7 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
             <article id={`marketplace-account-${account.id}`} tabIndex={-1} data-provider={account.provider ?? 'mercado_livre'} className={`${styles.connectedAccount} ${account.id === selectedAccount ? styles.connectedAccountSelected : ''}`}>
             <button type="button" className={styles.connectedAccountSelect} onClick={() => setSelectedAccount(account.id)} disabled={accountSelectionLocked || publicationBusy || account.status === 'disconnected'} aria-pressed={account.id === publicationAccountId}>
               <span className={styles.accountMarketplaceBrand}>{accountProvider ? <Image src={`/images/marketplaces/${accountProvider.logo}`} alt={accountProvider.name} width={accountProvider.width} height={accountProvider.height} unoptimized /> : 'Marketplace'}</span>
-              <strong className={styles.accountName}>{accountDisplayName(account)}{pendingSales[account.id] ? <em className={styles.accountSalesBadge} title="Vendas nos filtros selecionados">{pendingSales[account.id]}</em> : null}</strong>
+              <strong className={styles.accountName}>{accountDisplayName(account)}{account.provider === 'mercado_livre' && account.status === 'connected' && <SellerReputationDot accountId={account.id} />}{pendingSales[account.id] ? <em className={styles.accountSalesBadge} title="Vendas nos filtros selecionados">{pendingSales[account.id]}</em> : null}</strong>
               {account.local_label && <small className={styles.accountReference}>{account.seller_name || `Vendedor ${account.seller_reference}`}</small>}
               <small className={styles.accountReference}>ID {account.seller_reference}</small>
               <small className={styles.accountStatus} data-status={account.status}>{account.provider === 'magalu' && account.status === 'attention' && account.last_error_code === 'magalu_connector_pending' ? (account.magalu_catalog_authorized ? 'Autorizada · publicação em teste' : magaluCatalogAuthorizationEnabled ? 'Autorizada · reautorize para publicar' : 'Autorizada para vendas · publicação não liberada') : account.status === 'connected' ? 'Conectada' : account.status === 'expired' ? 'Autorização expirada' : account.status === 'disconnected' ? 'Desconectada' : 'Requer atenção'}</small>
@@ -956,6 +964,6 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
     <ModalConfirmacao aberto={!!disconnectAccount} titulo="Desconectar conta?" mensagem={disconnectAccount ? `${accountDisplayName(disconnectAccount)}. O AvantaLab apagará os tokens desta conexão. Os anúncios na plataforma não serão alterados.` : ''} textoConfirmar="Desconectar" carregando={disconnecting} darkMode={effectiveDark} corPrimaria={empresa.corPrimaria} variante="destrutiva" aoCancelar={() => { if (!disconnecting) setDisconnectAccount(null); }} aoConfirmar={() => void confirmDisconnectAccount()} />
     </div>
     <RodapeAvanta darkMode={effectiveDark} />
-  </main></QualityCacheProvider>
+  </main></SellerReputationProvider></QualityCacheProvider>
   </AberturaModulo>;
 }

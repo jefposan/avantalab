@@ -1885,3 +1885,10 @@
   .newProductEanWithAi > :first-child { grid-column: 1 / -1; }
   .newProductEanWithAi button > span { white-space: normal; }
 }
+
+.sellerReputationDot { display:inline-block; flex:none; width:10px; height:10px; margin-inline-start:8px; vertical-align:middle; border:1px solid color-mix(in srgb,currentColor 35%,transparent); border-radius:50%; background:#8793a1; }
+.sellerReputationDot[data-level='1_red'] { background:#e5484d; }
+.sellerReputationDot[data-level='2_orange'] { background:#f28837; }
+.sellerReputationDot[data-level='3_yellow'] { background:#f3c429; }
+.sellerReputationDot[data-level='4_light_green'] { background:#a5d66c; }
+.sellerReputationDot[data-level='5_green'] { background:#16804b; }
