@@ -64,3 +64,7 @@ webhook e reconciliação fazem essa confirmação. As simulações permanecem
 bloqueadas fora do ambiente local. Não executar transação real para testar a
 separação. A ampliação para outros perfis exige revisar também recebedor,
 contatos, checkout e vínculo do pedido, sem herdar a carteira da loja atual.
+
+## Recebimento Asaas — entrega 3.4.0.85
+
+A API `/api/modulos/marketplaces/recebimento-pix` executa neste projeto com o autorizador compartilhado, recebendo o bearer da sessão da Gestão por encaminhamento explícito. Reutiliza o cofre e os tokens existentes somente neste servidor. A interface de configuração permanece em Anúncios Marketplace; a cópia de API sai do pacote de Anúncios e do runtime da Gestão com a flag ativa. A nova carteira fica em preparação; a emissora atual e o checkout público não são ativados/alterados por validar a conta. Webhooks novos nascem com fila pausada. Veja a auditoria de validação autenticada de 09/12/2026.

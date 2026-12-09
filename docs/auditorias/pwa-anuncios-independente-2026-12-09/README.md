@@ -1,3 +1,5 @@
+> Fechamento complementar 09/12/2026: validação autenticada concluída e conexão Asaas pendente incorporada ao projeto independente em 3.4.0.85. Suíte completa aprovada, 74/74 verificações de rotas e publicação isolada comprovada. Veja [validação autenticada e Asaas](validacao-autenticada-asaas.md). As seções abaixo preservam o histórico da separação inicial.
+
 # Separação do PWA de ofertas — PWA 3.4.0.78 / Gestão 3.4.0.80
 
 **Estado atual: separação publicada; 68/68 verificações de rotas aprovadas e build independente comprovado após a troca.**

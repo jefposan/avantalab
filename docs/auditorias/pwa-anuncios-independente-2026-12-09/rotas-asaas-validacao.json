@@ -1,0 +1,715 @@
+{
+  "summary": {
+    "executedAt": "2026-12-09T18:05:11.453Z",
+    "counts": [
+      {
+        "origin": "https://avantalab.com.br",
+        "offers": 106
+      },
+      {
+        "origin": "https://avanta-saldao-aline.vercel.app",
+        "offers": 106
+      }
+    ],
+    "identicalOffers": true,
+    "companyQueryIgnored": true,
+    "privateFieldsExposed": false,
+    "checkoutActive": false,
+    "fingerprint": "61cfc2108be08fa5b5b954a76a57405dfb89ef07f1dfcae4aa101036388c55b7",
+    "probes": 74,
+    "passed": 74,
+    "failed": [],
+    "ok": true
+  },
+  "results": [
+    {
+      "url": "https://avantalab.com.br/api/ofertas/saldao-aline",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/json",
+      "bytes": 60494
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/api/ofertas/saldao-aline",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/json",
+      "bytes": 60494
+    },
+    {
+      "url": "https://avantalab.com.br/ofertas/saldao-aline",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "text/html; charset=utf-8",
+      "bytes": 17841
+    },
+    {
+      "url": "https://avantalab.com.br/ofertas/saldao-aline?oferta=5b4ab6e1-9958-4513-a504-f111ed81b31b",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "text/html; charset=utf-8",
+      "bytes": 19459
+    },
+    {
+      "url": "https://avantalab.com.br/ofertas/saldao-aline/manifest.webmanifest",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/manifest+json",
+      "bytes": 416,
+      "installationPreserved": true
+    },
+    {
+      "url": "https://avantalab.com.br/ofertas/saldao-aline/sw.js",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/javascript",
+      "bytes": 127,
+      "scope": "/ofertas/saldao-aline"
+    },
+    {
+      "url": "https://avantalab.com.br/ofertas/saldao-aline/imagem?oferta=5b4ab6e1-9958-4513-a504-f111ed81b31b",
+      "method": "GET",
+      "status": 200,
+      "expected": [
+        200,
+        302
+      ],
+      "ok": true,
+      "type": "image/png",
+      "bytes": 627178
+    },
+    {
+      "url": "https://avantalab.com.br/ofertas/saldao-aline/informacoes/termos",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "text/html; charset=utf-8",
+      "bytes": 12992
+    },
+    {
+      "url": "https://avantalab.com.br/ofertas/saldao-aline/informacoes/devolucoes",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "text/html; charset=utf-8",
+      "bytes": 13078
+    },
+    {
+      "url": "https://avantalab.com.br/ofertas/saldao-aline/informacoes/privacidade",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "text/html; charset=utf-8",
+      "bytes": 12649
+    },
+    {
+      "url": "https://avantalab.com.br/ofertas/aline-192.png",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "image/png",
+      "bytes": 39500
+    },
+    {
+      "url": "https://avantalab.com.br/ofertas/aline-512.png",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "image/png",
+      "bytes": 246614
+    },
+    {
+      "url": "https://avantalab.com.br/ofertas/aline-logo.png",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "image/png",
+      "bytes": 181027
+    },
+    {
+      "url": "https://avantalab.com.br/ofertas/ofertas-saldao-aline-compartilhar-v1.jpg",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "image/jpeg",
+      "bytes": 93761
+    },
+    {
+      "url": "https://avantalab.com.br/images/marketplaces/mercado-livre.png",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "image/png",
+      "bytes": 6309
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/ofertas/saldao-aline",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "text/html; charset=utf-8",
+      "bytes": 16727
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/ofertas/saldao-aline?oferta=5b4ab6e1-9958-4513-a504-f111ed81b31b",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "text/html; charset=utf-8",
+      "bytes": 18345
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/ofertas/saldao-aline/manifest.webmanifest",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/manifest+json",
+      "bytes": 416,
+      "installationPreserved": true
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/ofertas/saldao-aline/sw.js",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/javascript",
+      "bytes": 127,
+      "scope": "/ofertas/saldao-aline"
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/ofertas/saldao-aline/imagem?oferta=5b4ab6e1-9958-4513-a504-f111ed81b31b",
+      "method": "GET",
+      "status": 200,
+      "expected": [
+        200,
+        302
+      ],
+      "ok": true,
+      "type": "image/png",
+      "bytes": 627178
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/ofertas/saldao-aline/informacoes/termos",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "text/html; charset=utf-8",
+      "bytes": 11878
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/ofertas/saldao-aline/informacoes/devolucoes",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "text/html; charset=utf-8",
+      "bytes": 11964
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/ofertas/saldao-aline/informacoes/privacidade",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "text/html; charset=utf-8",
+      "bytes": 11535
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/ofertas/aline-192.png",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "image/png",
+      "bytes": 39500
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/ofertas/aline-512.png",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "image/png",
+      "bytes": 246614
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/ofertas/aline-logo.png",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "image/png",
+      "bytes": 181027
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/ofertas/ofertas-saldao-aline-compartilhar-v1.jpg",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "image/jpeg",
+      "bytes": 93761
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/images/marketplaces/mercado-livre.png",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "image/png",
+      "bytes": 6309
+    },
+    {
+      "url": "https://avantalab.com.br/saldao-assets/_next/static/css/ab816f924f025b5f.css?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "text/css; charset=utf-8",
+      "bytes": 149492
+    },
+    {
+      "url": "https://avantalab.com.br/saldao-assets/_next/static/css/dc603843b2085489.css?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "text/css; charset=utf-8",
+      "bytes": 5461
+    },
+    {
+      "url": "https://avantalab.com.br/saldao-assets/_next/static/css/d3852d223ef03582.css?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "text/css; charset=utf-8",
+      "bytes": 28750
+    },
+    {
+      "url": "https://avantalab.com.br/saldao-assets/_next/static/css/f9781040bf20093b.css?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "text/css; charset=utf-8",
+      "bytes": 191
+    },
+    {
+      "url": "https://avantalab.com.br/saldao-assets/_next/static/chunks/webpack-161667196de1d921.js?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/javascript; charset=utf-8",
+      "bytes": 3831
+    },
+    {
+      "url": "https://avantalab.com.br/saldao-assets/_next/static/chunks/87c73c54-f46fec743414da25.js?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/javascript; charset=utf-8",
+      "bytes": 199864
+    },
+    {
+      "url": "https://avantalab.com.br/saldao-assets/_next/static/chunks/968-096d4a03051cefd3.js?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/javascript; charset=utf-8",
+      "bytes": 222279
+    },
+    {
+      "url": "https://avantalab.com.br/saldao-assets/_next/static/chunks/main-app-0ad40d2dd90a5f3d.js?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/javascript; charset=utf-8",
+      "bytes": 509
+    },
+    {
+      "url": "https://avantalab.com.br/saldao-assets/_next/static/chunks/app/layout-cca9120f9bf06721.js?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/javascript; charset=utf-8",
+      "bytes": 3000
+    },
+    {
+      "url": "https://avantalab.com.br/saldao-assets/_next/static/chunks/825-c05caa0ed4a7dfd4.js?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/javascript; charset=utf-8",
+      "bytes": 8706
+    },
+    {
+      "url": "https://avantalab.com.br/saldao-assets/_next/static/chunks/app/ofertas/saldao-aline/page-0af459f33cf6e047.js?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/javascript; charset=utf-8",
+      "bytes": 43675
+    },
+    {
+      "url": "https://avantalab.com.br/saldao-assets/_next/static/chunks/polyfills-42372ed130431b0a.js?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/javascript; charset=utf-8",
+      "bytes": 112594
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/saldao-assets/_next/static/css/ab816f924f025b5f.css?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "text/css; charset=utf-8",
+      "bytes": 149492
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/saldao-assets/_next/static/css/dc603843b2085489.css?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "text/css; charset=utf-8",
+      "bytes": 5461
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/saldao-assets/_next/static/css/d3852d223ef03582.css?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "text/css; charset=utf-8",
+      "bytes": 28750
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/saldao-assets/_next/static/css/f9781040bf20093b.css?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "text/css; charset=utf-8",
+      "bytes": 191
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/saldao-assets/_next/static/chunks/webpack-161667196de1d921.js?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/javascript; charset=utf-8",
+      "bytes": 3831
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/saldao-assets/_next/static/chunks/87c73c54-f46fec743414da25.js?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/javascript; charset=utf-8",
+      "bytes": 199864
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/saldao-assets/_next/static/chunks/968-096d4a03051cefd3.js?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/javascript; charset=utf-8",
+      "bytes": 222279
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/saldao-assets/_next/static/chunks/main-app-0ad40d2dd90a5f3d.js?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/javascript; charset=utf-8",
+      "bytes": 509
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/saldao-assets/_next/static/chunks/app/layout-cca9120f9bf06721.js?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/javascript; charset=utf-8",
+      "bytes": 3000
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/saldao-assets/_next/static/chunks/825-c05caa0ed4a7dfd4.js?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/javascript; charset=utf-8",
+      "bytes": 8706
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/saldao-assets/_next/static/chunks/app/ofertas/saldao-aline/page-0af459f33cf6e047.js?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/javascript; charset=utf-8",
+      "bytes": 43675
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/saldao-assets/_next/static/chunks/polyfills-42372ed130431b0a.js?dpl=dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/javascript; charset=utf-8",
+      "bytes": 112594
+    },
+    {
+      "url": "https://avantalab.com.br/api/ofertas/saldao-aline/pix",
+      "method": "OPTIONS",
+      "status": 204,
+      "expected": 204,
+      "ok": true,
+      "type": "",
+      "bytes": 0,
+      "allow": "GET, HEAD, OPTIONS, POST"
+    },
+    {
+      "url": "https://avantalab.com.br/api/ofertas/saldao-aline/pix?pedido=rota-de-validacao-inexistente",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "ok": true,
+      "type": "",
+      "bytes": 0
+    },
+    {
+      "url": "https://avantalab.com.br/api/ofertas/pix/asaas/webhook",
+      "method": "GET",
+      "status": 405,
+      "expected": 405,
+      "ok": true,
+      "type": "",
+      "bytes": 0
+    },
+    {
+      "url": "https://avantalab.com.br/api/ofertas/pix/asaas/webhook-cartao",
+      "method": "GET",
+      "status": 405,
+      "expected": 405,
+      "ok": true,
+      "type": "",
+      "bytes": 0
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/api/ofertas/saldao-aline/pix",
+      "method": "OPTIONS",
+      "status": 204,
+      "expected": 204,
+      "ok": true,
+      "type": "",
+      "bytes": 0,
+      "allow": "GET, HEAD, OPTIONS, POST"
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/api/ofertas/saldao-aline/pix?pedido=rota-de-validacao-inexistente",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "ok": true,
+      "type": "",
+      "bytes": 0
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/api/ofertas/pix/asaas/webhook",
+      "method": "GET",
+      "status": 405,
+      "expected": 405,
+      "ok": true,
+      "type": "",
+      "bytes": 0
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/api/ofertas/pix/asaas/webhook-cartao",
+      "method": "GET",
+      "status": 405,
+      "expected": 405,
+      "ok": true,
+      "type": "",
+      "bytes": 0
+    },
+    {
+      "url": "https://avantalab.com.br/api/modulos/marketplaces/recebimento-pix?empresaId=baa8c115-634a-41d3-9e2a-8666dce11454",
+      "method": "GET",
+      "status": 403,
+      "expected": 403,
+      "ok": true,
+      "type": "application/json",
+      "bytes": 96
+    },
+    {
+      "url": "https://avantalab.com.br/api/modulos/marketplaces/recebimento-pix",
+      "method": "OPTIONS",
+      "status": 204,
+      "expected": 204,
+      "ok": true,
+      "type": "",
+      "bytes": 0,
+      "allow": "GET, HEAD, OPTIONS, POST"
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/api/modulos/marketplaces/recebimento-pix?empresaId=baa8c115-634a-41d3-9e2a-8666dce11454",
+      "method": "GET",
+      "status": 403,
+      "expected": 403,
+      "ok": true,
+      "type": "application/json",
+      "bytes": 96
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/api/modulos/marketplaces/recebimento-pix",
+      "method": "OPTIONS",
+      "status": 204,
+      "expected": 204,
+      "ok": true,
+      "type": "",
+      "bytes": 0,
+      "allow": "GET, HEAD, OPTIONS, POST"
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/api/cron/saldao-pagamentos",
+      "method": "OPTIONS",
+      "status": 204,
+      "expected": 204,
+      "ok": true,
+      "type": "",
+      "bytes": 0,
+      "allow": "GET, HEAD, OPTIONS"
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/ofertas/saldao-aline/cartao-teste",
+      "method": "OPTIONS",
+      "status": 204,
+      "expected": 204,
+      "ok": true,
+      "type": "",
+      "bytes": 0,
+      "allow": "GET, HEAD, OPTIONS, POST"
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/ofertas/saldao-aline/cartao-teste?pedido=rota-de-validacao-inexistente",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "ok": true,
+      "type": "",
+      "bytes": 0
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/",
+      "method": "GET",
+      "status": 308,
+      "expected": [
+        307,
+        308
+      ],
+      "ok": true,
+      "type": "text/plain",
+      "bytes": 15,
+      "location": "/ofertas/saldao-aline"
+    },
+    {
+      "url": "https://avanta-saldao-aline.vercel.app/gestao",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "ok": true,
+      "type": "text/html; charset=utf-8",
+      "bytes": 7451
+    },
+    {
+      "url": "https://avantalab.com.br/gestao",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "text/html; charset=utf-8",
+      "bytes": 19941
+    },
+    {
+      "url": "https://avantalab.com.br/marketplaces",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "text/html; charset=utf-8",
+      "bytes": 19492,
+      "ownModuleAssets": true
+    },
+    {
+      "url": "https://avantalab.com.br/marketplaces/consulta",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "text/html; charset=utf-8",
+      "bytes": 20085,
+      "ownModuleAssets": true
+    },
+    {
+      "url": "https://avantalab.com.br/api/modulos/marketplaces/conexoes?empresaId=baa8c115-634a-41d3-9e2a-8666dce11454",
+      "method": "GET",
+      "status": 403,
+      "expected": 403,
+      "ok": true,
+      "type": "application/json",
+      "bytes": 96,
+      "authorizationCode": "forbidden"
+    },
+    {
+      "url": "https://avantalab.com.br/api/ofertas/saldao-aline?empresaId=00000000-0000-0000-0000-000000000001",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "ok": true,
+      "type": "application/json",
+      "bytes": 60494
+    }
+  ]
+}

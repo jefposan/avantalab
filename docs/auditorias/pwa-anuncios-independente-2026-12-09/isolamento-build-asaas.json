@@ -1,0 +1,20 @@
+{
+  "publication": {
+    "projectId": "prj_RczSTdcjz7AQ0cewzVoWiVZIL6Kw",
+    "deploymentId": "dpl_AEi74dxmCEjP2N57xicupRKHDWKG",
+    "url": "avanta-saldao-aline-rgm92zdtv-jeff-projetos.vercel.app",
+    "state": "READY",
+    "substate": "PROMOTED",
+    "branch": "main",
+    "sourceSha": "58ff3d3834b18895285a60970fc6cb0d0174d8eb",
+    "summary": "3.4.0.85 — PWA de ofertas: consolidar conexão Asaas, preview e permissões validadas"
+  },
+  "interval": {
+    "since": 1796838708276,
+    "until": 1796838968637,
+    "endReason": "Início explícito da única publicação da Gestão para encaminhar a API Asaas"
+  },
+  "managementDeploymentsDuringModulePublication": [],
+  "automaticGitDeployments": false,
+  "ok": true
+}
