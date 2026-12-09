@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.97 -->
+<!-- ava-version: 3.4.0.98 -->
+
+> Revisão 3.4.0.98: sem impacto operacional; acionamento do gesto e filtro do PWA revisados.
 
 > Revisão 3.4.0.97: sem impacto operacional; apresentação e retorno dos cards públicos do PWA revisados.
 

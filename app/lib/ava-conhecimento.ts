@@ -3511,3 +3511,5 @@ GUIAS['gestao-web'] += ' O rodapé do PWA identifica a empresa com nome, CNPJ e 
 GUIAS['gestao-web'] += ' No topo mobile do PWA, Instalar ocupa a segunda linha completa enquanto disponível; a primeira mantém logo, grupo e atualizar. O rodapé fica sobre o fundo da tela e o WhatsApp não cobre os dados.';
 
 GUIAS['gestao-web'] += ' O X à esquerda de Instalar oculta o aviso somente na visita atual. Recarregar ou abrir novamente pode exibi-lo; PWA instalado continua sem o aviso.';
+
+GUIAS['gestao-web'] += ' Revisão 3.4.0.98: PWA: puxar no topo também pode começar sobre logo, links, imagens e botões; tocar sem arrastar preserva a ação original. Produto de saldo não usa lupa.';

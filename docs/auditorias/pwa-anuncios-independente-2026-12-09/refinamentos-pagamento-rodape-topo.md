@@ -20,3 +20,9 @@ Base oficial main 63fe680 (indicador 3.4.0.96 integrado, ainda sem promoção). 
 ## Publicação
 
 Preparada para uma única publicação efetiva do conjunto 3.4.0.96/97 exclusivamente no PWA. Confirmar deployment, alias e validação pós-publicação antes de comunicar publicado.
+
+## Publicação confirmada
+
+3.4.0.97 publicada e promovida em `dpl_875MVLzwSVQWJpGxh5jYcAKQM4kW`, origem main `576b6fb1a5e6e63b30a347efff3fa262caee20f1`. Alias oficial confirmado; 74/74 rotas aprovadas, checkout ativo nas duas origens e 106 ofertas idênticas. Navegador de produção confirmou o topo com X externo, seleção e retorno Pix→escolha sem cobrança e rodapé real em três linhas de 14,5px, fundo transparente e espaço inferior de 8px.
+
+Após a entrega, o responsável relatou que o gesto não acionava nas áreas clicáveis: a versão 3.4.0.98 corrige esse caso real e retira a lupa do filtro de saldo. Quatro testes de gesto aprovados, incluindo links, botões, imagem dentro de link, toque sem arraste e campos bloqueados. Nenhum teste em aparelho físico foi alegado.

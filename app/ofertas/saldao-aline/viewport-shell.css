@@ -1,3 +1,6 @@
 /* Only the offers route owns this solid canvas; other PWAs keep their shell. */
 html:has([data-ofertas-viewport]){min-height:100%;background-color:#fff;background-image:none;color-scheme:light}
 body:has([data-ofertas-viewport]){background-color:#fff;background-image:none}
+
+/* O gesto próprio controla a atualização, sem a recarga nativa concorrer com ele. */
+html:has([data-ofertas-viewport]),body:has([data-ofertas-viewport]){overscroll-behavior-y:contain}

@@ -147,7 +147,7 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
      {id:'online',label:'Produto novo',icon:'✦'},
      {id:'clearance',label:'Produto de saldo',icon:null},
     ] as const).map(({id,label,icon})=><BotaoAcaoCompacto key={id} className={styles.conditionFilter} data-condition={id} aria-pressed={filter===id} onClick={()=>{setFilter(id);setLimit(12);}}>
-     {icon?<span aria-hidden="true">{icon}</span>:<svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="6.6" cy="6.6" r="4"/><path d="m9.6 9.6 4 4"/></svg>}
+     {icon&&<span aria-hidden="true">{icon}</span>}
      {label}<span className={styles.conditionCheck} aria-hidden="true">✓</span>
     </BotaoAcaoCompacto>)}
    </div>
