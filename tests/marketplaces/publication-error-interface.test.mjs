@@ -22,7 +22,7 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
   prepared.localProductRevision='revision-1';prepared.constraints={maxTitleLength:60};
   let rejectNameSave=false, revision=1;
   const request=async(path,body)=>{requests.push({path,body});if(path==='produtos/preparar')return{result:prepared,form,sourceTitle:product.name};if(path==='preparar/conteudo'){if(rejectNameSave)throw Error('Falha ao salvar nome');return{result:{...prepared,product:{...product,name:body.form.name},localProductRevision:`revision-${++revision}`}};}assert.equal(path,'publicar');if(successResponse)return successResponse;throw failure;};
-  const all=node=>Array.isArray(node)?node.flatMap(all):node&&typeof node==='object'?[node,...all(node.props?.children)]:[];
+  const all=node=>Array.isArray(node)?node.flatMap(all):node&&typeof node==='object'?[node,...all(node.props?.children),...all(node.props?.productConfirmation)]:[];
   const exported={}, resumeModule={}, savedEntries=new Map();
   vm.runInNewContext(ts.transpileModule(readFileSync('app/marketplaces/preparation-resume.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{
     exports:resumeModule,

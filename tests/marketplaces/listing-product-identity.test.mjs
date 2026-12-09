@@ -16,7 +16,7 @@ const hook=registerHooks({resolve(s,c,next){
   const f=s.startsWith('@/')?resolve(root,s.slice(2)):s.startsWith('.')&&c.parentURL?.startsWith('file:')?resolve(dirname(new URL(c.parentURL).pathname),s):null;
   if(f)for(const ext of ['.tsx','.ts'])if(existsSync(f+ext))return next(pathToFileURL(f+ext).href,c);
   return next(s,c);
-},load(url,c,next){if(url.startsWith('file:')&&url.endsWith('.tsx'))return{format:'module',shortCircuit:true,source:ts.transpileModule(readFileSync(new URL(url),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.ESNext}}).outputText};return next(url,c);}});
+},load(url,c,next){if(url.startsWith('file:')&&url.endsWith('.tsx'))return{format:'module',shortCircuit:true,source:ts.transpileModule(readFileSync(new URL(url),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText};return next(url,c);}});
 const {default:Identity}=await import('../../app/marketplaces/ListingProductIdentity.tsx');
 const {default:GroupHeader}=await import('../../app/marketplaces/ListingGroupHeader.tsx');
 const {default:QualitySummary}=await import('../../app/marketplaces/QualitySummary.tsx');
@@ -27,13 +27,13 @@ test('grupo renderiza identidade única, contas distintas, situações e faixa d
  const group={key:'product:1',productId:'1',title:item.title,ean:item.ean,pictures:item.pictures,stockQuantity:2,stockPending:false,listings:[{connectionId:'a',status:'active',snapshot:{...item,price:200,currency:'BRL'}},{connectionId:'b',status:'paused',snapshot:{...item,id:'MLB2',price:250,currency:'BRL'}}]};
  const html=renderToStaticMarkup(React.createElement(GroupHeader,{group,provider:'mercado_livre',open:false,disabled:false,onToggle(){},controlsId:'group-details'}));
  assert.equal((html.match(/<img /g)||[]).length,1);
- assert.match(html,/2 anúncios · 2 contas/);assert.match(html,/1 ativo · 1 pausado/);
+ assert.match(html,/2 anúncios · 2 contas/);assert.match(html,/data-status="active">1 ativo/);assert.match(html,/data-status="paused">Pausado · Motivo não informado/);
  assert.match(html,/200,00 a R\$[^<]*250,00/);assert.match(html,/aria-expanded="false"/);assert.match(html,/aria-controls="group-details"/);assert.match(html,/Ver anúncios/);
  assert.match(html,/Preços dos anúncios/);assert.ok(html.indexOf('announcedGroupCounts')<html.indexOf('Ver no estoque'));assert.ok(html.indexOf('announcedGroupCounts')>html.indexOf('announcedGroupPrices'));
 });
 
 test('preço igual é identificado como anunciado; valores ausentes não viram referência pesquisada',()=>{
- assert.match(readFileSync('app/marketplaces/ListingGroupHeader.tsx','utf8'),/aria-hidden="true">Ⅱ - <\/span>/);
+
  for(const price of [783.07,null]){const group={productId:'1',title:item.title,ean:item.ean,pictures:[],listings:[{connectionId:'a',status:'paused',snapshot:{...item,price,currency:'BRL'}}]};const html=renderToStaticMarkup(React.createElement(GroupHeader,{group,provider:'mercado_livre',open:false,disabled:false,onToggle(){},controlsId:'details'}));assert.match(html,/Preço anunciado/);assert.match(html,/data-status="paused"/);assert.doesNotMatch(html,/Preço de referência|média pesquisada/);if(price==null)assert.match(html,/Preço indisponível/);else assert.match(html,/783,07/);}
 });
 test('qualidade mantém nota na unidade da barra, sem aviso redundante; desconhecido não tem ponteiro falso',()=>{

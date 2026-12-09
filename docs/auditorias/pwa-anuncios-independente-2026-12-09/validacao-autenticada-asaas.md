@@ -39,9 +39,15 @@ Produto fictício, CPF fictício e simulador local sem chaves Asaas: seleção d
 
 A inspeção visual revelou que o Tailwind do pacote não varria os componentes compartilhados fora de sua raiz: o popup estava sem camada fixa. O pacote passou a declarar `@source` explícito para os componentes oficiais e a interface do PWA, sem copiá-los. Correção validada novamente antes da publicação.
 
+## Gate completo e base oficial
+
+A execução completa identificou três falhas reproduzidas em uma exportação limpa da main 3.4.0.84: duas em `listing-product-identity` (transpilação do Map em alvo ES5 e expectativa antiga do motivo de pausa) e uma em `publication-error-interface` (a confirmação passou a ser fornecida por propriedade ao componente de múltiplas contas). Atualizados somente os testes para o alvo ES2022 e os contratos já presentes na main; mantidas as verificações de estado, erro e preservação de dados.
+
 ## Publicação e reversão
 
-Pendente neste registro inicial: preview, integração, publicação e conferência autenticada da API encaminhada. Não considerar esta seção como prova dessas etapas até a atualização do registro.
+Preview corrigido `dpl_FBKXp3ac6L527XNKPbjev25Zu8Hg`, READY, em https://avanta-saldao-aline-nks3gg0qu-jeff-projetos.vercel.app . Fonte 735b9f4. Validado no navegador: busca/ficha da escova com os mesmos saldos Online 2/Saldão 5 e referência R$ 190,00 vistos autenticados na Gestão; quatro links existentes de anúncio; documentos da loja e popup com camada `position: fixed` e largura 480 px. Checkout público ausente. A preparação de credencial não foi acionada no preview: o servidor conserva bloqueio para produção ou sandbox dedicado. Testes da API utilizam o autorizador real com serviços simulados.
+
+Flag `SALDAO_ASAAS_AJUSTES_PRODUCAO=1` criada somente no projeto PWA/production, sem copiar nem alterar os segredos existentes. Não ativa checkout, filas ou carteira. Pendente: integração, publicação e conferência autenticada da API encaminhada.
 
 Publicar primeiro PWA e interface de Anúncios; publicar Gestão uma vez para acrescentar o encaminhamento da API de recebimento. Não é necessário publicar Gestão nas futuras alterações internas do PWA. Reversão por novo commit e pipeline oficial ou flag desativada/recompilação das rotas de compatibilidade. Nenhuma migração nova, exclusão de conta ou ativação de checkout nesta entrega.
 

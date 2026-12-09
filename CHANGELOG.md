@@ -4,6 +4,7 @@
 - Recebimento no PWA passa a executar no projeto independente, com autorização compartilhada e encaminhamento explícito pela Gestão; OAuth e login permanecem compartilhados.
 - PWA: incluir no Tailwind independente os componentes compartilhados, preservando a camada modal e os controles de pagamento.
 - Pix e cartão: preparar webhooks na nova conta com filas pausadas; confirmação orienta retirada/envio e inclui o pedido no link de atendimento. Checkout público permanece desligado.
+- Gate completo: atualizar testes defasados já falhos na main 3.4.0.84 para os contratos de pausa e confirmação por conta, sem alterar o comportamento de Anúncios.
 - Validação autenticada na Gestão: entrada pelo menu, quatro conexões preservadas, consulta de produtos, estoque, vendas e abertura/cancelamento de edição; isolamento de empresa sem módulo conferido. Perfis operadores validados em testes automatizados com serviços simulados.
 
 ## 3.4.0.84 - 09/12/2026
