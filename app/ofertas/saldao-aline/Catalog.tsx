@@ -145,7 +145,7 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
     {([
      {id:'all',label:'Todos',icon:'▦'},
      {id:'online',label:'Produto novo',icon:'✦'},
-     {id:'clearance',label:'Produto de saldo',icon:null},
+     {id:'clearance',label:'Produto de saldo',icon:'✦'},
     ] as const).map(({id,label,icon})=><BotaoAcaoCompacto key={id} className={styles.conditionFilter} data-condition={id} aria-pressed={filter===id} onClick={()=>{setFilter(id);setLimit(12);}}>
      {icon&&<span aria-hidden="true">{icon}</span>}
      {label}<span className={styles.conditionCheck} aria-hidden="true">✓</span>

@@ -1,6 +1,6 @@
 <!-- ava-version: 3.4.0.98 -->
 
-> Revisão 3.4.0.98: No PWA, puxar para atualizar funciona também iniciando o gesto sobre logo, links, imagens ou botões no topo; tocar sem arrastar conserva a ação original. Produto de saldo não usa lupa.
+> Revisão 3.4.0.98: No PWA, puxar para atualizar funciona também iniciando o gesto sobre logo, links, imagens ou botões no topo; tocar sem arrastar conserva a ação original. Produto de saldo usa a mesma estrela de Produto novo, sem lupa.
 
 > Revisão 3.4.0.97: Fechar o card de Pix/cartão retorna à escolha da forma de pagamento e mantém a seleção. Os botões de compra estão centralizados e a ordenação exibe o texto completo. O rodapé apresenta nome, CNPJ e endereço em três linhas centralizadas, sem fundo próprio, acima de Nossos termos. No celular, Instalar usa uma segunda linha completa; após instalar, a linha desaparece. O X externo à esquerda oculta o aviso durante a visita atual; recarregar ou abrir novamente permite exibi-lo de novo.
 

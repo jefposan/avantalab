@@ -2,7 +2,7 @@
 
 - Aceitar arraste vertical no topo também sobre links, imagens e botões; ao arrastar, impedir clique acidental ao soltar. Toques sem arraste permanecem normais.
 - Preservar bloqueios para formulários, modais, gesto horizontal, multitouch e operação em andamento. Evitar recarga nativa concorrente.
-- Retirar a lupa do filtro Produto de saldo.
+- Substituir a lupa do filtro Produto de saldo pela mesma estrela de Produto novo.
 
 # 3.4.0.97 — PWA: refinar pagamento, rodapé e topo mobile
 

@@ -3512,4 +3512,4 @@ GUIAS['gestao-web'] += ' No topo mobile do PWA, Instalar ocupa a segunda linha c
 
 GUIAS['gestao-web'] += ' O X à esquerda de Instalar oculta o aviso somente na visita atual. Recarregar ou abrir novamente pode exibi-lo; PWA instalado continua sem o aviso.';
 
-GUIAS['gestao-web'] += ' Revisão 3.4.0.98: PWA: puxar no topo também pode começar sobre logo, links, imagens e botões; tocar sem arrastar preserva a ação original. Produto de saldo não usa lupa.';
+GUIAS['gestao-web'] += ' Revisão 3.4.0.98: PWA: puxar no topo também pode começar sobre logo, links, imagens e botões; tocar sem arrastar preserva a ação original. Produto de saldo usa a mesma estrela de Produto novo, sem lupa.';
