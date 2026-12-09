@@ -101,9 +101,10 @@ async function accessToken(db: SupabaseClient, initial: SellerConnection, force 
   throw new MarketplaceError(409, 'refresh_busy', 'A conexão está sendo renovada. Aguarde alguns segundos.');
 }
 
-export async function mlRequest(db: SupabaseClient, connection: SellerConnection, path: string, method = 'GET', body?: unknown, options?: { xml: string }, diagnostic?:{signal:AbortSignal;observe:(evidence:MLReadDiagnostic)=>void}, singleAttempt = false): Promise<unknown> {
-  const perform = () => performMLRequest(db, connection, path, method, body, options, diagnostic, singleAttempt);
-  if (method === 'GET' && !diagnostic && path.startsWith('/products/search?')) {
+export async function mlRequest(db: SupabaseClient, connection: SellerConnection, path: string, method = 'GET', body?: unknown, options?: { xml: string } | { queuePriceCatalog: true }, diagnostic?:{signal:AbortSignal;observe:(evidence:MLReadDiagnostic)=>void}, singleAttempt = false): Promise<unknown> {
+  const xml = options && 'xml' in options ? options : undefined;
+  const perform = () => performMLRequest(db, connection, path, method, body, xml, diagnostic, singleAttempt);
+  if (options && 'queuePriceCatalog' in options && method === 'GET' && !diagnostic && path.startsWith('/products/search?')) {
     return catalogSearch(db, connection.id, path, perform);
   }
   return perform();

@@ -25,6 +25,7 @@ async function publishMercadoLivreCatalog(db, account, actor, requestKey, form) 
   } catch { /* Casos de formulário inválido continuam testando a recusa original. */ }
   return publishWithoutShippingReview(db, account, actor, requestKey, reviewed);
 }
+const { identifyMercadoLivreCatalog } = await import('../../app/modules/marketplaces/services/mercadolivre-catalog.ts');
 const { sealMarketplaceSecret } = await import('../../app/modules/marketplaces/services/secret-vault.ts');
 const { reviewPublicationShipping, productPackageDimensions } = await import('../../app/modules/marketplaces/services/mercadolivre-publication-shipping.ts');
 const { publicationShippingKey, packageDimensionsText } = await import('../../app/modules/marketplaces/publication-shipping.ts');
@@ -313,6 +314,26 @@ test('escolher ficha por descrição preenche EAN único e reconfirma a mesma fi
   assert.equal(result.categoryId, categoryId);
   assert.ok(mock.urls.some((url) => url.searchParams.get('product_identifier') === ean));
   assert.equal(mock.sequence.some((request) => request.startsWith('POST')), false);
+}));
+
+test('fila de catálogo afeta somente a busca por EAN do AvantaPreços', () => environment(async () => {
+  const db = database(), account = connection(), mock = descriptionProvider();
+  const rpc = db.rpc.bind(db);
+  let claims = 0;
+  db.rpc = (name, ...args) => {
+    if (name !== 'marketplace_catalog_search_claim') return rpc(name, ...args);
+    claims++;
+    return Promise.resolve({ data: 45_000, error: null });
+  };
+  globalThis.fetch = mock.fetch;
+  await prepareMercadoLivreCatalog(db, account, { ean, exactEanOnly: true });
+  await prepareMercadoLivrePublication(db, account, { ean, productId, categoryId });
+  await identifyMercadoLivreCatalog(db, account, { query: 'geladeira brastemp', queuePriceCatalog: true });
+  assert.equal(claims, 0);
+  const requests = mock.urls.length;
+  await assert.rejects(identifyMercadoLivreCatalog(db, account, { ean, queuePriceCatalog: true }), { code: 'catalog_search_wait' });
+  assert.equal(claims, 1);
+  assert.equal(mock.urls.length, requests);
 }));
 
 test('ficha com vários EANs exige escolher o código da embalagem antes de preparar', () => environment(async () => {

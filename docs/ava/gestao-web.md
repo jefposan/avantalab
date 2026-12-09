@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.90 -->
+<!-- ava-version: 3.4.0.91 -->
+
+> Revisão 3.4.0.91: O quadro Frete compartilhado permanece aberto. Em Frete grátis para o comprador, escolha a regra de envio no seletor. A espera de 10 segundos se aplica à consulta de catálogo por EAN no AvantaPreços.
 
 > Revisão 3.4.0.90: O PWA de ofertas apresenta fotos próprias e galeria completa ao abrir o produto. Atualizar ao lado do grupo e puxar no topo renovam ofertas sem perder filtros. Após confirmação, o comprador vê parabéns, número do pedido copiável e Agendar o envio ou retirada pelo WhatsApp. A demonstração local usa estoque fictício, não Asaas; checkout público permanece fechado.
 

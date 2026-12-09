@@ -3491,3 +3491,5 @@ GUIAS['gestao-web'] += ' Na preparação de Anúncios Marketplace, o EAN cadastr
 GUIAS['gestao-web'] += ' Na preparação de anúncios, abra Características localizadas na seção Ficha técnica e descrição.';
 
 GUIAS['gestao-web'] += ' Revisão 3.4.0.90: PWA de ofertas: fotos próprias e galeria com deslizamento; atualizar pelo botão junto ao grupo ou puxando no topo. Confirmação mostra parabéns, pedido copiável e Agendar o envio ou retirada no WhatsApp. Simulação local tem estoque fictício e nenhuma cobrança. Não confundir simulação com liquidação Asaas; checkout público permanece fechado.';
+
+GUIAS['gestao-web'] += ' O quadro Frete compartilhado permanece aberto e a regra de frete grátis é escolhida no seletor Frete grátis para o comprador. A fila de 10 segundos é exclusiva da consulta de catálogo por EAN no AvantaPreços.';

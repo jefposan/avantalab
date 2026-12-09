@@ -45,17 +45,19 @@ function searchTerm(input: { ean?: unknown; query?: unknown }) {
 export async function identifyMercadoLivreCatalog(
   db: SupabaseClient,
   connection: SellerConnection,
-  input: { exactEanOnly?: boolean; ean?: unknown; query?: unknown; productId?: unknown; eanSearchQuery?: unknown; includeInactiveForRegistration?: boolean },
+  input: { queuePriceCatalog?: boolean; exactEanOnly?: boolean; ean?: unknown; query?: unknown; productId?: unknown; eanSearchQuery?: unknown; includeInactiveForRegistration?: boolean },
 ): Promise<CatalogIdentification> {
   if (!process.env.MARKETPLACE_SECRETS_KEY) {
     throw new MarketplaceError(503, 'integration_not_configured', 'A conexão do Mercado Livre não está configurada neste ambiente.');
   }
 
   const term = searchTerm(input);
+  const catalogSearchOptions = input.queuePriceCatalog && term.ean ? { queuePriceCatalog: true } as const : undefined;
+  const searchCatalog = (params: URLSearchParams) => mlRequest(db, connection, `/products/search?${params}`, 'GET', undefined, catalogSearchOptions);
   const params = new URLSearchParams({ site_id: 'MLB', status: 'active', limit: '20' });
   if (term.ean) params.set('product_identifier', term.ean);
   else params.set('q', term.query);
-  const search = objectValue(await mlRequest(db, connection, `/products/search?${params}`));
+  const search = objectValue(await searchCatalog(params));
   if (!Array.isArray(search.results)) {
     throw new MarketplaceError(503, 'catalog_unavailable', 'O catálogo não retornou uma lista válida. Tente novamente.');
   }
@@ -68,9 +70,9 @@ export async function identifyMercadoLivreCatalog(
   const matchingDetails = new Map<string, Record<string, unknown>>();
   if (!candidates.length && term.ean && !input.exactEanOnly) {
     const text = safeText(input.eanSearchQuery, 120).replace(/\s+/g, ' ');
-    const fallback = objectValue(await mlRequest(db, connection, `/products/search?${new URLSearchParams({
+    const fallback = objectValue(await searchCatalog(new URLSearchParams({
       site_id: 'MLB', status: 'active', limit: '5', q: text.length >= 3 ? text : term.ean,
-    })}`));
+    })));
     if (!Array.isArray(fallback.results)) {
       throw new MarketplaceError(503, 'catalog_unavailable', 'O catálogo não retornou uma lista válida. Tente novamente.');
     }
@@ -94,9 +96,9 @@ export async function identifyMercadoLivreCatalog(
   }
   if (!candidates.length && term.ean && !input.exactEanOnly && input.includeInactiveForRegistration) {
     // Ficha inativa pode fornecer dados de cadastro, mas seu ID não é publicável.
-    const inactive = objectValue(await mlRequest(db, connection, `/products/search?${new URLSearchParams({
+    const inactive = objectValue(await searchCatalog(new URLSearchParams({
       site_id: 'MLB', status: 'inactive', limit: '5', product_identifier: term.ean,
-    })}`));
+    })));
     const rows = Array.isArray(inactive.results) ? inactive.results : [];
     const details = await Promise.all(rows.slice(0, 5).map(async row => {
       const id = safeText(objectValue(row).id, 30);

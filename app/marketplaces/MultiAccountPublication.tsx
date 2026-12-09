@@ -7,6 +7,7 @@ import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import Tooltip from '@/app/components/Tooltip';
 import { Icon } from '@/app/projetos/components/Icon';
 import CampoMoeda from '@/app/components/CampoMoeda';
+import MarketplaceSelect from './MarketplaceSelect';
 import PublicationShipping,{ShippingDimensions} from './PublicationShipping';
 import {moedaDigitadaParaNumero} from '@/app/lib/formatters';
 import {publicationErrors,publicationFormatFor,type PublicationForm,type PublicationFormat} from '@/app/modules/marketplaces/services/catalog-publication';
@@ -126,8 +127,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
  const pendingPackagingFocus=useRef<string|null>(null);
  function focusField(id:string,field:string,focusInput=false){
   if(['packageDimensions','freeShipping','shippingAcknowledgement'].includes(field)){
-   const panel=['packageDimensions','publicationFormat'].includes(field)&&publicationMode==='same'?'shared':id;
-   if(collapsedShipping[panel])setCollapsedShipping(current=>({...current,[panel]:false}));
+   if(collapsedShipping[id])setCollapsedShipping(current=>({...current,[id]:false}));
   }
   requestAnimationFrame(()=>{
    const packaging=field==='packageDimensions';
@@ -312,19 +312,21 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
     <section className={styles.publicationShipping} aria-label="Configuração de frete compartilhada">
       <div className={styles.shippingHeading}>
         <strong>Frete compartilhado</strong>
-        <div className={styles.sharedShippingToggle}>{shippingToggle('shared','frete compartilhado')}</div>
         {form.shippingMode==='me2' && <Tooltip texto="Consulta novamente os valores de frete de cada conta."><BotaoAcaoCompacto disabled={disabled||busy||validating||!accountsToReview.length} onClick={()=>setValidationRetry(n=>n+1)}>Atualizar estimativas</BotaoAcaoCompacto></Tooltip>}
       </div>
-      <div hidden={!!collapsedShipping.shared} id="shipping-panel-shared">{form.shippingMode==='me2' ? <>
+      {form.shippingMode==='me2' ? <>
         <p className={styles.help}>Configure uma vez e confira a regra e o custo de cada conta abaixo.</p>
-        <label className={styles.catalogField}>Frete grátis para o comprador
-          <select value={sharedShipping.freeShipping===undefined?'automatic':String(sharedShipping.freeShipping)} disabled={disabled||busy}
-            onChange={event=>{const choice=event.target.value;setSharedShipping({freeShipping:choice==='automatic'?undefined:choice==='true'});}}>
-            <option value="automatic">Seguir a regra de cada conta</option><option value="true">Oferecer frete grátis</option><option value="false">Não oferecer frete grátis</option>
-          </select>
-        </label>
+        <MarketplaceSelect id="shared-freeShipping" label="Frete grátis para o comprador"
+          value={sharedShipping.freeShipping === undefined ? 'automatic' : String(sharedShipping.freeShipping)}
+          placeholder="Selecione uma regra de frete" disabled={disabled || busy}
+          options={[
+            { value: 'automatic', label: 'Seguir a regra de cada conta' },
+            { value: 'true', label: 'Oferecer frete grátis' },
+            { value: 'false', label: 'Não oferecer frete grátis' },
+          ]}
+          onChange={choice => setSharedShipping({ freeShipping: choice === 'automatic' ? undefined : choice === 'true' })} />
         <ShippingDimensions id="shared-packageDimensions" dimensions={sharedShipping.packageDimensions??form.packageDimensions} disabled={disabled||busy} onChange={packageDimensions=>{setSharedShipping({packageDimensions});onSharedPackageEdit?.(packageDimensions);}} />
-      </> : <p className={styles.help}>Selecione Mercado Envios em Venda e entrega para consultar o frete por conta.</p>}</div>
+      </> : <p className={styles.help}>Selecione Mercado Envios em Venda e entrega para consultar o frete por conta.</p>}
     </section>
     {accountsToReview.map(id=>{
       const row=reviews[id];

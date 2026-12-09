@@ -23,6 +23,7 @@ function harness({defer=false}={}){
   if(name==='react')return {forwardRef:fn=>p=>fn(p,{}),useImperativeHandle(_ref,create){handle=create()},useRef(value){const i=cursor++;return states[i]??={current:value}},useState(initial){const i=cursor++;if(!(i in states))states[i]=typeof initial==='function'?initial():initial;return [states[i],v=>states[i]=typeof v==='function'?v(states[i]):v]},useEffect(fn,deps){const i=ec++,old=effects[i];if(!old||deps.some((d,n)=>!Object.is(d,old.deps[n])))pending.push(()=>{old?.cleanup?.();effects[i]={deps,cleanup:fn()}})}};
   if(name.endsWith('multi-publication-validation'))return helpers;if(name.endsWith('/catalog-publication'))return catalog;if(name.endsWith('/multi-publication'))return multi;
   if(name.endsWith('/listing-sale-state'))return {listingSaleState};
+  if(name==='./MarketplaceSelect')return {default:'marketplace-select'};
   if(name==='./PublicationShipping')return {default:'shipping',ShippingDimensions:'shipping-dimensions'};
   if(name.includes('BotaoExpandirCard'))return {default:'shipping-toggle'};
   if(name==='./SellerReputation')return {SellerReputationDot:'seller-reputation'};
@@ -101,7 +102,7 @@ test('frete compartilhado revalida todas as contas e bloqueia regra conflitante 
  await h.mount();await h.select(0);await h.select(1);await h.run();
  const same=()=>h.nodes().find(node=>node.type==='input'&&node.props.type==='radio');
  same().props.onChange();h.render();h.render();await h.run();
- h.nodes().find(node=>node.type==='select'&&!node.props.id).props.onChange({target:{value:'false'}});
+ h.nodes().find(node=>node.type==='marketplace-select'&&node.props.id==='shared-freeShipping').props.onChange('false');
  h.nodes().find(node=>node.type==='shipping-dimensions').props.onChange({height:12,width:20,length:30,weightKg:2});
  h.render();
  assert.equal(h.packageDimensionsToSave().weightKg,2);h.render();await h.run();
@@ -314,6 +315,11 @@ test('formato acompanha rascunho compartilhado ou conta distinta e invalida o fr
  h.nodes().find(n=>n.type==='input'&&n.props.type==='radio').props.onChange();
  h.render();await h.run();
  assert.equal(field('shared-publicationFormat').props.value,'catalog');
+ const sharedFreight=h.nodes().find(n=>n.type==='marketplace-select'&&n.props.id==='shared-freeShipping');
+ assert.equal(sharedFreight.props.value,'automatic');
+ assert.equal(h.nodes().some(n=>n.type==='shipping-toggle'&&n.props.controlsId==='shipping-panel-shared'),false);
+ sharedFreight.props.onChange('true');h.render();await h.run();
+ assert.equal(h.nodes().find(n=>n.props?.id==='shared-freeShipping').props.value,'true');
  field('shared-publicationFormat').props.onChange({target:{value:'own'}});h.render();await h.run();
  assert.ok(['a','b'].every(id=>shipping(id).props.form.publicationFormat==='own'));
  h.unmount();
