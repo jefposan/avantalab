@@ -1,3 +1,8 @@
+# 3.4.0.93 — PWA: compactar o card aberto no celular
+
+- Reduzir moderadamente a imagem, os espaços da galeria e os respiros entre título, condição, preço e compra.
+- Manter fotos completas, navegação da galeria e alvos de toque de pelo menos 44px. Ajuste limitado a telas até 640px.
+
 # 3.4.0.92 — PWA: liberar checkout público com a emissora Aline
 
 - Compra na vitrine e nos detalhes, com estoques Novo/Saldão separados e Pix/cartão pelo Asaas.

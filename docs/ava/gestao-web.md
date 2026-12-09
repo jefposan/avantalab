@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.92 -->
+<!-- ava-version: 3.4.0.93 -->
+
+> Revisão 3.4.0.93: sem impacto operacional; card aberto do PWA mais compacto no celular, com fotos completas e controles preservados.
 
 > Revisão 3.4.0.92: O checkout público do PWA usa a conta Asaas Aline. Comprar novo e Comprar Saldão mantêm estoques separados. O cliente escolhe Pix/cartão e informa nome/CPF; cartão é pago no Asaas e retorna ao pedido. Só confirmação financeira válida converte reserva em venda; voltar pelo link não comprova pagamento. Ao confirmar, mostra parabéns, pedido copiável e Agendar o envio ou retirada. Se a conta/avisos/permissão estiver indisponível, novas compras ficam fechadas.
 

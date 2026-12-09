@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.92 -->
+<!-- ava-version: 3.4.0.93 -->
+
+> Revisão 3.4.0.93: sem impacto operacional; card aberto do PWA mais compacto no celular, com fotos completas e controles preservados.
 
 > Revisão 3.4.0.92: sem impacto operacional neste ambiente. Checkout público e conciliação com a emissora Aline executam no PWA independente, mantendo cadastro e estoque compartilhados de Marketplaces.
 

@@ -3495,3 +3495,5 @@ GUIAS['gestao-web'] += ' Revisão 3.4.0.90: PWA de ofertas: fotos próprias e ga
 GUIAS['gestao-web'] += ' O quadro Frete compartilhado permanece aberto e a regra de frete grátis é escolhida no seletor Frete grátis para o comprador. A fila de 5 segundos é exclusiva da consulta de catálogo por EAN no AvantaPreços.';
 
 GUIAS['gestao-web'] += ' Revisão 3.4.0.92: Checkout público do PWA com Asaas Aline: Comprar novo/Comprar Saldão usam estoques separados. Cliente escolhe Pix/cartão e informa nome/CPF; cartão é preenchido só no Asaas. Retorno do navegador não confirma pagamento; aguardar webhook/consulta financeira. Confirmação registra venda e apresenta pedido copiável e Agendar o envio ou retirada. Falha de emissora/avisos/permissões fecha novas compras.';
+
+// Revisão 3.4.0.93: sem impacto operacional; compactação visual do card aberto no PWA mobile.
