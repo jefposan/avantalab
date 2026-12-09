@@ -1,3 +1,9 @@
+## 3.4.0.75 - 09/12/2026
+
+- Anúncios Marketplace: consultar o motivo da moderação também em anúncios inativos no Mercado Livre.
+
+- Anúncios Marketplace: retirar o indicador de carregamento quando os resultados de Anunciados já estão visíveis.
+
 ## 3.4.0.74 - 09/12/2026
 
 - Anúncios Marketplace: trazer Encerrar anúncio para a barra principal da edição.

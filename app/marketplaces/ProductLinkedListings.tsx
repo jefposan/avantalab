@@ -33,9 +33,11 @@ export default function ProductLinkedListings({product,accounts,canManage,busy,d
   try {
    const query = new URLSearchParams({ empresaId: product.empresa_id, connectionId: link.connection_id, id: link.provider_listing_id });
    const result = await request(`anunciados/moderacao?${query}`, undefined, controller.signal);
-   const lines = result.status === 'under_review'
-    ? [result.forbidden ? 'Anúncio desativado pelo Mercado Livre.' : '', result.reason || 'O Mercado Livre ainda não informou o motivo desta análise.', result.remedy].filter(Boolean)
-    : [`Situação atual no Mercado Livre: ${statusName(result.status)}.`];
+   const lines = [`Situação atual no Mercado Livre: ${statusName(result.status)}.`];
+   if (['under_review', 'inactive'].includes(result.status)) {
+    lines.push(result.reason || 'O Mercado Livre ainda não informou o motivo desta análise.');
+    if (result.remedy) lines.push(result.remedy);
+   }
    if (!controller.signal.aborted) setModeration(previous => ({ ...previous, [link.id]: lines }));
   } catch (error) {
    if (!controller.signal.aborted) setModeration(previous => ({ ...previous, [link.id]: [error instanceof Error ? error.message : 'Não foi possível consultar a análise.'] }));
@@ -148,6 +150,7 @@ export default function ProductLinkedListings({product,accounts,canManage,busy,d
   {product.links.length?<ul className={styles.linkedListingList}>{product.links.map(link=>{
    const account=accounts.find(a=>a.id===link.connection_id),connected=account?.status==='connected';
    const underReview = !removalReview && link.provider === 'mercado_livre' && link.status === 'under_review';
+   const canCheckModeration = !removalReview && link.provider === 'mercado_livre' && ['under_review', 'inactive'].includes(link.status);
    const permalink=permalinks[link.id]||productListingUrl(link);
    const actions=productListingActions(link,quantityFor(link)).filter(action=>!removalReview||['close','delete'].includes(action));
    return <li key={link.id} className={styles.linkedListingRow} data-analysis={underReview || undefined}><div><div className={styles.listingAccountIdentity}><strong>{providerName(link.provider)} · {accountDisplayName(account,link.accountName||'Conta vinculada')}</strong>
@@ -155,7 +158,7 @@ export default function ProductLinkedListings({product,accounts,canManage,busy,d
     {product.listing_stock_review_at&&link.source_snapshot?.local_registration_preserved===true&&<small>Cadastro local preservado. Confira o produto e a quantidade física Online antes de liberar a sincronização.</small>}
     {canManage&&<div className={styles.productDetailActions}>{!underReview&&marketplaceCapabilities(link.provider).listingRead==='api'&&<BotaoAcaoCompacto disabled={busy||saving||!!loadingLink||!connected} onClick={()=>void execute(link)}>Conferir situação</BotaoAcaoCompacto>}{actions.map(action=><BotaoAcaoCompacto key={action} variante={action==='delete'?'destrutivo':'secundario'} disabled={busy||saving||!!loadingLink||!connected||uncertain.has(link.id)} onClick={()=>setConfirmation({link,action,key:crypto.randomUUID()})}>{productListingActionNames[action]}</BotaoAcaoCompacto>)}</div>}
     <div className={styles.productDetailActions}>{permalink?<a href={permalink} target="_blank" rel="noopener noreferrer">Abrir anúncio no marketplace ↗</a>:canManage&&connected&&<BotaoAcaoCompacto aria-busy={loadingLink===link.id} disabled={busy||saving||!!loadingLink} onClick={()=>void loadLink(link)}>{loadingLink===link.id?'Carregando link…':'Carregar link do anúncio'}</BotaoAcaoCompacto>}</div>
-    {underReview && <div className={styles.listingModeration}>
+    {canCheckModeration && <div className={styles.listingModeration}>
      <div role="status">
       {(moderation[link.id] ?? ['Motivo ainda não consultado.']).map((line, index) => <p key={index}>{line}</p>)}
      </div>

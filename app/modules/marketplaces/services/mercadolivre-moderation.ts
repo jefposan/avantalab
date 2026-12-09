@@ -17,7 +17,7 @@ export async function readMercadoLivreModeration(db: SupabaseClient, companyId: 
 
   const status = typeof item.status === 'string' ? item.status : '';
   const forbidden = Array.isArray(item.sub_status) && item.sub_status.includes('forbidden');
-  if (status !== 'under_review') return { status, forbidden, reason: '', remedy: '' };
+  if (!['under_review', 'inactive'].includes(status)) return { status, forbidden, reason: '', remedy: '' };
 
   const query = new URLSearchParams({ related_item_id: id, element_type: 'ITM', language: 'PT', sort: 'date_created_desc', limit: '10' });
   const result = objectValue(await mlRequest(db, connection, `/moderations/infractions/${encodeURIComponent(connection.seller_reference)}?${query}`));

@@ -302,7 +302,10 @@ export default function Anunciados({ noticeTarget, companyId, percentages=null, 
         if (noticeListing) reportMarketplaceNoticeOpening(noticeListing.key, message);
       }
     }
-    finally { if (!controller.signal.aborted && !silent) setLoading(false); }
+    finally {
+      // Uma consulta em segundo plano pode substituir a consulta que ativou o carregamento.
+      if (listController.current === controller && !controller.signal.aborted) setLoading(false);
+    }
   }, [companyId, marketplace, accountId, query, status, order, qualityFilter, page,noticeListing]);
   const loadListRef = useRef(loadList);
   useEffect(() => { loadListRef.current = loadList; }, [loadList]);
@@ -463,7 +466,7 @@ export default function Anunciados({ noticeTarget, companyId, percentages=null, 
     </div>
     {error && <p role="alert" className={styles.connectionMessage}>{error}</p>}
     {status === 'active' && <p className={styles.help}>Exibindo somente anúncios ativos ou com pedidos em andamento. <BotaoAcaoCompacto disabled={loading || acting} onClick={()=>{setNoticeListing(undefined);setStatus('');setPage(1);}}>Ver todas as situações</BotaoAcaoCompacto></p>}
-    <CarregamentoDadosModulo ativo={loading} variante="local" esqueletos titulo="Anunciados" mensagem="Carregando anúncios…" corPrimaria={brand} temaEscuro={dark} />
+    <CarregamentoDadosModulo ativo={loading && !visibleRows.length} variante="local" esqueletos titulo="Anunciados" mensagem="Carregando anúncios…" corPrimaria={brand} temaEscuro={dark} />
     {!loading && <p role="status" className={styles.help}>{(marketplace === 'mercado_livre' ? syncNotice : '') || `${displayedTotal} produto(s) · ${listingTotal??'—'} anúncio(s) nesta seleção.`}</p>}
     <div ref={tableScroll} className={styles.announcedGroups} aria-busy={loading}>
       {visibleGroups.map(group=>{
