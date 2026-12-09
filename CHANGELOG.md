@@ -1,3 +1,7 @@
+## 3.4.0.74 - 09/12/2026
+
+- Anúncios Marketplace: trazer Encerrar anúncio para a barra principal da edição.
+
 ## 3.4.0.73 - 09/12/2026
 
 - Anúncios Marketplace: oferecer Encerrar anúncio no editor quando o anúncio do Mercado Livre estiver em revisão aguardando correção.

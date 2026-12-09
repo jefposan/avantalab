@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.73 -->
+<!-- ava-version: 3.4.0.74 -->
+
+> Revisão 3.4.0.74: Encerrar anúncio fica na barra principal da edição.
 
 > Revisão 3.4.0.73: Na edição de anúncios do Mercado Livre, Encerrar anúncio também aparece quando estiver em revisão aguardando correção. O encerramento exige confirmação. Cancelar edição fecha o editor.
 

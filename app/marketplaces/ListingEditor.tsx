@@ -133,6 +133,11 @@ export default function ListingEditor({ companyId, accountId, itemId, snapshot, 
         <button type="button" disabled={loading || saving} onClick={refresh}>Recarregar edição</button>
         <button type="submit" className={styles.primary} disabled={loading || saving || stale || !dirty}>{saving ? 'Salvando…' : 'Salvar alterações'}</button>
         {permalink && <a href={permalink} target="_blank" rel="noopener noreferrer">Abrir no {editor?.provider === 'magalu' ? 'Magalu' : 'Mercado Livre'} ↗</a>}
+        {onListingAction && availableLifecycleActions.map((action) => <button key={action} type="button"
+          className={action === 'close' || action === 'delete' ? styles.destructiveAction : undefined}
+          disabled={lifecycleDisabled}
+          title={dirty ? 'Salve ou cancele as alterações antes de mudar a situação do anúncio.' : undefined}
+          onClick={() => onListingAction(action)}>{lifecycleLabels[action]}</button>)}
         {additionalAction}
       </div>
       {loading && <p role="status">Consultando permissões e dados atuais…</p>}
@@ -161,12 +166,6 @@ export default function ListingEditor({ companyId, accountId, itemId, snapshot, 
         {children}
       </dl>
     </form>
-    {onListingAction && availableLifecycleActions.length > 0 && <section className={styles.inlineEditorForm} aria-label="Situação do anúncio">
-      <p className={styles.help}>Situação do anúncio</p>
-      <div className={styles.actionBar}>
-        {availableLifecycleActions.map((action) => <button key={action} type="button" className={action === 'close' || action === 'delete' ? styles.destructiveAction : undefined} disabled={lifecycleDisabled} title={dirty ? 'Salve ou cancele as alterações antes de mudar a situação do anúncio.' : undefined} onClick={() => onListingAction(action)}>{lifecycleLabels[action]}</button>)}
-      </div>
-    </section>}
     <ModalConfirmacao aberto={!!discard} titulo="Descartar alterações?" mensagem="As alterações não salvas serão descartadas. O anúncio no marketplace não será alterado." textoCancelar="Continuar editando" textoConfirmar="Descartar" darkMode={dark} corPrimaria={brand} variante="alerta" aoCancelar={() => setDiscard(null)} aoConfirmar={() => { const next = discard; setDiscard(null); if (next === 'reload') reload(); else onClose(); }} />
   </>;
 }
