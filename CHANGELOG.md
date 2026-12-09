@@ -1,3 +1,7 @@
+## 3.4.0.80 - 09/12/2026
+
+- Gestão: ativar os encaminhamentos do PWA de ofertas para o projeto independente, preservando endereços, sessão e conexões compartilhadas; retirar as entradas redundantes do build e manter reversão pela flag.
+
 ## 3.4.0.79 - 09/12/2026
 
 - AvantaPreços móvel: compacta filtros e posiciona a busca abaixo deles. Na ficha, diferencia o resumo de saldo das ações de estoque e mantém os botões de post e preço.

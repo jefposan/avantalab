@@ -3467,3 +3467,5 @@ GUIAS['gestao-web'] += ' Use Gerenciar fotos na barra de edição do anúncio el
 // 3.4.0.78: PWA de ofertas executa no projeto independente e preserva endereço, instalação e projeção pública Saldão Aline. Autenticação e OAuth permanecem na Gestão; uso por outros perfis ainda não liberado.
 
 GUIAS['gestao-mobile'] += ' No AvantaPreços móvel, digite a busca abaixo dos filtros Estoque e Ordenar por. Na ficha, Estoque disponível mostra os saldos antes dos botões de movimentação.';
+
+// 3.4.0.80: Encaminhamento do PWA de ofertas para o projeto independente. Mesmo endereço e projeção pública; autenticação, concessões e OAuth mantidos na Gestão. A expansão para outros perfis continua pendente de definição.

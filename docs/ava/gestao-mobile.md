@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.79 -->
+<!-- ava-version: 3.4.0.80 -->
+
+> Revisão 3.4.0.80: Sem impacto operacional.
 
 > Revisão 3.4.0.79. No AvantaPreços móvel, a busca fica abaixo de Estoque e Ordenar por. Na ficha, os números em Estoque disponível são informativos. Os quatro botões de movimentação ficam abaixo.
 

@@ -138,3 +138,21 @@ de isolamento de build. Nenhuma chamada real ao agendador faz parte desse plano.
 
 O código está pronto para revisão e autorização. Produção, main e roteamento
 permanecem sem alteração por este trabalho; não declarar a transição concluída.
+
+## Execução autorizada e atualização da base
+
+O responsável respondeu **AUTORIZO** à integração do PR 45 e à publicação do
+PWA seguida da Gestão. O PR foi integrado por avanço normal da main, mantendo
+a identidade Jeff e sem force, no SHA `611894d40b831626a01d01e347246bc5ad45f425`.
+
+PWA 3.4.0.78 publicado: `dpl_xQbaWsAJJqYRqjS5FTfoabPnoeBr`, READY/PROMOTED,
+domínio conferido. Os mesmos 100 produtos, preços e saldos foram comparados
+com a Gestão; checkout continuou inativo. Nenhum build da Gestão durante esse envio.
+
+A flag `SALDAO_PWA_INDEPENDENTE=1` foi adicionada à produção da Gestão, com
+aplicação no próximo build. O primeiro envio foi interrompido pela guarda antes
+do upload porque a main avançou para `173d47b` (AvantaPreços 3.4.0.79).
+Essa entrega foi preservada integralmente. A ativação passa a 3.4.0.80; não há
+novo upload do PWA por causa dessa atualização de versão. O manifesto dele
+agora registra como base o deployment 78 já publicado. A única publicação
+necessária da Gestão ainda será enviada com o SHA exato da main atualizada.

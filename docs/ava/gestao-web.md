@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.79 -->
+<!-- ava-version: 3.4.0.80 -->
+
+> Revisão 3.4.0.80: Sem impacto operacional. O PWA de ofertas mantém o endereço e os produtos existentes; as rotas passam a executar no projeto independente, mantendo autenticação e OAuth na Gestão.
 
 > Revisão 3.4.0.79. Sem impacto operacional neste ambiente.
 
