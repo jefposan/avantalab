@@ -1,5 +1,7 @@
 # Separação do PWA de ofertas — PWA 3.4.0.78 / Gestão 3.4.0.80
 
+**Estado atual: separação publicada; 68/68 verificações de rotas aprovadas e build independente comprovado após a troca.**
+
 PADRÃO AVANTA 1.25.0 na main, com referência canônica local 1.23.1 consultada.
 Base inicial `7e33e8da2aa81e658a345b45c36488e678c49225`; atualização paralela
 preservada: `844919c63fb332f554fee53af0a47d363109fb98` (Anúncios 3.4.0.77).
@@ -194,3 +196,33 @@ necessária da Gestão ainda será enviada com o SHA exato da main atualizada.
 A etapa final é um preview do PWA extraído novamente da main, depois da troca,
 com leitura da fila/histórico da Gestão no mesmo intervalo. Isso comprova o
 isolamento do build sem gerar outra publicação de produção da Gestão.
+
+## Fechamento da separação
+
+O preview pós-troca `dpl_4yw6pZkGRtD7nuw5h9X7NoHKsySq` ficou **READY** no
+projeto do PWA, fonte `42140d936fb9497064d895b02ec88164d38a25a5`, branch `main`,
+com identificação visível `3.4.0.80 — PWA de ofertas: registrar ativação e validar
+publicação independente`. Foram executados os 5 testes do pacote e somente o
+build Next do PWA, com sua lista própria de rotas. Registro em
+`isolamento-build.json`.
+
+A consulta da Gestão cobre desde antes do push desse registro à main e o envio
+do preview até a conclusão do build: **zero deployments novos da Gestão**.
+Os domínios de produção permaneceram na Gestão 80 e no PWA 78; o preview não
+foi promovido e nenhuma segunda publicação de produção da Gestão foi necessária.
+
+A seleção de anúncio também foi validada no endereço preservado: o Kian abriu
+as 4 opções existentes de compra no Mercado Livre, com os preços e links
+públicos corretos. O diálogo foi fechado e a vitrine restaurada, sem compra,
+mensagem a terceiros ou pagamento.
+
+As 7 entradas do PWA não fazem parte do build ativo da Gestão. Os wrappers de
+fonte continuam no Git para a reversão pela flag; não são executores duplicados
+no deployment ativo. O proxy sem consumidores foi eliminado. Webhooks e demais
+rotas compartilhadas com consumidores continuam preservados deliberadamente.
+
+Nenhum próximo módulo foi iniciado. A expansão do PWA para outros perfis e a
+mudança de identidade permanecem uma entrega futura, com autorização de dados,
+produtos, contatos e recebedor por perfil; não foram liberadas silenciosamente.
+As seções anteriores com estado de candidato ou autorização pendente registram
+a sequência histórica, já encerrada pela autorização e pelas evidências acima.

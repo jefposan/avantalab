@@ -1,0 +1,17 @@
+{
+  "checkedAt": "2026-12-09T13:50:28.820Z",
+  "sourceMainSha": "42140d936fb9497064d895b02ec88164d38a25a5",
+  "sourceBranch": "main",
+  "preview": {
+    "id": "dpl_4yw6pZkGRtD7nuw5h9X7NoHKsySq",
+    "projectId": "prj_RczSTdcjz7AQ0cewzVoWiVZIL6Kw",
+    "state": "READY",
+    "url": "avanta-saldao-aline-dqh7qn9xu-jeff-projetos.vercel.app",
+    "summary": "3.4.0.80 — PWA de ofertas: registrar ativação e validar publicação independente"
+  },
+  "since": 1796823948000,
+  "gestaoBuilds": [],
+  "gestaoDomain": "dpl_DkgPNFvPcEYr7wWRnB3LnnXKghVX",
+  "pwaProduction": "dpl_xQbaWsAJJqYRqjS5FTfoabPnoeBr",
+  "ok": true
+}
