@@ -1,3 +1,7 @@
+# 3.4.0.95 — PWA: alinhar Voltar com o título do produto
+
+- Exibir o botão ‹ Voltar ao lado de Ofertas Saldão Aline no produto aberto, preservando toque e preparação do conteúdo.
+
 # 3.4.0.94 — PWA: abertura imediata do produto e filtros centralizados
 
 - Abrir o produto com os dados já carregados, ocultando imediatamente a vitrine, busca e filtros; exibir somente loading central até preparar a capa e o conteúdo.

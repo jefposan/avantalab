@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.94 -->
+<!-- ava-version: 3.4.0.95 -->
+
+> Revisão 3.4.0.95: sem impacto operacional; posição e rótulo do retorno do PWA revisados.
 
 > Revisão 3.4.0.94: sem impacto operacional; abertura do produto e nomenclatura pública do PWA revisadas.
 

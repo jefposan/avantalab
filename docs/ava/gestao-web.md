@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.94 -->
+<!-- ava-version: 3.4.0.95 -->
+
+> Revisão 3.4.0.95: No produto aberto do PWA, ‹ Voltar fica na mesma linha do título Ofertas Saldão Aline.
 
 > Revisão 3.4.0.94: No PWA, os filtros centralizados são Todos, Produto novo e Produto de saldo. Ao abrir um produto, aguardar o loading central; Voltar aparece com o card pronto.
 

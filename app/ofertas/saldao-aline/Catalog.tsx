@@ -121,7 +121,7 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
   {data?.pagamentoTeste&&<p className={styles.notice} role="note">Simulação local: produtos e estoque de teste. Nenhuma cobrança real.</p>}
   {distanciaAtualizacao>0&&<p className={styles.pullRefresh} role="status">{distanciaAtualizacao>=60?'Solte para atualizar':'Puxe para atualizar'}</p>}
   <p className={styles.refreshStatus} role="status" aria-live="polite">{avisoAtualizacao}</p>
-  <div className={`${styles.container} ${styles.catalogContent}`}><section className={styles.intro}><h1 id="offers-title" tabIndex={-1}>Ofertas Saldão Aline</h1></section>
+  <div className={`${styles.container} ${styles.catalogContent}`}><section className={`${styles.intro} ${focusId?styles.productHeader:''}`}>{focusId&&<BotaoAcaoCompacto variante="secundario" aria-label="Voltar às ofertas" onClick={clearFocus}>‹ Voltar</BotaoAcaoCompacto>}<h1 id="offers-title" tabIndex={-1}>Ofertas Saldão Aline</h1></section>
   {!focusId&&<>
   <div className={styles.search}><svg className={styles.searchIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><CampoBusca aria-label="Pesquisar produtos" value={query} onChange={v=>{setQuery(v);setLimit(12);}} placeholder="Buscar produto, marca ou detalhe"/></div>
   <div className={styles.filters}>
@@ -139,7 +139,7 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
   <div className={styles.metaRow}><p className={`${styles.status} ${error?styles.unavailable:''}`} role="status">{error?'Atualização indisponível':data?`● Estoque consultado às ${new Date(data.updatedAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`:'Consultando estoque…'}</p><label className={styles.sort}><select aria-label="Ordenar ofertas" value={sort} onChange={e=>setSort(e.target.value)}><option value="name">Nome: A–Z</option><option value="price">Menor preço</option></select></label></div>
   </>}
   {error&&<div className={styles.notice} role="alert">{error} <button onClick={()=>void load()}>Tentar novamente</button><p>As compras ficam indisponíveis até a atualização do estoque.</p></div>}
-  {focusId&&<div className={styles.sharedOffer}><button onClick={clearFocus}>‹ Voltar às ofertas</button></div>}{shareMessage&&<p role="status" className={styles.status}>{shareMessage}</p>}{data&&!shown.length&&<div className={styles.empty}>{focusId?'Esta oferta não está disponível no momento. Veja as demais ofertas.':'Nenhuma oferta encontrada. Experimente outra busca.'}</div>}
+  {shareMessage&&<p role="status" className={styles.status}>{shareMessage}</p>}{data&&!shown.length&&<div className={styles.empty}>{focusId?'Esta oferta não está disponível no momento. Veja as demais ofertas.':'Nenhuma oferta encontrada. Experimente outra busca.'}</div>}
   {!focusId&&<section className={styles.previewGrid} aria-label="Vitrine de ofertas">
    {shown.slice(0,limit).map(offer=>{
     const online=filter==='clearance'?null:offer.online;
