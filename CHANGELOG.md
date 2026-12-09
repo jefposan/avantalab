@@ -1,3 +1,7 @@
+## 3.4.0.67 - 08/12/2026
+
+- Novo produto permite carregar arquivos e salva cópias permanentes das fotos externas. Se uma imagem falhar, a ficha continua aberta para revisão.
+
 ## 3.4.0.66 - 08/12/2026
 
 - Preserva os dados técnicos da primeira fonte da pesquisa e inclui as fotos da galeria verificada no rascunho para revisão.

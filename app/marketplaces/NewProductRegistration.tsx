@@ -10,6 +10,7 @@ import { checkSavedPackage, packageDimensionFields, packageWeightInKg, productPa
 import { validEan, type CatalogPreparation } from '@/app/modules/marketplaces/services/catalog-publication';
 import type { marketplaceClientRequest } from './Anunciados';
 import MarketplaceSelect from './MarketplaceSelect';
+import ProductPhotoInput from './ProductPhotoInput';
 import CatalogCandidateChooser from './CatalogCandidateChooser';
 import styles from './marketplaces.module.css';
 
@@ -70,6 +71,7 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
     return () => window.clearInterval(timer);
   }, [retryUntil]);
   const [loading, setLoading] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [armed, setArmed] = useState(false);
   const [requestKey] = useState(() => crypto.randomUUID());
@@ -77,13 +79,36 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
   const eanInput = useRef<HTMLInputElement>(null);
   useEffect(() => () => active.current?.abort(), []);
 
-  const busy = disabled || loading;
+  const busy = disabled || loading || uploadingPhoto;
   const patch = (change: Partial<Draft>) => setDraft(current => ({ ...current, ...change }));
   function changeAttribute(id: string, name: string, value: string, valueId?: string) {
     setDraft(current => ({
       ...current, attributes: [...current.attributes.filter(item => item.id !== id), ...(value.trim() ? [{ id, name, value, valueId }] : [])],
     }));
   }
+  function addPhotoUrl(url: string) {
+    setDraft(current => ({ ...current, pictures: [...new Set([...current.pictures.split('\n').filter(Boolean), url])].join('\n') }));
+  }
+  async function addPhotoFile(file: File) {
+    if (file.size > 2_621_440) throw Error('Use uma foto de até 2,5 MB.');
+    if (draft.pictures.split('\n').filter(Boolean).length >= 12) throw Error('Use até 12 fotos.');
+    setUploadingPhoto(true);
+    try {
+      const base64 = await new Promise<string>((resolve,reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+        reader.onerror = () => reject(Error('Não foi possível ler a foto.'));
+        reader.readAsDataURL(file);
+      });
+      const photo = await request('produtos', { action:'upload_product_photo', empresaId:companyId, requestKey, mime:file.type, base64 }, AbortSignal.timeout(30_000));
+      if (typeof photo.url !== 'string' || !photo.url.startsWith('https://')) throw Error('Não foi possível armazenar a foto.');
+      addPhotoUrl(photo.url);
+      return 'Foto adicionada.';
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
+
   async function readSupplierInvoice(file: File | undefined) {
     const ean = validEan(draft.ean);
     if (!file || !ean || file.size > 5_000_000 || catalogLocked) return;
@@ -302,7 +327,7 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
 
   return <section className={`${styles.productDetailSection} ${styles.productDetailCard} ${styles.productRegistration}`} aria-label="Novo produto">
     <header className={styles.productSectionHeader}><h3>Novo produto</h3>
-      <BotaoAcaoCompacto disabled={disabled} onClick={onCancel}>‹ Voltar à lista</BotaoAcaoCompacto></header>
+      <BotaoAcaoCompacto disabled={disabled || uploadingPhoto} onClick={onCancel}>‹ Voltar à lista</BotaoAcaoCompacto></header>
     <form onSubmit={event => {
       event.preventDefault();
       if (busy || !draft.name.trim()) return;
@@ -411,6 +436,11 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
         <div className={styles.productDetailDisclosures}>
           <details open={manual || undefined}><summary>Descrição e fotos</summary><div className={styles.catalogFields}>
             <label className={styles.catalogField}>Descrição<textarea rows={5} maxLength={50000} readOnly={officialText.description} value={draft.description} onChange={event => patch({description:event.target.value})} /></label>
+            {!officialText.pictures && <ProductPhotoInput disabled={disabled || loading} onFile={addPhotoFile} onUrl={url => {
+              if (draft.pictures.split('\n').filter(Boolean).length >= 12) throw Error('Use até 12 fotos.');
+              addPhotoUrl(url);
+              return 'Link adicionado. A foto será copiada ao salvar.';
+            }} />}
             <label className={styles.catalogField}>Fotos · um endereço HTTPS por linha<textarea rows={5} readOnly={officialText.pictures} value={draft.pictures} onChange={event => patch({pictures:event.target.value})} /></label>
           </div></details>
           <details open={manual || undefined}><summary>Características da categoria</summary><div className={styles.catalogFields}>
@@ -442,7 +472,7 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
         </div>
       </fieldset>
       <footer className={styles.newProductFooter}><p className={styles.help}>O cadastro salvo fica disponível em Novo anúncio.</p>
-        <BotaoAcaoCompacto disabled={disabled} onClick={onCancel}>Cancelar</BotaoAcaoCompacto>
+        <BotaoAcaoCompacto disabled={disabled || uploadingPhoto} onClick={onCancel}>Cancelar</BotaoAcaoCompacto>
         {accountId && <BotaoAcaoCompacto type="submit" value="validate" disabled={busy || !draft.name.trim()}>Salvar e preparar validação</BotaoAcaoCompacto>}
         <BotaoAcaoCompacto variante="primario" type="submit" disabled={busy || !draft.name.trim()}>Salvar produto</BotaoAcaoCompacto>
       </footer>

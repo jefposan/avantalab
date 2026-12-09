@@ -318,6 +318,11 @@ export async function recoverLocalProductPictures(db: SupabaseClient, companyId:
 
 export async function manageLocalProduct(db: SupabaseClient, empresaId: string, actor: string, raw: unknown) {
   const input = objectValue(raw), action = input.action;
+  if (action === 'upload_product_photo') {
+    if (!uuidIsValid(input.requestKey)) throw new MarketplaceError(400, 'invalid_request', 'Atualize o formulário e tente novamente.');
+    const { uploadLocalProductPhoto } = await import('./local-product-photo-copies');
+    return uploadLocalProductPhoto(db, empresaId, String(input.requestKey), input);
+  }
   if (action === 'edit_cost') return editLocalProductCost(db, empresaId, input);
   if (action === 'editor_update') return saveLocalProductEditor(db, empresaId, actor, input);
   if(action==='choose_import_product'){
@@ -387,6 +392,11 @@ export async function manageLocalProduct(db: SupabaseClient, empresaId: string, 
   if (action === 'merge') {
     if (!uuidIsValid(input.targetId) || !Number.isSafeInteger(input.targetRevision) || input.sameProduct !== true) throw new MarketplaceError(400, 'confirm_product', 'Confirme que os anúncios são do mesmo produto físico.');
     data.target_id = input.targetId; data.target_revision = input.targetRevision;
+  }
+  if (action === 'create' && input.publicationDefaults != null && Array.isArray(data.pictures) && data.pictures.length) {
+    if (!uuidIsValid(input.requestKey)) throw new MarketplaceError(400, 'invalid_request', 'Atualize o formulário e tente novamente.');
+    const { persistLocalProductPhotos } = await import('./local-product-photo-copies');
+    data.pictures = await persistLocalProductPhotos(db, empresaId, String(input.requestKey), data.pictures);
   }
   return productCommand(db, empresaId, actor, String(action), data, input.requestKey, action === 'create' ? productUnitCost(input.unitCost) : undefined);
 }

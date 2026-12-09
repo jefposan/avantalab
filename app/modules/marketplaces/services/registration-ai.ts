@@ -136,9 +136,12 @@ export async function researchRegistrationDraft(db: SupabaseClient, company: str
   const normalize = (value: string) => value.trim().toLocaleLowerCase('pt-BR').replace(/\s+/g, '').replace(/(\d),(?=\d)/g, '$1.');
   const facts = wanted.flatMap(({ id, name, options }) => {
     const candidates = discovered.filter(fact => fact.field === id);
+    if (id === 'PICTURES') {
+      const gallery = candidates.find(fact => fact.sourceUrl === identityFact?.sourceUrl) || candidates[0];
+      return gallery ? [{ ...gallery, name }] : [];
+    }
     if (new Set(candidates.map(fact => normalize(fact.value))).size !== 1) return [];
     const candidate = candidates[0];
-    if (id === 'PICTURES') return [{ ...candidate, name }];
     if (id === 'PACKAGE_DIMENSIONS' || id === 'PACKAGE_WEIGHT') return packageFacts(candidate);
     const option = options.find(item => normalize(item.name) === normalize(candidate.value));
     if (options.length && !option) return [];
