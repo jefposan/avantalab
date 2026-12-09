@@ -1706,6 +1706,30 @@
 @media (max-width: 580px) {
   .registrationSourceList > li { align-items: flex-start; flex-direction: column; padding-bottom: 8px; }
 }
+.registrationCategory { display: grid; gap: 8px; min-inline-size: 0; }
+.registrationCategory .selectTrigger { padding-block: 8px; }
+.registrationCategory .selectTrigger > span:first-child { white-space: normal; overflow-wrap: anywhere; }
+.registrationCategoryActions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.registrationCategoryActions > button { min-width: 0; padding: 0; }
+.registrationCategoryActions > button > span {
+  min-height: 44px;
+  height: 100%;
+  padding-block: 7px;
+  background: #fff;
+  color: #243247;
+  white-space: normal;
+  line-height: 1.25;
+}
+.registrationCategoryActions > button:not(:disabled):is(:hover, :focus-visible) > span {
+  border-color: var(--brand, #003e73);
+  background: var(--brand, #003e73);
+  color: var(--av-action-on-brand, #fff);
+  filter: none;
+}
+@media (max-width: 580px) {
+  .registrationCategoryActions { gap: 6px; }
+  .registrationCategoryActions > button > span { padding-inline: 5px; font-size: 12px; }
+}
 .newProductEan {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;

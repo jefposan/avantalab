@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.67 -->
+<!-- ava-version: 3.4.0.68 -->
+
+> Revisão 3.4.0.68: Sem impacto operacional.
 
 > Revisão 3.4.0.67: Em Novo produto, adicione arquivos no formulário. Ao salvar, o AvantaLab armazena cópias das fotos importadas por link. Se uma foto falhar, substitua o link indicado ou tente novamente.
 

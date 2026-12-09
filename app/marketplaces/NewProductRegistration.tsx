@@ -407,16 +407,18 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
           <p>{aiCategory.path || aiCategory.name}</p>
           <p className={styles.help}>Confira a categoria antes de salvar. Você pode trocar a seleção abaixo.</p>
         </aside>}
-        <div className={styles.newProductEan}>
+        <div className={styles.registrationCategory}>
           {categoryOptions?.length
             ? <MarketplaceSelect label="Categoria" value={draft.categoryId} options={categoryOptions.map(option => ({value:option.id,label:option.path || option.name}))} placeholder="Selecione" disabled={busy} onChange={id=>void lookup('category',id)} />
             : field('Código da categoria','categoryId',30)}
-          <BotaoAcaoCompacto disabled={!accountId || draft.name.trim().length < 3} onClick={() => void lookup('categories')}>Buscar categoria</BotaoAcaoCompacto>
-          <BotaoAcaoCompacto disabled={!accountId} aria-expanded={categoryBrowserOpen} aria-controls="registration-category-tree" onClick={() => {
-            setCategoryBrowserOpen(open => !open);
-            if (!categoryBrowserOpen && !categoryTrail.length) void browseCategory('');
-          }}>Navegar por categorias</BotaoAcaoCompacto>
-          <BotaoAcaoCompacto disabled={!accountId || !/^MLB\d+$/.test(draft.categoryId)} onClick={() => void lookup('category',draft.categoryId)}>Carregar campos</BotaoAcaoCompacto>
+          <div className={styles.registrationCategoryActions}>
+            <BotaoAcaoCompacto disabled={!accountId || draft.name.trim().length < 3} onClick={() => void lookup('categories')}>Buscar categoria</BotaoAcaoCompacto>
+            <BotaoAcaoCompacto disabled={!accountId} aria-expanded={categoryBrowserOpen} aria-controls="registration-category-tree" onClick={() => {
+              setCategoryBrowserOpen(open => !open);
+              if (!categoryBrowserOpen && !categoryTrail.length) void browseCategory('');
+            }}>Navegar por categorias</BotaoAcaoCompacto>
+            <BotaoAcaoCompacto disabled={!accountId || !/^MLB\d+$/.test(draft.categoryId)} onClick={() => void lookup('category',draft.categoryId)}>Carregar campos</BotaoAcaoCompacto>
+          </div>
         </div>
         {categoryBrowserOpen && <section id="registration-category-tree" className={styles.productDetailDisclosures} aria-label="Navegar por categorias" aria-busy={loading}>
           <h4>{categoryTrail.map(level => level.name).join(' → ') || 'Todas as categorias'}</h4>

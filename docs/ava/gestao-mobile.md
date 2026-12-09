@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.67 -->
+<!-- ava-version: 3.4.0.68 -->
+
+> Revisão 3.4.0.68: Sem impacto operacional.
 
 > Revisão 3.4.0.67: Sem impacto operacional neste aplicativo.
 

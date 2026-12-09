@@ -1,3 +1,7 @@
+## 3.4.0.68 - 08/12/2026
+
+- Exibe a categoria em linha inteira e alinha as três ações iguais na linha abaixo, com destaque ao passar o mouse.
+
 ## 3.4.0.67 - 08/12/2026
 
 - Novo produto permite carregar arquivos e salva cópias permanentes das fotos externas. Se uma imagem falhar, a ficha continua aberta para revisão.
