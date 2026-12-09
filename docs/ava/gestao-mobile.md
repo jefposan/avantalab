@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.87 -->
+<!-- ava-version: 3.4.0.88 -->
+
+> Revisão 3.4.0.88: Sem impacto operacional.
 
 > Revisão 3.4.0.87: sem impacto operacional neste ambiente; a ativação e o teste privado da emissora Asaas são realizados nas configurações de Marketplaces na Gestão Web.
 

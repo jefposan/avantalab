@@ -22,6 +22,7 @@ export type CatalogPreparation = {
   copySource?: { connectionId: string; listingId: string };
   localProductId?: string;
   localProductRevision?:number;
+  registeredEan?: string;
   referencePriceCents?:number|null;
   unitCostCents?: number | null;
   query?: string;

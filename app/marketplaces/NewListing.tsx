@@ -434,7 +434,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
   useEffect(()=>{if(!prepared?.localProductId)return;const qty=form.condition==='open_box'?prepared.saldaoStock?.quantity??0:prepared.onlineStock===null?0:prepared.onlineStock;if(qty==null)return;setForm(current=>current.stock===qty?current:{...current,stock:qty,shippingQuoteToken:undefined});setStockText(String(qty));},[form.condition,prepared?.localProductId,prepared?.saldaoStock?.quantity,prepared?.onlineStock]);
   const change = <K extends keyof PublicationForm>(key: K, value: PublicationForm[K]) => {
     const changedAttributes = key === 'attributes' ? Object.entries(value as Record<string, string> || {}).filter(([id, next]) => form.attributes?.[id] !== next).map(([id]) => id) : [];
-    const affectsShipping = ['price', 'listingType', 'shippingMode', 'condition', 'categoryId', 'attributes', 'productId', 'packageDimensions', 'freeShipping'].includes(key);
+    const affectsShipping = ['price', 'listingType', 'shippingMode', 'condition', 'categoryId', 'attributes', 'ean', 'productId', 'packageDimensions', 'freeShipping'].includes(key);
     setForm((current) => ({ ...current, [key]: value, ...(affectsShipping ? { shippingQuoteToken: undefined, acknowledgeUnavailableShippingCost: false } : {}) }));
     if (affectsShipping) setMatched(false);
     setErrors((current) => {
@@ -448,7 +448,9 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
   const errors = { ...pendingFields, ...Object.fromEntries(Object.entries(submittedErrors).filter(([, value]) => value)) };
   const fieldErrors = errors;
   const preparationNotice = prepared?.localProductId && routineLocalNotices.has(prepared.notice || '') ? '' : prepared?.notice;
-  const eanHelp = !prepared?.localProductId ? 'Código da ficha de origem. Para corrigir, ajuste a origem e revalide os dados.'
+  const registeredEan = prepared?.registeredEan ?? prepared?.ean ?? '';
+  const showEanInput = !!prepared?.localProductId && !registeredEan;
+  const eanHelp = multiAccount ? 'Para usar um EAN em várias contas, informe o código em Produtos cadastrados e abra a preparação novamente.'
     : !form.ean ? 'Produto sem EAN? Confira o motivo de ausência, quando disponível nesta categoria. Não informe um código fictício.' : '';
   const publicationGuidance = preparing ? 'Validando os dados. Aguarde a conclusão.'
     : publishing ? simulation ? 'Executando a simulação local. Nenhum anúncio será enviado.' : 'Enviando a publicação. Não repita a operação.'
@@ -463,7 +465,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
     // Erros desta função são do anúncio; a busca new-ean nunca é um destino.
     const isEan = ['ean', 'attribute:GTIN', 'attribute:EAN'].includes(first);
     const target = isEan ? 'new-local-ean' : first === 'match' ? 'catalog-match' : first === 'attributes' ? 'new-attributes' : `new-${first}`;
-    const element = document.getElementById(target) || (isEan ? document.getElementById('new-gtin') || document.getElementById('new-attributes') : first.startsWith('attribute:') ? document.getElementById('new-attributes') : null) || document.getElementById('catalog-errors');
+    const element = document.getElementById(target) || (isEan ? document.getElementById('new-registered-ean') || document.getElementById('new-gtin') || document.getElementById('new-attributes') : first.startsWith('attribute:') ? document.getElementById('new-attributes') : null) || document.getElementById('catalog-errors');
     if (element?.tagName === 'DETAILS') (element as HTMLDetailsElement).open = true;
     element?.closest('details')?.setAttribute('open', '');
     element?.scrollIntoView({ block: 'center', behavior: 'auto' });
@@ -642,7 +644,6 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
       </div>}
       <div className={styles.newListingTopActions}>
         {!onClosePreparation && !prepared && <BotaoAcaoCompacto variante="primario" aria-busy={searchingProducts} disabled={!canManage || !selectedAccount || preparing || publishing || searchingProducts || !searchDescription.trim()} onClick={() => void searchLocalProducts()}>{searchingProducts ? 'Pesquisando…' : 'Pesquisar'}</BotaoAcaoCompacto>}
-        <BotaoAcaoCompacto disabled={(!onClosePreparation && !hasCancellableDraft) || publishing || preparing || searchingProducts} onClick={onClosePreparation ?? clearPreparation}>Cancelar anúncio</BotaoAcaoCompacto>
       </div>
       {!onClosePreparation && !prepared && productResults && <div className={`${styles.catalogWide} ${styles.newListingLocalResults}`}>
         {productResults.products.length ? <><MarketplaceSelect label="Selecione o produto cadastrado" placeholder="Selecione" value="" disabled={preparing || searchingProducts} onChange={id => void selectLocalProduct(id)}
@@ -661,13 +662,14 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
     {prepared?.status === 'not_found' && <p className={styles.catalogNotice} role="status">{prepared.notice || 'EAN não localizado. Confira o código; nenhum anúncio foi criado.'}</p>}
     {prepared?.status === 'found' && !product && prepared.notice && <p className={styles.catalogNotice} role="status">{prepared.notice}</p>}
 
-    {product && <div className={`${styles.catalogResult} ${styles.preparationLayout}`} data-local-draft={!!prepared.localProductId} aria-live="polite">
+    {product && <div className={`${styles.catalogResult} ${styles.preparationLayout} ${styles.narrowPreparationPreview}`} data-local-draft={!!prepared.localProductId} aria-live="polite">
       <section aria-label="Dados do produto para preparar anúncio" className={styles.preparationMain}>
-      <div className={styles.catalogIdentity} id={prepared.localProductId&&product.source==='local_product'?'new-product-identity':'new-title'} tabIndex={-1} data-validation-error={!!errors.title}>{product.picture && <img src={product.picture} alt={product.name} />}<div><strong>{product.name}</strong><small>{product.source === 'local_product' ? 'Cadastro local da empresa' : product.source === 'profile_catalog' ? 'Cadastro do perfil' : product.source === 'marketplace_listing' ? `Anúncio de origem · ${product.id}` : `Catálogo ML · ${product.id}`}</small><small>{prepared.ean ? `EAN ${prepared.ean}` : prepared.copySource || prepared.localProductId ? 'Produto sem EAN' : 'EAN a confirmar'}</small></div></div>
+      <div className={styles.catalogIdentity} id={prepared.localProductId&&product.source==='local_product'?'new-product-identity':'new-title'} tabIndex={-1} data-validation-error={!!errors.title}>{product.picture && <img src={product.picture} alt={product.name} />}<div><strong>{product.name}</strong><small>{product.source === 'local_product' ? 'Cadastro local da empresa' : product.source === 'profile_catalog' ? 'Cadastro do perfil' : product.source === 'marketplace_listing' ? `Anúncio de origem · ${product.id}` : `Catálogo ML · ${product.id}`}</small><small id="new-registered-ean" tabIndex={-1} data-validation-error={!!errors.ean}>{registeredEan ? `EAN ${registeredEan}` : prepared.copySource || prepared.localProductId ? 'Produto sem EAN cadastrado' : 'EAN a confirmar'}</small>
+      {!showEanInput && errors.ean && <small id="new-local-ean-error" role="alert">{errors.ean} Para anunciar outro EAN, cadastre o produto em Produtos cadastrados e prepare um novo anúncio.</small>}</div></div>
       {prepared.localProductId&&product.source==='local_product'&&<label className={`${styles.catalogField} ${styles.catalogWide}`} htmlFor="new-title">Nome do produto<input id="new-title" value={nameDraft} maxLength={220} disabled={preparing||publishing} aria-invalid={!!errors.title} aria-describedby={`new-title-help${errors.title?' new-title-error':''}`} onChange={event=>{setNameDraft(event.target.value);setMatched(false);setErrors(current=>({...current,title:''}));}}/><span id="new-title-help" className={styles.help}>{Array.from(nameDraft).length}{prepared.constraints?.maxTitleLength?` / ${prepared.constraints.maxTitleLength} caracteres`: ' caracteres'}. Use Salvar alterações para atualizar o nome no cadastro.</span></label>}
       {errors.title&&<p id="new-title-error" className={styles.connectionMessage} role="alert">{errors.title}</p>}
       <section className={styles.preparationGroup} aria-labelledby="new-category-heading">
-        <h4 id="new-category-heading">Categoria</h4>
+        <h4 id="new-category-heading" className={styles.preparationSectionHeading}>Categoria</h4>
         <div className={styles.preparationCategoryActions}>
           <MarketplaceSelect id="new-categoryId" className={styles.catalogField} label="" ariaLabel="Categoria" value={form.categoryId}
             options={copiedSelectionOptions(prepared.categories, form.categoryId, 'Categoria da origem', Boolean(form.copySource))
@@ -691,7 +693,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
             onChange={value => void prepare(prepared.ean, product.id, value)} />}
         </div>}
       </section>
-      <section className={styles.preparationGroup} id="new-photos" tabIndex={-1} aria-label="Fotos da preparação"><h4>Fotos do produto</h4><div className={styles.catalogPictures}>{[...new Set([...product.pictures,...form.additionalPictures||[]])].map((url,index)=><img key={url} src={url} alt={`Foto ${index+1} de ${product.name}`}/>)}</div>{[...new Set([...product.pictures,...form.additionalPictures||[]])].length > 0 && <MarketplaceSelect
+      <section className={styles.preparationGroup} id="new-photos" tabIndex={-1} aria-label="Fotos da preparação"><h4 className={styles.preparationSectionHeading}>Fotos do produto</h4><div className={styles.catalogPictures}>{[...new Set([...product.pictures,...form.additionalPictures||[]])].map((url,index)=><img key={url} src={url} alt={`Foto ${index+1} de ${product.name}`}/>)}</div>{[...new Set([...product.pictures,...form.additionalPictures||[]])].length > 0 && <MarketplaceSelect
           id="new-pictureUrl" className={styles.catalogField} label="Foto de capa" value={form.pictureUrl || product.pictures[0] || ''}
           options={[...new Set([...product.pictures,...form.additionalPictures||[]])].map((url, index) => ({ value: url, label: `Foto ${index + 1}` }))}
           placeholder="Selecione" disabled={preparing || publishing || !!publishedId} error={errors.pictureUrl} onChange={value => change('pictureUrl', value)} />}
@@ -705,18 +707,18 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
 
       {(prepared.ean || prepared.copySource || prepared.localProductId) && <><div className={styles.catalogFields}>
         {prepared.localProductId && !product.pictures.length && <div className={styles.catalogField}><label htmlFor="new-pictureUrl">Foto do produto (URL HTTPS)<input id="new-pictureUrl" type="url" value={form.pictureUrl || ''} aria-invalid={!!fieldErrors.pictureUrl} onChange={event => change('pictureUrl', event.target.value)} placeholder="https://…" /></label><BotaoAcaoCompacto disabled={preparing || publishing || !form.pictureUrl} onClick={() => void prepare(form.ean, product.id, form.categoryId)}>Validar foto</BotaoAcaoCompacto>{fieldErrors.pictureUrl && <small>{fieldErrors.pictureUrl}</small>}</div>}
-        <div className={styles.catalogField} data-validation-error={!!errors.ean}>
+        {showEanInput && <div className={styles.catalogField} data-validation-error={!!errors.ean}>
           <label htmlFor="new-local-ean">EAN do produto no anúncio<input id="new-local-ean" inputMode="numeric" value={form.ean} readOnly={multiAccount||!prepared.localProductId} disabled={preparing || publishing} aria-invalid={!!errors.ean} aria-describedby={[eanHelp ? 'new-local-ean-help' : '', errors.ean ? 'new-local-ean-error' : ''].filter(Boolean).join(' ') || undefined} onChange={event => change('ean', event.target.value.replace(/\D/g, '').slice(0, 14))} /></label>
           {eanHelp && <small id="new-local-ean-help">{eanHelp}</small>}
           {errors.ean && <small id="new-local-ean-error" role="alert">{errors.ean}</small>}
           {prepared.localProductId && form.ean && (form.ean !== prepared.ean || errors.ean) && <BotaoAcaoCompacto disabled={preparing || publishing} onClick={() => void prepare(form.ean, product.id, form.categoryId)}>Validar EAN</BotaoAcaoCompacto>}
           {!form.ean && prepared.requiredAttributes?.some(field => field.id === 'EMPTY_GTIN_REASON') && <BotaoAcaoCompacto variante="discreto" onClick={() => focusFirstError({ 'attribute:EMPTY_GTIN_REASON': 'Confira o motivo da ausência de EAN.' })}>Conferir motivo de ausência</BotaoAcaoCompacto>}
-        </div>
-        <h4 className={styles.catalogWide}>Ficha técnica e descrição</h4>
+        </div>}
+        <h4 className={`${styles.catalogWide} ${styles.preparationSectionHeading}`}>Ficha técnica e descrição</h4>
         {prepared.requiredAttributes?.map((attribute) => attribute.values.length ? <MarketplaceSelect key={attribute.id} id={`new-attribute:${attribute.id}`} className={styles.catalogField} label={attribute.name} value={form.attributes?.[attribute.id] || ''} options={copiedSelectionOptions(attribute.values,form.attributes?.[attribute.id]||'',form.attributes?.[attribute.id]||'',!!form.copySource).map((option) => ({ value: option.id, label: option.name }))} placeholder="Selecione" error={errors[`attribute:${attribute.id}`]} onChange={(value) => change('attributes', { ...form.attributes, [attribute.id]: value })} /> : <label key={attribute.id} className={styles.catalogField} htmlFor={`new-attribute:${attribute.id}`}>{attribute.name}<input id={`new-attribute:${attribute.id}`} aria-invalid={!!errors[`attribute:${attribute.id}`]} value={form.attributes?.[attribute.id] || ''} onChange={(event) => change('attributes', { ...form.attributes, [attribute.id]: event.target.value })} />{errors[`attribute:${attribute.id}`] && <small role="alert">{errors[`attribute:${attribute.id}`]}</small>}</label>)}
         <PublicationOptionalAttributes fields={prepared.optionalAttributes} values={form.attributes} errors={errors} prefix="new" disabled={publishing||preparing} onChange={values=>change('attributes',values)}/>
         <label className={`${styles.catalogField} ${styles.catalogWide}`} htmlFor="new-description">Descrição<textarea id="new-description" rows={5} value={form.description || ''} onChange={(event) => change('description', event.target.value)} placeholder="Informações adicionais do produto" />{errors.description && <small role="alert">{errors.description}</small>}</label>
-        <h4 className={styles.catalogWide}>Venda e entrega</h4>
+        <h4 className={`${styles.catalogWide} ${styles.preparationSectionHeading}`}>Venda e entrega</h4>
         <div className={`${styles.catalogWide} ${styles.preparationSaleFields}`}>
           <div className={`${styles.preparationInlineFields} ${styles.preparationSaleGrid}`}>
             <label className={styles.catalogField} htmlFor="new-price">Preço de venda<input id="new-price" className={styles.preparationPriceInput} aria-invalid={!!errors.price} inputMode="decimal" value={priceText} onChange={(event) => { const text = formatarMoedaDigitada(event.target.value); setPriceText(text); change('price', moedaDigitadaParaNumero(text) ?? 0); }} placeholder="R$ 0,00" />{errors.price && <small role="alert">{errors.price}</small>}</label>
@@ -772,7 +774,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
         <h3 id="new-preparation-summary-title">Prévia do anúncio</h3>
         <div className={styles.preparationPreviewIdentity}>
           <div className={styles.preparationPreviewPhoto}><ProductThumbnail key={form.pictureUrl || product.picture || ''} url={form.pictureUrl || product.picture || undefined} name={product.name} /></div>
-          <div><p className={styles.preparationSummaryProduct}>{product.name}</p><p className={styles.preparationPreviewCode}>EAN {form.ean || 'Não informado'}</p></div>
+          <div><p className={styles.preparationSummaryProduct}>{product.name}</p></div>
         </div>
         <dl className={styles.preparationPreviewFinance}>
           <div><dt>Preço de venda</dt><dd className={styles.preparationPreviewPrice}>{Number.isFinite(form.price) && form.price > 0 ? `R$ ${priceText}` : 'A informar'}</dd></div>
@@ -790,7 +792,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
         <details className={styles.preparationPreviewDetails}><summary>Descrição e características</summary><p>{form.description || 'Descrição ainda não preenchida.'}</p><dl><div><dt>Categoria completa</dt><dd>{prepared.categories?.find(category => category.id === form.categoryId)?.path || prepared.categories?.find(category => category.id === form.categoryId)?.name || 'A confirmar'}</dd></div></dl>{previewAttributes.length > 0 && <dl>{previewAttributes.map(attribute => <div key={attribute.name}><dt>{attribute.name}</dt><dd>{attribute.value}</dd></div>)}</dl>}</details>
       </aside>
       <div className={styles.preparationActions} role="group" aria-label="Ações do anúncio">
-        <Tooltip texto="Fecha o formulário do anúncio."><BotaoAcaoCompacto className={styles.preparationCancel} disabled={!hasCancellableDraft || publishing || preparing} onClick={onClosePreparation ?? clearPreparation}>Fechar preparação</BotaoAcaoCompacto></Tooltip>
+        <Tooltip texto="Fecha o formulário do anúncio."><BotaoAcaoCompacto className={styles.preparationCancel} disabled={!hasCancellableDraft || publishing || preparing} onClick={onClosePreparation ?? clearPreparation}>Cancelar anúncio</BotaoAcaoCompacto></Tooltip>
         <Tooltip texto="Consulta novamente os dados e requisitos do produto."><BotaoAcaoCompacto id="new-preparation" className={styles.preparationReview} disabled={!canManage || !selectedAccount || preparing || publishing || !!publishedId} onClick={() => void prepare(form.ean, product.id, form.categoryId)}>Revalidar dados</BotaoAcaoCompacto></Tooltip>
         {multiAccount && <Tooltip texto="Mostra o que falta e indica onde corrigir."><BotaoAcaoCompacto disabled={publishing || preparing} onClick={() => setPendingPanelOpen(true)}>{`Pendências (${pendingCount})`}</BotaoAcaoCompacto></Tooltip>}
         {activeAttempt && publicationOutcomes.length > 0 && <Tooltip texto="Mostra o resultado da última tentativa e o motivo de cada pendência."><BotaoAcaoCompacto className={styles.preparationReview} disabled={preparing || publishing} onClick={()=>{setPublicationSummary(activeAttempt.summary);setPublicationNeedsReview(true);setPublicationSucceeded(true);}}>Último resultado</BotaoAcaoCompacto></Tooltip>}
@@ -800,6 +802,9 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
           : "Envia o anúncio às contas selecionadas."}><BotaoAcaoCompacto className={styles.preparationPublish} aria-describedby={publishedId ? undefined : "new-publication-readiness"} disabled={!canManage || !selectedAccount || publishing || preparing || !!publishedId} onClick={() => void publish()}>{simulation ? publishing ? 'Simulando…' : 'Simular publicação' : publishing ? 'Publicando…' : publishedId ? 'Publicado' : 'Publicar'}</BotaoAcaoCompacto></Tooltip>
       </div>
       </div></div>
+    </div>}
+    {!product && (onClosePreparation || hasCancellableDraft) && <div className={styles.preparationActions}>
+        <BotaoAcaoCompacto disabled={(!onClosePreparation && !hasCancellableDraft) || publishing || preparing || searchingProducts} onClick={onClosePreparation ?? clearPreparation}>Cancelar anúncio</BotaoAcaoCompacto>
     </div>}
     {contentSaved && !hasLocalChanges && <p role="status" className={styles.catalogSuccess}>Alterações salvas no cadastro do produto.</p>}
     {(message || technicalDetails) && <section className={styles.newListingFooter} aria-label="Retorno da preparação">

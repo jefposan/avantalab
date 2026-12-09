@@ -112,10 +112,12 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
   assert.equal(actions.props.role,'group');
   assert.equal(actions.props['aria-label'],'Ações do anúncio');
   const actionButtons=all(actions).filter(node=>node.type==='button');
-  assert.deepEqual(actionButtons.map(node=>node.props.children),['Fechar preparação','Revalidar dados','Salvar alterações',simulated?'Simular publicação':'Publicar']);
+  assert.deepEqual(actionButtons.map(node=>node.props.children),['Cancelar anúncio','Revalidar dados','Salvar alterações',simulated?'Simular publicação':'Publicar']);
   assert.deepEqual(actionButtons.map(node=>node.props.className),['preparationCancel','preparationReview','preparationReview','preparationPublish']);
   assert.equal(all(tree).some(node=>node.props?.children==='Validar EAN'),false,'EAN recebido e válido não pede nova validação');
-  assert.equal(byId('new-local-ean').props['aria-describedby'],undefined);
+  assert.equal(byId('new-local-ean'),undefined,'EAN cadastrado não abre campo duplicado');
+  assert.equal(byId('new-registered-ean').props.children,`EAN ${prepared.ean}`);
+  assert.equal(all(tree).filter(node=>node.props?.children==='Cancelar anúncio').length,1);
   all(tree).find(node=>node.type==='shipping').props.onReview({shippingQuoteToken:'simulated-proof'},false);render();
   // Confirmação ausente não transforma o botão em um controle morto: indica a pendência sem POST.
   assert.equal(button('Publicar').props.disabled,false);
@@ -127,11 +129,6 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
   byId('catalog-match').props.onChange({target:{checked:true}});render();
   assert.equal(byId('catalog-match').props['aria-invalid'],false);
   assert.equal(byId('catalog-match-error'),undefined);
-  byId('new-local-ean').props.onChange({target:{value:'7899882306941'}});render();
-  await button('Publicar').props.onClick();await new Promise(setImmediate);render();frames.splice(0).forEach(fn=>fn());
-  assert.equal(requests.filter(row=>row.path==='publicar').length,0,'EAN alterado não é silenciosamente substituído pelo código antigo no envio');
-  assert.equal(focused.at(-1),'new-local-ean');
-  byId('new-local-ean').props.onChange({target:{value:prepared.ean}});render();
   assert.equal(button('Publicar').props.disabled,false);
   const sending=button('Publicar').props.onClick();render();
   assert.equal(all(tree).find(node=>node.type==='publication-popup').props.aberto,true);
@@ -175,12 +172,10 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
   assert.equal(byId('new-price').props.value,'199,00');
   failure=Object.assign(new Error('O Mercado Livre exigiu EAN.'),{code:'invalid_fields',fields:{ean:'EAN / GTIN obrigatório nesta categoria.'}});
   await button('Publicar').props.onClick();await new Promise(setImmediate);render();frames.splice(0).forEach(fn=>fn());
-  assert.equal(focused.at(-1),'new-local-ean');assert.equal(scrolled.at(-1),'new-local-ean');
-  assert.equal(byId('new-local-ean').props['aria-invalid'],true);
-  assert.ok(button('Validar EAN'),'recusa de EAN permite revalidar mesmo sem alterar o código');
-  assert.equal(byId('new-local-ean').props['aria-describedby'],'new-local-ean-error');
-  assert.notEqual(focused.at(-1),'new-ean');
-  assert.equal(byId('new-local-ean-error').props.children,'EAN / GTIN obrigatório nesta categoria.');
+  assert.equal(focused.at(-1),'new-registered-ean');assert.equal(scrolled.at(-1),'new-registered-ean');
+  assert.equal(byId('new-local-ean'),undefined);
+  assert.equal(button('Validar EAN'),undefined);
+  assert.match(JSON.stringify(byId('new-local-ean-error').props.children),/cadastre o produto/);
   assert.equal(published,0,'recusas e respostas desconhecidas não encerram a preparação');
   if (!simulated) {
     props.multiAccountEnabled=true;
@@ -264,7 +259,7 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
     currentMulti().props.onReviewResult('Resultado do Kian',outcomes);render();
     const modal=()=>all(tree).find(node=>node.type==='publication-popup');
     modal().props.aoConfirmar();render();
-    button('Fechar preparação').props.onClick();render();
+    button('Cancelar anúncio').props.onClick();render();
     assert.equal(byId('new-description'),undefined);
     const before=requests.length;
     props.copyRequest={...props.copyRequest,id:'kian-reopen'};
@@ -289,12 +284,21 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
     assert.deepEqual(JSON.parse(JSON.stringify(currentMulti().props.form.packageDimensions)),dimensions);
     assert.ok(button('Último resultado'));
 
-    button('Fechar preparação').props.onClick();render();
+    button('Cancelar anúncio').props.onClick();render();
     prepared.localProductRevision=8;
     props.copyRequest={...props.copyRequest,id:'kian-new-revision'};
     render();await new Promise(setImmediate);render();render();
     assert.equal(byId('new-description').props.value,form.description);
     assert.ok(button('Último resultado'),'a mudança de revisão mantém o diagnóstico anterior');
+    button('Cancelar anúncio').props.onClick();render();
+    props.multiAccountEnabled=false;
+    props.copyRequest={...props.copyRequest,id:'product-without-ean'};
+    prepared.ean=''; prepared.registeredEan=''; prepared.localProductRevision=9; form.ean='';
+    render();await new Promise(setImmediate);render();
+    assert.equal(byId('new-local-ean').props.readOnly,false);
+    assert.equal(byId('new-local-ean').props.value,'');
+    byId('new-local-ean').props.onChange({target:{value:'7891129598607'}});render();
+    assert.ok(button('Validar EAN'));
   }
 });
 

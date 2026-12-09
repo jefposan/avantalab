@@ -82,7 +82,7 @@ test('Novo anúncio recebe os dados locais e destaca pendências antes do primei
 test('formulário real abre cadastro mínimo na conta escolhida e preserva edições ao validar categoria/foto', async () => {
   const states = [], refs = [], effects = [], requests = [];
   let cursor = 0, refCursor = 0, first = true;
-  const preparation = { status: 'found', ean: '', localProductId: 'local', notice: 'Dados do cadastro preparados para a conta selecionada. Selecione a categoria correta para consultar as condições de venda.', product: { id: 'local', name: 'Ventilador WAP Turbo Flow 50 cm Mesa e Parede 127 V', source: 'local_product', pictures: [], picture: null, attributes: [], description: '' }, categories: [] };
+  const preparation = { status: 'found', ean: '', registeredEan: '', localProductId: 'local', notice: 'Dados do cadastro preparados para a conta selecionada. Selecione a categoria correta para consultar as condições de venda.', product: { id: 'local', name: 'Ventilador WAP Turbo Flow 50 cm Mesa e Parede 127 V', source: 'local_product', pictures: [], picture: null, attributes: [], description: '' }, categories: [] };
   const form = { ean: '', productId: 'local', categoryId: '', price: 0, stock: 0, listingType: '', shippingMode: '', condition: '', warrantyType: '', localProductId: 'local', description: '', attributes: {} };
   const hooks = {
     useState(initial) { const i = cursor++; if (!(i in states)) states[i] = typeof initial === 'function' ? initial() : initial; return [states[i], next => { states[i] = typeof next === 'function' ? next(states[i]) : next; }]; },
@@ -186,9 +186,9 @@ test('formulário real abre cadastro mínimo na conta escolhida e preserva ediç
   input('new-local-ean').props.onChange({ target: { value: '7899882306941' } }); tree = render();
   assert.ok(button('Validar EAN'));
   assert.equal(input('new-local-ean').props['aria-invalid'], true);
-  assert.ok(button('Fechar preparação'));
+  assert.ok(button('Cancelar anúncio'));
   assert.equal(all(tree).some(node => node.props?.children === 'Limpar preparação'), false);
-  button('Fechar preparação').props.onClick(); tree = render();
+  button('Cancelar anúncio').props.onClick(); tree = render();
   assert.equal(all(tree).some(node => node.props?.id === 'new-local-ean'), false);
   assert.equal(all(tree).some(node => node.props?.id === 'new-ean'), false);
   assert.equal(input('new-search-description').props.value, '');

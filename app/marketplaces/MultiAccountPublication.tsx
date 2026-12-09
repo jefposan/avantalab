@@ -132,14 +132,16 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
   requestAnimationFrame(()=>{
    const packaging=field==='packageDimensions';
    const target=field==='publicationFormat'&&publicationMode==='same'?'shared-publicationFormat':packaging&&publicationMode==='same'?'shared-packageDimensions':destinationFieldId(id,field);
-   const exists=!!root.current?.ownerDocument.getElementById(target);
+   const document = root.current?.ownerDocument;
+   const fieldTarget = target === 'new-local-ean' && !document?.getElementById(target) ? 'new-registered-ean' : target;
+   const exists=!!document?.getElementById(fieldTarget);
    if(packaging&&(!exists||disabled||busy||(publicationMode==='different'&&validating))){
     pendingPackagingFocus.current=id;
     if(form.shippingMode!=='me2') focusPublicationField('new-shippingMode',root.current);
     return;
    }
    pendingPackagingFocus.current=null;
-   focusPublicationField(exists?target:`destination-${id}-review`,root.current,focusInput);
+   focusPublicationField(exists?fieldTarget:`destination-${id}-review`,root.current,focusInput);
   });
  }
  useEffect(()=>{
@@ -343,7 +345,7 @@ export default forwardRef<MultiAccountPublicationHandle,Props>(function MultiAcc
       </section>;
     })}
   </>}
-  {publicationMode==='different'&&selected.filter(id=>!existingDestination(lockedLinks,id)).map(id=>{const row=reviews[id],account=eligible.find(account=>account.id===id);if(!row)return <section key={id} id={`destination-${id}-review`} tabIndex={-1} className={styles.multiAccountReview} aria-label={`Preparação de ${accountDisplayName(account)}`}><h4 className={styles.multiAccountReviewHeading}>{accountDisplayName(account)}</h4><p role="status">{results[id]||'Aguardando validação automática…'}</p></section>;return <section key={id} id={`destination-${id}-review`} tabIndex={-1} className={styles.multiAccountReview} aria-label={`Preparação de ${accountDisplayName(account)}`}><div className={styles.multiAccountReviewHeading}><h4>{accountDisplayName(account)}</h4>{!row.status?.match(/published|pending/)&&shippingToggle(id,`frete de ${accountDisplayName(account)}`)}</div>
+  {publicationMode==='different'&&selected.filter(id=>!existingDestination(lockedLinks,id)).map(id=>{const row=reviews[id],account=eligible.find(account=>account.id===id);if(!row)return <section key={id} id={`destination-${id}-review`} tabIndex={-1} className={styles.multiAccountReview} aria-label={`Preparação de ${accountDisplayName(account)}`}><h4 className={styles.multiAccountReviewHeading}>{accountDisplayName(account)}<SellerReputationDot accountId={id} /></h4><p role="status">{results[id]||'Aguardando validação automática…'}</p></section>;return <section key={id} id={`destination-${id}-review`} tabIndex={-1} className={styles.multiAccountReview} aria-label={`Preparação de ${accountDisplayName(account)}`}><div className={styles.multiAccountReviewHeading}><h4>{accountDisplayName(account)}<SellerReputationDot accountId={id} /></h4>{!row.status?.match(/published|pending/)&&shippingToggle(id,`frete de ${accountDisplayName(account)}`)}</div>
    {(results[id]||row?.message)&&<p role="status">{results[id]||row?.message}</p>}
    {!row.status?.match(/published|pending/)&&<>
     <div className={styles.distinctPublicationFields}>

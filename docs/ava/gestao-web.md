@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.87 -->
+<!-- ava-version: 3.4.0.88 -->
+
+> Revisão 3.4.0.88: Na preparação de anúncios, confira o EAN cadastrado no topo. Para anunciar um produto com outro EAN, cadastre-o em Produtos cadastrados. Cancelar anúncio fica abaixo da prévia.
 
 > Revisão 3.4.0.87: No Recebimento no PWA, gestor ou administrador ativa a conta preparada sem abrir o checkout público. Preparar teste privado permite escolher produto e pagar uma cobrança real; a confirmação registra a venda e baixa o estoque. A emissora anterior permanece para pedidos antigos e reversão. Não informar pagamento concluído apenas pela emissão.
 

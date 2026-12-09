@@ -1,3 +1,8 @@
+## 3.4.0.88 - 09/12/2026
+
+- Anúncios Marketplace: destacar as quatro seções da preparação com faixas escuras e os cabeçalhos das contas em azul-claro.
+- Estreitar a prévia, exibir o EAN cadastrado uma única vez e colocar Cancelar anúncio junto às ações abaixo da prévia.
+
 # 3.4.0.87 — PWA: ativação da emissora Asaas e validação privada
 
 - Ativação autenticada da carteira preparada e dos dois avisos, com checkout público fechado.

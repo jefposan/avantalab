@@ -1188,15 +1188,29 @@
   margin: -16px -16px 0;
   padding: 12px 16px;
   border-radius: 12px 12px 0 0;
-  background: #17324c;
-  color: #fff;
-  font-size: 16px;
+  border-bottom: 1px solid #dae4ed;
+  background: #edf3f8;
+  color: #284158;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
 .multiAccountReview > div.multiAccountReviewHeading { display:flex;align-items:center;justify-content:space-between;gap:12px; }
 .multiAccountReviewHeading h4 { margin:0;font:inherit; }
+.dark .multiAccountReview > .multiAccountReviewHeading {
+  border-bottom-color: #40556c;
+  background: #24374d;
+  color: #dbeafe;
+}
+.multiAccountReviewHeading button[aria-controls] {
+  border-color: color-mix(in srgb, currentColor 28%, transparent);
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+}
+.multiAccountReviewHeading button[aria-controls]:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.multiAccountReviewHeading button[aria-controls]:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .sharedShippingToggle { display:flex;align-items:center;background:#17324c;border-radius:8px;padding:8px 10px; }
 .multiPublicationMode { display:grid;gap:10px;border:0;margin:4px 0 0;padding:12px 0;min-width:0; }
 .multiPublicationMode legend { padding:0;font-weight:600; }
@@ -1358,6 +1372,18 @@
   padding: 16px;
   border: 1px solid color-mix(in srgb, var(--brand) 20%, transparent);
   border-radius: 12px;
+}
+.preparationSectionHeading {
+  width: 100%;
+  margin: 0;
+  padding: 9px 12px;
+  border-bottom: 1px solid #34465c;
+  border-radius: 6px 6px 0 0;
+  background: #465970;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
 }
 .preparationGroup > :is(.catalogField, .catalogPictures, .preparationCategorySearch) { width: 100%; }
 .preparationCategorySearch {
@@ -1921,3 +1947,7 @@
 .sellerReputationDot[data-level='3_yellow'] { background:#f3c429; }
 .sellerReputationDot[data-level='4_light_green'] { background:#a5d66c; }
 .sellerReputationDot[data-level='5_green'] { background:#16804b; }
+
+@media screen and (min-width: 1001px) {
+  .narrowPreparationPreview { grid-template-columns: minmax(0, 1fr) clamp(290px, 28vw, 386px); }
+}

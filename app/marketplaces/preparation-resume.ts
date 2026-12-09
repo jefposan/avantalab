@@ -52,5 +52,5 @@ export function restorePreparationDraft(saved: PreparationResume, result: Catalo
   const draft = saved.draft;
   if (!draft || !result.localProductRevision || draft.revision !== result.localProductRevision
       || draft.categoryId !== form.categoryId || draft.accountId !== accountId) return;
-  return { name: draft.name, form: { ...form, ...draft.fields } };
+  return { name: draft.name, form: { ...form, ...draft.fields, ean: (result.registeredEan ?? form.ean) || draft.fields.ean } };
 }

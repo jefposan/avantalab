@@ -559,7 +559,7 @@ export async function prepareLocalProductPublication(db: SupabaseClient, connect
     result = { status: 'found', ean, product, localProductId: local.id, categories: categoryId ? [categoryDisplay(categoryId, '', null)] : [],
       blockingIssues: [{ code: error.code, message: error.message }], notice: 'Dados locais carregados. Tente validar novamente as opções da conta antes de publicar.' };
   }
-  result = { ...result, localProductId: local.id,localProductRevision:local.revision,referencePriceCents:local.price_cents, unitCostCents:local.unit_cost_cents, savedPackageDimensions: productPackageDimensions({ product: { ...product, attributes: local.attributes } }) };
+  result = { ...result, localProductId: local.id,localProductRevision:local.revision,registeredEan:local.ean || '',referencePriceCents:local.price_cents, unitCostCents:local.unit_cost_cents, savedPackageDimensions: productPackageDimensions({ product: { ...product, attributes: local.attributes } }) };
   const defaultOnlinePriceCents=suggestedPriceCents(local.price_cents,(await readPriceSettings(db,connection.empresa_id)).percentages)?.ideal || 0;
   const savedAttributes = local.publication_form.attributes || {};
   const otherProductDraft = local.attributes.some(attribute => {
