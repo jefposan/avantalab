@@ -3477,3 +3477,5 @@ GUIAS['gestao-web'] += ' A espera do leitor de EAN não é aplicada à reconfirm
 GUIAS['gestao-web'] += ' Na preparação de várias contas, use as setas para mostrar ou ocultar os quadros de frete. As duas ações de validação ficam abaixo do frete, seguidas da confirmação do produto.';
 
 GUIAS['gestao-web'] += ' Em Anunciados, o motivo da pausa aparece no resumo do produto e na situação por conta em Ver anúncios, quando informado pelo marketplace.';
+
+GUIAS['gestao-web'] += ' Revisão 3.4.0.85: Em Anúncios Marketplace, Configurações do AvantaPreços, Recebimento no PWA, gestor e administrador do Saldão podem validar a chave Asaas. O sistema identifica a carteira aprovada e guarda a nova credencial em preparação no cofre, sem trocar a conta emissora atual. A API executa no PWA independente, com autorização compartilhada. Avisos de Pix e cartão são preparados com filas pausadas. Após confirmação, o comprador combina retirada ou envio pelo contato do PWA com o pedido. Não afirmar que o checkout público foi liberado: depende de validação da nova conta e dos pagamentos.';

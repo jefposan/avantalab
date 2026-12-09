@@ -18,6 +18,7 @@ const rootFiles = new Set(['package.json', 'package-lock.json', 'tsconfig.json',
 
 const entryPoints = ['app/layout.tsx', 'proxy.ts'];
 for (const file of tracked) {
+  if (file === 'app/api/modulos/marketplaces/recebimento-pix/route.ts') continue;
   const includedRoute = pricingOnly ? isAvantaprecosRoute(file) : modulePath.test(file);
   const applicationFile = file.startsWith('app/') && (!routeFile.test(file) || includedRoute);
   if (!applicationFile && !rootFiles.has(file) && !file.startsWith('public/')) continue;

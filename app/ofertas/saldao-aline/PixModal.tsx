@@ -4,7 +4,7 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import CardExpandidoModal from '@/app/components/CardExpandidoModal';
 import styles from './catalog.module.css';
-import { offerMoney } from '@/app/modules/ofertas/catalog';
+import { OFFERS_CONTACTS, offerMoney } from '@/app/modules/ofertas/catalog';
 import { calcularParcelamento, taxaCartaoSimulada, type TaxaCartao } from '@/app/modules/ofertas/parcelamento-cartao';
 
 type Status = 'PENDING' | 'confirmado' | 'cancelado' | 'em_conferencia';
@@ -33,6 +33,7 @@ export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = f
   const [tentativa, setTentativa] = useState(0);
   const [comprador, setComprador] = useState<{ nome: string; cpf: string } | null>(null);
   const [linkCartao, setLinkCartao] = useState('');
+  const [pedidoConfirmado, setPedidoConfirmado] = useState(pedidoRetorno ?? '');
   const [parcelas, setParcelas] = useState(1);
   const acompanharParcelas = (teste || faturaCartao) && metodo === 'CREDIT_CARD' && !pedidoRetorno && valorCentavos !== undefined;
   const opcoes = acompanharParcelas ? Array.from({length: 10}, (_, i) =>
@@ -65,6 +66,7 @@ export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = f
         if (controller.signal.aborted) return;
         setErro('');
         setStatus(estado);
+        if (estado === 'confirmado') setPedidoConfirmado(pedido);
         encerrar = estado !== 'PENDING';
         if (encerrar) {
           setPix(null);
@@ -98,6 +100,7 @@ export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = f
         if (controller.signal.aborted) return;
         if (['confirmado', 'cancelado', 'em_conferencia'].includes(dados?.status)) {
           setStatus(dados.status);
+          if (dados.status === 'confirmado') setPedidoConfirmado(dados.pedido ?? '');
           if (dados.status === 'cancelado') sessionStorage.removeItem(chave);
           return;
         }
@@ -163,7 +166,12 @@ export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = f
       <header><h2>{titulo}</h2><button type="button" aria-label="Fechar pagamento" onClick={onFechar}>×</button></header>
       <p>{nome}</p>
       {teste && <p role="note">Simulação local. Use apenas dados fictícios.</p>}
-      {status === 'confirmado' && <p role="status"><strong>Pagamento confirmado.</strong> Obrigado pela compra! Entre em contato para combinar a entrega.</p>}
+      {status === 'confirmado' && <>
+        <p role="status"><strong>Pagamento confirmado.</strong> Obrigado pela compra! Entre em contato para combinar a retirada ou o envio.</p>
+        <a className={styles.whatsapp} href={`${OFFERS_CONTACTS[0].url}?text=${encodeURIComponent(
+          `Olá! Meu pagamento no Saldão Aline foi confirmado. Gostaria de combinar a retirada ou o envio.${pedidoConfirmado ? ` Pedido: ${pedidoConfirmado}.` : ''}`,
+        )}`} target="_blank" rel="noopener noreferrer">Combinar pelo WhatsApp</a>
+      </>}
       {status === 'cancelado' && <p role="status"><strong>{metodo === 'PIX' ? 'Pix expirado.' : 'Pagamento encerrado.'}</strong> A reserva foi liberada.</p>}
       {status === 'em_conferencia' && <p role="status">Pagamento em conferência. Entre em contato para acompanhar seu pedido.</p>}
       {pix && <div className={styles.pixDados}>

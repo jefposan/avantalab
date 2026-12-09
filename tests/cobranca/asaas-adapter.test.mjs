@@ -121,6 +121,18 @@ test('o Pix de homologação usa apenas a chave e o host dedicados ao Saldão', 
   assert.equal('split' in pixCalls[0].body, false);
 });
 
+test('identifica pela chave uma carteira única e rejeita um resultado ambíguo', async (t) => {
+  const carteira = 'a1876203-97f8-4584-8405-deeef0f84bb3';
+  const conta = adapter.criarConexaoPagamentoOfertasAsaas('producao', '$aact_prod_chave_loja');
+  let carteiras = [{ id: carteira.toUpperCase() }];
+  t.mock.method(global, 'fetch', async url => Response.json(
+    new URL(url).pathname.endsWith('/wallets/') ? { data: carteiras } : { general: 'APPROVED' },
+  ));
+  assert.deepEqual(await conta.identificarContaRecebedora(), { estado: 'validada', carteira });
+  carteiras = [{ id: carteira }, { id: 'a1876203-97f8-4584-8405-deeef0f84bb4' }];
+  assert.deepEqual(await conta.identificarContaRecebedora(), { estado: 'carteira_invalida' });
+});
+
 test('a chave do lojista precisa identificar a carteira selecionada e estar aprovada', async (t) => {
   const walletId = 'a1876203-97f8-4584-8405-deeef0f84bb3';
   const outroWalletId = 'a1876203-97f8-4584-8405-deeef0f84bb4';
@@ -148,4 +160,20 @@ test('o recebedor de produção usa exclusivamente o host oficial e rejeita a ch
   await asaas.consultarCobranca('pay_teste');
   assert.equal(calls.at(-1).url, 'https://api.asaas.com/v3/payments/pay_teste');
   assert.equal(calls.at(-1).init.headers.access_token, '$aact_prod_fake');
+});
+
+
+test('webhook usa a conta conectada e nasce com a fila interrompida', async (t) => {
+  const conta = adapter.criarConexaoPagamentoOfertasAsaas('producao', '$aact_prod_chave_loja');
+  t.mock.method(global, 'fetch', async (url, init) => {
+    assert.equal(url, 'https://api.asaas.com/v3/webhooks');
+    assert.equal(init.method, 'POST'); assert.equal(init.redirect, 'error');
+    assert.equal(init.headers.access_token, '$aact_prod_chave_loja');
+    const dados = JSON.parse(init.body);
+    assert.equal(dados.interrupted, true); assert.equal(dados.enabled, true);
+    assert.equal(dados.sendType, 'SEQUENTIALLY'); assert.equal(dados.apiVersion, 3);
+    return Response.json({ id: 'web_teste' });
+  });
+  assert.equal((await conta.criarWebhookDePagamento({ name: 'Pix', url: 'https://example.com/webhook',
+    email: 'teste@example.com', authToken: 'p'.repeat(40), events: ['PAYMENT_RECEIVED'] })).ok, true);
 });

@@ -1,0 +1,46 @@
+# Validação autenticada e conexão Asaas — 3.4.0.85
+
+09/12/2026. PADRÃO AVANTA 1.25.0. Base oficial consultada na rede: 5565bf183adce6716c4cfb94cd6da5a1b8f0b442 (3.4.0.84). Checkout compartilhado preservado.
+
+## Sessão real na Gestão
+
+O responsável autenticou a sessão no navegador. Testes executados pela interface da Gestão em produção, sem extrair tokens ou senhas:
+
+- Seleção de Saldão Aline como Gestor Master, entrada pelo menu em Anúncios Marketplace e retorno ao Dashboard, conservando a sessão.
+- Quatro contas JEFF, ADRIANO, ALINE e CIDY apresentadas como conectadas; sem renovar, desconectar ou pedir login OAuth.
+- 243 produtos cadastrados; 162 produtos/496 anúncios e 296 vendas Online apresentados no momento da consulta.
+- Estoque Saldão: 81 produtos; busca pelo EAN 7899882313963 retorna Escova Rotativa Mondial ERB-01. Ficha mostra Online 2, Saldão 5, total 7 unidades, referência R$ 190,00.
+- Edição de cadastro aberta com dados existentes e cancelada sem gravação. Consulta de vendas diretas (102 registros apresentados), incluindo confirmadas/canceladas, operacional.
+- Troca para Kaminoke, Administrador: nenhum módulo disponível no menu. Não recebeu o módulo nem os dados de Saldão. Perfil Saldão Aline restaurado.
+- A preparação de anúncio aberta originalmente em outra aba foi preservada.
+
+Esses testes reais cobrem consulta, navegação, isolamento de empresa e abertura/cancelamento de formulário. Não foi criada/cancelada venda, movimentado estoque nem emitida/paga cobrança em produção para testar a separação. A sessão disponível não tem vínculo de operador no Saldão; essa matriz foi validada em testes automatizados com dependências simuladas, usando o autorizador real.
+
+## Pendência local recuperada
+
+A fonte temporária original de 3.4.0.38 não estava mais disponível. Recuperado o conteúdo dos comandos e da entrega registrados no chat “MKT PLACE 03/12/26 - PWA”, aplicado e revisado contra a main atual. Não foi copiado um snapshot antigo por cima da main.
+
+- Identificação automática de carteira única pela chave, exigindo conta aprovada.
+- Nova credencial criptografada em `cofre_integracoes`, finalidade `chave-api-em-preparacao`. A finalidade emissora `chave-api-pix` não é alterada.
+- Rejeição da carteira já em uso como nova conta; chave não retorna ao navegador.
+- Webhooks Pix/cartão no host independente, criados com `interrupted: true`, sem duplicar avisos existentes nem ativar filas. Falta de configuração/capacidade ou falha do provedor é informada.
+- Confirmação agradece a compra, orienta retirada/envio e mantém o pedido no link do WhatsApp. Não envia mensagem automaticamente.
+- Aviso prévio sobre prazo/modalidade/custo da entrega no formulário de pagamento.
+
+API própria de recebimento movida para `app/modules/ofertas/recebimento-api.ts`, com entrada no PWA independente. A Gestão mantém compatibilidade por encaminhamento explícito, autenticação/permissões e OAuth compartilhados. A cópia de rota sai dos builds da Gestão com a flag ativa e não entra no pacote de Anúncios. Interface de configuração é publicada em Anúncios Marketplace. Não há chaves copiadas para outros projetos.
+
+## Validações locais
+
+17 testes Asaas passaram: identificação da conta, preparação dos webhooks, permissões, isolamento, preservação da emissora e confirmação idempotente com banco de teste. Cinco testes do serviço passaram. Build do PWA independente aprovado com a rota própria de recebimento. TypeScript da main gerado com `next typegen` antes da verificação; ausência inicial de RouteContext resolvida pela geração oficial de tipos. Primeiro build bloqueado por DNS do sandbox para Google Fonts; compilação com rede autorizada passou.
+
+## Publicação e reversão
+
+Pendente neste registro inicial: preview, integração, publicação e conferência autenticada da API encaminhada. Não considerar esta seção como prova dessas etapas até a atualização do registro.
+
+Publicar primeiro PWA e interface de Anúncios; publicar Gestão uma vez para acrescentar o encaminhamento da API de recebimento. Não é necessário publicar Gestão nas futuras alterações internas do PWA. Reversão por novo commit e pipeline oficial ou flag desativada/recompilação das rotas de compatibilidade. Nenhuma migração nova, exclusão de conta ou ativação de checkout nesta entrega.
+
+## Limites da integração financeira
+
+Checkout público permanece desligado. Aprovação e conexão da nova conta PJ, validação de evento real dessa conta e ativação como emissora continuam etapas posteriores. Não foi usado/pago o piloto antigo da conta Jefferson. Alerta de produto vendido, fluxo completo de entrega e estorno Asaas, citados no histórico como lacunas ainda não implementadas, não são apresentados como concluídos por esta recuperação da conexão.
+
+Referência do contrato de criação com fila interrompida: https://docs.asaas.com/reference/criar-novo-webhook .

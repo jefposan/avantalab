@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.84 -->
+<!-- ava-version: 3.4.0.85 -->
+
+> Revisão 3.4.0.85: Em Anúncios Marketplace → Configurações do AvantaPreços → Recebimento no PWA, gestores e administradores do Saldão informam somente a chave Asaas. A carteira aprovada fica em preparação no cofre, sem substituir a emissora atual. Os avisos Pix/cartão são preparados no PWA independente com filas pausadas. Checkout público permanece fechado até validar a nova conta e os pagamentos.
 
 > Revisão 3.4.0.84: Em Anunciados, confira o motivo da pausa no resumo e em Ver anúncios para consultar a situação de cada conta.
 

@@ -185,6 +185,7 @@ export default function Catalog({vendedor}: {vendedor: VendedorPublico | null}){
    <section className={`${styles.dialog} ${styles.paymentSelector}`}>
     <header><h2>Forma de pagamento</h2><button type="button" aria-label="Fechar formas de pagamento" onClick={()=>setCompra(null)}>×</button></header>
     <div className={styles.paymentSummary}><p>{compra.oferta.name}</p><div><span>Total</span><strong>{offerMoney(compra.total)}</strong></div></div>
+    <p>Antes de pagar, confirme com o Saldão a modalidade, o prazo e eventual custo de retirada ou envio.</p>
     <fieldset className={styles.paymentMethods} aria-label="Selecione a forma de pagamento">
      {data?.pixAtivo&&<label><input type="radio" name="forma-pagamento" checked={metodo==='PIX'} onChange={()=>setMetodo('PIX')}/><span><strong>Pix</strong><small>QR Code ou Pix Copia e Cola</small></span></label>}
      {data?.pagamentoOficial&&<label><input type="radio" name="forma-pagamento" checked={metodo==='CREDIT_CARD'} onChange={()=>setMetodo('CREDIT_CARD')}/><span><strong>Cartão de crédito</strong><small>Pagamento pelo Asaas</small></span></label>}

@@ -222,18 +222,42 @@ export function criarConexaoPagamentoOfertasAsaas(ambiente: AmbientePagamentoOfe
     return `/payments/${id}`;
   }
 
+  const formatoCarteira = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+  async function identificarContaRecebedora(walletIdEsperado?: string) {
+    const esperado = walletIdEsperado?.trim().toLowerCase();
+    if (esperado !== undefined && !formatoCarteira.test(esperado)) return { estado: 'carteira_invalida' } as const;
+
+    const carteiras = await asaasFetch<{ data: Array<{ id: string }>; hasMore?: boolean }>('/wallets/', consulta(), conexao);
+    if (!carteiras.ok || !Array.isArray(carteiras.data?.data) || carteiras.data.hasMore) return { estado: 'credencial_nao_validada' } as const;
+    const ids = carteiras.data.data.flatMap(carteira => {
+      if (typeof carteira?.id !== 'string') return [];
+      const id = carteira.id.toLowerCase();
+      return formatoCarteira.test(id) ? [id] : [];
+    });
+    const carteira = esperado ?? (ids.length === 1 ? ids[0] : undefined);
+    if (!carteira) return { estado: 'carteira_invalida' } as const;
+    if (!ids.includes(carteira)) return { estado: 'conta_divergente' } as const;
+
+    const cadastro = await asaasFetch<{ general: string }>('/myAccount/status/', consulta(), conexao);
+    if (!cadastro.ok || !cadastro.data?.general) return { estado: 'credencial_nao_validada' } as const;
+    return cadastro.data.general === 'APPROVED' ? { estado: 'validada', carteira } as const : { estado: 'cadastro_pendente' } as const;
+  }
+
   return {
+    identificarContaRecebedora,
+    consultarWebhooks() {
+      return asaasFetch<{ hasMore?: boolean; data: Array<{ url?: string; enabled?: boolean; interrupted?: boolean; events?: string[] }> }>(
+        '/webhooks?limit=100', consulta(), conexao,
+      );
+    },
+    criarWebhookDePagamento(dados: { name: string; url: string; email: string; authToken: string; events: readonly string[] }) {
+      return asaasFetch('/webhooks', {
+        ...consulta(), method: 'POST',
+        body: JSON.stringify({ ...dados, apiVersion: 3, enabled: true, interrupted: true, sendType: 'SEQUENTIALLY' }),
+      }, conexao);
+    },
     async validarContaRecebedora(walletIdEsperado: string) {
-      const esperado = walletIdEsperado.trim().toLowerCase();
-      if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(esperado)) return 'carteira_invalida';
-
-      const carteiras = await asaasFetch<{ data: Array<{ id: string }> }>('/wallets/', consulta(), conexao);
-      if (!carteiras.ok || !Array.isArray(carteiras.data?.data)) return 'credencial_nao_validada';
-      if (!carteiras.data.data.some(carteira => typeof carteira?.id === 'string' && carteira.id.toLowerCase() === esperado)) return 'conta_divergente';
-
-      const cadastro = await asaasFetch<{ general: string }>('/myAccount/status/', consulta(), conexao);
-      if (!cadastro.ok || !cadastro.data?.general) return 'credencial_nao_validada';
-      return cadastro.data.general === 'APPROVED' ? 'validada' : 'cadastro_pendente';
+      return (await identificarContaRecebedora(walletIdEsperado)).estado;
     },
     async obterClienteDoPedido(referencia: string, cliente: { name: string; cpfCnpj: string }) {
       const filtros = new URLSearchParams({ externalReference: referencia, limit: '2' });

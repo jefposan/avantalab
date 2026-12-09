@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 const pwa = ['app/ofertas/saldao-aline/page.tsx', 'app/ofertas/saldao-aline/imagem/route.tsx',
   'app/ofertas/saldao-aline/manifest.webmanifest/route.ts', 'app/ofertas/saldao-aline/sw.js/route.ts',
   'app/ofertas/saldao-aline/informacoes/[documento]/page.tsx',
-  'app/api/ofertas/saldao-aline/route.ts', 'app/api/ofertas/saldao-aline/pix/route.ts'];
+  'app/api/modulos/marketplaces/recebimento-pix/route.ts', 'app/api/ofertas/saldao-aline/route.ts', 'app/api/ofertas/saldao-aline/pix/route.ts'];
 const retained = ['app/ofertas/saldao-aline/Catalog.tsx', 'app/ofertas/saldao-aline/layout.tsx',
   'app/api/ofertas/pix/asaas/webhook/route.ts', 'app/modules/ofertas/server.ts',
   'app/api/modulos/marketplaces/conexoes/mercado-livre/callback/route.ts', 'app/marketplaces/page.tsx'];

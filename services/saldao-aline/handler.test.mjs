@@ -9,7 +9,7 @@ test('encaminhamento é explícito e mantém URLs instaladas e links existentes'
   assert.deepEqual(rules.map(rule => rule.source), [
     '/ofertas/saldao-aline', '/ofertas/saldao-aline/manifest.webmanifest', '/ofertas/saldao-aline/sw.js',
     '/ofertas/saldao-aline/imagem', '/ofertas/saldao-aline/informacoes/:documento',
-    '/api/ofertas/saldao-aline', '/api/ofertas/saldao-aline/pix', '/saldao-assets/_next/:path*',
+    '/api/ofertas/saldao-aline', '/api/ofertas/saldao-aline/pix', '/api/modulos/marketplaces/recebimento-pix', '/saldao-assets/_next/:path*',
     '/ofertas/aline-192.png', '/ofertas/aline-512.png', '/ofertas/aline-logo.png',
     '/ofertas/ofertas-saldao-aline-compartilhar-v1.jpg',
   ]);
@@ -22,7 +22,7 @@ test('encaminhamento é explícito e mantém URLs instaladas e links existentes'
 test('somente rotas próprias saem da compilação da Gestão; webhooks e administração permanecem', () => {
   for (const path of ['app/ofertas/saldao-aline/page.tsx', 'app/ofertas/saldao-aline/imagem/route.tsx',
     'app/ofertas/saldao-aline/informacoes/[documento]/page.tsx', 'app/api/ofertas/saldao-aline/route.ts',
-    'app/api/ofertas/saldao-aline/pix/route.ts']) assert.equal(isSaldaoRoute(path), true, path);
+    'app/api/ofertas/saldao-aline/pix/route.ts', 'app/api/modulos/marketplaces/recebimento-pix/route.ts']) assert.equal(isSaldaoRoute(path), true, path);
   for (const path of ['app/api/ofertas/pix/asaas/webhook/route.ts', 'app/api/ofertas/pix/asaas/webhook-cartao/route.ts',
     'app/api/modulos/marketplaces/conexoes/route.ts', 'app/ofertas/saldao-aline/Catalog.tsx',
     'app/ofertas/outra-loja/page.tsx', 'app/ofertas/saldao-aline/cartao-teste/route.ts',
