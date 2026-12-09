@@ -2,6 +2,7 @@
 
 - PWA de ofertas: recuperar a conexão Asaas pendente, identificar a carteira pela chave e salvar a nova emissora em preparação no cofre, sem alterar a conta em uso.
 - Recebimento no PWA passa a executar no projeto independente, com autorização compartilhada e encaminhamento explícito pela Gestão; OAuth e login permanecem compartilhados.
+- PWA: incluir no Tailwind independente os componentes compartilhados, preservando a camada modal e os controles de pagamento.
 - Pix e cartão: preparar webhooks na nova conta com filas pausadas; confirmação orienta retirada/envio e inclui o pedido no link de atendimento. Checkout público permanece desligado.
 - Validação autenticada na Gestão: entrada pelo menu, quatro conexões preservadas, consulta de produtos, estoque, vendas e abertura/cancelamento de edição; isolamento de empresa sem módulo conferido. Perfis operadores validados em testes automatizados com serviços simulados.
 

@@ -33,6 +33,12 @@ API própria de recebimento movida para `app/modules/ofertas/recebimento-api.ts`
 
 17 testes Asaas passaram: identificação da conta, preparação dos webhooks, permissões, isolamento, preservação da emissora e confirmação idempotente com banco de teste. Cinco testes do serviço passaram. Build do PWA independente aprovado com a rota própria de recebimento. TypeScript da main gerado com `next typegen` antes da verificação; ausência inicial de RouteContext resolvida pela geração oficial de tipos. Primeiro build bloqueado por DNS do sandbox para Google Fonts; compilação com rede autorizada passou.
 
+## Simulação local do comprador
+
+Produto fictício, CPF fictício e simulador local sem chaves Asaas: seleção de cartão, formulário, aprovação simulada e retorno apresentaram “Pagamento confirmado”, orientação de retirada/envio e link WhatsApp contendo o pedido. Nenhuma mensagem foi enviada.
+
+A inspeção visual revelou que o Tailwind do pacote não varria os componentes compartilhados fora de sua raiz: o popup estava sem camada fixa. O pacote passou a declarar `@source` explícito para os componentes oficiais e a interface do PWA, sem copiá-los. Correção validada novamente antes da publicação.
+
 ## Publicação e reversão
 
 Pendente neste registro inicial: preview, integração, publicação e conferência autenticada da API encaminhada. Não considerar esta seção como prova dessas etapas até a atualização do registro.

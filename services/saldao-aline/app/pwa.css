@@ -1,0 +1,5 @@
+@import '../../../app/globals.css';
+
+/* O Tailwind do pacote precisa enxergar os componentes compartilhados fora da raiz. */
+@source '../../../app/components';
+@source '../../../app/ofertas/saldao-aline';

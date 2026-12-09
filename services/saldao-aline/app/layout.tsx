@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import '@/app/globals.css';
+import './pwa.css';
 import '@/public/avanta-aparencia.css';
 import { inter } from '@/app/lib/fonts';
 import WebPopupScrollLock from '@/app/components/WebPopupScrollLock';
