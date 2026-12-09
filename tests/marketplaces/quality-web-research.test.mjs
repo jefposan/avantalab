@@ -50,7 +50,11 @@ test('rascunho por EAN exige código na fonte e prova da voltagem na variante ce
 });
 
 test('ficha da Oster recupera medidas individuais e alinha modelo e tensão ao EAN', () => {
- const html = `<h1>Fritadeira Oven Fryer 12L Oster</h1><table>
+ const html = `<h1>Fritadeira Oven Fryer 12L Oster</h1>
+ <div class="product-image"><div id="product-image-list"></div>
+ <a class="image-zoom" href="https://fabricante.example/oster.jpg"><img src="https://fabricante.example/thumb.jpg"></a>
+ <a zoom="https://fabricante.example/oster-lateral.jpg"><img src="https://fabricante.example/lateral-thumb.jpg"></a></div>
+ <a class="product-image"><img src="https://fabricante.example/acessorio.jpg"></a><table>
  <tr><th>Modelo</th><td>OFRT780-127</td><td>OFRT780-220</td></tr>
  <tr><th>Tensão</th><td>127V / 220V</td></tr>
  <tr><th>Código de barras</th><td>7898700216080 7898700216097</td></tr>
@@ -60,6 +64,7 @@ test('ficha da Oster recupera medidas individuais e alinha modelo e tensão ao E
  <tr><th>Peso Embalagem Master [Kg]</th><td>8,45 Kg</td></tr></table>`;
  const get = ean => Object.fromEntries(verifyQualityWebFacts(html,{ean,name:'',requireExactEan:true},[],url).map(fact=>[fact.field,fact]));
  const values = get('7898700216080');
+ assert.equal(values.PICTURES.value,'https://fabricante.example/oster.jpg\nhttps://fabricante.example/oster-lateral.jpg');
  assert.equal(values.MODEL.value,'OFRT780-127');
  assert.equal(values.VOLTAGE.value,'127V');
  assert.equal(get('7898700216097').VOLTAGE.value,'220V');

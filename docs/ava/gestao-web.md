@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.65 -->
+<!-- ava-version: 3.4.0.66 -->
+
+> Revisão 3.4.0.66: Preencher com IA pode preencher os links de fotos da galeria da ficha verificada. Confira as fotos em Descrição e fotos antes de salvar.
 
 > Revisão 3.4.0.65: Em Novo produto, Preencher com IA pode sugerir uma categoria e carregar os campos obrigatórios no mesmo clique. Confira a categoria e os dados antes de salvar.
 

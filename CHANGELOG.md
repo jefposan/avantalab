@@ -1,3 +1,7 @@
+## 3.4.0.66 - 08/12/2026
+
+- Preserva os dados técnicos da primeira fonte da pesquisa e inclui as fotos da galeria verificada no rascunho para revisão.
+
 ## 3.4.0.65 - 08/12/2026
 
 - Preencher com IA sugere a categoria, carrega os campos obrigatórios e preenche informações confirmadas para revisão antes de salvar.

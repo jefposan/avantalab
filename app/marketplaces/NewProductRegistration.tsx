@@ -116,7 +116,7 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
       const response = await request('produtos/qualidade/ia', {
         mode: 'registration', empresaId: companyId, ean: aiSearch.ean, name: draft.name, categoryId: draft.categoryId, connectionId: accountId, registrationTicket: aiSearch.ticket,
         filledFieldIds: [...draft.attributes.filter(item => item.value.trim()).map(item => item.id),
-          ...(draft.name.trim() ? ['NAME'] : []), ...(draft.description.trim() ? ['DESCRIPTION'] : [])],
+          ...(draft.name.trim() ? ['NAME'] : []), ...(draft.description.trim() ? ['DESCRIPTION'] : []), ...(draft.pictures.trim() ? ['PICTURES'] : [])],
       }, AbortSignal.any([controller.signal, AbortSignal.timeout(115_000)]));
       if (controller.signal.aborted || response.ean !== aiSearch.ean || !Array.isArray(response.facts)) return;
       const suggested = response.categorySuggestion as { id: string; name: string; path?: string } | undefined;
@@ -139,14 +139,15 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
         return;
       }
       const applied = facts.filter(fact => fact.field === 'NAME' ? !draft.name.trim()
-        : fact.field === 'DESCRIPTION' ? !draft.description.trim() : !draft.attributes.some(item => item.id === fact.field && item.value.trim()));
+        : fact.field === 'DESCRIPTION' ? !draft.description.trim() : fact.field === 'PICTURES' ? !draft.pictures.trim() : !draft.attributes.some(item => item.id === fact.field && item.value.trim()));
       if (!applied.length) { setFeedback('Os dados confirmados já estão na ficha.' + categoryNotice); return; }
       const description = applied.find(fact => fact.field === 'DESCRIPTION')?.value;
-      const attributes = applied.filter(fact => !['NAME','DESCRIPTION'].includes(fact.field));
+      const attributes = applied.filter(fact => !['NAME','DESCRIPTION','PICTURES'].includes(fact.field));
       setDraft(current => ({
         ...current,
         name: current.name || applied.find(fact => fact.field === 'NAME')?.value || '',
         description: current.description || description || '',
+        pictures: current.pictures || applied.find(fact => fact.field === 'PICTURES')?.value || '',
         attributes: [...current.attributes.filter(item => !attributes.some(fact => fact.field === item.id)), ...attributes.map(fact => ({ id: fact.field, name: fact.name, value: fact.value, valueId: fact.valueId }))],
       }));
       setAiFacts(previous => [...new Map([...previous, ...applied].map(fact => [fact.field, fact])).values()]);

@@ -12,7 +12,7 @@ import { packageDimensionFields, packageMeasureInBaseUnit } from '../publication
 import type { QualityFact } from '../quality-ai';
 
 const fields = Object.entries({
-  NAME: 'Nome do produto', BRAND: 'Marca', MODEL: 'Modelo', COLOR: 'Cor', VOLTAGE: 'Voltagem',
+  NAME: 'Nome do produto', PICTURES: 'Fotos da ficha do produto', BRAND: 'Marca', MODEL: 'Modelo', COLOR: 'Cor', VOLTAGE: 'Voltagem',
   TOTAL_CAPACITY: 'Capacidade', POWER: 'Potência', FREQUENCY: 'Frequência elétrica',
   HEIGHT: 'Altura do produto sem embalagem', WIDTH: 'Largura do produto sem embalagem',
   LENGTH: 'Comprimento do produto sem embalagem', WEIGHT: 'Peso do produto sem embalagem',
@@ -74,7 +74,7 @@ export async function researchRegistrationDraft(db: SupabaseClient, company: str
   if (packageDimensionFields.slice(0, 3).every(([, id]) => filled.has(id))) filled.add('PACKAGE_DIMENSIONS');
   if (filled.has(packageDimensionFields[3][1])) filled.add('PACKAGE_WEIGHT');
   const fingerprint = createHash('sha256').update(JSON.stringify([name, [...filled].sort()])).digest('hex');
-  const profile = `ficha-tecnica-4:${categoryId}:${fingerprint}`;
+  const profile = `ficha-tecnica-5:${categoryId}:${fingerprint}`;
   const { data, error } = await db.rpc('marketplace_registration_ai_claim', { p_company: company, p_ean: ean, p_profile: profile });
   const claim = object(data);
   if (error) throw new MarketplaceError(503, 'ai_budget', 'Não foi possível confirmar a cota da pesquisa.');
@@ -130,12 +130,15 @@ export async function researchRegistrationDraft(db: SupabaseClient, company: str
   } catch {
     if (!category?.proposal && !identified.length) throw new MarketplaceError(503, 'ai_unavailable', 'Não foi possível validar as fontes da pesquisa. Os campos continuam disponíveis para edição.');
   }
+  const verifiedFirst = new Set(identified.map(fact => fact.field));
+  discovered = [...identified, ...discovered.filter(fact => !verifiedFirst.has(fact.field))];
   if (identityFact) discovered = [identityFact, ...discovered.filter(fact => fact.field !== 'NAME')];
   const normalize = (value: string) => value.trim().toLocaleLowerCase('pt-BR').replace(/\s+/g, '').replace(/(\d),(?=\d)/g, '$1.');
   const facts = wanted.flatMap(({ id, name, options }) => {
     const candidates = discovered.filter(fact => fact.field === id);
     if (new Set(candidates.map(fact => normalize(fact.value))).size !== 1) return [];
     const candidate = candidates[0];
+    if (id === 'PICTURES') return [{ ...candidate, name }];
     if (id === 'PACKAGE_DIMENSIONS' || id === 'PACKAGE_WEIGHT') return packageFacts(candidate);
     const option = options.find(item => normalize(item.name) === normalize(candidate.value));
     if (options.length && !option) return [];
