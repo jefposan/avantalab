@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.69 -->
+<!-- ava-version: 3.4.0.70 -->
+
+> Revisão 3.4.0.70: O campo Saldo inicial Online de Novo produto é opcional. Ao salvar com o campo preenchido, a quantidade física informada já fica confirmada para a preparação do anúncio.
 
 > Revisão 3.4.0.69: Em Novo produto no Marketplace, uma consulta concluída sem ficha ativa por EAN libera Preencher com IA. Pesquisar e preencher continua disponível. Falha ou limite da consulta é informado separadamente.
 

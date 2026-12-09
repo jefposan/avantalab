@@ -1,3 +1,9 @@
+## 3.4.0.70 - 08/12/2026
+
+- Anúncios Marketplace: informar o saldo físico inicial Online ao salvar um novo produto.
+
+- Anúncios Marketplace: manter as características de Novo produto na mesma posição durante a digitação e reordenar ao sair do campo.
+
 ## 3.4.0.69 - 08/12/2026
 
 - Anúncios Marketplace: liberar o preenchimento por IA após a primeira consulta concluída sem ficha ativa por EAN, com nova pesquisa manual disponível e aviso distinto para falhas.

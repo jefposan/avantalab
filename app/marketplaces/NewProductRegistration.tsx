@@ -23,12 +23,12 @@ type CategoryLevel = {
 type SuggestedFact = { field: string; name: string; value: string; valueId?: string; sourceUrl: string };
 type Attribute = NonNullable<CatalogPreparation['product']>['attributes'][number];
 type Draft = {
-  name: string; sku: string; ean: string; description: string; pictures: string; price: string; unitCost: string;
+  name: string; sku: string; ean: string; description: string; pictures: string; price: string; unitCost: string; initialOnlineStock: string;
   categoryId: string; catalogProductId: string; attributes: Attribute[];
   condition: string; warrantyType: string; warrantyTime: string; shippingMode: string; listingType: string;
 };
 const empty: Draft = {
-  name: '', sku: '', ean: '', description: '', pictures: '', price: '', unitCost: '', categoryId: '', catalogProductId: '', attributes: [],
+  name: '', sku: '', ean: '', description: '', pictures: '', price: '', unitCost: '', initialOnlineStock: '', categoryId: '', catalogProductId: '', attributes: [],
   condition: '', warrantyType: '', warrantyTime: '', shippingMode: '', listingType: '',
 };
 const dimensions = ['Altura da embalagem', 'Largura da embalagem', 'Comprimento da embalagem', 'Peso da embalagem'];
@@ -52,6 +52,7 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
   const [officialText, setOfficialText] = useState({ description: false, pictures: false });
   const catalogLocked = Boolean(draft.catalogProductId);
   const [schema, setSchema] = useState<CatalogPreparation>();
+  const [editingAttributeFields, setEditingAttributeFields] = useState<CatalogPreparation['requiredAttributes']>();
   const [candidates, setCandidates] = useState<CatalogPreparation['candidates']>();
   const [categoryOptions, setCategoryOptions] = useState<CatalogPreparation['categories']>();
   const [categoryBrowserOpen, setCategoryBrowserOpen] = useState(false);
@@ -333,10 +334,11 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
       if (busy || !draft.name.trim()) return;
       const warning = checkSavedPackage(draft.attributes);
       if (warning) { setFeedback(warning); return; }
-      const {condition, warrantyTime, warrantyType, shippingMode, listingType} = draft;
+      const {condition, warrantyTime, warrantyType, shippingMode, listingType, initialOnlineStock, ...product} = draft;
       const submitter = (event.nativeEvent as SubmitEvent).submitter;
-      onSave({...draft, action:'create', validateAfterSave: submitter?.getAttribute('value') === 'validate', requestKey, price: draft.price ? moedaDigitadaParaNumero(draft.price) : null,
+      onSave({...product, action:'create', validateAfterSave: submitter?.getAttribute('value') === 'validate', requestKey, price: draft.price ? moedaDigitadaParaNumero(draft.price) : null,
         unitCost: draft.unitCost ? moedaDigitadaParaNumero(draft.unitCost) : null,
+        ...(initialOnlineStock !== '' ? { stockQuantity: Number(initialOnlineStock), physicalConfirmation: true } : {}),
         pictures: draft.pictures.split('\n').map(url => url.trim()).filter(Boolean),
         publicationDefaults: {condition, warrantyTime, warrantyType, shippingMode, listingType}});
     }}>
@@ -378,6 +380,11 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
           {field('Código interno (opcional)','sku',80)}
           <label className={styles.catalogField}>Preço de referência<CampoMoeda value={draft.price} onChange={price => patch({price})} /></label>
           <label className={styles.catalogField}>Custo unitário<CampoMoeda value={draft.unitCost} onChange={unitCost => patch({unitCost})} /></label>
+          <label className={styles.catalogField}>Saldo inicial Online (opcional)
+            <input inputMode="numeric" value={draft.initialOnlineStock} aria-describedby="new-product-initial-stock-help"
+              onChange={event => patch({initialOnlineStock:event.target.value.replace(/\D/g, '').slice(0, 5)})} />
+            <small id="new-product-initial-stock-help">Ao salvar, a quantidade física informada será confirmada no estoque Online.</small>
+          </label>
           {pick('Condição','condition',schema?.conditions?.length ? schema.conditions : [{id:'new',name:'Novo'},{id:'used',name:'Usado'},{id:'refurbished',name:'Recondicionado'},{id:'open_box',name:'Caixa aberta'}])}
         </div>
         {aiFacts.length > 0 && <aside className={styles.registrationSources} aria-label="Fontes da pesquisa">
@@ -447,11 +454,14 @@ export default function NewProductRegistration({companyId, accountId, brand, dar
           </div></details>
           <details open={manual || undefined}><summary>Características da categoria</summary><div className={styles.catalogFields}>
             {!attributeFields.length && <p className={styles.help}>Selecione a categoria para carregar suas características.</p>}
-            {attributeFields.map(item => {
+            {(editingAttributeFields ?? attributeFields).map(item => {
               const label = item.name + (schema?.requiredAttributes?.some(required => required.id === item.id) ? ' (exigido para publicar)' : '');
               return item.values.length
                 ? <MarketplaceSelect key={item.id} label={label} value={attribute(item.id)?.valueId || item.values.find(option => option.name.toLocaleLowerCase('pt-BR') === attribute(item.id)?.value.toLocaleLowerCase('pt-BR'))?.id || ''} options={item.values.map(option => ({value:option.id,label:option.name}))} placeholder="Selecione" disabled={busy || officialAttributes.includes(item.id)} onChange={id => changeAttribute(item.id,item.name,item.values.find(option => option.id === id)?.name || '',id)} />
-                : <label key={item.id} className={styles.catalogField}>{label}<input maxLength={1000} value={attribute(item.id)?.value || ''} readOnly={officialAttributes.includes(item.id)} onChange={event => changeAttribute(item.id,item.name,event.target.value)} /></label>;
+                : <label key={item.id} className={styles.catalogField}>{label}<input maxLength={1000} value={attribute(item.id)?.value || ''} readOnly={officialAttributes.includes(item.id)}
+                    onFocus={() => setEditingAttributeFields(attributeFields)}
+                    onBlur={() => setEditingAttributeFields(undefined)}
+                    onChange={event => changeAttribute(item.id,item.name,event.target.value)} /></label>;
             })}
           </div></details>
           <details open={manual || undefined}><summary>Embalagem, garantia e envio</summary><div className={styles.catalogFields}>

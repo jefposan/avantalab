@@ -3449,3 +3449,5 @@ GUIAS['gestao-web'] += ' Preencher com IA identifica os campos vazios primeiro e
 GUIAS['gestao-web'] += ' Em Novo produto, Preencher com IA também sugere uma categoria quando nenhuma foi escolhida, carrega os campos e aplica dados confirmados. Confira Categoria sugerida e os campos antes de salvar.';
 
 GUIAS['gestao-web'] += ' Em Novo produto, revise as fotos sugeridas em Descrição e fotos. O campo aceita links HTTPS, um por linha. Use Adicionar fotos do computador no próprio cadastro. Ao salvar, os links externos viram cópias armazenadas pelo AvantaLab. Se algum link falhar, o formulário continua aberto para revisão.';
+
+GUIAS['gestao-web'] += ' Em Novo produto de Anúncios Marketplace, Saldo inicial Online é opcional. Ao salvar com uma quantidade, o estoque Online é confirmado e a preparação carrega esse saldo.';
