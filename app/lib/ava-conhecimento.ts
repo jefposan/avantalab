@@ -3461,3 +3461,5 @@ GUIAS['gestao-web'] += ' Ao editar anúncio no Mercado Livre, na barra principal
 GUIAS['gestao-web'] += ' Na ficha de um produto em Anúncios Marketplace, use Conferir análise para consultar a moderação de anúncios em revisão ou inativos no Mercado Livre.';
 
 GUIAS['gestao-web'] += ' Nas publicações distintas de Anúncios Marketplace, Trocar capa usa uma foto da galeria apenas na conta escolhida, quando a capa não pertence ao catálogo. Em moderação, Gerenciar fotos pode corrigir a capa de um anúncio individual.';
+
+GUIAS['gestao-web'] += ' Use Gerenciar fotos na barra de edição do anúncio elegível do Mercado Livre. Em moderação, adicione ou remova fotos, escolha a capa e confirme. O sistema valida a capa antes de enviar e confere se o anúncio está ativo.';

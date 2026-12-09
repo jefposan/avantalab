@@ -13,7 +13,7 @@ import styles from './listing-quality.module.css';
 import {marketplaceDateTimeLabel} from '@/app/modules/marketplaces/date-format';
 
 type Result={listingId:string;connectionId:string;snapshot:ListingSnapshot;quality:Quality[];notices:string[];checkedAt:string};
-export default function ListingQuality({companyId,accountId,itemId,accountName='Conta conectada',request,dark,brand,disabled=false,canEdit,onEdit,canManageContent=false,onContentBusy,onContentSaved,onContentRequest,hideContentActions=false,consultationKey=0,embedded=false}:{companyId:string;accountId:string;itemId:string;accountName?:string;request:typeof marketplaceClientRequest;dark:boolean;brand:string;disabled?:boolean;canEdit?:(field:EditField)=>boolean;onEdit?:(field:EditField,snapshot:ListingSnapshot)=>void;canManageContent?:boolean;onContentBusy?:(busy:boolean)=>void;onContentSaved?:()=>void;onContentRequest?:(kind:ContentKind)=>void;hideContentActions?:boolean;consultationKey?:number;embedded?:boolean}){
+export default function ListingQuality({companyId,accountId,itemId,accountName='Conta conectada',request,dark,brand,disabled=false,canEdit,onEdit,canManageContent=false,onContentBusy,onContentSaved,onContentRequest,onManagePictures,hideContentActions=false,consultationKey=0,embedded=false}:{companyId:string;accountId:string;itemId:string;accountName?:string;request:typeof marketplaceClientRequest;dark:boolean;brand:string;disabled?:boolean;canEdit?:(field:EditField)=>boolean;onEdit?:(field:EditField,snapshot:ListingSnapshot)=>void;canManageContent?:boolean;onContentBusy?:(busy:boolean)=>void;onContentSaved?:()=>void;onContentRequest?:(kind:ContentKind)=>void;onManagePictures?:()=>void;hideContentActions?:boolean;consultationKey?:number;embedded?:boolean}){
  const [data,setData]=useState<Result|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState('');
  const [content,setContent]=useState<ContentKind|null>(null),[contentUpdated,setContentUpdated]=useState(false);
  const controller=useRef<AbortController|null>(null),lock=useRef(false);
@@ -33,7 +33,7 @@ export default function ListingQuality({companyId,accountId,itemId,accountName='
  const contentKind=(id:string):ContentKind|null=>/PICTURE/.test(id)?'pictures':/TECHNICAL|ATTRIBUTE|UNIVERSAL_CODE|GTIN/.test(id)?'attributes':null;
  const canAdjustHere=(goal:Quality['goals'][number])=>!!goal.field&&!!onEdit&&!!canEdit?.(goal.field);
  useEffect(()=>{if(consultationKey)void load();},[consultationKey]);
- function openContent(kind:ContentKind){if(onContentRequest)onContentRequest(kind);else setContent(kind);}
+ function openContent(kind:ContentKind){if(kind==='pictures'&&onManagePictures)onManagePictures();else if(onContentRequest)onContentRequest(kind);else setContent(kind);}
  return <section className={`${styles.panel} ${dark?styles.dark:''}`} aria-label={`Qualidade do anúncio ${itemId}`} aria-busy={loading}>
   {!embedded&&<div className={styles.heading}><div><h3>Qualidade do anúncio</h3><p className={styles.help}>Objetivos e correções em um só lugar.</p></div><QualityGauge score={primary?.score??null} level={primary?.level||''}/><BotaoAcaoCompacto disabled={disabled||loading} onClick={()=>void load()}>{loading?'Consultando…':data?'Atualizar objetivos':'Consultar objetivos'}</BotaoAcaoCompacto></div>}
   {!data&&!loading&&!error&&<p className={styles.help}>{embedded?'Aguardando a consulta dos objetivos desta conta.':'Consulte a avaliação do Mercado Livre e os objetivos pendentes desta conta.'}</p>}
@@ -41,7 +41,7 @@ export default function ListingQuality({companyId,accountId,itemId,accountName='
   {error&&<p role="alert">{error} {data?'A avaliação anterior foi preservada.':''}</p>}
   {data&&<>
    <div className={styles.account}><strong>Mercado Livre · {accountName}</strong><span>{itemId}</span><small>Consulta em {marketplaceDateTimeLabel(data.checkedAt)}</small></div>
-   {canManageContent&&!hideContentActions&&<div className={styles.actions}><BotaoAcaoCompacto disabled={disabled||loading} onClick={()=>openContent('pictures')}>Gerenciar fotos</BotaoAcaoCompacto><BotaoAcaoCompacto disabled={disabled||loading} onClick={()=>openContent('attributes')}>Editar ficha técnica</BotaoAcaoCompacto></div>}
+   {canManageContent&&!hideContentActions&&<div className={styles.actions}>{!onManagePictures&&<BotaoAcaoCompacto disabled={disabled||loading} onClick={()=>openContent('pictures')}>Gerenciar fotos</BotaoAcaoCompacto>}<BotaoAcaoCompacto disabled={disabled||loading} onClick={()=>openContent('attributes')}>Editar ficha técnica</BotaoAcaoCompacto></div>}
    {contentUpdated&&<p className={styles.help} role="status">Conteúdo alterado. Atualize os objetivos para consultar a avaliação após o recálculo do ML.</p>}
    {data.notices.map(notice=><p key={notice} role="status">{notice}</p>)}
    {data.quality.map(quality=>{

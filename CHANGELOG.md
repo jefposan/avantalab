@@ -1,3 +1,7 @@
+## 3.4.0.77 - 09/12/2026
+
+- Anúncios Marketplace: centralizar o editor de fotos, aplicar a cor do perfil ao cabeçalho e fixar topo e rodapé e permitir adicionar e remover fotos em moderação, com validação oficial da capa. Gerenciar fotos fica na barra de edição do anúncio.
+
 ## 3.4.0.76 - 09/12/2026
 
 - Anúncios Marketplace: permitir capa por conta em publicações distintas e corrigir a capa de anúncios individuais em moderação.

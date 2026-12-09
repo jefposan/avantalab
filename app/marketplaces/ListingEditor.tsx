@@ -12,6 +12,7 @@ import MarketplaceSelect from './MarketplaceSelect';
 import {seedListingValues} from '@/app/modules/marketplaces/product-listing-update';
 import type {ListingChanges} from '@/app/modules/marketplaces/listing-editor';
 import ListingQuality from './ListingQuality';
+import ListingContentEditor from './ListingContentEditor';
 
 type Requester = (path: string, body?: unknown, signal?: AbortSignal, method?: string) => Promise<unknown>;
 const labels = { title: 'Título', price: 'Preço de venda (R$)', listingType: 'Tipo de anúncio', stock: 'Estoque disponível', description: 'Descrição' };
@@ -40,6 +41,7 @@ export default function ListingEditor({ companyId, accountId, itemId, snapshot, 
   const [errors, setErrors] = useState<Partial<Record<EditField | 'form', string>>>({});
   const [stale, setStale] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [picturesOpen, setPicturesOpen] = useState(false);
   const [discard, setDiscard] = useState<'cancel' | 'reload' | null>(null);
   const [feeLoading, setFeeLoading] = useState(false);
   const [feeMessage, setFeeMessage] = useState('');
@@ -124,14 +126,22 @@ export default function ListingEditor({ companyId, accountId, itemId, snapshot, 
     } finally { setSaving(false); onBusy(false); }
   }
 
+  function contentSaved() {
+    setStale(true);
+    setMessage('O conteúdo do anúncio foi alterado. Recarregue a edição antes de enviar outros campos; seus rascunhos foram preservados.');
+  }
+  const canManagePictures = editor?.provider === 'mercado_livre' && !commonProduct;
+  function openPictures() { setPicturesOpen(true); }
+
   return <>
-    {editor?.provider==='mercado_livre'&&<ListingQuality companyId={companyId} accountId={accountId} itemId={itemId} request={request} dark={dark} brand={brand} disabled={loading||saving} canManageContent={!commonProduct} onContentBusy={onBusy} onContentSaved={()=>{setStale(true);setMessage('O conteúdo do anúncio foi alterado. Recarregue a edição antes de enviar outros campos; seus rascunhos foram preservados.');}} canEdit={field=>!!editor.fields[field]?.editable&&!stale} onEdit={field=>{const input=document.getElementById(`${prefix}-${field}`);input?.scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});input?.focus({preventScroll:true});}}/>}
+    {editor?.provider==='mercado_livre'&&<ListingQuality companyId={companyId} accountId={accountId} itemId={itemId} request={request} dark={dark} brand={brand} disabled={loading||saving} canManageContent={!commonProduct} onContentBusy={onBusy} onContentSaved={contentSaved} onManagePictures={canManagePictures ? openPictures : undefined} canEdit={field=>!!editor.fields[field]?.editable&&!stale} onEdit={field=>{const input=document.getElementById(`${prefix}-${field}`);input?.scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});input?.focus({preventScroll:true});}}/>}
     {commonProduct&&<p className={styles.help} role="status">Este anúncio pertence a um produto vinculado. Para editar dados comuns e qualidade, use Ver estoque e abra a ficha do produto; O preço pode ser ajustado nesta conta. Em Anunciados, use Editar todos os anúncios no topo da lista de contas para uma edição conjunta.</p>}
     <form ref={formRef} className={styles.inlineEditorForm} aria-label="Editar dados do anúncio" aria-busy={loading || saving} onSubmit={save}>
       <div className={styles.actionBar}>
         <button type="button" disabled={saving} onClick={cancel}>Cancelar edição</button>
         <button type="button" disabled={loading || saving} onClick={refresh}>Recarregar edição</button>
         <button type="submit" className={styles.primary} disabled={loading || saving || stale || !dirty}>{saving ? 'Salvando…' : 'Salvar alterações'}</button>
+        {canManagePictures && <button type="button" disabled={loading || saving} onClick={openPictures}>Gerenciar fotos</button>}
         {permalink && <a href={permalink} target="_blank" rel="noopener noreferrer">Abrir no {editor?.provider === 'magalu' ? 'Magalu' : 'Mercado Livre'} ↗</a>}
         {onListingAction && availableLifecycleActions.map((action) => <button key={action} type="button"
           className={action === 'close' || action === 'delete' ? styles.destructiveAction : undefined}
@@ -166,6 +176,7 @@ export default function ListingEditor({ companyId, accountId, itemId, snapshot, 
         {children}
       </dl>
     </form>
+    {picturesOpen && canManagePictures && <ListingContentEditor key={`${accountId}:${itemId}`} companyId={companyId} accountId={accountId} itemId={itemId} kind="pictures" request={request} dark={dark} brand={brand} onClose={() => setPicturesOpen(false)} onBusy={onBusy} onSaved={contentSaved} />}
     <ModalConfirmacao aberto={!!discard} titulo="Descartar alterações?" mensagem="As alterações não salvas serão descartadas. O anúncio no marketplace não será alterado." textoCancelar="Continuar editando" textoConfirmar="Descartar" darkMode={dark} corPrimaria={brand} variante="alerta" aoCancelar={() => setDiscard(null)} aoConfirmar={() => { const next = discard; setDiscard(null); if (next === 'reload') reload(); else onClose(); }} />
   </>;
 }

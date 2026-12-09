@@ -42,19 +42,27 @@ async function context(db:SupabaseClient,connection:SellerConnection,id:unknown,
  if(item.catalog_listing!==true&&item.catalog_listing!==false)reason||=`O ML não informou se o anúncio é de catálogo (${id}). Atualize a revisão para tentar confirmar a permissão.`;
  if(catalog.length)reason||=`Anúncio de catálogo confirmado pelo ML (${catalog.map(a=>a.id).join(', ')}). Fotos e ficha pertencem ao catálogo; a correção exige análise do Mercado Livre.`;
  else if(unknownCatalog.length)reason||=`O ML não informou se o anúncio é de catálogo (${unknownCatalog.map(a=>a.id).join(', ')}). Atualize a revisão para tentar confirmar a permissão.`;
- const moderationCoverOnly = kind === 'pictures' && scopeItems.length === 1 && item.catalog_listing === false
+ const pictureModeration = kind === 'pictures' && scopeItems.length === 1 && item.catalog_listing === false
   && ['under_review', 'inactive'].includes(String(item.status))
   && Array.isArray(item.sub_status) && item.sub_status.includes('waiting_for_patch')
   && !item.sub_status.some(status => ['forbidden','deleted','held','pending_documentation','suspended'].includes(String(status)));
- if(!moderationCoverOnly&&items.some(a=>!['active','paused'].includes(String(a.status))||Array.isArray(a.sub_status)&&a.sub_status.includes('deleted')))reason||='Situação de um dos anúncios não permite editar este conteúdo.';
+ if(!pictureModeration&&items.some(a=>!['active','paused'].includes(String(a.status))||Array.isArray(a.sub_status)&&a.sub_status.includes('deleted')))reason||='Situação de um dos anúncios não permite editar este conteúdo.';
  if(items.some(a=>a.category_id!==item.category_id))reason||='Os anúncios compartilhados possuem categorias divergentes. Confira o vínculo antes de editar.';
  if(items.some(a=>object(a.bundle).type==='kit'||(Array.isArray(a.tags)&&a.tags.includes('bundle'))))reason||='Conteúdo de kit exige tratamento específico e está preservado.';
  const max=object(category.settings).max_pictures_per_item??category.max_pictures_per_item;
  const selected=items.find(a=>a.id===id)||item;
  const pictures=rows(selected.pictures).map(p=>({id:String(p.id||''),url:pictureUrl(p.secure_url||p.url)}));
  if(kind==='pictures'&&(!Number.isSafeInteger(max)||Number(max)<1||pictures.some(p=>!pictureId(p.id))))reason||='Limites ou identificação das fotos indisponíveis.';
- const revision=createHash('sha256').update(JSON.stringify({connection:connection.id,kind,items:scopeItems.map(a=>({id:a.id,up:a.user_product_id,status:a.status,subStatus:a.sub_status,catalog:a.catalog_listing,pictures:a.pictures,attributes:a.attributes,variations:a.variations})).sort((a,b)=>String(a.id).localeCompare(String(b.id))),schema,max,reason})).digest('hex');
- const editor:ContentEditor={id,connectionId:connection.id,kind:kind as ContentKind,revision,title:String(selected.title||''),affectedIds:items.map(a=>String(a.id)).sort(),reason,moderationCoverOnly,maxPictures:Number.isSafeInteger(max)?Math.min(Number(max),100):0,pictures,attributes:contentAttributes(schema,selected.attributes,reason)};
+ let moderatedPictureId: string | undefined;
+ if(pictureModeration && !reason){
+  const moderation = await mlRequest(db, connection, `/moderations/last_moderation/${id}-ITM`).catch(() => null);
+  const ids = [...new Set(rows(moderation).flatMap(record => rows(record.evidence))
+    .filter(evidence => evidence.section_name === 'pictures')
+    .map(evidence => String(evidence.text_matched || '')))];
+  if(ids.length === 1 && pictures.some(picture => picture.id === ids[0])) moderatedPictureId = ids[0];
+ }
+ const revision=createHash('sha256').update(JSON.stringify({connection:connection.id,kind,items:scopeItems.map(a=>({id:a.id,up:a.user_product_id,status:a.status,subStatus:a.sub_status,catalog:a.catalog_listing,pictures:a.pictures,attributes:a.attributes,variations:a.variations})).sort((a,b)=>String(a.id).localeCompare(String(b.id))),schema,max,reason,moderatedPictureId})).digest('hex');
+ const editor:ContentEditor={id,connectionId:connection.id,kind:kind as ContentKind,revision,title:String(selected.title||''),affectedIds:items.map(a=>String(a.id)).sort(),reason,pictureModeration,moderatedPictureId,maxPictures:Number.isSafeInteger(max)?Math.min(Number(max),100):0,pictures,attributes:contentAttributes(schema,selected.attributes,reason)};
  editor.contextFields=listingContextFields(selected);
  return {editor,items,item:selected,schema,protectedItems:scopeItems.filter(a=>!items.includes(a))};
 }
@@ -85,11 +93,6 @@ async function prepareChange(db:SupabaseClient,company:string,connection:SellerC
  try{
   if(editor.kind==='pictures'){
    const orderedIds=validatePictureIds(editor,input.values,current.items);
-   const original=editor.pictures.map(photo=>photo.id);
-   if(editor.moderationCoverOnly && (!original.includes(orderedIds[0]) ||
-      JSON.stringify(orderedIds)!==JSON.stringify([orderedIds[0],...original.filter(id=>id!==orderedIds[0])]))) {
-    throw new Error('Escolha uma foto existente como capa. As demais fotos devem permanecer na ordem atual.');
-   }
    desired=orderedIds;body={pictures:orderedIds.map(id=>({id}))};
   }
   else{desired=attributeChanges(editor,input.values);const ignored=rows(desired).map(a=>String(a.id)),base=contentAttributeFingerprint(current.item.attributes,ignored);if(current.items.some(a=>contentAttributeFingerprint(a.attributes,ignored)!==base))throw new Error('Os anúncios compartilhados possuem características não editadas divergentes. A edição foi bloqueada para preservar esses valores.');body={attributes:mergeContentAttributes(current.item.attributes,desired as Record<string,unknown>[])};}
@@ -106,6 +109,19 @@ export async function saveListingContent(db:SupabaseClient,company:string,connec
  if(!uuidIsValid(input.requestKey)||typeof input.revision!=='string'||!/^[a-f0-9]{64}$/.test(input.revision)||input.confirmation!==input.id)throw new MarketplaceError(400,'invalid_edit','Revise e confirme o anúncio antes de salvar.');
  const connection=await loadConnection(db,company,connectionId),current=await context(db,connection,input.id,input.kind),{editor}=current;
  const {desired,body}=await prepareChange(db,company,connection,current,input);
+ if(editor.pictureModeration && Array.isArray(desired)){
+  const diagnosis = object(await mlRequest(db, connection, '/moderations/pictures/diagnostic', 'POST', {
+   picture_id: desired[0],
+   context: { category_id: current.item.category_id, title: editor.title, picture_type: 'thumbnail' },
+  }));
+  const cover = rows(diagnosis.diagnostics).find(row => row.picture_type === 'thumbnail');
+  if(cover?.action !== 'empty' || !Array.isArray(cover.detections) || cover.detections.length !== 0){
+   const messages = rows(cover?.detections).flatMap(detection => rows(detection.wordings))
+     .filter(wording => wording.kind === 'REMEDY_SHORT' && typeof wording.value === 'string')
+     .map(wording => String(wording.value).replace(/<[^>]*>/g, '').trim().slice(0, 300));
+   throw new MarketplaceError(400, 'invalid_fields', messages.filter(Boolean).join(' ') || 'O Mercado Livre não confirmou que esta foto pode ser usada como capa.');
+  }
+ }
  const audits=editor.affectedIds.map(id=>({empresa_id:company,connection_id:connection.id,provider_listing_id:id,action:'edit',request_key:id===editor.id?input.requestKey:randomUUID(),actor_id:actor,request_payload:{contentChanges:{kind:editor.kind,desired,baseline:contentBaseline(current.items.find(a=>a.id===id)!)},affectedIds:editor.affectedIds}}));
  const inserted=await db.from('marketplace_listing_actions').insert(audits).select('id');
  if(inserted.error||inserted.data?.length!==audits.length)throw new MarketplaceError(inserted.error?.code==='23505'?409:503,'edit_audit_unavailable','Há uma edição pendente ou não foi possível reservar o histórico. Nenhuma alteração foi enviada.');

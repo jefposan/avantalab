@@ -41,3 +41,8 @@ test('confirmação não ignora perda de atributo ou foto intocada nem confunde 
  const photoLost={...original,pictures:[]};assert.equal(contentPreserved(original,photoLost,'attributes',desired),false);
  assert.equal(contentPreserved(original,{...original,attributes:current.slice(1)},'pictures',['pict-B2']),false);
 });
+
+test('galeria pode receber nova capa e remover uma foto sem vínculo com variação',()=>{
+ const gallery={...editor,pictureModeration:true};
+ assert.deepEqual(validatePictureIds(gallery,['pict-C3','pict-A1'],[]),['pict-C3','pict-A1']);
+});

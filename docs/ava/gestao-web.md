@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.76 -->
+<!-- ava-version: 3.4.0.77 -->
+
+> Revisão 3.4.0.77: Em anúncios elegíveis do Mercado Livre, abra Gerenciar fotos na barra de edição. Em moderação, adicione ou remova fotos da galeria e escolha a capa. Ao salvar, o sistema valida a capa e informa se o anúncio ficou ativo.
 
 > Revisão 3.4.0.76: Use Trocar capa nas publicações distintas fora do catálogo. Em moderação, Gerenciar fotos permite corrigir a capa quando o alcance confirmado é de um único anúncio.
 
