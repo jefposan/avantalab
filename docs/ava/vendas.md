@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.96 -->
+<!-- ava-version: 3.4.0.97 -->
+
+> Revisão 3.4.0.97: sem impacto operacional; apresentação e retorno dos cards públicos do PWA revisados.
 
 > Revisão 3.4.0.96: sem impacto operacional; indicador de atualização do PWA alinhado ao visual existente da Gestão.
 

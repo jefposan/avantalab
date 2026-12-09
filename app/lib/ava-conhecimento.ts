@@ -3503,3 +3503,11 @@ GUIAS['gestao-web'] += ' Revisão 3.4.0.94: PWA: filtros centralizados Todos, Pr
 GUIAS['gestao-web'] += ' Revisão 3.4.0.95: No produto aberto do PWA, use ‹ Voltar na mesma linha de Ofertas Saldão Aline para retornar à vitrine.';
 
 GUIAS['gestao-web'] += ' Revisão 3.4.0.96: PWA: ao puxar no topo ou tocar Atualizar, o anel azul sobre fundo escuro indica a atualização. Produto e filtros são preservados, inclusive para nova tentativa após falha.';
+
+GUIAS['gestao-web'] += ' Revisão 3.4.0.97: Fechar Pix/cartão retorna à escolha da forma de pagamento preservando a seleção; as ações de compra ficam centralizadas e Nome: A–Z é exibido por inteiro na ordenação.';
+
+GUIAS['gestao-web'] += ' O rodapé do PWA identifica a empresa com nome, CNPJ e endereço em três linhas centralizadas, acima de Nossos termos.';
+
+GUIAS['gestao-web'] += ' No topo mobile do PWA, Instalar ocupa a segunda linha completa enquanto disponível; a primeira mantém logo, grupo e atualizar. O rodapé fica sobre o fundo da tela e o WhatsApp não cobre os dados.';
+
+GUIAS['gestao-web'] += ' O X à esquerda de Instalar oculta o aviso somente na visita atual. Recarregar ou abrir novamente pode exibi-lo; PWA instalado continua sem o aviso.';

@@ -1,3 +1,12 @@
+# 3.4.0.97 — PWA: refinar pagamento, rodapé e topo mobile
+
+- Conter cabeçalhos e textos dos cards de pagamento com margens internas corretas, incluindo no celular.
+- Ao fechar Pix ou cartão, retornar à seleção da forma de pagamento preservando a escolha e o produto.
+- Centralizar as ações Comprar aqui/Mercado Livre e ampliar a ordenação para exibir Nome: A–Z inteiro.
+- Corrigir o cabeçalho e as quebras do menu Nossos termos; restaurar a identificação pública da empresa no rodapé, em três linhas centralizadas sem fundo próprio e com o link próximo ao fim. WhatsApp sobe sem cobrir a identificação.
+- Organizar o topo mobile em duas linhas quando Instalar estiver disponível: logo/grupo/atualizar na primeira e Instalar na segunda, em largura integral, com X externo à esquerda para ocultar somente nesta visita.
+- Entrega reúne o indicador 3.4.0.96, cujo build anterior foi cancelado antes da promoção, com os ajustes adicionais autorizados para publicação.
+
 # 3.4.0.96 — PWA: atualização com o indicador da Gestão mobile
 
 - Usar o fundo escuro e o anel azul do app AvantaLab ao puxar para atualizar e ao tocar no botão Atualizar.

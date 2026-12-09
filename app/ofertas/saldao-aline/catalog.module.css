@@ -231,3 +231,53 @@
 .intro.productHeader{display:flex;align-items:center;gap:8px;margin-bottom:12px}
 .intro.productHeader h1{flex:1;min-width:0;margin:0}
 .productHeader>button{flex:none}
+
+/* Diálogos em portal também precisam respeitar os limites da própria caixa. */
+.dialog,.dialog *{box-sizing:border-box}
+.dialog{max-width:100%;min-width:0}
+.dialog>header h2{min-width:0;overflow-wrap:anywhere}
+.dialog>header button{flex:none}
+.dialog.paymentSelector>header{top:0;margin:0 0 2px;padding:12px 20px;min-height:64px}
+.dialog.paymentSelector>p{margin:0;padding:0 20px 14px}
+.paymentSummary,.paymentMethods,.paymentMethods label,.paymentMethods label>span{min-width:0}
+.paymentMethods label>span{overflow-wrap:anywhere}
+.offerActions{justify-content:center}
+.metaRow{flex-wrap:wrap}
+.sort{flex:none;max-width:100%}
+.sort select{width:148px}
+
+/* O menu de termos também não possui padding externo no cabeçalho. */
+.dialog.menuTermos>header{top:0;margin:0;padding:12px 20px;min-height:64px}
+.menuTermos nav,.menuTermos nav a{min-width:0}
+.menuTermos nav a{overflow-wrap:anywhere}
+
+.identificacaoRodape{grid-template-columns:minmax(0,1fr);justify-items:center;font-size:clamp(8px,2.3vw,10px);line-height:1.45;margin:0 0 4px;gap:0;color:var(--muted)}
+.identificacaoRodape>*{display:block;max-width:100%;font-size:inherit}
+
+/* Reservar o espaço do contato flutuante para ele não cobrir a identificação. */
+.catalogPage>.footer{padding-bottom:max(8px,env(safe-area-inset-bottom,0px))}
+
+.catalogPage>.footer{background:transparent;border-top:0}
+
+.floatingActions{bottom:max(calc(var(--footer-visible,0px) + 12px),20px,env(safe-area-inset-bottom,0px))}
+
+/* Instalação no celular: primeira linha de navegação e segunda linha completa. */
+@media(max-width:640px){
+ .header{grid-template-columns:72px minmax(0,1fr) 44px;column-gap:10px;row-gap:4px}
+ .header>.logo{grid-column:1;grid-row:1}
+ .header .headerActions{display:contents}
+ .headerActions>.groupButton{grid-column:2;grid-row:1;width:100%;min-width:0}
+ .headerActions>.refreshOffers{grid-column:3;grid-row:1;width:44px}
+ .headerActions>aside{grid-column:1 / -1;grid-row:2;width:100%;margin:0}
+ .headerActions>aside button{width:100%}
+ .headerActions>aside button>span{width:100%;justify-content:center}
+}
+
+.installRow{display:flex;align-items:center;gap:6px;min-width:0;width:190px}
+.installRow>.installDismiss{flex:none;width:44px;min-width:44px;color:var(--muted)}
+.installRow>aside{flex:1;min-width:0;width:auto;margin:0}
+.installRow>aside section{position:absolute;left:12px;right:12px;z-index:25;max-height:70dvh;overflow:auto;box-shadow:0 4px 18px #0002}
+@media(max-width:640px){
+ .headerActions>.installRow{grid-column:1 / -1;grid-row:2;width:100%}
+ .installRow>aside button{width:100%}
+}

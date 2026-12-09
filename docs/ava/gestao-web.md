@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.96 -->
+<!-- ava-version: 3.4.0.97 -->
+
+> Revisão 3.4.0.97: Fechar o card de Pix/cartão retorna à escolha da forma de pagamento e mantém a seleção. Os botões de compra estão centralizados e a ordenação exibe o texto completo. O rodapé apresenta nome, CNPJ e endereço em três linhas centralizadas, sem fundo próprio, acima de Nossos termos. No celular, Instalar usa uma segunda linha completa; após instalar, a linha desaparece. O X externo à esquerda oculta o aviso durante a visita atual; recarregar ou abrir novamente permite exibi-lo de novo.
 
 > Revisão 3.4.0.96: No PWA, puxar no topo ou tocar Atualizar mostra o anel azul e o fundo escuro da Gestão. A atualização mantém filtros e produto; falha preserva o conteúdo com nova tentativa.
 
