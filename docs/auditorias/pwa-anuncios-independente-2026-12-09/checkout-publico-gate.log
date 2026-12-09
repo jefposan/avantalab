@@ -1,0 +1,4 @@
+2026-12-09T20:19:07.849Z  [checkout] Carteira configurada, responsável autorizado e avisos ativos conferidos.
+2026-12-09T20:19:08.583Z  [checkout] PIX: emissão e cancelamento confirmados; zero pagamentos e nenhuma reserva de estoque.
+2026-12-09T20:19:09.321Z  [checkout] CREDIT_CARD: emissão e cancelamento confirmados; zero pagamentos e nenhuma reserva de estoque.
+2026-12-09T20:19:09.321Z  [checkout] Gate público aprovado. Nenhum pagamento foi efetuado.
