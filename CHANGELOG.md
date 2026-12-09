@@ -1,3 +1,9 @@
+## 3.4.0.73 - 09/12/2026
+
+- Anúncios Marketplace: oferecer Encerrar anúncio no editor quando o anúncio do Mercado Livre estiver em revisão aguardando correção.
+
+- Anúncios Marketplace: retirar o nome duplicado do produto nas linhas por conta e ampliar a coluna Situação.
+
 ## 3.4.0.72 - 08/12/2026
 
 - Anúncios Marketplace: salvar medidas ajustadas na preparação sem reenviar características bloqueadas que não foram editadas.

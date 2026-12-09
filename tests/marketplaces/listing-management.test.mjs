@@ -30,6 +30,9 @@ test('pausar e reativar são reversíveis; excluir exige encerrado e não reativ
   assert.deepEqual(actionBody('pause', 'active'), { status: 'paused' });
   assert.deepEqual(actionBody('resume', 'paused'), { status: 'active' });
   assert.deepEqual(actionBody('close', 'paused'), { status: 'closed' });
+  assert.deepEqual(actionBody('close', 'under_review', ['waiting_for_patch']), { status: 'closed' });
+  assert.throws(() => actionBody('close', 'under_review', ['held']));
+  assert.throws(() => actionBody('close', 'under_review', ['forbidden']));
   assert.deepEqual(actionBody('delete', 'closed'), { deleted: 'true' });
   assert.deepEqual(actionBody('delete','under_review',['forbidden']),{deleted:'true'});
   assert.throws(()=>actionBody('delete','under_review',[]));

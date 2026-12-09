@@ -422,7 +422,7 @@ export default function Anunciados({ noticeTarget, companyId, percentages=null, 
             <Tooltip texto="Preparar este anúncio em outra conta para revisar antes de publicar"><button type="button" className={styles.publishOtherAccountButton} disabled={acting || (!!copyingListing && copyingListing.id !== item.id)} aria-expanded={copyingListing?.id === item.id} aria-controls={`listing-copy-${item.id}`} onClick={() => onPublishInAnotherAccount(sourceAccountId,item.id,sourceAccountId)}>Anunciar em mais contas</button></Tooltip>
           </div>;
           return <Fragment key={itemKey}><tr className={styles.listingRow} data-marketplace-detail={`announced:${itemKey}`} id={`listing-header-${itemKey}`}>
-          <th scope="row" title={item.title} className={expanded === itemKey && editing ? styles.editingListingTitle : undefined}><div className={styles.announcedAccountIdentity}><strong>{accountDisplayName(sourceAccount)}</strong>{expanded===itemKey&&<><small className={styles.editingListingLabel}>Em edição</small><small>{item.title}</small></>}</div></th>
+          <th scope="row" className={expanded === itemKey && editing ? styles.editingListingTitle : undefined}><div className={styles.announcedAccountIdentity}><strong>{accountDisplayName(sourceAccount)}</strong>{expanded === itemKey && editing && <small className={styles.editingListingLabel}>Em edição</small>}</div></th>
           <td><strong className={styles.announcedStatus} data-state={rowStatus}>{statusNames[rowStatus] || rowStatus}</strong>{operations?.count ? <><small>{operations.count} pedido(s) em andamento</small><small>{operations.labels.join(' / ')}</small></> : null}{item.stock===0&&<small>Sem estoque</small>}</td><td className={styles.announcedAmount}>{money(item.price, item.currency)}</td>
           {showProfitColumns && (item.currency === 'BRL' && ['active', 'paused'].includes(operationalStatus || rowStatus)
             ? <AnnouncedAccountProfit listing={item} unitCostCents={unitCostCents} />
@@ -479,7 +479,7 @@ export default function Anunciados({ noticeTarget, companyId, percentages=null, 
               <table className={`${styles.listingTable} ${showProfitColumns ? styles.announcedProfitTable : ''}`}>
                 <caption className={styles.srOnly}>Contas e anúncios de {group.title}</caption>
                 <colgroup>{showProfitColumns
-                  ? [94, 88, 105, 98, 88, 88, 100, 108, 123, 144].map((width, index) => <col key={index} style={{width}} />)
+                  ? [94, 116, 105, 98, 88, 88, 100, 108, 123, 144].map((width, index) => <col key={index} style={{width}} />)
                   : ['24%', '17%', '17%', '22%', 210].map((width, index) => <col key={index} style={{width}} />)}</colgroup>
                 <thead><tr>{['Conta','Situação',showProfitColumns?'Valor da venda':'Preço',...(showProfitColumns?announcedProfitColumns:[]),'Anúncio','Ações'].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
               <tbody>{group.listings.map(row => renderListing(row, group.unitCostCents ?? null))}

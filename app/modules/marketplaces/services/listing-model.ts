@@ -21,11 +21,16 @@ const textValue = (value: unknown) => typeof value === 'string' ? value.slice(0,
 const numberValue = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 const arrayValue = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 
+export function canCloseMercadoLivreListing(status: string, substatus: string[] = []) {
+  return !substatus.includes('deleted') && (['active', 'paused'].includes(status)
+    || (status === 'under_review' && substatus.includes('waiting_for_patch') && !substatus.includes('forbidden')));
+}
+
 export function actionBody(action: ListingAction, status: string, substatus: string[] = []) {
   if (substatus.includes('deleted')) throw new Error('Este anúncio já foi excluído.');
   if (action === 'pause' && status === 'active') return { status: 'paused' };
   if (action === 'resume' && status === 'paused') return { status: 'active' };
-  if (action === 'close' && ['active', 'paused'].includes(status)) return { status: 'closed' };
+  if (action === 'close' && canCloseMercadoLivreListing(status, substatus)) return { status: 'closed' };
   // Exceção documentada pelo ML: under_review/forbidden permite excluir direto.
   if (action === 'delete' && (status === 'closed' || status === 'under_review' && substatus.includes('forbidden'))) return { deleted: 'true' };
   throw new Error('Ação incompatível com a situação atual. Atualize a lista; para excluir, encerre primeiro.');

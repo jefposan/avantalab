@@ -1620,12 +1620,14 @@
 .announcedListingLink:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .announcedStatus {
   display: inline-block;
+  max-inline-size: 100%;
   padding: 4px 9px;
   border-radius: 999px;
+  overflow-wrap: normal;
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
 .announcedStatus[data-state="active"] { background: color-mix(in srgb, #22a467 18%, transparent); }
-.announcedStatus:is([data-state="rejected"], [data-state="moderated"], [data-state="uncertain"]) {
+.announcedStatus:is([data-state="rejected"], [data-state="moderated"], [data-state="under_review"], [data-state="uncertain"]) {
   background: color-mix(in srgb, #e89b3e 22%, transparent);
 }
 .publicationReasonToggle { display: flex; }

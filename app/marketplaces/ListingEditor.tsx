@@ -6,7 +6,7 @@ import ModalConfirmacao from '@/app/components/ModalConfirmacao';
 import Tooltip from '@/app/components/Tooltip';
 import { formatarMoedaDigitada, moedaDigitadaParaNumero } from '@/app/lib/formatters';
 import { changedFields, EDIT_FIELDS, validateChanges, type EditField, type ListingEditor as Editor, type ListingEditValues } from '@/app/modules/marketplaces/listing-editor';
-import type { ListingAction, ListingSnapshot } from '@/app/modules/marketplaces/services/listing-model';
+import { canCloseMercadoLivreListing, type ListingAction, type ListingSnapshot } from '@/app/modules/marketplaces/services/listing-model';
 import styles from './marketplaces.module.css';
 import MarketplaceSelect from './MarketplaceSelect';
 import {seedListingValues} from '@/app/modules/marketplaces/product-listing-update';
@@ -15,8 +15,8 @@ import ListingQuality from './ListingQuality';
 
 type Requester = (path: string, body?: unknown, signal?: AbortSignal, method?: string) => Promise<unknown>;
 const labels = { title: 'Título', price: 'Preço de venda (R$)', listingType: 'Tipo de anúncio', stock: 'Estoque disponível', description: 'Descrição' };
-const lifecycleActions: Record<string, ListingAction[]> = { active: ['pause', 'close'], paused: ['resume', 'close'], closed: ['delete'] };
-const lifecycleLabels: Record<ListingAction, string> = { pause: 'Pausar', resume: 'Reativar', close: 'Encerrar', delete: 'Excluir definitivamente' };
+const lifecycleActions: Record<string, ListingAction[]> = { active: ['pause'], paused: ['resume'], closed: ['delete'] };
+const lifecycleLabels: Record<ListingAction, string> = { pause: 'Pausar', resume: 'Reativar', close: 'Encerrar anúncio', delete: 'Excluir definitivamente' };
 function feeDetail(fee: number | null, percent: number | null, notice?: string) {
   if (fee == null) return notice || 'Taxa indisponível';
   const formatted = fee.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -47,7 +47,10 @@ export default function ListingEditor({ companyId, accountId, itemId, snapshot, 
   const formRef = useRef<HTMLFormElement>(null);
   const commonProduct=editor?.fields.title.reason?.startsWith('Dado comum do produto.')===true;
   const dirty = !!editor && Object.keys(changedFields(editor, values)).length > 0;
-  const availableLifecycleActions = (snapshot.substatus.includes('deleted') ? [] : lifecycleActions[snapshot.status] || []).filter(action=>editor?.provider!=='magalu'||['pause','resume'].includes(action));
+  const availableLifecycleActions = snapshot.substatus.includes('deleted') ? [] : [
+    ...(lifecycleActions[snapshot.status] || []),
+    ...(canCloseMercadoLivreListing(snapshot.status, snapshot.substatus) ? ['close' as const] : []),
+  ].filter(action => editor?.provider !== 'magalu' || action === 'pause' || action === 'resume');
   const lifecycleDisabled = loading || saving || stale || dirty;
 
   useEffect(() => {
@@ -126,7 +129,7 @@ export default function ListingEditor({ companyId, accountId, itemId, snapshot, 
     {commonProduct&&<p className={styles.help} role="status">Este anúncio pertence a um produto vinculado. Para editar dados comuns e qualidade, use Ver estoque e abra a ficha do produto; O preço pode ser ajustado nesta conta. Em Anunciados, use Editar todos os anúncios no topo da lista de contas para uma edição conjunta.</p>}
     <form ref={formRef} className={styles.inlineEditorForm} aria-label="Editar dados do anúncio" aria-busy={loading || saving} onSubmit={save}>
       <div className={styles.actionBar}>
-        <button type="button" disabled={saving} onClick={cancel}>Cancelar</button>
+        <button type="button" disabled={saving} onClick={cancel}>Cancelar edição</button>
         <button type="button" disabled={loading || saving} onClick={refresh}>Recarregar edição</button>
         <button type="submit" className={styles.primary} disabled={loading || saving || stale || !dirty}>{saving ? 'Salvando…' : 'Salvar alterações'}</button>
         {permalink && <a href={permalink} target="_blank" rel="noopener noreferrer">Abrir no {editor?.provider === 'magalu' ? 'Magalu' : 'Mercado Livre'} ↗</a>}

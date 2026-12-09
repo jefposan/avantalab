@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.72 -->
+<!-- ava-version: 3.4.0.73 -->
+
+> Revisão 3.4.0.73: Na edição de anúncios do Mercado Livre, Encerrar anúncio também aparece quando estiver em revisão aguardando correção. O encerramento exige confirmação. Cancelar edição fecha o editor.
 
 > Revisão 3.4.0.72: Os avisos na publicação identificam os campos da ficha em português. Use Salvar alterações na preparação para gravar as medidas físicas corrigidas no cadastro. A conversão para o Mercado Livre preserva os valores gravados.
 

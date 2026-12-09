@@ -3455,3 +3455,5 @@ GUIAS['gestao-web'] += ' Em Novo produto de Anúncios Marketplace, Saldo inicial
 GUIAS['gestao-web'] += ' No Anúncios Marketplace, consulte a reputação no indicador junto ao nome da conta em Contas conectadas ou na revisão de frete. Atualizar contas consulta novamente o nível oficial do Mercado Livre.';
 
 GUIAS['gestao-web'] += ' Os avisos em Anúncios Marketplace indicam o nome do campo em português quando identificado. Use Salvar alterações para gravar as medidas corrigidas na ficha local. O envio ao Mercado Livre converte as unidades e preserva os valores físicos cadastrados.';
+
+GUIAS['gestao-web'] += ' Ao editar anúncio no Mercado Livre, Encerrar anúncio permite solicitar o fim da publicação, inclusive se estiver em revisão aguardando correção. Confirme na tela de encerramento. Cancelar edição fecha o editor.';
