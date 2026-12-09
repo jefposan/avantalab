@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.89 -->
+<!-- ava-version: 3.4.0.90 -->
+
+> Revisão 3.4.0.90: sem impacto operacional neste ambiente; fotos, atualização e confirmação de compra foram ajustadas no PWA de ofertas independente.
 
 > Revisão 3.4.0.89: Sem impacto operacional.
 

@@ -1,3 +1,10 @@
+# 3.4.0.90 — PWA: fotos, atualização e confirmação de compra
+
+- Corrige fotos próprias excluídas da vitrine e exibe galeria com todas as fotos cadastradas, deslizamento e controles acessíveis.
+- Botão Atualizar junto ao grupo e gesto de puxar no topo, preservando filtros e compras abertas.
+- Cabeçalhos dos pop-ups na cor do PWA; confirmação simplificada, pedido copiável e WhatsApp “Agendar o envio ou retirada”.
+- Simulação local sem cobrança confirma compra, registra venda e baixa uma unidade do estoque de teste uma única vez.
+
 ## 3.4.0.89 - 09/12/2026
 
 - Anúncios Marketplace: agrupar as características localizadas com os campos complementares e a descrição na ficha técnica.

@@ -2,7 +2,7 @@ import { consultarCheckoutPublicoAsaas, iniciarCheckoutPublicoAsaas } from '@/ap
 import { emitirFaturaSandbox, faturaSandboxConfirmada } from '../../../../../cartao-sandbox-local';
 import { calcularParcelamento } from '@/app/modules/ofertas/parcelamento-cartao';
 import QRCode from 'qrcode';
-import { ofertaLocal, origemPagamentoLocal, taxasCartaoLocal, pagamentoLocalAtivo, pagamentosLocais, pedidoLocalValido } from '../../../../../pagamento-local';
+import { ofertaLocal, origemPagamentoLocal, taxasCartaoLocal, pagamentoLocalAtivo, pagamentosLocais, pedidoLocalValido, estoqueSimulacao } from '../../../../../pagamento-local';
 
 const headers = { 'Cache-Control': 'no-store' };
 const payload = 'SIMULAÇÃO — ESTE CÓDIGO NÃO PERMITE PAGAMENTO';
@@ -41,11 +41,12 @@ export async function POST(request: Request) {
   if (dados.metodo === 'CREDIT_CARD' && !plano) return new Response(null, { status: 400, headers });
   const pedido = dados.tentativa;
   const anterior = pagamentosLocais.get(pedido);
-  if (anterior && (anterior.metodo !== dados.metodo || anterior.parcelas !== plano?.quantidade)) return new Response(null, { status: 409, headers });
+  if (anterior && (anterior.metodo !== dados.metodo || anterior.parcelas !== plano?.quantidade || anterior.canal !== dados.canal)) return new Response(null, { status: 409, headers });
   if (anterior?.confirmado) return Response.json({ pedido, status: 'confirmado' }, { headers });
-  const registro: NonNullable<typeof anterior> = anterior ?? { metodo: dados.metodo, confirmado: false, parcelas: plano?.quantidade, total: plano?.total };
+  if (!anterior && estoqueSimulacao[dados.canal as 'online' | 'saldao'] < 1) return Response.json({ mensagem: 'Estoque de teste esgotado.' }, { status: 409, headers });
+  const registro: NonNullable<typeof anterior> = anterior ?? { metodo: dados.metodo, confirmado: false, canal: dados.canal, parcelas: plano?.quantidade, total: plano?.total };
   if (!anterior) pagamentosLocais.set(pedido, registro);
-  if (plano && process.env.SALDAO_CARTAO_SANDBOX_CHAVE_ARQUIVO) {
+  if (plano && process.env.AVANTA_PWA_SIMULACAO_SEM_COBRANCA !== '1' && process.env.SALDAO_CARTAO_SANDBOX_CHAVE_ARQUIVO) {
     registro.emissaoSandbox ??= emitirFaturaSandbox(pedido, plano);
     try {
       if (!await registro.emissaoSandbox) return new Response(null, { status: 503, headers });

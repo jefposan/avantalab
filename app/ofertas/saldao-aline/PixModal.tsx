@@ -30,6 +30,8 @@ export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = f
   const [status, setStatus] = useState<Status>('PENDING');
   const [erro, setErro] = useState('');
   const [copiado, setCopiado] = useState(false);
+  const [pedidoCopiado, setPedidoCopiado] = useState(false);
+  const numeroPedido = useRef<HTMLTextAreaElement>(null);
   const [tentativa, setTentativa] = useState(0);
   const [comprador, setComprador] = useState<{ nome: string; cpf: string } | null>(null);
   const [linkCartao, setLinkCartao] = useState('');
@@ -39,7 +41,7 @@ export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = f
   const opcoes = acompanharParcelas ? Array.from({length: 10}, (_, i) =>
     calcularParcelamento(valorCentavos, i + 1, (i < 6 ? taxasCartao?.ateSeis : taxasCartao?.ateDez) ?? (teste ? taxaCartaoSimulada : undefined))).flatMap(opcao => opcao ? [opcao] : []) : [];
   const opcaoAtual = opcoes.find(opcao => opcao.quantidade === parcelas);
-  const titulo = metodo === 'PIX' ? 'Pagar por Pix' : 'Pagar com cartão';
+  const titulo = status === 'confirmado' ? 'Compra confirmada' : metodo === 'PIX' ? 'Pagar por Pix' : 'Pagar com cartão';
   const input = useRef<HTMLTextAreaElement>(null);
   const listaParcelas = useRef<HTMLDetailsElement>(null);
   const resumoParcelas = useRef<HTMLElement>(null);
@@ -154,6 +156,12 @@ export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = f
     }
   }
 
+  async function copiarPedido() {
+    if (!pedidoConfirmado) return;
+    try { await navigator.clipboard.writeText(pedidoConfirmado); setPedidoCopiado(true); }
+    catch { numeroPedido.current?.focus(); numeroPedido.current?.select(); }
+  }
+
   function informarComprador(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     const form = new FormData(evento.currentTarget);
@@ -164,13 +172,18 @@ export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = f
   return <CardExpandidoModal aberto rotulo={titulo} onFechar={onFechar} variante="compacto">
     <section className={styles.dialog} style={{ '--brand': '#cf0201' } as React.CSSProperties}>
       <header><h2>{titulo}</h2><button type="button" aria-label="Fechar pagamento" onClick={onFechar}>×</button></header>
-      <p>{nome}</p>
-      {teste && <p role="note">Simulação local. Use apenas dados fictícios.</p>}
+      {!pedidoRetorno && status !== 'confirmado' && <p>{nome}</p>}
+      {teste && <p className={styles.simulationNote} role="note">Simulação — nenhuma cobrança real.</p>}
       {status === 'confirmado' && <>
-        <p role="status"><strong>Pagamento confirmado.</strong> Obrigado pela compra! Entre em contato para combinar a retirada ou o envio.</p>
+        <p className={styles.purchaseSuccess} role="status"><strong>Parabéns pela sua compra!</strong><span>Seu pagamento foi confirmado.</span></p>
+        {pedidoConfirmado && <div className={styles.orderNumber}>
+          <label>Número do pedido<textarea ref={numeroPedido} readOnly rows={2} value={pedidoConfirmado} aria-label="Número do pedido"/></label>
+          <BotaoAcaoCompacto variante="secundario" aria-label="Copiar número do pedido" onClick={()=>void copiarPedido()}>{pedidoCopiado?'Copiado':'Copiar'}</BotaoAcaoCompacto>
+          {pedidoCopiado&&<span className={styles.copyFeedback} role="status">Número do pedido copiado.</span>}
+        </div>}
         <a className={styles.whatsapp} href={`${OFFERS_CONTACTS[0].url}?text=${encodeURIComponent(
           `Olá! Meu pagamento no Saldão Aline foi confirmado. Gostaria de combinar a retirada ou o envio.${pedidoConfirmado ? ` Pedido: ${pedidoConfirmado}.` : ''}`,
-        )}`} target="_blank" rel="noopener noreferrer">Combinar pelo WhatsApp</a>
+        )}`} target="_blank" rel="noopener noreferrer">Agendar o envio ou retirada</a>
       </>}
       {status === 'cancelado' && <p role="status"><strong>{metodo === 'PIX' ? 'Pix expirado.' : 'Pagamento encerrado.'}</strong> A reserva foi liberada.</p>}
       {status === 'em_conferencia' && <p role="status">Pagamento em conferência. Entre em contato para acompanhar seu pedido.</p>}

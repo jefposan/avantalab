@@ -1,5 +1,5 @@
 import { offerMoney } from '@/app/modules/ofertas/catalog';
-import { origemPagamentoLocal, pagamentoLocalAtivo, pagamentosLocais, pedidoLocalValido, ofertaLocal } from '../../../../pagamento-local';
+import { origemPagamentoLocal, pagamentoLocalAtivo, pagamentosLocais, pedidoLocalValido, ofertaLocal, confirmarPagamentoLocal } from '../../../../pagamento-local';
 
 const headers = { 'Cache-Control': 'no-store' };
 export async function GET(request: Request) {
@@ -31,7 +31,7 @@ export function POST(request: Request) {
   const pedido = pagamentosLocais.get(id);
   if (!pedido || pedido.metodo !== 'CREDIT_CARD') return new Response(null, { status: 404, headers });
   if (pedido.emissaoSandbox) return new Response(null, { status: 405, headers });
-  pedido.confirmado = true;
+  if (!confirmarPagamentoLocal(id)) return new Response('Estoque de teste indisponível.', { status: 409, headers });
   const retorno = new URL('/ofertas/saldao-aline', origemPagamentoLocal(request));
   retorno.searchParams.set('oferta', ofertaLocal.id);
   retorno.searchParams.set('pagamento', id);

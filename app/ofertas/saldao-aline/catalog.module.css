@@ -196,3 +196,12 @@
 .maisParcelas[open] .linhasParcelamento{margin-top:6px}
 .resumoParcelamento{display:grid;gap:4px;padding:8px 10px;background:#f3f6fa;border-radius:10px}
 .resumoParcelamento>div{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+
+.refreshOffers{flex:none;color:var(--ink)}.refreshOffers svg{width:20px;height:20px;aspect-ratio:1}.headerActions{gap:8px}.headerActionsSolo{gap:8px}.pullRefresh{text-align:center;color:var(--muted);padding:12px;margin:0}.refreshStatus{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.gallery{min-width:0;align-self:start;background:white}.galleryTrack{display:flex;position:relative;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:thin}.gallerySlide{flex:0 0 100%;min-width:0;scroll-snap-align:start;display:grid;place-items:center;padding:20px}.gallerySlide img{width:100%;height:300px;object-fit:contain}.galleryControls{display:flex;align-items:center;justify-content:center;gap:12px;font-size:12px;padding:4px 8px 12px}.galleryControls button{font-size:26px}.galleryTrack:focus-visible{outline:3px solid #1687d9;outline-offset:-3px}
+
+/* Cabeçalho contextual comum a todos os pop-ups próprios do PWA. */
+.dialog{--brand:#cf0201}.dialog>header{position:sticky;top:-24px;z-index:1;background:var(--brand);color:#fff;margin:-24px -24px 20px;padding:16px 20px;min-height:72px;border-radius:20px 20px 0 0}.dialog>header h2{color:inherit;margin:0;font-size:20px;line-height:1.25}.dialog>header button{color:inherit;background:transparent;border:0;min-width:44px;min-height:44px}.dialog>header button:focus-visible{outline:3px solid white;outline-offset:2px}.dialog>.simulationNote{font-size:12px;color:#63748b}.purchaseSuccess{display:grid;gap:8px}.purchaseSuccess strong{font-size:18px;color:#166534}.orderNumber{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:20px 0}.orderNumber label{flex:1;min-width:180px;font-size:12px;font-weight:500}.orderNumber textarea{display:block;width:100%;resize:none;border:0;border-radius:8px;padding:8px;background:#f6f8fa;color:var(--ink,#253141);font:12px/1.5 monospace;overflow-wrap:anywhere}.copyFeedback{flex-basis:100%;font-size:12px;color:#166534}
+
+.headerActions :global([aria-label="Instruções de instalação"]) h2{background:var(--brand);color:#fff;padding:12px;border-radius:10px;font-size:16px}

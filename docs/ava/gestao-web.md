@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.89 -->
+<!-- ava-version: 3.4.0.90 -->
+
+> Revisão 3.4.0.90: O PWA de ofertas apresenta fotos próprias e galeria completa ao abrir o produto. Atualizar ao lado do grupo e puxar no topo renovam ofertas sem perder filtros. Após confirmação, o comprador vê parabéns, número do pedido copiável e Agendar o envio ou retirada pelo WhatsApp. A demonstração local usa estoque fictício, não Asaas; checkout público permanece fechado.
 
 > Revisão 3.4.0.89: Na preparação de anúncios, abra Características localizadas na seção Ficha técnica e descrição.
 

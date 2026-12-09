@@ -73,3 +73,10 @@ test('anúncio ligado ao Saldão nunca é link de compra do estoque Online',()=>
  const f=fixture();f.links.forEach(l=>l.stock_warehouse_id='sale');
  const [offer]=projectOffers(f);assert.equal(offer.online,null);assert.equal(offer.clearance.quantity,2);
 });
+
+test('galeria preserva todas as fotos próprias autorizadas, capa e ordem, sem aceitar outro perfil ou bucket privado',()=>{
+ const base='https://qzewxhdkwettnlmkjoqd.supabase.co/storage/v1/object/public/marketplace-product-photos/'+company+'/11111111-1111-4111-8111-111111111111/';
+ const photos=['a','b','c'].map(c=>base+c.repeat(64));const f=fixture();f.products[0].pictures=[...photos,photos[0]];
+ const offer=projectOffers(f)[0];assert.equal(offer.image,photos[0]);assert.deepEqual(offer.images,photos);
+ for(const url of [photos[0].replace(company,'22222222-2222-4222-8222-222222222222'),photos[0]+'?token=private',photos[0].replace('/public/','/sign/'),photos[0].replace('qzewxhdkwettnlmkjoqd','other-project')])assert.equal(publicImage(url),null);
+});

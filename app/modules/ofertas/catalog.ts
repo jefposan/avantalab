@@ -3,7 +3,7 @@ import {POST_VOLTAGES} from '../marketplaces/product-post.ts';
 import {DEFAULT_PRICE_PERCENTAGES,suggestedPriceCents,type PricePercentages} from '../marketplaces/price-settings.ts';
 /** Public DTO: deliberately excludes company, account IDs, costs and internal notes. */
 export type OfferLink={marketplace:string;url:string;priceCents:number};
-export type Offer={id:string;name:string;description:string;image:string|null;condition:string;details:string;voltage?:string;referenceCents:number|null;online:{quantity:number;links:OfferLink[]}|null;clearance:{quantity:number;priceCents:number|null}|null};
+export type Offer={id:string;name:string;description:string;image:string|null;images?:string[];condition:string;details:string;voltage?:string;referenceCents:number|null;online:{quantity:number;links:OfferLink[]}|null;clearance:{quantity:number;priceCents:number|null}|null};
 export const OFFERS_COMPANY='baa8c115-634a-41d3-9e2a-8666dce11454';
 export const OFFERS_CONTACTS=[{label:'Contato 1',url:'https://wa.me/5511983044391'},{label:'Contato 2',url:'https://wa.me/5511987885611'}] as const;
 export const OFFERS_GROUP='https://chat.whatsapp.com/HMoUgB9TLWvIm2kDWhiKjJ';
@@ -11,8 +11,16 @@ export const offerMoney=(cents:number)=>new Intl.NumberFormat('pt-BR',{style:'cu
 export function positiveCents(value:unknown):number|null{return typeof value==='number'&&Number.isSafeInteger(value)&&value>0&&value<=999999999?value:null;}
 export function publicImage(value:unknown):string|null{
  if(typeof value!=='string'||value.length>2048)return null;
- try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&(u.hostname==='http2.mlstatic.com'||u.hostname.endsWith('.mlstatic.com')||u.hostname==='a-static.mlcdn.com.br')?u.href:null;}catch{return null;}
+ try{
+  const u=new URL(value);
+  if(u.protocol!=='https:'||u.username||u.password)return null;
+  const provider=u.hostname==='http2.mlstatic.com'||u.hostname.endsWith('.mlstatic.com')||u.hostname==='a-static.mlcdn.com.br';
+  const ownPhoto=u.origin==='https://qzewxhdkwettnlmkjoqd.supabase.co'&&!u.search&&!u.hash&&
+   new RegExp('^/storage/v1/object/public/marketplace-product-photos/'+OFFERS_COMPANY+'/[a-f0-9-]{36}/[a-f0-9]{64}$').test(u.pathname);
+  return provider||ownPhoto?u.href:null;
+ }catch{return null;}
 }
+
 export type CatalogRows={products:Record<string,unknown>[];warehouses:Record<string,unknown>[];balances:Record<string,unknown>[];posts:Record<string,unknown>[];links:Record<string,unknown>[];listings:Record<string,unknown>[];accounts:Record<string,unknown>[]};
 const obj=(v:unknown):Record<string,unknown>=>v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const text=(v:unknown,max:number)=>typeof v==='string'?v.replace(/<[^>]*>/g,' ').trim().slice(0,max):'';
@@ -51,8 +59,9 @@ export function projectOffers(rows:CatalogRows,percentages:PricePercentages=DEFA
   }
   choices.sort((a,b)=>a.marketplace.localeCompare(b.marketplace,'pt-BR')||a.priceCents-b.priceCents||a.url.localeCompare(b.url));
   const pictures=Array.isArray(product.pictures)?product.pictures:[];
+  const images=[...new Set(pictures.flatMap(p=>{const url=publicImage(typeof p==='string'?p:obj(p).url);return url?[url]:[]}))].slice(0,12);
   const voltage = POST_VOLTAGES.find(value => value === draft.voltage);
-  result.push({id,name,...(voltage?{voltage}:{}),description:text(draft.description||name,180),image:pictures.map(p=>publicImage(typeof p==='string'?p:obj(p).url)).find(Boolean)||null,condition:conditions[String(draft.condition)]||'Consulte a condição',details:text(draft.details||draft.damage,160),referenceCents:reference,online:onlineQuantity&&choices.length?{quantity:onlineQuantity,links:choices}:null,clearance:clearanceQuantity?{quantity:clearanceQuantity,priceCents:positiveCents(draft.priceCents)||positiveCents(suggested?.medium)}:null});
+  result.push({id,name,...(voltage?{voltage}:{}),description:text(draft.description||name,180),image:images[0]||null,images,condition:conditions[String(draft.condition)]||'Consulte a condição',details:text(draft.details||draft.damage,160),referenceCents:reference,online:onlineQuantity&&choices.length?{quantity:onlineQuantity,links:choices}:null,clearance:clearanceQuantity?{quantity:clearanceQuantity,priceCents:positiveCents(draft.priceCents)||positiveCents(suggested?.medium)}:null});
  }
  return result.filter(p=>p.online||p.clearance).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
 }
