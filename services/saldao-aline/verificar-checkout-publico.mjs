@@ -4,7 +4,12 @@ import {conferirCheckoutPublico} from '../../app/modules/ofertas/checkout-public
 
 // Gate de produção: sem exportar chaves ou dados pessoais para o runner local.
 if(process.env.VERCEL_ENV==='production'&&process.env.SALDAO_ASAAS_CHECKOUT_PUBLICO==='1') {
- const pronto=await conferirCheckoutPublico(bancoCheckoutPublicoAsaas());
+ const db=bancoCheckoutPublicoAsaas();
+ if(!db)throw Error('Banco de checkout indisponível.');
+ const ativa=await db.from('cofre_integracoes').select('identificador_publico').eq('empresa_id','baa8c115-634a-41d3-9e2a-8666dce11454').eq('ambiente','producao').eq('integracao','asaas-saldao-aline').eq('finalidade','chave-api-emissora').maybeSingle();
+ const removida=await db.from('cofre_integracoes').select('identificador_publico').eq('empresa_id','baa8c115-634a-41d3-9e2a-8666dce11454').eq('ambiente','producao').eq('integracao','asaas-saldao-aline').eq('finalidade','checkout-desativado').maybeSingle();
+ if(!ativa.error&&!removida.error&&!ativa.data&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(removida.data?.identificador_publico??'')){console.log('[checkout] Conta removida do APP: novas compras desativadas.');}else{
+ const pronto=await conferirCheckoutPublico(db);
  if(!pronto)throw Error('Checkout público bloqueado: confira carteira, ator autorizado, aprovação e webhooks.');
  console.log('[checkout] Carteira configurada, responsável autorizado e avisos ativos conferidos.');
  for(const metodo of ['PIX','CREDIT_CARD']) {
@@ -30,4 +35,5 @@ if(process.env.VERCEL_ENV==='production'&&process.env.SALDAO_ASAAS_CHECKOUT_PUBL
   }
  }
  console.log('[checkout] Gate público aprovado. Nenhum pagamento foi efetuado.');
+ }
 }

@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.99 -->
+<!-- ava-version: 3.4.0.100 -->
+
+> Revisão 3.4.0.100: Conta de recebimento do APP valida e salva a chave Asaas; sinal verde indica compras Pix/cartão disponíveis. Excluir conta remove apenas o vínculo do APP após confirmação, desabilita novas compras e preserva pedidos antigos. Usuários Avantavendas identifica o cadastro.
 
 > Revisão 3.4.0.99: No PWA, abra o produto pela vitrine para acessar Comprar aqui e Mercado Livre. A vitrine não tem botões de compra.
 
@@ -7120,3 +7122,5 @@ Revisão 3.2.0.482: geração do DANFE não invalida o link temporário pelo tem
 - Revisão 3.2.0.554: área central mensal refinada com largura fixa menor e menos espaçamento lateral.
 
 - Revisão 3.2.0.554: Despesas fixas e parceladas programadas não são efetivadas pela passagem da data. Permanecem previstas e, ao vencer, pendentes de confirmação até Confirmar na data ou Aceitar hoje. Salvar edição preserva previsão. Lançamentos avulsos atuais informados diretamente continuam sendo registros manuais.
+
+- Revisão 3.4.0.100: configurações de preços, faturamento e aparência são salvas automaticamente após a alteração válida, assim como edições de usuários existentes. Não há botão geral Salvar alterações; criar usuário, validar ou excluir conta continuam sendo ações explícitas.

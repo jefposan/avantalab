@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {registerHooks} from 'node:module';
+const company='baa8c115-634a-41d3-9e2a-8666dce11454';
+let autorizado=true,chamadas=[],consultas=[],resposta={offers:[],pixAtivo:true,pagamentoOficial:true,secret:'nunca-retornar'};
+globalThis.__statusPwa={authorize:async(...args)=>{consultas.push(args);if(!autorizado)throw Object.assign(Error('Sem permissão'),{status:403,code:'forbidden'});}};
+const mock=s=>({url:'data:text/javascript,'+encodeURIComponent(s),shortCircuit:true});
+const hooks=registerHooks({resolve(id,c,next){
+ if(id==='@/app/modules/ofertas/catalog')return mock(`export const OFFERS_COMPANY=${JSON.stringify(company)};`);
+ if(id.endsWith('/management-access'))return mock('export class MarketplaceError extends Error{constructor(status,code,message){super(message);this.status=status;this.code=code;}};export const authorizeMarketplace=(...args)=>globalThis.__statusPwa.authorize(...args);export const managementFailure=e=>Response.json({code:e.code??"integration_unavailable"},{status:e.status??503});');
+ return next(id,c);
+}});
+const {GET}=await import('../../app/api/modulos/marketplaces/recebimento-pwa-status/route.ts');hooks.deregister();
+const fetchOriginal=globalThis.fetch;
+test.beforeEach(()=>{autorizado=true;chamadas=[];consultas=[];resposta={offers:[],pixAtivo:true,pagamentoOficial:true,secret:'nunca-retornar'};globalThis.fetch=async(url,init)=>{chamadas.push({url,init});return Response.json(resposta);};});
+test.after(()=>{globalThis.fetch=fetchOriginal;delete globalThis.__statusPwa;});
+const req=(id=company)=>new Request('https://avantalab.com.br/api/modulos/marketplaces/recebimento-pwa-status?empresaId='+id,{headers:{Authorization:'Bearer token-apenas-do-gestor'}});
+test('consulta somente com permissão de conexões, sem enviar sessão ao PWA e sem devolver catálogo ou campos privados',async()=>{const r=await GET(req());assert.equal(r.status,200);assert.equal(consultas[0][1],company);assert.equal(consultas[0][2],'connections');assert.equal(chamadas.length,1);assert.equal(chamadas[0].url,'https://avanta-saldao-aline.vercel.app/api/ofertas/saldao-aline');assert.equal(chamadas[0].init.headers,undefined);assert.equal(chamadas[0].init.cache,'no-store');assert.equal(chamadas[0].init.redirect,'error');const body=await r.json();assert.equal(body.pix,true);assert.equal(body.cartao,true);assert.doesNotMatch(JSON.stringify(body),/secret|offers|token-apenas|nunca-retornar/);});
+test('perfil não autorizado ou outra empresa não consultam o PWA',async()=>{autorizado=false;assert.equal((await GET(req())).status,403);assert.equal(chamadas.length,0);assert.equal((await GET(req('00000000-0000-4000-8000-000000000001'))).status,404);assert.equal(chamadas.length,0);});
+test('não afirma disponibilidade quando o PWA omite flags ou retorna conteúdo inválido',async()=>{resposta={offers:[]};const r=await GET(req());assert.deepEqual(((b)=>[b.pix,b.cartao])(await r.json()),[false,false]);resposta={pixAtivo:true,pagamentoOficial:true};assert.equal((await GET(req())).status,503);});

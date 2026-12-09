@@ -18,13 +18,14 @@ import RodapeCompra from './RodapeCompra';
 import type { VendedorPublico } from './vendedorPublico';
 type Metodo = 'PIX' | 'CREDIT_CARD';
 type Compra = {oferta: Offer; canal: 'online' | 'saldao'; total: number};
-type Data={offers:Offer[];updatedAt:string;pixAtivo?:boolean;pagamentoOficial?:boolean;pagamentoTeste?:boolean;faturaCartao?:boolean;taxasCartao?:{ateSeis: TaxaCartao; ateDez: TaxaCartao};taxasCartaoTeste?:{ateSeis: TaxaCartao; ateDez: TaxaCartao}};
+type Data={offers:Offer[];updatedAt:string;pixAtivo?:boolean;pagamentoOficial?:boolean;pagamentoTeste?:boolean;faturaCartao?:boolean;pagamentoIndisponivel?:boolean;taxasCartao?:{ateSeis: TaxaCartao; ateDez: TaxaCartao};taxasCartaoTeste?:{ateSeis: TaxaCartao; ateDez: TaxaCartao}};
 export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: VendedorPublico | null; ofertaInicial?: string}){
  const [data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState('all'),[sort,setSort]=useState('name'),[limit,setLimit]=useState(12),[selected,setSelected]=useState<{id:string;name:string;marketplace:string}|null>(null),[contacts,setContacts]=useState<{offerId?:string}|null>(null);
  const [pix,setPix]=useState<(Compra & {metodo: Metodo})|null>(null);
  const [compra,setCompra]=useState<Compra|null>(null);
  const [metodo,setMetodo]=useState<Metodo|null>(null);
  const checkoutAtivo = Boolean(data?.pixAtivo || data?.pagamentoOficial);
+ const checkoutVisivel=checkoutAtivo||data?.pagamentoIndisponivel===true;
  const formasDisponiveis = data?.pixAtivo && data?.pagamentoOficial ? 'Pix ou cartão' : data?.pixAtivo ? 'Pix' : 'Cartão de crédito';
  function abrirCompra(oferta: Offer, canal: Compra['canal'], total: number) {
   setMetodo(null);
@@ -192,8 +193,8 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
    {o.online&&<div className={styles.offer}>
     <h3 className={styles.offerLabel}>Produto novo</h3>
     <Price reference={o.referenceCents} value={o.online.links.length?Math.min(...o.online.links.map(l=>l.priceCents)):null} range={new Set(o.online.links.map(l=>l.priceCents)).size>1}/>
-    {(checkoutAtivo||o.online.links.length>0)&&<div className={styles.offerActions} role="group" aria-label="Opções de compra online">
-     {checkoutAtivo&&<div className={styles.purchaseOption}><BotaoAcaoCompacto variante="primario" className={styles.checkoutButton} disabled={!!error||!o.online.links.length} onClick={()=>abrirCompra(o,'online',Math.min(...o.online!.links.map(l=>l.priceCents)))}>Comprar aqui</BotaoAcaoCompacto><small>{formasDisponiveis}</small></div>}
+    {(checkoutVisivel||o.online.links.length>0)&&<div className={styles.offerActions} role="group" aria-label="Opções de compra online">
+     {checkoutVisivel&&<div className={styles.purchaseOption}><BotaoAcaoCompacto variante="primario" className={styles.checkoutButton} disabled={!checkoutAtivo||!!error||!o.online.links.length} onClick={()=>abrirCompra(o,'online',Math.min(...o.online!.links.map(l=>l.priceCents)))}>Comprar aqui</BotaoAcaoCompacto><small>{formasDisponiveis}</small></div>}
      {[...new Set(o.online.links.map(link=>link.marketplace))].map(marketplace=>
       <div className={styles.purchaseOption} key={marketplace}>
       <BotaoAcaoCompacto className={styles.marketplaceButton} data-marketplace={marketplace} aria-label={`Comprar no ${marketplace}`} disabled={!!error} onClick={()=>online(o,marketplace)}>
@@ -210,7 +211,7 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
     <h3 className={styles.offerLabel}>Oferta Saldão</h3>
     <Price reference={o.referenceCents} value={o.clearance.priceCents}/>
     <div className={styles.offerActions} role="group" aria-label="Opções de compra no Saldão">
-     {checkoutAtivo?<div className={styles.purchaseOption}><BotaoAcaoCompacto variante="primario" className={styles.checkoutButton} disabled={!!error||!o.clearance.priceCents} onClick={()=>abrirCompra(o,'saldao',o.clearance!.priceCents!)}>Comprar aqui</BotaoAcaoCompacto><small>{formasDisponiveis}</small></div>:<button className={styles.whatsapp} disabled={!!error} onClick={()=>setContacts({offerId:o.id})}>Falar pelo WhatsApp ↗</button>}
+     {checkoutVisivel?<div className={styles.purchaseOption}><BotaoAcaoCompacto variante="primario" className={styles.checkoutButton} disabled={!checkoutAtivo||!!error||!o.clearance.priceCents} onClick={()=>abrirCompra(o,'saldao',o.clearance!.priceCents!)}>Comprar aqui</BotaoAcaoCompacto><small>{formasDisponiveis}</small></div>:<button className={styles.whatsapp} disabled={!!error} onClick={()=>setContacts({offerId:o.id})}>Falar pelo WhatsApp ↗</button>}
     </div>
    </div>}
    </div></article>)}</section>}

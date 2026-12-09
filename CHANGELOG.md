@@ -1,3 +1,14 @@
+# 3.4.0.100 — Recebimento do APP: validar, vincular e excluir conta
+
+- Preferências de preços, faturamento e aparência, além de edições de usuários existentes, salvas automaticamente; removido o botão geral Salvar alterações. Criação de usuário e ações da conta mantêm acionamento próprio.
+- Instruções Asaas organizadas em etapas numeradas, cabeçalho na cor do perfil com título centralizado e link oficial centralizado com mais espaço.
+- Ajuda da chave reutiliza o símbolo de informação da edição de anúncios, sem caixa externa; rótulo próximo ao campo.
+- Campo da chave com a mesma altura visual dos botões e ajuda próxima, preservando os alvos de toque.
+- Conta de recebimento do APP com campo e ações Validar e salvar conta, Criar conta e Excluir conta alinhados.
+- Situação ativa com SVG verde e disponibilidade real do APP, sem identificador de carteira na interface.
+- Exclusão confirmada do vínculo desativa compras novas e preserva a conciliação de pedidos existentes.
+- Título Usuários Avantavendas no mesmo padrão dos demais.
+
 # 3.4.0.99 — PWA: comprar somente nos detalhes do produto
 
 - Retirar botões de compra da vitrine. Abrir o produto primeiro; compra local e Mercado Livre permanecem nos detalhes.

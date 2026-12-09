@@ -1,5 +1,4 @@
 import { guardarCredencialIntegracao } from '@/app/lib/cofre-integracoes';
-import { prepararWebhooksAsaas } from '@/app/modules/ofertas/preparar-webhooks-asaas';
 import { criarConexaoPagamentoOfertasAsaas } from '@/app/lib/asaas';
 import { OFFERS_COMPANY } from '@/app/modules/ofertas/catalog';
 import { finalidadeRecebedorAsaas, integracaoRecebedorAsaas } from '@/app/modules/ofertas/recebedor-pix-asaas';
@@ -32,7 +31,7 @@ export async function GET(request: Request) {
         .eq('empresa_id', acesso.empresaId).eq('ambiente', acesso.ambiente)
         .eq('integracao', integracaoRecebedorAsaas).in('finalidade', [finalidadeRecebedorAsaas, 'chave-api-pix', finalidadeContaEmPreparacao]);
       if (error) throw error;
-      const atual = data.find(registro => registro.finalidade === finalidadeRecebedorAsaas) ?? data.find(registro => registro.finalidade === 'chave-api-pix');
+      const atual = data.find(registro => registro.finalidade === finalidadeRecebedorAsaas);
       const preparada = data.find(registro => registro.finalidade === finalidadeContaEmPreparacao);
       return Response.json({
         ambiente: acesso.ambiente,
@@ -77,15 +76,13 @@ export async function POST(request: Request) {
         .select('identificador_publico').eq('empresa_id', acesso.empresaId).eq('ambiente', acesso.ambiente)
         .eq('integracao', integracaoRecebedorAsaas).eq('finalidade', finalidadeRecebedorAsaas).maybeSingle();
       if (erroAtual) throw erroAtual;
-      if (atual?.identificador_publico === resultado.carteira) {
-        throw new MarketplaceError(409, 'same_wallet', 'Esta carteira já é a emissora atual. Informe a chave da nova conta.');
-      }
+      if(atual?.identificador_publico===resultado.carteira)return Response.json({ambiente:acesso.ambiente,jaAtiva:true,conta:{carteira_id:resultado.carteira}},{headers});
       const registro = await guardarCredencialIntegracao(acesso.db, {
         empresaId: acesso.empresaId, ambiente: acesso.ambiente, integracao: integracaoRecebedorAsaas,
         finalidade: finalidadeContaEmPreparacao, valor: chave, usuarioId: acesso.usuario.id,
         identificadorPublico: resultado.carteira,
       });
-      const estadoWebhooks = await prepararWebhooksAsaas(asaas, acesso.usuario.email, process.env);
+      const estadoWebhooks = 'aguardando_confirmacao';
       return Response.json({ ambiente: acesso.ambiente, estadoWebhooks, preparada: {
         carteira_id: registro.identificador_publico, validado_em: registro.atualizado_em,
       } }, { headers });
@@ -108,6 +105,7 @@ export async function PATCH(request: Request) {
     const dados = await request.json().catch(() => null);
     const acesso = await autorizar(request, dados?.empresaId);
     if (acesso.ambiente !== 'producao') throw new MarketplaceError(404, 'unavailable', 'Operação indisponível.');
+    if(['ativar-conta','excluir-conta'].includes(dados?.acao)){const {operarRecebimentoAPP}=await import('./recebimento-operacional');return await operarRecebimentoAPP(acesso,dados);}
     const { operarRecebimentoPrivado } = await import('./recebimento-privado');
     return await operarRecebimentoPrivado(acesso, dados);
   } catch (error) { return managementFailure(error); }

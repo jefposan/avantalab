@@ -13,7 +13,6 @@ const verificacoes = new Map<string, { ate: number; resultado: Promise<{ taxasCa
 export function configuracaoCheckoutPublicoValida() {
   return process.env.VERCEL_ENV === 'production' && process.env.SALDAO_ASAAS_CHECKOUT_PUBLICO === '1' &&
     process.env.SALDAO_ASAAS_WEBHOOKS_OFICIAIS === '1' && process.env.SALDAO_ASAAS_AGENDADOR_OFICIAL === '1' && process.env.SALDAO_ASAAS_FATURA_CARTAO === '1' &&
-    uuid.test(process.env.SALDAO_ASAAS_CARTEIRA_PUBLICA ?? '') &&
     [process.env.CRON_SECRET, process.env.SALDAO_ASAAS_PIX_WEBHOOK_TOKEN, process.env.SALDAO_ASAAS_CARTAO_WEBHOOK_TOKEN,
       process.env.SALDAO_ASAAS_CHECKOUT_IDENTIDADE_SECRET].every(valor => (valor?.length ?? 0) >= 32);
 }
@@ -25,8 +24,10 @@ export async function conferirCheckoutPublico(db: SupabaseClient | null) {
     const registro = await db.from('cofre_integracoes').select('identificador_publico,atualizado_por,atualizado_em')
       .eq('empresa_id', OFFERS_COMPANY).eq('ambiente', 'producao').eq('integracao', integracaoRecebedorAsaas)
       .eq('finalidade', finalidadeRecebedorAsaas).maybeSingle();
-    if (registro.error || !registro.data || registro.data.identificador_publico !== process.env.SALDAO_ASAAS_CARTEIRA_PUBLICA ||
+    if (registro.error || !registro.data || !uuid.test(registro.data.identificador_publico??'') ||
         !uuid.test(registro.data.atualizado_por)) return null;
+    const bloqueio=await db.from('cofre_integracoes').select('identificador_publico').eq('empresa_id',OFFERS_COMPANY).eq('ambiente','producao').eq('integracao',integracaoRecebedorAsaas).eq('finalidade','checkout-desativado').maybeSingle();
+    if(bloqueio.error||bloqueio.data?.identificador_publico===registro.data.identificador_publico)return null;
     const ator = registro.data.atualizado_por;
     const [vinculo, modulo] = await Promise.all([
       db.from('usuarios_empresa').select('perfil,status').eq('empresa_id', OFFERS_COMPANY).eq('user_id', ator).eq('status', 'ativo').maybeSingle(),

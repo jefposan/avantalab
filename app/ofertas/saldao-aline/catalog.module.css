@@ -281,3 +281,5 @@
  .headerActions>.installRow{grid-column:1 / -1;grid-row:2;width:100%}
  .installRow>aside button{width:100%}
 }
+
+.offerActions .checkoutButton:disabled>span{background:#e5e7eb;border-color:#d1d5db;color:#6b7280;box-shadow:none}

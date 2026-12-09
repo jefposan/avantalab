@@ -59,7 +59,7 @@ test('gestor e administrador consultam apenas identificação pública e salvam 
     const post = await POST(request('POST')); assert.equal(post.status, 200);
     const body = await post.json(); assert.equal(body.preparada.carteira_id, wallet); assert.equal(body.conta, undefined);
     assert.equal(saved.length, 1); assert.equal(saved[0].finalidade, 'chave-api-em-preparacao');
-    assert.equal(saved[0].empresaId, company); assert.equal(body.estadoWebhooks, 'fila_pausada');
+    assert.equal(saved[0].empresaId, company); assert.equal(body.estadoWebhooks, 'aguardando_confirmacao');
     assert.doesNotMatch(JSON.stringify(body), /\$aact/);
   }
 });
@@ -69,5 +69,5 @@ test('outra empresa, módulo inativo e emissora atual não podem ser conectados 
   active = false; assert.equal((await POST(request('POST'))).status, 403);
     assert.equal((await PATCH(request('PATCH'))).status, 403); assert.deepEqual(saved, []);
   active = true; current = { identificador_publico: wallet };
-  assert.equal((await POST(request('POST'))).status, 409); assert.deepEqual(saved, []); current = null;
+  const mesma=await POST(request('POST'));assert.equal(mesma.status,200);assert.equal((await mesma.json()).jaAtiva,true);assert.deepEqual(saved,[]);current=null;
 });

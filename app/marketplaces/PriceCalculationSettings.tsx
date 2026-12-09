@@ -75,8 +75,8 @@ export default function PriceCalculationSettings({ formId, companyId, settings, 
     }
   }
 
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function save(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
     if (!canSave || savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
@@ -114,6 +114,15 @@ export default function PriceCalculationSettings({ formId, companyId, settings, 
       setSaving(false);
     }
   }
+
+  const autoSaveRef = useRef(save);
+  autoSaveRef.current = save;
+  useEffect(() => {
+    if (!canSave || error) return;
+    onStatus('saving');
+    const timer = window.setTimeout(() => { void autoSaveRef.current(); }, 500);
+    return () => window.clearTimeout(timer);
+  }, [values.minimum, values.medium, values.ideal, financeRevenueEnabled, financeRevenueBasis, appearanceDraft, canSave, error, onStatus]);
 
   return <form id={formId} onSubmit={save} className={styles.priceSettingsForm} aria-label="Preços, aparência e faturamento">
     <fieldset className={styles.priceSettingsSector}>
@@ -165,7 +174,7 @@ export default function PriceCalculationSettings({ formId, companyId, settings, 
     </div>
     {!settings.storageReady && <p role="status">Preços e faturamento aguardam a atualização do banco.</p>}
     {error && <div role="alert"><p>{error.message}</p>
-      {error.conflict && <BotaoAcaoCompacto onClick={onReload}>Recarregar configurações</BotaoAcaoCompacto>}
+      {error.conflict ? <BotaoAcaoCompacto onClick={onReload}>Recarregar configurações</BotaoAcaoCompacto> : <BotaoAcaoCompacto onClick={() => void save()}>Tentar novamente</BotaoAcaoCompacto>}
     </div>}
   </form>;
 }

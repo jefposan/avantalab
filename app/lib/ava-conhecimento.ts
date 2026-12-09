@@ -3515,3 +3515,7 @@ GUIAS['gestao-web'] += ' O X à esquerda de Instalar oculta o aviso somente na v
 GUIAS['gestao-web'] += ' Revisão 3.4.0.98: PWA: puxar no topo também pode começar sobre logo, links, imagens e botões; tocar sem arrastar preserva a ação original. Produto de saldo usa a mesma estrela de Produto novo, sem lupa.';
 
 GUIAS['gestao-web'] += ' Revisão 3.4.0.99: No PWA, abra o produto para acessar Comprar aqui e Mercado Livre; não há compra direta pela vitrine.';
+
+GUIAS['gestao-web'] += ' Revisão 3.4.0.100: Conta de recebimento do APP mostra Conta Ativa com confirmação de disponibilidade. Validar e salvar conta valida a chave Asaas; Excluir conta remove o vínculo do APP somente após confirmação, desativa novas compras e preserva os pedidos existentes. Usuários Avantavendas identifica o cadastro.';
+
+// Revisão 3.4.0.100: preferências do painel de configurações e edições de usuários existentes usam salvamento automático; criação de usuário e ações Asaas permanecem explícitas.

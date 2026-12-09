@@ -1,6 +1,6 @@
 'use client';
 
-import { type CSSProperties, FormEvent, useCallback, useEffect, useId, useState } from 'react';
+import { type CSSProperties, FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { supabase } from '@/app/lib/supabase';
 import CardExpandidoModal from '@/app/components/CardExpandidoModal';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
@@ -92,8 +92,8 @@ export default function PriceUsersPanel({ companyId, onClose, settings, settings
     return () => window.cancelAnimationFrame(quadro);
   }, [load]);
 
-  async function save(event: FormEvent) {
-    event.preventDefault(); if (saving || loading || !hasUserDraft) return; setSaving(true); setMessage('');
+  async function save(event?: FormEvent) {
+    event?.preventDefault(); if (saving || loading || !hasUserDraft) return; setSaving(true); setMessage('');
     const target = editing;
     const submitted = { ...draft };
     try {
@@ -104,10 +104,23 @@ export default function PriceUsersPanel({ companyId, onClose, settings, settings
         selectUser(result.user);
         setMessage('Alterações do usuário salvas.');
       } else { setEditing(null); setDraft(emptyDraft); await load(); }
-      if (canSaveSettings) (document.getElementById(settingsFormId) as HTMLFormElement | null)?.requestSubmit();
+
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Não foi possível salvar.'); }
     finally { setSaving(false); }
   }
+
+  const lastUserAttempt = useRef('');
+  const saveUserRef = useRef(save);
+  saveUserRef.current = save;
+  const userDraftKey = JSON.stringify({id: editing?.id, ...draft});
+  useEffect(() => {
+    if (!editing || !userEditDirty || saving || loading || !draft.nome.trim() || !draft.login.trim() || lastUserAttempt.current === userDraftKey) return;
+    const timer = window.setTimeout(() => {
+      lastUserAttempt.current = userDraftKey;
+      void saveUserRef.current();
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [editing, userEditDirty, saving, loading, draft.nome, draft.login, userDraftKey]);
 
   async function remove(user: PriceUser) {
     if (saving) return;
@@ -125,14 +138,14 @@ export default function PriceUsersPanel({ companyId, onClose, settings, settings
     setUserPage(page);
   }
 
-  const close = () => { if (!saving && settingsStatus !== 'saving') onClose(); };
+  const close = () => { if (!canSaveSettings && !userEditDirty && !saving && settingsStatus !== 'saving') onClose(); };
   return <CardExpandidoModal aberto rotulo="Configurações do AvantaPreços" onFechar={close}><div className={`${styles.settingsModalScope} ${dark ? styles.dark : ''}`} style={{ '--brand': brand, '--av-action-on-brand': corTextoSobreFundo(brand) } as CSSProperties}>
     <section className={styles.userModal}>
       <header className={styles.userModalHeader}><div className={styles.settingsTitle}><h2 id="price-users-title">Configurações do AvantaPreços</h2><span role="status">{settingsStatus === 'saving' ? 'Salvando…' : settingsStatus === 'saved' ? '✓ Salvo' : ''}</span></div><BotaoAcaoCompacto variante="discreto" somenteIcone disabled={saving || settingsStatus === 'saving'} onClick={close} aria-label="Fechar configurações"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></BotaoAcaoCompacto></header>
       {settings ? <PriceCalculationSettings key={companyId} formId={settingsFormId} companyId={companyId} settings={settings} request={settingsRequest} onReload={onReloadSettings} onSaved={onSettingsSaved} onStatus={setSettingsStatus} onCanSave={setCanSaveSettings} appearance={{ temaEscuro: dark, corPrimaria: brand }} saveAppearance={saveAppearance} /> : <div role={settingsError ? 'alert' : 'status'}>{settingsError || 'Carregando configurações…'}{settingsError && <BotaoAcaoCompacto onClick={onReloadSettings}>Tentar novamente</BotaoAcaoCompacto>}</div>}
       {companyId === OFFERS_COMPANY && <RecebimentoPixSettings companyId={companyId} request={settingsRequest} />}
       <section className={styles.priceUsersSector} aria-labelledby="price-users-section-title">
-      <div className={styles.priceUsersHeading}><h3 id="price-users-section-title">Usuários da consulta <span>{users.length}</span></h3>{users.length > 1 && <nav aria-label="Páginas dos usuários" className={styles.priceUsersPagination}><BotaoAcaoCompacto somenteIcone aria-label="Usuário anterior" disabled={saving || loading || hasUserDraft || userPage <= 1} onClick={() => changeUserPage(-1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg></BotaoAcaoCompacto><span role="status">{userPage} de {users.length}</span><BotaoAcaoCompacto somenteIcone aria-label="Próximo usuário" disabled={saving || loading || hasUserDraft || userPage >= users.length} onClick={() => changeUserPage(1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></BotaoAcaoCompacto></nav>}<BotaoAcaoCompacto type="button" onClick={startCreate} disabled={saving || loading || creating || hasUserDraft}>Novo usuário</BotaoAcaoCompacto></div>
+      <div className={styles.priceUsersHeading}><h3 id="price-users-section-title">Usuários Avantavendas <span>{users.length}</span></h3>{users.length > 1 && <nav aria-label="Páginas dos usuários" className={styles.priceUsersPagination}><BotaoAcaoCompacto somenteIcone aria-label="Usuário anterior" disabled={saving || loading || hasUserDraft || userPage <= 1} onClick={() => changeUserPage(-1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg></BotaoAcaoCompacto><span role="status">{userPage} de {users.length}</span><BotaoAcaoCompacto somenteIcone aria-label="Próximo usuário" disabled={saving || loading || hasUserDraft || userPage >= users.length} onClick={() => changeUserPage(1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></BotaoAcaoCompacto></nav>}<BotaoAcaoCompacto type="button" onClick={startCreate} disabled={saving || loading || creating || hasUserDraft}>Novo usuário</BotaoAcaoCompacto></div>
       {(editing || creating) && <>
       <p id="price-user-edit-scope" className={styles.help}>{editing ? `Editando somente: ${editing.nome} (${editing.login})` : 'Novo usuário — as opções abaixo pertencem somente ao novo acesso.'}</p>
       <form id={userFormId} key={editing?.id || 'new-user'} className={styles.userForm} onSubmit={save} aria-describedby="price-user-edit-scope" aria-label={editing ? 'Editar usuário da consulta' : 'Criar usuário da consulta'}>
@@ -148,13 +161,11 @@ export default function PriceUsersPanel({ companyId, onClose, settings, settings
         {loading ? <p>Carregando usuários…</p> : users.length ? users.slice(userPage - 1, userPage).map((user) => <article key={user.id} aria-label={`Usuário ${user.nome}, login ${user.login}`}><div><strong title={user.nome}>{user.nome}</strong><span title={user.login}>Login: {user.login}</span><span>Editar estoque: {user.can_edit_stock === true ? 'Permitido' : 'Não permitido'}</span><span>Registrar vendas: {user.can_register_sales === true ? 'Permitido' : 'Não permitido'}</span><span>Editar preços: {user.can_edit_prices === true ? 'Permitido' : 'Não permitido'}</span></div><div><BotaoAcaoCompacto disabled={saving} onClick={() => selectUser(user)}>Editar</BotaoAcaoCompacto><BotaoAcaoCompacto variante="destrutivo" data-confirming={confirmDelete === user.id || undefined} disabled={saving} onClick={() => void remove(user)}>{confirmDelete === user.id ? 'Confirmar exclusão' : 'Excluir'}</BotaoAcaoCompacto></div></article>) : <p>Nenhum usuário cadastrado.</p>}
       </div>
       </section>
-      <footer className={styles.marketplaceSettingsFooter}>
-        {(creating || userEditDirty) && <BotaoAcaoCompacto type="button" disabled={saving || settingsStatus === 'saving'} onClick={cancelEdit}>Cancelar</BotaoAcaoCompacto>}
-        <BotaoAcaoCompacto variante="primario" type="submit" form={hasUserDraft ? userFormId : settingsFormId}
-          disabled={saving || settingsStatus === 'saving' || (!hasUserDraft && (!settings || !canSaveSettings))}>
-          {saving || settingsStatus === 'saving' ? 'Salvando…' : 'Salvar alterações'}
-        </BotaoAcaoCompacto>
-      </footer>
+      {creating && <footer className={styles.marketplaceSettingsFooter}>
+        <BotaoAcaoCompacto type="button" disabled={saving} onClick={cancelEdit}>Cancelar</BotaoAcaoCompacto>
+        <BotaoAcaoCompacto variante="primario" type="submit" form={userFormId} disabled={saving || !hasUserDraft}>{saving ? 'Criando…' : 'Criar usuário'}</BotaoAcaoCompacto>
+      </footer>}
+
     </section>
   </div></CardExpandidoModal>;
 }

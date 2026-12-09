@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.99 -->
+<!-- ava-version: 3.4.0.100 -->
+
+> Revisão 3.4.0.100: sem impacto operacional; configuração de recebimento e identificação de usuários revisadas.
 
 > Revisão 3.4.0.99: sem impacto operacional; compra do PWA concentrada nos detalhes do produto.
 
@@ -6772,3 +6774,5 @@ Revisão 3.2.0.481: download do DANFE validado pelo ambiente da emissão, indepe
 Revisão 3.2.0.482: geração do DANFE não invalida o link temporário pelo tempo de processamento; sem impacto operacional adicional.
 
 - Revisão 3.2.0.554: Sem impacto operacional no AvantaVendas; regra de confirmação alterada apenas na Gestão Financeira Web/Mobile.
+
+- Revisão 3.4.0.100: configurações de preços, faturamento e aparência são salvas automaticamente após a alteração válida, assim como edições de usuários existentes. Não há botão geral Salvar alterações; criar usuário, validar ou excluir conta continuam sendo ações explícitas.

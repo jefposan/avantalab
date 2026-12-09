@@ -22,7 +22,7 @@ export async function GET(request: Request){
   const ativo = !!pronto;
   const fatura = ativo && process.env.SALDAO_ASAAS_FATURA_CARTAO === '1';
   const taxasCartao = fatura ? pronto?.taxasCartao : null;
-  return NextResponse.json({...ofertas, ...(ativo ? {pixAtivo:true, pagamentoOficial:true} : {}),
+  return NextResponse.json({...ofertas, ...(configurado&&!ativo?{pagamentoIndisponivel:true}:{}), ...(ativo ? {pixAtivo:true, pagamentoOficial:true} : {}),
     ...(fatura ? {faturaCartao:true, taxasCartao} : {})},
     {headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
  }

@@ -1950,3 +1950,50 @@
 @media screen and (min-width: 1001px) {
   .narrowPreparationPreview { grid-template-columns: minmax(0, 1fr) clamp(290px, 28vw, 386px); }
 }
+
+.appReceivingForm{display:flex;align-items:flex-end;column-gap:0;row-gap:8px;flex-wrap:wrap}
+.appReceivingForm>label{display:grid;flex:1;min-width:220px;gap:2px;font-size:12px;font-weight:500;line-height:1.2}
+.appReceivingForm input{box-sizing:border-box;width:100%;min-width:0;height:32px;min-height:32px;margin-block:0 6px;border:1px solid #cbd5e1;border-radius:10px;padding:0 12px;background:#fff;color:#0f172a;font:inherit;font-size:14px}
+.appReceivingActions{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;max-width:100%;overflow-x:auto}
+.appReceivingActions>button{flex:none}
+.settingsModalScope.dark .appReceivingForm input{background:#17243a;color:#f8fafc;border-color:#475569}
+@media(max-width:640px){.appReceivingForm>label{flex-basis:100%;min-width:0}.appReceivingActions{width:100%;gap:4px}}
+
+.appReceivingStatus{display:flex;align-items:center;gap:8px}.appReceivingStatus>svg{flex:none}
+
+.appReceivingStatus[data-active="true"]{display:inline-flex;max-width:100%;padding:6px 12px;border:1px solid #16a34a;border-radius:999px;background:transparent;color:#15803d;font-size:13px;font-weight:500;line-height:1.4}
+.appReceivingActions>button:disabled>span{background:#e5e7eb;border-color:#d1d5db;color:#6b7280;box-shadow:none}
+
+/* Compactação de preços/faturamento sem reduzir campos ou alvos de toque. */
+.marketplaceFinancialSettings{padding-top:6px;gap:10px}
+.marketplaceFinancialSettings>.priceSettingsSector{padding:3px 10px 5px;gap:4px}
+.marketplaceFinancialSettings>.priceSettingsSector legend{margin-bottom:3px}
+.marketplaceFinancialSettings .pricePercentages label{gap:3px}
+.marketplaceFinancialSettings>.priceSettingsRevenue{grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px}
+.marketplaceFinancialSettings .priceRevenueSwitch{margin:0;font-size:13px;gap:6px}
+.marketplaceFinancialSettings .priceRevenueChoices{min-width:132px}
+@media(max-width:600px){.marketplaceFinancialSettings>.priceSettingsRevenue{grid-template-columns:minmax(0,1fr) auto}.marketplaceFinancialSettings .priceRevenueChoices{min-width:124px}}
+
+.appReceivingHelp{box-sizing:border-box;background:#fff;color:#253141;padding:20px;border-radius:18px;max-width:100%;max-height:85dvh;overflow:auto;font-size:14px;line-height:1.5}
+.appReceivingHelp header{display:flex;align-items:center;justify-content:space-between;gap:12px}.appReceivingHelp h3{margin:0;font-size:18px;line-height:1.25}.appReceivingHelp ol{padding-left:20px}.appReceivingHelp li+li{margin-top:8px}.appReceivingHelp a{color:#145c9b;text-decoration:underline}
+
+.appReceivingInfo>span{border:0!important;background:transparent!important;box-shadow:none!important;padding:0}
+
+.appReceivingInfo{margin-inline-start:-4px;margin-inline-end:0}
+
+.appReceivingInfo>span>span{font-family:var(--av-font-family,inherit);font-size:22px;font-weight:400;line-height:1;color:var(--brand,#003e73)}
+
+/* Ajuda Asaas: cabeçalho contextual e leitura por etapas. */
+.appReceivingHelp{padding:0}
+.appReceivingHelp header{position:relative;display:flex;justify-content:center;min-height:68px;padding:16px 56px;background:var(--brand,#003e73);color:var(--av-action-on-brand,#fff);border-radius:18px 18px 0 0}
+.appReceivingHelp h3{text-align:center;font-weight:600;font-size:18px;line-height:1.3}
+.appReceivingHelp header>button{position:absolute;right:8px;top:12px;color:inherit}
+.appReceivingHelp header>button>span{border-color:transparent;background:transparent}
+.appReceivingHelpBody{padding:20px 24px 24px}
+.appReceivingHelpBody ol{display:grid;gap:14px;margin:0;padding-left:24px;list-style:decimal}
+.appReceivingHelpBody li{padding-left:4px}
+.appReceivingHelpBody li+li{margin-top:0}
+.appReceivingHelpBody li::marker{color:var(--brand,#003e73);font-weight:600}
+.appReceivingHelpNote{margin:20px 0 0;font-size:12px;line-height:1.5;color:#526174}
+.appReceivingHelpBody>a{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:24px;padding:10px 12px;text-align:center;font-weight:500;line-height:1.4;border-radius:10px;color:var(--brand,#003e73);background:color-mix(in srgb,var(--brand,#003e73) 6%,white)}
+@media(max-width:480px){.appReceivingHelpBody{padding:18px 20px 22px}.appReceivingHelp h3{font-size:16px}}
