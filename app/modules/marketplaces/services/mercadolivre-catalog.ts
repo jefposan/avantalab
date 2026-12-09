@@ -30,7 +30,7 @@ export type CatalogIdentification = {
   identifierEvidence?: {ean:string;productId:string};
 };
 
-function searchTerm(input: { exactEanOnly?: boolean; ean?: unknown; query?: unknown }) {
+function searchTerm(input: { ean?: unknown; query?: unknown }) {
   if (input.ean != null && String(input.ean).trim()) {
     const ean = validEan(input.ean);
     if (!ean) throw new MarketplaceError(400, 'invalid_ean', 'Informe um EAN/GTIN válido com dígito verificador.');
@@ -45,7 +45,7 @@ function searchTerm(input: { exactEanOnly?: boolean; ean?: unknown; query?: unkn
 export async function identifyMercadoLivreCatalog(
   db: SupabaseClient,
   connection: SellerConnection,
-  input: { ean?: unknown; query?: unknown; productId?: unknown; eanSearchQuery?: unknown; includeInactiveForRegistration?: boolean },
+  input: { exactEanOnly?: boolean; ean?: unknown; query?: unknown; productId?: unknown; eanSearchQuery?: unknown; includeInactiveForRegistration?: boolean },
 ): Promise<CatalogIdentification> {
   if (!process.env.MARKETPLACE_SECRETS_KEY) {
     throw new MarketplaceError(503, 'integration_not_configured', 'A conexão do Mercado Livre não está configurada neste ambiente.');
