@@ -1,34 +1,41 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { responderSaldao } from './handler.mjs';
+import { readFileSync } from 'node:fs';
+import { saldaoRoutes, isSaldaoRoute, pwaOrigin } from './management-routing.mjs';
 
-test('catálogo mantém ofertas e descarta sinalizadores de checkout', async () => {
-  const resposta = await responderSaldao(new Request('https://pwa.test/api/ofertas/saldao-aline'), async (url, opcoes) => {
-    assert.equal(url.href, 'https://avantalab.com.br/api/ofertas/saldao-aline');
-    assert.equal(opcoes.redirect, 'error');
-    return Response.json({ updatedAt: 'agora', offers: [{id:'oferta'}], pixAtivo: true, pagamentoOficial: true });
-  });
-  assert.deepEqual(await resposta.json(), { updatedAt: 'agora', offers: [{id:'oferta'}] });
-  assert.equal(resposta.headers.get('cache-control'), 'no-store');
-});
-
-test('pacote não encaminha pagamentos, Ajustes, nem rotas da Gestão', async () => {
-  for (const rota of ['/api/ofertas/saldao-aline/pix','/api/ofertas/pix/asaas/webhook','/gestao']) {
-    const resposta = await responderSaldao(new Request('https://pwa.test' + rota + '?oferta=produto'), () => assert.fail());
-    assert.equal(resposta.status, 404);
+const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+test('encaminhamento é explícito e mantém URLs instaladas e links existentes', () => {
+  const rules = saldaoRoutes();
+  assert.deepEqual(rules.map(rule => rule.source), [
+    '/ofertas/saldao-aline', '/ofertas/saldao-aline/manifest.webmanifest', '/ofertas/saldao-aline/sw.js',
+    '/ofertas/saldao-aline/imagem', '/ofertas/saldao-aline/informacoes/:documento',
+    '/api/ofertas/saldao-aline', '/api/ofertas/saldao-aline/pix', '/saldao-assets/_next/:path*',
+    '/ofertas/aline-192.png', '/ofertas/aline-512.png', '/ofertas/aline-logo.png',
+    '/ofertas/ofertas-saldao-aline-compartilhar-v1.jpg',
+  ]);
+  assert.ok(rules.every(rule => rule.destination === pwaOrigin + rule.source));
+  for (const url of ['http://pwa.test', 'https://user:pass@pwa.test', pwaOrigin + '/path', pwaOrigin + '?a=b', pwaOrigin + '#fragment']) {
+    assert.throws(() => saldaoRoutes(url));
   }
-  const resposta = await responderSaldao(new Request('https://pwa.test/api/ofertas/saldao-aline/pix', {method:'POST'}), () => assert.fail());
-  assert.equal(resposta.status, 405);
 });
 
-test('a arte mantém o link da oferta e descarta cookies da Gestão', async () => {
-  const rota = '/ofertas/saldao-aline/imagem';
-  const resposta = await responderSaldao(new Request('https://pwa.test' + rota + '?oferta=produto'), async url => {
-    assert.equal(url.pathname, rota);
-    assert.equal(url.searchParams.get('oferta'), 'produto');
-    return new Response('arte', {headers:{'Content-Type':'image/png','Set-Cookie':'oculto'}});
-  });
-  assert.equal(await resposta.text(), 'arte');
-  assert.equal(resposta.headers.get('Content-Type'), 'image/png');
-  assert.equal(resposta.headers.has('Set-Cookie'), false);
+test('somente rotas próprias saem da compilação da Gestão; webhooks e administração permanecem', () => {
+  for (const path of ['app/ofertas/saldao-aline/page.tsx', 'app/ofertas/saldao-aline/imagem/route.tsx',
+    'app/ofertas/saldao-aline/informacoes/[documento]/page.tsx', 'app/api/ofertas/saldao-aline/route.ts',
+    'app/api/ofertas/saldao-aline/pix/route.ts']) assert.equal(isSaldaoRoute(path), true, path);
+  for (const path of ['app/api/ofertas/pix/asaas/webhook/route.ts', 'app/api/ofertas/pix/asaas/webhook-cartao/route.ts',
+    'app/api/modulos/marketplaces/conexoes/route.ts', 'app/ofertas/saldao-aline/Catalog.tsx',
+    'app/ofertas/outra-loja/page.tsx', 'app/ofertas/saldao-aline/cartao-teste/route.ts',
+    'app/ofertas/saldao-aline/layout.tsx']) assert.equal(isSaldaoRoute(path), false, path);
+});
+
+test('catálogo, metadados e imagem executam no pacote sem proxy para APIs da Gestão', () => {
+  const catalog = read('app/api/ofertas/saldao-aline/route.ts');
+  const page = read('app/ofertas/saldao-aline/page.tsx');
+  const image = read('app/ofertas/saldao-aline/imagem/route.ts');
+  assert.match(catalog, /@\/app\/modules\/ofertas\/catalogo-publico/);
+  assert.match(catalog, /return catalogoOficial\(request\)/);
+  assert.match(page, /metadadosDoSaldao\(\(await searchParams\).oferta, readPublicOffers\)/);
+  assert.match(image, /@\/app\/modules\/ofertas\/imagem-publica/);
+  for (const source of [catalog, page, image]) assert.doesNotMatch(source, /responderSaldao|handler\.mjs|fetch\(/);
 });

@@ -1,8 +1,9 @@
 import { copyFile, mkdir } from 'node:fs/promises';
+import { pwaAssets } from './management-routing.mjs';
 
 const origem = new URL('../../public/ofertas/', import.meta.url);
 const destino = new URL('./public/ofertas/', import.meta.url);
-const ativos = ['aline-192.png', 'aline-512.png', 'aline-logo.png', 'ofertas-saldao-aline-compartilhar-v1.jpg'];
+const ativos = pwaAssets;
 
 await mkdir(destino, { recursive: true });
 await Promise.all(ativos.map(nome => copyFile(new URL(nome, origem), new URL(nome, destino))));

@@ -64,3 +64,7 @@ backups/
 
 # Artefatos sintéticos gerados pelo verificador fiscal local.
 /output/validacao-fiscal-*/
+
+# Build independente do PWA.
+/services/saldao-aline/.next/
+/services/saldao-aline/public/ofertas/

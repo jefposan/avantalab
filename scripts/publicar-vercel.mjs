@@ -119,7 +119,7 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
   };
   const rodar = async (...args) => (await rodarBruto(...args)).trim();
   const vc = (args, cwd = pacote) => cli.endsWith('.js') ? rodar(process.execPath, [cli, ...args], cwd) : rodar(cli, args, cwd);
-  if (saldao && (moduloAnuncios || !producao)) throw new Error('Use --saldao-aline somente com --producao e sem outro módulo.');
+  if (saldao && (moduloAnuncios || moduloPrecos)) throw new Error('Use --saldao-aline sem outro módulo.');
   if (moduloPrecos && (moduloAnuncios || saldao || !producao)) throw new Error('Use --avantaprecos somente com --producao e sem outro módulo.');
   const isolado = moduloAnuncios || moduloPrecos;
   const destino = saldao ? pwaSaldao : moduloAnuncios ? anuncios : moduloPrecos ? avantaprecos : gestao;

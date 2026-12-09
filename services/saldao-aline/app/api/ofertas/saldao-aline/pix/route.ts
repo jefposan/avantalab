@@ -26,7 +26,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const url = new URL(request.url);
-  if (!pagamentoLocalAtivo(url)) return iniciarCheckoutPublicoAsaas(request, 'https://avanta-saldao-aline.vercel.app');
+  if (!pagamentoLocalAtivo(url)) return iniciarCheckoutPublicoAsaas(request, request.headers.get('origin') === 'https://avantalab.com.br'
+    ? 'https://avantalab.com.br' : 'https://avanta-saldao-aline.vercel.app');
   if (request.headers.get('origin') !== origemPagamentoLocal(request)) return new Response(null, { status: 403, headers });
   const dados = await request.json().catch(() => null);
   if (!pedidoLocalValido(dados?.tentativa) || dados.oferta !== ofertaLocal.id ||

@@ -3463,3 +3463,5 @@ GUIAS['gestao-web'] += ' Na ficha de um produto em Anúncios Marketplace, use Co
 GUIAS['gestao-web'] += ' Nas publicações distintas de Anúncios Marketplace, Trocar capa usa uma foto da galeria apenas na conta escolhida, quando a capa não pertence ao catálogo. Em moderação, Gerenciar fotos pode corrigir a capa de um anúncio individual.';
 
 GUIAS['gestao-web'] += ' Use Gerenciar fotos na barra de edição do anúncio elegível do Mercado Livre. Em moderação, adicione ou remova fotos, escolha a capa e confirme. O sistema valida a capa antes de enviar e confere se o anúncio está ativo.';
+
+// 3.4.0.78: PWA de ofertas executa no projeto independente e preserva endereço, instalação e projeção pública Saldão Aline. Autenticação e OAuth permanecem na Gestão; uso por outros perfis ainda não liberado.

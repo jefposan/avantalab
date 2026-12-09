@@ -1,1 +1,1 @@
-export { GET } from '@/app/ofertas/saldao-aline/manifest.webmanifest/route';
+export { GET } from '@/app/modules/ofertas/pwa-manifest';

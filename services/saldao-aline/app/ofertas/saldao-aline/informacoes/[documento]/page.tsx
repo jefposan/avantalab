@@ -1,1 +1,1 @@
-export { default, generateMetadata } from '@/app/ofertas/saldao-aline/informacoes/[documento]/page';
+export { default, generateMetadata } from '@/app/modules/ofertas/informacoes-compra';

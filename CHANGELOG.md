@@ -1,3 +1,8 @@
+## 3.4.0.78 - 09/12/2026
+
+- PWA de ofertas: executar catálogo e arte no projeto independente e preparar encaminhamento reversível da Gestão, com preview pela fila oficial. Preservar URLs, instalação e escopo público existente.
+- Validação: atualizar referências e mock de testes para contratos de Anúncios já presentes na main, sem alterar o código funcional desse módulo.
+
 ## 3.4.0.77 - 09/12/2026
 
 - Anúncios Marketplace: centralizar o editor de fotos, aplicar a cor do perfil ao cabeçalho e fixar topo e rodapé e permitir adicionar e remover fotos em moderação, com validação oficial da capa. Gerenciar fotos fica na barra de edição do anúncio.

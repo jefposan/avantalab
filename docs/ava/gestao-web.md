@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.77 -->
+<!-- ava-version: 3.4.0.78 -->
+
+> Revisão 3.4.0.78: Sem impacto operacional. A separação do PWA de ofertas preserva o endereço, os produtos públicos e a instalação existentes. Os acessos e as conexões continuam compartilhados com a Gestão.
 
 > Revisão 3.4.0.77: Em anúncios elegíveis do Mercado Livre, abra Gerenciar fotos na barra de edição. Em moderação, adicione ou remova fotos da galeria e escolha a capa. Ao salvar, o sistema valida a capa e informa se o anúncio ficou ativo.
 

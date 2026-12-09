@@ -3,11 +3,15 @@ import { mkdir, readdir, rename, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { avantaprecosRoutes, isAvantaprecosRoute, isForwardedRoute } from '../services/marketplace-web/management-routing.mjs';
 
+import { isSaldaoRoute, saldaoRoutes } from '../services/saldao-aline/management-routing.mjs';
+
 const [command, ...args] = process.argv.slice(2);
 const independentListings = process.env.MARKETPLACE_WEB_INDEPENDENTE === '1';
 const independentPricing = process.env.AVANTAPRECOS_WEB_INDEPENDENTE === '1';
 if (independentPricing) avantaprecosRoutes(process.env.AVANTAPRECOS_ORIGIN);
-const temporary = independentListings || independentPricing ? resolve('.gestao-rotas-build') : null;
+const independentPwa = process.env.SALDAO_PWA_INDEPENDENTE === '1';
+if (independentPwa) saldaoRoutes(process.env.SALDAO_PWA_ORIGIN);
+const temporary = independentListings || independentPricing || independentPwa ? resolve('.gestao-rotas-build') : null;
 const moved = [];
 if (temporary) await mkdir(temporary);
 
@@ -17,12 +21,15 @@ try {
     const consulta = 'app/marketplaces/consulta';
     const candidates = [
       'app/marketplaces/page.tsx',
+      ...(independentPwa ? (await readdir('app/ofertas/saldao-aline', { recursive: true })).map(file => join('app/ofertas/saldao-aline', file)) : []),
+      ...(independentPwa ? (await readdir('app/api/ofertas/saldao-aline', { recursive: true })).map(file => join('app/api/ofertas/saldao-aline', file)) : []),
       ...(await readdir(api, { recursive: true })).map(file => join(api, file)),
       ...(independentPricing ? (await readdir(consulta, { recursive: true })).map(file => join(consulta, file)) : []),
     ];
     for (const file of candidates.filter(file =>
       (independentListings && isForwardedRoute(file)) ||
-      (independentPricing && isAvantaprecosRoute(file)))) {
+      (independentPricing && isAvantaprecosRoute(file)) ||
+      (independentPwa && isSaldaoRoute(file)))) {
       const backup = join(temporary, file);
       await mkdir(dirname(backup), { recursive: true });
       await rename(file, backup);

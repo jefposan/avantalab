@@ -218,3 +218,37 @@ test('primeiro AvantaPreços exige projeto correto, sem Git nem produção anter
  assert.throws(() => conferirPrimeiraProducaoAvantaPrecos(manifesto, {...projeto, targets:{production: {id:'dpl_antigo'}}}, {deployments: []}));
  assert.throws(() => conferirPrimeiraProducaoAvantaPrecos({}, projeto, {deployments: []}));
 });
+
+test('preview do PWA usa somente seu projeto e mantém gate remoto e promoção desativada', () => temporario(async pasta => {
+  pasta = await realpath(pasta);
+  await mkdir(resolve(pasta, '.vercel'));
+  await mkdir(resolve(pasta, 'app/lib'), { recursive: true });
+  await writeFile(resolve(pasta, '.vercel/project.json'), JSON.stringify({ projectId: 'prj_RczSTdcjz7AQ0cewzVoWiVZIL6Kw', orgId: 'team_4AGRJbnDI1pfFrCMbqZM0U6U' }));
+  await writeFile(resolve(pasta, 'app/lib/version.ts'), "export const APP_VERSION = '3.2.0.85';");
+  await writeFile(resolve(pasta, 'package.json'), JSON.stringify({ scripts: { build: 'npm test && next build', test: 'node scripts/executar-testes.mjs' } }));
+  await mkdir(resolve(pasta, 'services/saldao-aline'), {recursive: true});
+  await writeFile(resolve(pasta, 'services/saldao-aline/vercel.json'), JSON.stringify({buildCommand: 'npm test && npm run build'}));
+  await writeFile(resolve(pasta, 'services/saldao-aline/package.json'), JSON.stringify({scripts:{test:'node --test handler.test.mjs',build:'node copiar-ativos.mjs && next build --webpack'}}));
+  const resumo = '3.2.0.85 — Infraestrutura: build seguro', chamadas = [];
+  const executar = async (bin, args) => {
+    chamadas.push({ bin, args });
+    if (bin === 'git') {
+      const chave = args.join(' ');
+      return { stdout: chave === 'rev-parse --show-toplevel' ? pasta : chave === 'status --porcelain' ? '' : chave === 'rev-parse HEAD' ? 'pipeline-fixture-unico' : chave === 'ls-files' ? 'app/lib/version.ts' : resumo };
+    }
+    if (args[0] === 'deploy') return { stdout: 'https://fixture-pipeline.vercel.app' };
+    if (args[1].startsWith('/v6/')) return { stdout: JSON.stringify({ deployments: [] }) };
+    if (args[1].startsWith('/v9/')) return { stdout: JSON.stringify({ id: 'prj_RczSTdcjz7AQ0cewzVoWiVZIL6Kw', name: 'avanta-saldao-aline', rootDirectory: 'services/saldao-aline', sourceFilesOutsideRootDirectory: true, resourceConfig: { buildMachineType: 'basic' }, buildCommand: null }) };
+    return { stdout: JSON.stringify({ id: 'dpl_simulado', projectId: 'prj_RczSTdcjz7AQ0cewzVoWiVZIL6Kw', readyState: 'BUILDING', meta: { githubCommitMessage: resumo } }) };
+  };
+  const recibo = await publicar({ pasta, saldao:true, cli: 'vercel-simulado', executar });
+  assert.equal(recibo.estado, 'BUILDING');
+  assert.equal(recibo.destino, 'preview');
+  assert.equal(recibo.identificacaoConferida, true);
+  const envio = chamadas.find(c => c.args[0] === 'deploy').args;
+  for (const proibido of ['--prod', '--prebuilt', '--force', '--turbo']) assert.ok(!envio.includes(proibido));
+  assert.ok(chamadas.every(c => c.bin === 'git' || c.args[0] === 'api' || c.args[0] === 'deploy'));
+  assert.ok(chamadas.filter(c => c.args[0] === 'api').every(c => !c.args.some(a => /^(POST|PATCH|PUT|DELETE)$/.test(a))));
+  assert.ok(envio.includes('--no-wait'));
+  assert.ok(envio.includes('githubCommitMessage=' + resumo));
+}));

@@ -1,1 +1,1 @@
-export { GET } from '@/app/ofertas/saldao-aline/sw.js/route';
+export { GET } from '@/app/modules/ofertas/service-worker';
