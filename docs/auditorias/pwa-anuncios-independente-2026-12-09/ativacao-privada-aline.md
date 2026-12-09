@@ -29,3 +29,14 @@ A revisão automática rejeitou a exportação ampla de variáveis de produção
 Antes da ativação: conta preparada permanece sem alterar a finalidade legada. Após ativação: credenciais anterior e nova conservadas. Reversão operacional exige desligar o modo privado e restaurar o deployment PWA anterior; ele lê somente a finalidade legada. Não apagar credenciais, pedidos, vendas ou callbacks antigos para reverter. Nunca pagar novamente um pedido pendente de outra emissora.
 
 Publicação, ativação autenticada e liquidação real serão registradas conforme observadas; esta preparação não é declaração de pagamento aprovado.
+
+## Resultado observado em produção
+
+- PWA READY/PROMOTED: `dpl_EkJjetnchwBJiyE4BGCEacgdpk5f`, alias `avanta-saldao-aline.vercel.app`. Anúncios READY: `dpl_95iJhG5B2fSu41nkcevo7FjfyGjS`, interface 3.4.0.87 carregada pela Gestão. Mesma origem main `af9f1327cab20a989fb172f2f565c6b228b45285`.
+- Zero deployments novos da Gestão desde o início do envio do PWA (`1796842156342`). Nenhuma publicação da Gestão nesta etapa.
+- 74/74 sondagens GET/OPTIONS aprovadas, catálogos iguais, checkout desativado e sem campos privados. PATCH de ativação sem sessão devolveu 403 na Gestão e no PWA.
+- Nova aba da Gestão, preservando a preparação de anúncio aberta pelo responsável. Sessão existente, empresa Saldão e gestor_master; carregados 243 produtos, quatro conexões e dados de vendas existentes.
+- Ativação executada pela confirmação oficial da interface. Resultado: “Emissora ativada. Avisos ativos. Checkout público fechado.” Carteira ativa e preparada terminam em `b40a6133`; anterior terminava em `ce17d027` e permanece preservada no cofre para legado/reversão. Nenhuma chave foi enviada ao navegador.
+- Preparar teste privado carregou ofertas e preços reais sem emitir cobrança. Menor produto elegível: Mondial A-08 Aquecedor de ar, Saldão, R$ 59,99. Tela reservada para o usuário preencher nome/CPF do pagador e executar o pagamento. Nenhum CPF fictício, recebimento simulado ou venda confirmada foi criado.
+- Liquidação Pix/cartão, venda e baixa de estoque ainda não confirmadas: dependem do pagamento real pelo responsável. Checkout público deve continuar fechado.
+- A revisão automática bloqueou uma segunda preparação por possível duplicidade. A sequência não foi executada; conservada a primeira tela de teste, sem nova emissão ou reserva.
