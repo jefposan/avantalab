@@ -1,7 +1,7 @@
 ## 3.4.0.91 - 09/12/2026
 
 - Anúncios Marketplace: manter o frete compartilhado aberto e usar o seletor padrão para escolher a regra de frete grátis.
-- Aplicar a fila de 10 segundos somente à consulta de catálogo por EAN do AvantaPreços.
+- Aplicar a fila de 5 segundos somente à consulta de catálogo por EAN do AvantaPreços.
 
 # 3.4.0.90 — PWA: fotos, atualização e confirmação de compra
 
