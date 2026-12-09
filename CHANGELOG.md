@@ -1,3 +1,9 @@
+# 3.4.0.94 — PWA: abertura imediata do produto e filtros centralizados
+
+- Abrir o produto com os dados já carregados, ocultando imediatamente a vitrine, busca e filtros; exibir somente loading central até preparar a capa e o conteúdo.
+- Evitar a prévia dos filtros em acesso direto; Voltar aparece junto com o card pronto, mantendo recuperação em falha.
+- Centralizar Todos, Produto novo e Produto de saldo; atualizar o selo público de saldo.
+
 # 3.4.0.93 — PWA: compactar o card aberto no celular
 
 - Reduzir moderadamente a imagem, os espaços da galeria e os respiros entre título, condição, preço e compra.

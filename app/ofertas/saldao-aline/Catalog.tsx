@@ -1,6 +1,7 @@
 'use client';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import usePuxarParaAtualizar from '@/app/hooks/usePuxarParaAtualizar';
+import LoadingPontos from '@/app/components/LoadingPontos';
 import CampoBusca from '@/app/components/CampoBusca';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import CardExpandidoModal from '@/app/components/CardExpandidoModal';
@@ -17,7 +18,7 @@ import type { VendedorPublico } from './vendedorPublico';
 type Metodo = 'PIX' | 'CREDIT_CARD';
 type Compra = {oferta: Offer; canal: 'online' | 'saldao'; total: number};
 type Data={offers:Offer[];updatedAt:string;pixAtivo?:boolean;pagamentoOficial?:boolean;pagamentoTeste?:boolean;faturaCartao?:boolean;taxasCartao?:{ateSeis: TaxaCartao; ateDez: TaxaCartao};taxasCartaoTeste?:{ateSeis: TaxaCartao; ateDez: TaxaCartao}};
-export default function Catalog({vendedor}: {vendedor: VendedorPublico | null}){
+export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: VendedorPublico | null; ofertaInicial?: string}){
  const [data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState('all'),[sort,setSort]=useState('name'),[limit,setLimit]=useState(12),[selected,setSelected]=useState<{id:string;name:string;marketplace:string}|null>(null),[contacts,setContacts]=useState<{offerId?:string}|null>(null);
  const [pix,setPix]=useState<(Compra & {metodo: Metodo})|null>(null);
  const [compra,setCompra]=useState<Compra|null>(null);
@@ -30,7 +31,7 @@ export default function Catalog({vendedor}: {vendedor: VendedorPublico | null}){
  }
  const [pedidoRetorno,setPedidoRetorno]=useState('');
  const [showBackTop,setShowBackTop]=useState(false);
- const [focusId,setFocusId]=useState(''),[shareMessage,setShareMessage]=useState(''),[shareFallback,setShareFallback]=useState('');
+ const [focusId,setFocusId]=useState(ofertaInicial),[shareMessage,setShareMessage]=useState(''),[shareFallback,setShareFallback]=useState('');
  const install=useInstalacaoPwa();
  useEffect(()=>{let frame=0;const update=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>setShowBackTop(window.scrollY>300));};update();window.addEventListener('scroll',update,{passive:true});return()=>{cancelAnimationFrame(frame);window.removeEventListener('scroll',update);};},[]);
  useEffect(()=>{
@@ -54,6 +55,18 @@ export default function Catalog({vendedor}: {vendedor: VendedorPublico | null}){
  const shareLock=useRef(false),preparedArt=useRef<{key:string;file:File}|null>(null);
  const [settledArtKey,setSettledArtKey]=useState('');
  const focusedOffer=data?.offers.find(o=>o.id===focusId);
+ const [fotoPronta,setFotoPronta]=useState('');
+ const capa=focusedOffer?.images?.[0]||focusedOffer?.image||'';
+ const chaveFoto=focusId+':'+capa;
+ const preparando=!error&&(!data||Boolean(focusId&&capa&&fotoPronta!==chaveFoto));
+ const confirmarFoto=useCallback(()=>setFotoPronta(chaveFoto),[chaveFoto]);
+ function abrirProduto(evento: React.MouseEvent<HTMLAnchorElement>,id:string){
+  if(evento.button!==0||evento.metaKey||evento.ctrlKey||evento.shiftKey||evento.altKey)return;
+  evento.preventDefault();setFocusId(id);setFotoPronta('');setShareMessage('');
+  const url=new URL(location.href);url.searchParams.set('oferta',id);history.pushState(history.state,'',url);
+  window.scrollTo({top:0,behavior:'instant'});
+ }
+ useEffect(()=>{const voltar=()=>{setFocusId(new URLSearchParams(location.search).get('oferta')||'');setFotoPronta('');};window.addEventListener('popstate',voltar);return()=>window.removeEventListener('popstate',voltar);},[]);
  const artKey=focusedOffer?JSON.stringify([focusedOffer.id,focusedOffer.image,offerSharePrice(focusedOffer),focusedOffer.referenceCents]):'';
  useEffect(()=>{
   preparedArt.current=null;
@@ -102,7 +115,8 @@ export default function Catalog({vendedor}: {vendedor: VendedorPublico | null}){
   if (links.length === 1) window.open(links[0].url, '_blank', 'noopener,noreferrer');
   else setSelected({id: oferta.id, name: oferta.name, marketplace});
  }
- return <main data-ofertas-viewport="ready" className={`${styles.page} ${styles.catalogPage}`} style={{'--brand':'#cf0201'} as React.CSSProperties}>
+ return <main data-preparing={preparando} data-ofertas-viewport="ready" className={`${styles.page} ${styles.catalogPage}`} style={{'--brand':'#cf0201'} as React.CSSProperties}>
+  {preparando&&<div className={styles.productLoading} role="status" aria-label="Carregando produto" aria-busy="true"><LoadingPontos cor="var(--brand)"/></div>}
   <header className={styles.header}><a className={styles.logo} href="/ofertas/saldao-aline"><img src="/ofertas/aline-logo.png" alt="Saldão Aline" width="120" height="80"/></a><div className={`${styles.headerActions} ${!install.ready||install.installed?styles.headerActionsSolo:''}`}><a className={styles.groupButton} href={OFFERS_GROUP} target="_blank" rel="noopener noreferrer"><span><svg className={styles.groupIcon} aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.149-.67.15-.198.297-.767.966-.94 1.164-.174.199-.347.224-.644.075-.298-.149-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.654-2.06-.173-.297-.018-.458.131-.606.134-.133.298-.347.447-.521.149-.173.198-.297.298-.496.099-.198.05-.372-.025-.521-.075-.149-.67-1.612-.918-2.207-.242-.579-.487-.5-.67-.51h-.57c-.199 0-.521.075-.794.372-.272.298-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.214 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.693.626.712.226 1.36.194 1.871.117.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.174-1.413-.075-.124-.273-.198-.57-.347M12 21.5a9.5 9.5 0 0 1-4.84-1.32l-.35-.21-3.62.95.97-3.53-.23-.36A9.5 9.5 0 1 1 12 21.5M12 0A12 12 0 0 0 1.6 18L0 24l6.15-1.61A12 12 0 1 0 12 0"/></svg>Entrar no grupo ↗</span></a><BotaoAcaoCompacto somenteIcone variante="discreto" className={styles.refreshOffers} aria-label="Atualizar ofertas" title="Atualizar ofertas" aria-busy={atualizando} disabled={atualizando} onClick={()=>void atualizar()}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></BotaoAcaoCompacto><InstalarPwa nome="Saldão Aline" estado={install} rotuloBotao="Instalar"/></div></header>
   {data?.pagamentoTeste&&<p className={styles.notice} role="note">Simulação local: produtos e estoque de teste. Nenhuma cobrança real.</p>}
   {distanciaAtualizacao>0&&<p className={styles.pullRefresh} role="status">{distanciaAtualizacao>=60?'Solte para atualizar':'Puxe para atualizar'}</p>}
@@ -115,7 +129,7 @@ export default function Catalog({vendedor}: {vendedor: VendedorPublico | null}){
     {([
      {id:'all',label:'Todos',icon:'▦'},
      {id:'online',label:'Produto novo',icon:'✦'},
-     {id:'clearance',label:'Produto com detalhe',icon:null},
+     {id:'clearance',label:'Produto de saldo',icon:null},
     ] as const).map(({id,label,icon})=><BotaoAcaoCompacto key={id} className={styles.conditionFilter} data-condition={id} aria-pressed={filter===id} onClick={()=>{setFilter(id);setLimit(12);}}>
      {icon?<span aria-hidden="true">{icon}</span>:<svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="6.6" cy="6.6" r="4"/><path d="m9.6 9.6 4 4"/></svg>}
      {label}<span className={styles.conditionCheck} aria-hidden="true">✓</span>
@@ -125,7 +139,6 @@ export default function Catalog({vendedor}: {vendedor: VendedorPublico | null}){
   <div className={styles.metaRow}><p className={`${styles.status} ${error?styles.unavailable:''}`} role="status">{error?'Atualização indisponível':data?`● Estoque consultado às ${new Date(data.updatedAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`:'Consultando estoque…'}</p><label className={styles.sort}><select aria-label="Ordenar ofertas" value={sort} onChange={e=>setSort(e.target.value)}><option value="name">Nome: A–Z</option><option value="price">Menor preço</option></select></label></div>
   </>}
   {error&&<div className={styles.notice} role="alert">{error} <button onClick={()=>void load()}>Tentar novamente</button><p>As compras ficam indisponíveis até a atualização do estoque.</p></div>}
-  {!data&&!error&&<div className={styles.empty} aria-busy="true">Carregando os produtos disponíveis…</div>}
   {focusId&&<div className={styles.sharedOffer}><button onClick={clearFocus}>‹ Voltar às ofertas</button></div>}{shareMessage&&<p role="status" className={styles.status}>{shareMessage}</p>}{data&&!shown.length&&<div className={styles.empty}>{focusId?'Esta oferta não está disponível no momento. Veja as demais ofertas.':'Nenhuma oferta encontrada. Experimente outra busca.'}</div>}
   {!focusId&&<section className={styles.previewGrid} aria-label="Vitrine de ofertas">
    {shown.slice(0,limit).map(offer=>{
@@ -133,13 +146,13 @@ export default function Catalog({vendedor}: {vendedor: VendedorPublico | null}){
     const clearance=filter==='online'?null:offer.clearance;
     const prices=[...(online?.links.map(link=>link.priceCents)??[]),...(clearance?.priceCents?[clearance.priceCents]:[])];
     const amount=prices.length?Math.min(...prices):null;
-    return <article key={offer.id} className={styles.previewCard}><a className={styles.previewOpen} href={`?oferta=${encodeURIComponent(offer.id)}`}>
+    return <article key={offer.id} className={styles.previewCard}><a className={styles.previewOpen} onClick={evento=>abrirProduto(evento,offer.id)} href={`?oferta=${encodeURIComponent(offer.id)}`}>
      <div className={styles.previewPhoto}>{offer.image?<img src={offer.image} alt="" loading="lazy" referrerPolicy="no-referrer"/>:<span>Foto indisponível</span>}</div>
      <div className={styles.previewBody}>
       <h2>{offer.name}</h2>
       <div className={styles.badges}>
        {online&&<span className={styles.online}>Produto novo · {online.quantity} un.</span>}
-       {clearance&&<span>Produto com detalhe · {clearance.quantity} un.</span>}
+       {clearance&&<span>Produto de saldo · {clearance.quantity} un.</span>}
       </div>
       <div className={styles.previewPrices}>
        {amount!==null&&offer.referenceCents!==null&&offer.referenceCents>amount&&<span>De <del>{offerMoney(offer.referenceCents)}</del></span>}
@@ -156,12 +169,12 @@ export default function Catalog({vendedor}: {vendedor: VendedorPublico | null}){
    })}
   </section>}
   {focusId&&<section className={styles.list} aria-label="Produtos disponíveis">{shown.slice(0,limit).map(o=><article key={o.id} className={styles.card}>
-   <GaleriaProduto nome={o.name} imagens={o.images?.length?o.images:o.image?[o.image]:[]}/>
+   <GaleriaProduto onPronta={confirmarFoto} nome={o.name} imagens={o.images?.length?o.images:o.image?[o.image]:[]}/>
    <div className={styles.content}><div className={styles.offerTitle}><h2>{o.name}</h2>
     <BotaoAcaoCompacto somenteIcone variante="discreto" className={styles.shareIcon} aria-label="Compartilhar oferta" title="Compartilhar oferta" aria-busy={preparingArt} disabled={preparingArt} onClick={()=>void share(o)}>
      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M6 11H4v10h16V11h-2"/></svg>
     </BotaoAcaoCompacto>
-   </div><div className={styles.badges}>{o.online&&<span className={styles.online}>Produto novo · {o.online.quantity} un.</span>}{o.clearance&&<span>Produto com detalhe · {o.clearance.quantity} un.</span>}</div>
+   </div><div className={styles.badges}>{o.online&&<span className={styles.online}>Produto novo · {o.online.quantity} un.</span>}{o.clearance&&<span>Produto de saldo · {o.clearance.quantity} un.</span>}</div>
    <p className={styles.description}>{o.description!==o.name?o.description:''}</p><p className={styles.detail}><strong>Condição:</strong> {o.condition}{o.details&&<><br/><strong>Detalhe:</strong> {o.details}</>}</p>
    {o.online&&<div className={styles.offer}>
     <h3 className={styles.offerLabel}>Produto novo</h3>

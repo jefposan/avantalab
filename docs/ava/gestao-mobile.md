@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.93 -->
+<!-- ava-version: 3.4.0.94 -->
+
+> Revisão 3.4.0.94: sem impacto operacional; abertura do produto e nomenclatura pública do PWA revisadas.
 
 > Revisão 3.4.0.93: sem impacto operacional; card aberto do PWA mais compacto no celular, com fotos completas e controles preservados.
 

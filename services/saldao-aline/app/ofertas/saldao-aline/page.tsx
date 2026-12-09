@@ -7,8 +7,9 @@ import { readPublicOffers } from '@/app/modules/ofertas/server';
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#ffffff', colorScheme: 'light' };
 
-export default function Page() {
-  return <Catalog vendedor={lerVendedorPublico()} />;
+export default async function Page({searchParams}: {searchParams: Promise<{oferta?: string | string[]}>}) {
+  const {oferta}=await searchParams;
+  return <Catalog vendedor={lerVendedorPublico()} ofertaInicial={typeof oferta==='string'?oferta:''} />;
 }
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ oferta?: string | string[] }> }) {

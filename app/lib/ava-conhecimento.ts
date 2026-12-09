@@ -3497,3 +3497,5 @@ GUIAS['gestao-web'] += ' O quadro Frete compartilhado permanece aberto e a regra
 GUIAS['gestao-web'] += ' Revisão 3.4.0.92: Checkout público do PWA com Asaas Aline: Comprar novo/Comprar Saldão usam estoques separados. Cliente escolhe Pix/cartão e informa nome/CPF; cartão é preenchido só no Asaas. Retorno do navegador não confirma pagamento; aguardar webhook/consulta financeira. Confirmação registra venda e apresenta pedido copiável e Agendar o envio ou retirada. Falha de emissora/avisos/permissões fecha novas compras.';
 
 // Revisão 3.4.0.93: sem impacto operacional; compactação visual do card aberto no PWA mobile.
+
+GUIAS['gestao-web'] += ' Revisão 3.4.0.94: PWA: filtros centralizados Todos, Produto novo e Produto de saldo. Abrir o produto mostra somente loading central até preparar o conteúdo; o botão Voltar aparece com o card pronto.';

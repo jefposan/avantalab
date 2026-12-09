@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.93 -->
+<!-- ava-version: 3.4.0.94 -->
+
+> Revisão 3.4.0.94: No PWA, os filtros centralizados são Todos, Produto novo e Produto de saldo. Ao abrir um produto, aguardar o loading central; Voltar aparece com o card pronto.
 
 > Revisão 3.4.0.93: sem impacto operacional; card aberto do PWA mais compacto no celular, com fotos completas e controles preservados.
 
