@@ -1,3 +1,7 @@
+## 3.4.0.76 - 09/12/2026
+
+- Anúncios Marketplace: permitir capa por conta em publicações distintas e corrigir a capa de anúncios individuais em moderação.
+
 ## 3.4.0.75 - 09/12/2026
 
 - Anúncios Marketplace: consultar o motivo da moderação também em anúncios inativos no Mercado Livre.

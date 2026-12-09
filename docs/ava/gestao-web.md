@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.75 -->
+<!-- ava-version: 3.4.0.76 -->
+
+> Revisão 3.4.0.76: Use Trocar capa nas publicações distintas fora do catálogo. Em moderação, Gerenciar fotos permite corrigir a capa quando o alcance confirmado é de um único anúncio.
 
 > Revisão 3.4.0.75: Conferir análise também fica disponível em anúncios inativos do Mercado Livre para consultar o motivo e a orientação de correção.
 

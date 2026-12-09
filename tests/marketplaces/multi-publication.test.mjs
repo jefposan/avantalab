@@ -24,11 +24,16 @@ test('cards individuais só aparecem ao escolher publicações distintas',()=>{
  assert.match(source,/publicationMode==='different'&&selected\.filter/);
  assert.match(source,/publicationMode==='same'&&<>/);
 });
-test('EAN, estoque e conteúdo não variam por conta; somente preço é individual',()=>{
+test('EAN, estoque e ficha são comuns; preço e capa autorizada podem variar por conta',()=>{
  const product={ean:base.ean,stock_quantity:2,description:base.description,pictures:['https://example.com/foto.jpg'],category_id:base.categoryId,publication_form:{listingType:base.listingType,shippingMode:base.shippingMode,condition:base.condition,warrantyType:base.warrantyType,warrantyTime:base.warrantyTime},attributes:[]};
  for(const patch of [{ean:'outro'},{stock:1},{stock:3},{attributes:{GTIN:'outro'}}])assert.throws(()=>sharedPublicationIdentity({...base,...patch},product));
  for(const patch of [{stock_quantity:null},{stock_quantity:0},{listing_stock_review_at:'2026-10-23'}])assert.throws(()=>sharedPublicationIdentity(base,{...product,...patch}));
  for(const patch of [{description:'Outra loja'},{pictureUrl:'https://example.com/outra.jpg'},{categoryId:'MLB999'},{warrantyTime:'1 ano'}])assert.throws(()=>sharedPublicationContent({...base,...patch},product));
+ const alternate='https://example.com/outra.jpg';
+ const gallery={...product,pictures:[...product.pictures,alternate]};
+ assert.doesNotThrow(()=>sharedPublicationContent({...base,pictureUrl:alternate,useAccountCover:true},gallery));
+ assert.throws(()=>sharedPublicationContent({...base,pictureUrl:alternate,useAccountCover:true},{...gallery,catalog_product_id:'MLB123'}),{field:'pictureUrl'});
+ assert.throws(()=>sharedPublicationContent({...base,pictureUrl:alternate,useAccountCover:true},product),{field:'pictureUrl'});
  assert.throws(()=>sharedPublicationContent({...base,attributes:{BRAND:'Electrolux'}},{...product,attributes:[{id:'BRAND',value:'Kian'}]}),{message:'A marca deve ser a mesma do cadastro.'});
  const boxed={...product,attributes:[{id:'SELLER_PACKAGE_WEIGHT',value:'3,8 kg'},{id:'SELLER_PACKAGE_WIDTH',value:'350 mm'}]};
  assert.doesNotThrow(()=>sharedPublicationContent({...base,attributes:{SELLER_PACKAGE_WEIGHT:'3800 g',SELLER_PACKAGE_WIDTH:'35 cm'}},boxed));

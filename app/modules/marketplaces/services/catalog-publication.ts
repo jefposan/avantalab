@@ -47,7 +47,7 @@ export type CatalogPreparation = {
 export type PublicationForm = {
   ean: string; productId: string; categoryId: string; price: number; stock: number;
   listingType: string; shippingMode: string; condition: string; warrantyType: string;
-  warrantyTime?: string; description?: string; pictureUrl?: string; additionalPictures?:string[];
+  warrantyTime?: string; description?: string; pictureUrl?: string; useAccountCover?: boolean; additionalPictures?:string[];
   attributes?: Record<string, string>;
   copySource?: { connectionId: string; listingId: string };
   localProductId?: string;
@@ -161,6 +161,8 @@ export function publicationErrors(form: PublicationForm, preparation: CatalogPre
   if (preparation.product?.source === 'profile_catalog' || preparation.product?.source === 'local_product') {
     if (!form.pictureUrl || !safeHttpsImage(form.pictureUrl) || !preparation.product.pictures.includes(form.pictureUrl)) errors.pictureUrl = 'Selecione a imagem cadastrada para este produto no perfil.';
   } else if (preparation.product?.source !== 'mercadolivre_catalog' && form.pictureUrl && !safeCatalogImage(form.pictureUrl)) errors.pictureUrl = 'Use uma imagem HTTPS hospedada no Mercado Livre.';
+  if (form.useAccountCover && (preparation.product?.source === 'mercadolivre_catalog' || !form.pictureUrl ||
+    !preparation.product?.pictures.includes(form.pictureUrl))) errors.pictureUrl = 'Trocar capa: selecione uma foto da galeria de um anúncio fora do catálogo.';
   const dimensions = publicationPackageDimensions(form, preparation);
   const packageFields = new Set<string>(packageDimensionFields.map(([, id]) => id));
   const needsPackageDimensions = preparation.requiredAttributes?.some(attribute => packageFields.has(attribute.id))

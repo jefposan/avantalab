@@ -451,7 +451,7 @@ function parsePublicationForm(raw: unknown): PublicationForm {
       return dimension == null ? [] : [[key, typeof dimension === 'number' ? dimension : NaN]];
     })),
     description: typeof value.description === 'string' ? value.description.slice(0, 50001) : '',
-    pictureUrl: safeText(value.pictureUrl, 2048), additionalPictures:Array.isArray(value.additionalPictures)?value.additionalPictures.slice(0,12).map(safeHttpsImage).filter((url):url is string=>!!url):[],attributes,
+    pictureUrl: safeText(value.pictureUrl, 2048), useAccountCover: value.useAccountCover === true, additionalPictures:Array.isArray(value.additionalPictures)?value.additionalPictures.slice(0,12).map(safeHttpsImage).filter((url):url is string=>!!url):[],attributes,
     ...(value.localProductId != null ? { localProductId: safeText(value.localProductId, 36) } : {}),
     ...(value.copySource != null ? { copySource: { connectionId: safeText(objectValue(value.copySource).connectionId, 36), listingId: safeText(objectValue(value.copySource).listingId, 30) } } : {}),
   };

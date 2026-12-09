@@ -3459,3 +3459,5 @@ GUIAS['gestao-web'] += ' Os avisos em Anúncios Marketplace indicam o nome do ca
 GUIAS['gestao-web'] += ' Ao editar anúncio no Mercado Livre, na barra principal, Encerrar anúncio permite solicitar o fim da publicação, inclusive se estiver em revisão aguardando correção. Confirme na tela de encerramento. Cancelar edição fecha o editor.';
 
 GUIAS['gestao-web'] += ' Na ficha de um produto em Anúncios Marketplace, use Conferir análise para consultar a moderação de anúncios em revisão ou inativos no Mercado Livre.';
+
+GUIAS['gestao-web'] += ' Nas publicações distintas de Anúncios Marketplace, Trocar capa usa uma foto da galeria apenas na conta escolhida, quando a capa não pertence ao catálogo. Em moderação, Gerenciar fotos pode corrigir a capa de um anúncio individual.';

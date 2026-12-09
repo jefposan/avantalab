@@ -42,7 +42,11 @@ async function context(db:SupabaseClient,connection:SellerConnection,id:unknown,
  if(item.catalog_listing!==true&&item.catalog_listing!==false)reason||=`O ML não informou se o anúncio é de catálogo (${id}). Atualize a revisão para tentar confirmar a permissão.`;
  if(catalog.length)reason||=`Anúncio de catálogo confirmado pelo ML (${catalog.map(a=>a.id).join(', ')}). Fotos e ficha pertencem ao catálogo; a correção exige análise do Mercado Livre.`;
  else if(unknownCatalog.length)reason||=`O ML não informou se o anúncio é de catálogo (${unknownCatalog.map(a=>a.id).join(', ')}). Atualize a revisão para tentar confirmar a permissão.`;
- if(items.some(a=>!['active','paused'].includes(String(a.status))||Array.isArray(a.sub_status)&&a.sub_status.includes('deleted')))reason||='Situação de um dos anúncios não permite editar este conteúdo.';
+ const moderationCoverOnly = kind === 'pictures' && scopeItems.length === 1 && item.catalog_listing === false
+  && ['under_review', 'inactive'].includes(String(item.status))
+  && Array.isArray(item.sub_status) && item.sub_status.includes('waiting_for_patch')
+  && !item.sub_status.some(status => ['forbidden','deleted','held','pending_documentation','suspended'].includes(String(status)));
+ if(!moderationCoverOnly&&items.some(a=>!['active','paused'].includes(String(a.status))||Array.isArray(a.sub_status)&&a.sub_status.includes('deleted')))reason||='Situação de um dos anúncios não permite editar este conteúdo.';
  if(items.some(a=>a.category_id!==item.category_id))reason||='Os anúncios compartilhados possuem categorias divergentes. Confira o vínculo antes de editar.';
  if(items.some(a=>object(a.bundle).type==='kit'||(Array.isArray(a.tags)&&a.tags.includes('bundle'))))reason||='Conteúdo de kit exige tratamento específico e está preservado.';
  const max=object(category.settings).max_pictures_per_item??category.max_pictures_per_item;
@@ -50,7 +54,7 @@ async function context(db:SupabaseClient,connection:SellerConnection,id:unknown,
  const pictures=rows(selected.pictures).map(p=>({id:String(p.id||''),url:pictureUrl(p.secure_url||p.url)}));
  if(kind==='pictures'&&(!Number.isSafeInteger(max)||Number(max)<1||pictures.some(p=>!pictureId(p.id))))reason||='Limites ou identificação das fotos indisponíveis.';
  const revision=createHash('sha256').update(JSON.stringify({connection:connection.id,kind,items:scopeItems.map(a=>({id:a.id,up:a.user_product_id,status:a.status,subStatus:a.sub_status,catalog:a.catalog_listing,pictures:a.pictures,attributes:a.attributes,variations:a.variations})).sort((a,b)=>String(a.id).localeCompare(String(b.id))),schema,max,reason})).digest('hex');
- const editor:ContentEditor={id,connectionId:connection.id,kind:kind as ContentKind,revision,title:String(selected.title||''),affectedIds:items.map(a=>String(a.id)).sort(),reason,maxPictures:Number.isSafeInteger(max)?Math.min(Number(max),100):0,pictures,attributes:contentAttributes(schema,selected.attributes,reason)};
+ const editor:ContentEditor={id,connectionId:connection.id,kind:kind as ContentKind,revision,title:String(selected.title||''),affectedIds:items.map(a=>String(a.id)).sort(),reason,moderationCoverOnly,maxPictures:Number.isSafeInteger(max)?Math.min(Number(max),100):0,pictures,attributes:contentAttributes(schema,selected.attributes,reason)};
  editor.contextFields=listingContextFields(selected);
  return {editor,items,item:selected,schema,protectedItems:scopeItems.filter(a=>!items.includes(a))};
 }
@@ -79,7 +83,15 @@ async function prepareChange(db:SupabaseClient,company:string,connection:SellerC
  if(pending.error||pending.data?.length)throw new MarketplaceError(409,'pending_edit','Existe uma alteração anterior sem confirmação. Recarregue para conferir; não reenvie antes de resolver a pendência.');
  let desired:unknown,body:Record<string,unknown>;
  try{
-  if(editor.kind==='pictures'){desired=validatePictureIds(editor,input.values,current.items);body={pictures:(desired as string[]).map(id=>({id}))};}
+  if(editor.kind==='pictures'){
+   const orderedIds=validatePictureIds(editor,input.values,current.items);
+   const original=editor.pictures.map(photo=>photo.id);
+   if(editor.moderationCoverOnly && (!original.includes(orderedIds[0]) ||
+      JSON.stringify(orderedIds)!==JSON.stringify([orderedIds[0],...original.filter(id=>id!==orderedIds[0])]))) {
+    throw new Error('Escolha uma foto existente como capa. As demais fotos devem permanecer na ordem atual.');
+   }
+   desired=orderedIds;body={pictures:orderedIds.map(id=>({id}))};
+  }
   else{desired=attributeChanges(editor,input.values);const ignored=rows(desired).map(a=>String(a.id)),base=contentAttributeFingerprint(current.item.attributes,ignored);if(current.items.some(a=>contentAttributeFingerprint(a.attributes,ignored)!==base))throw new Error('Os anúncios compartilhados possuem características não editadas divergentes. A edição foi bloqueada para preservar esses valores.');body={attributes:mergeContentAttributes(current.item.attributes,desired as Record<string,unknown>[])};}
  }catch(e){throw new MarketplaceError(400,'invalid_fields',e instanceof Error?e.message:'Dados inválidos.');}
  return {desired,body};

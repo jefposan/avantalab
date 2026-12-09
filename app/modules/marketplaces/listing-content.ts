@@ -1,7 +1,7 @@
 export type ContentKind='pictures'|'attributes';
 export type ContentAttribute={id:string;name:string;type:string;value:string;valueId:string|null;editable:boolean;reason:string;required:boolean;maxLength:number;options:{id:string;name:string}[];units:string[]};
 export type ListingContextField={id:string;name:string;value:string;reason:string};
-export type ContentEditor={id:string;connectionId:string;revision:string;kind:ContentKind;title:string;affectedIds:string[];reason:string;maxPictures:number;pictures:{id:string;url:string}[];attributes:ContentAttribute[];contextFields?:ListingContextField[]};
+export type ContentEditor={id:string;connectionId:string;revision:string;kind:ContentKind;title:string;affectedIds:string[];reason:string;maxPictures:number;moderationCoverOnly?:boolean;pictures:{id:string;url:string}[];attributes:ContentAttribute[];contextFields?:ListingContextField[]};
 export const object=(v:unknown):Record<string,unknown>=>v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};
 export const rows=(v:unknown)=>Array.isArray(v)?v.map(object):[];
 export const pictureId=(v:unknown):v is string=>typeof v==='string'&&/^[A-Za-z0-9_-]{6,180}$/.test(v);
