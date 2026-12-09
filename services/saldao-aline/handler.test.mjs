@@ -72,3 +72,33 @@ test('agendador recusa ausência ou erro de autorização antes de abrir banco; 
     hooks.deregister();
   }
 });
+
+
+test('checkout encaminhado aceita somente as duas origens públicas existentes', async () => {
+  const ts = await import('typescript');
+  const { runInNewContext } = await import('node:vm');
+  const exported = {}, origins = [];
+  const compiled = ts.transpileModule(read('app/api/ofertas/saldao-aline/pix/route.ts'), {
+    compilerOptions: {module: ts.ModuleKind.CommonJS},
+  }).outputText;
+  runInNewContext(compiled, {exports: exported, URL, Response, require(name) {
+    if (name.endsWith('/checkout-publico-asaas')) return {
+      iniciarCheckoutPublicoAsaas(request, expectedOrigin) {
+        origins.push(expectedOrigin);
+        return new Response(null, {status: request.headers.get('origin') === expectedOrigin ? 200 : 403});
+      },
+      consultarCheckoutPublicoAsaas() { throw new Error('Consulta não prevista'); },
+    };
+    if (name.endsWith('/pagamento-local')) return {pagamentoLocalAtivo: () => false};
+    if (name.endsWith('/cartao-sandbox-local') || name.endsWith('/parcelamento-cartao') || name === 'qrcode') return {};
+    throw new Error('Dependência não prevista: ' + name);
+  }});
+  for (const origin of ['https://avantalab.com.br', 'https://avanta-saldao-aline.vercel.app', 'https://outro.test', null]) {
+    const response = await exported.POST(new Request('https://pwa.test/api/ofertas/saldao-aline/pix', {
+      method:'POST', headers: origin ? {origin} : {},
+    }));
+    assert.equal(response.status, origin && ['https://avantalab.com.br', 'https://avanta-saldao-aline.vercel.app'].includes(origin) ? 200 : 403);
+  }
+  assert.deepEqual(origins, ['https://avantalab.com.br', 'https://avanta-saldao-aline.vercel.app',
+    'https://avanta-saldao-aline.vercel.app', 'https://avanta-saldao-aline.vercel.app']);
+});

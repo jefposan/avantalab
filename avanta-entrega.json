@@ -1,9 +1,4 @@
 {
-  "baseDeploymentId": "dpl_6U489S4VzDEDt7V9E5GF2zFF9QtU",
-  "migrations": [
-    {
-      "path": "supabase/migrations/20261208235000_marketplace_product_photo_copies.sql",
-      "sha256": "6da75d708054f0886fb2b767bc023d9459ef03a3058e1bf912c604f3b4932c08"
-    }
-  ]
+  "baseDeploymentId": "dpl_4CezYnX4XmeWLQCCMiwKtcFfjGat",
+  "migrations": []
 }

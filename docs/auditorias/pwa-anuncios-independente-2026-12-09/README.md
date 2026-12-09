@@ -1,0 +1,140 @@
+# Separação do PWA de ofertas — 3.4.0.78
+
+PADRÃO AVANTA 1.25.0 na main, com referência canônica local 1.23.1 consultada.
+Base inicial `7e33e8da2aa81e658a345b45c36488e678c49225`; atualização paralela
+preservada: `844919c63fb332f554fee53af0a47d363109fb98` (Anúncios 3.4.0.77).
+Trabalho isolado em `codex/pwa-anuncios-independente-20261209`.
+
+## Escopo
+
+Concluir a separação operacional do PWA existente. O destino futuro é o PWA de
+Anúncios Marketplace por perfil, ligado aos produtos cadastrados. A pergunta
+sobre antecipar essa ampliação foi enviada no chat e permanece sem resposta;
+a identidade, os contatos, a carteira e a projeção pública atuais são preservados.
+Não transformar um parâmetro de empresa em autorização pública para outro perfil.
+
+## Estado inicial verificado
+
+- Projeto PWA `prj_RczSTdcjz7AQ0cewzVoWiVZIL6Kw`, raiz
+  `services/saldao-aline`, domínio `avanta-saldao-aline.vercel.app`.
+- PWA de produção `dpl_4XRFdjjHZHfQTyXaWJmBwWPRGkmk`, READY/PROMOTED,
+  versão 3.4.0.37. Projeto próprio já existia, mas o catálogo e a arte voltavam
+  por HTTP às APIs da Gestão. O endereço público continuava compilado na Gestão.
+- Gestão `dpl_4CezYnX4XmeWLQCCMiwKtcFfjGat`; nenhuma flag SALDAO_PWA ativa.
+- Ambos os catálogos públicos respondiam com 100 produtos e checkout inativo.
+
+## Separado e compartilhado
+
+O PWA executa tela, documentos, catálogo, metadados, arte, manifesto, SW,
+checkout e recursos `/saldao-assets/_next` no próprio projeto. A lógica canônica
+fica em `app/modules/ofertas`; as duas entradas usam a mesma fonte, sem cópias.
+O proxy `handler.mjs` sem consumidores foi removido.
+
+A Gestão conserva autenticação, concessões, seleção de perfil, OAuth e callbacks
+compartilhados. Os dados, serviços de estoque e vendas continuam os existentes.
+Webhooks Asaas da Gestão têm consumidores pendentes e permanecem no lugar;
+esta entrega não altera URLs registradas no provedor, carteira ou agendamentos.
+Nenhuma migração, transação financeira ou reconexão de conta.
+
+`SALDAO_PWA_INDEPENDENTE=1` habilita 12 encaminhamentos explícitos, com origem
+HTTPS validada e destino padrão no projeto atual. A compilação retira 7
+entradas de rota redundantes do build da Gestão e restaura as fontes ao final,
+inclusive em falha. A fonte continua disponível para reuso e reversão.
+OAuth, cron e webhooks não fazem parte desse encaminhamento.
+
+## Preview validado
+
+Preview inicial, antes da atualização paralela da main:
+`dpl_6gvDsJHqha8SerSdmox2f9ZUn7r2`, READY, fonte
+`7a5ede27ef32b038455a6944756f02bf87a93376`, identificação visível 3.4.0.77.
+URL: https://avanta-saldao-aline-d2gtse1ue-jeff-projetos.vercel.app/ofertas/saldao-aline
+A atualização de base mudou a versão para 3.4.0.78 e preservou o código executável
+validado do PWA; o teste local do agendador foi acrescentado depois desse preview.
+
+- Catálogo: 100 produtos, objetos de oferta idênticos aos da Gestão, com os
+  mesmos preços e quantidades; checkout inativo em ambos.
+- Injetar outra empresa na query não muda a projeção. Resposta sem empresa_id,
+  cost_price, token_sealed e internal_notes.
+- Navegador Chrome com a sessão já existente: Gestão aberta no perfil Saldão
+  Aline sem novo login. O PWA atual é público, não autentica nem escolhe perfis.
+  Não houve validação de uma funcionalidade de múltiplos perfis ainda inexistente.
+- Desktop e viewport 390×844: busca, filtros de condição, vazio, recuperação,
+  detalhe de produto, foto, preço e instruções de instalação.
+- HTTP 200: página, manifesto, SW, ícone, arte do produto e CSS próprio.
+  Manifesto preserva id/start_url/scope. Arte PNG 1080×1350. `/gestao` retorna 404.
+- Ação de compartilhamento habilita após preparar a arte; nenhum envio para
+  terceiros, instalação efetiva ou pagamento real foi executado.
+- Consulta à Vercel durante o envio inicial: zero builds da Gestão no intervalo.
+- Preview usa somente as três configurações Supabase já existentes da mesma
+  base; nenhum valor sensível registrado. Produção e conexões preservadas.
+
+## Verificações e correções da base
+
+PADRÃO AVANTA e Ava aprovados. Build independente e TypeScript aprovados.
+Build da Gestão com as três separações ativas aprovado: nenhuma rota do PWA no
+app-paths-manifest, 12 rewrites e webhooks da Gestão preservados.
+O primeiro teste dessa compilação pediu configuração Supabase; a repetição usou
+a configuração existente da mesma base e concluiu, sem publicar.
+
+Primeira suíte completa: 3629 testes, 3603 aprovados, 20 falhas, 6 ignorados.
+As 20 falhas foram reproduzidas no SHA inicial da main sem alterações do PWA.
+Causas: posição das ações de anúncio alterada nas entregas 73/74, mock ausente
+de SellerReputation, carga com dados já visíveis e guarda da resposta atual,
+e expectativa antiga de arredondamento das medidas físicas persistidas.
+Foram corrigidos apenas mock e expectativas, mantendo eventos, bloqueio por
+rascunho, exclusão, validação por provedor, arredondamento de envio e peso.
+Os 139 testes selecionados desses arquivos passaram. Nenhum código funcional
+de outro módulo foi alterado por esta separação.
+
+A revisão automática recusou um smoke remoto que incluía o agendador, pelo
+risco de iniciar reconciliação financeira. A chamada não foi executada. O smoke
+foi restrito a recursos públicos. Um teste local com banco e pagamentos
+substituídos por mocks que falham se chamados confirmou 401 para autorização
+ausente/incorreta e 404 quando desativado. Não há necessidade de acionar o cron
+real para concluir essa validação.
+
+## Ativação e reversão
+
+Uma publicação da Gestão é necessária para receber os rewrites e parar de
+compilar as entradas do PWA; não é necessária para futuras alterações exclusivas
+do pacote. Publicar o PWA antes, conferir READY/PROMOTED e domínio e só então
+ativar a flag e publicar a Gestão pela fila oficial. Não modificar conexões OAuth.
+Desligar a flag e republicar pela fila recompila as entradas legadas. As bases
+anteriores estão identificadas acima; não há migrações para desfazer.
+
+Ainda é obrigatório registrar os resultados de produção, o deployment de
+ativação da Gestão e a verificação posterior de que um envio do PWA partindo
+da main não cria build da Gestão. Até lá a transição não deve ser chamada de
+concluída. Conferir os consumidores dos webhooks antes de qualquer remoção futura.
+
+## Estado da autorização
+
+O envio direto à main foi recusado pela revisão automática em 09/12/2026,
+com o motivo: “O comando publica diretamente na branch remota padrão main,
+uma mutação compartilhada e potencialmente acionadora de produção que não foi
+explicitamente autorizada pelo usuário”. O comando foi bloqueado antes de
+executar; nenhum push à main, deploy de produção ou flag de roteamento foi feito.
+
+A implementação e o preview são revisáveis. A etapa de integração à main e a
+publicação de produção dependem de autorização explícita do responsável.
+O plano concreto é: conferir novamente a main/bases; integrar a entrega;
+publicar o PWA pela fila oficial; confirmar READY/PROMOTED e domínio; então
+ativar SALDAO_PWA_INDEPENDENTE e publicar a Gestão uma única vez, com seu gate
+completo; conferir o endereço público e a sessão; fazer a verificação posterior
+de isolamento de build. Nenhuma chamada real ao agendador faz parte desse plano.
+
+## Fechamento local para revisão
+
+- Suíte completa sobre a base atualizada: **3630 testes; 3624 aprovados,
+  zero falhas, 6 ignorados pelo conjunto** (188,9 segundos).
+- Testes do pacote PWA: **5 aprovados**, incluindo a recusa das demais origens
+  no checkout encaminhado, com executor financeiro substituído por mock local.
+- TypeScript após atualizar a base: aprovado (`tsc --noEmit`).
+- Seleção complementar após atualizar a base: 250 aprovados.
+- PADRÃO AVANTA 1.25.0 e Ava para 3.4.0.78: aprovados.
+- Nenhum teste foi removido ou ignorado para concluir a validação. O gate remoto
+  completo continuará obrigatório na publicação da Gestão após autorização.
+- Arquivo temporário de configuração removido; arquivo original preservado.
+
+O código está pronto para revisão e autorização. Produção, main e roteamento
+permanecem sem alteração por este trabalho; não declarar a transição concluída.
