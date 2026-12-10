@@ -1,3 +1,7 @@
+## 3.4.0.111 - 10/12/2026
+
+- Saldão Ofertas: retira automaticamente de Promo e do pop-up o produto cujo destaque foi desativado ou cujo saldo do Saldão zerou.
+
 ## 3.4.0.110 - 10/12/2026
 
 - AvantaPreços: o campo de edição reserva espaço para Confirmar e Cancelar. As duas ações também ficam ao lado do Preço do Saldão durante a edição.

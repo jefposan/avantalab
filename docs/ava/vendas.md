@@ -6805,3 +6805,6 @@ Revisão 3.2.0.482: geração do DANFE não invalida o link temporário pelo tem
 
 <!-- ava-version: 3.4.0.110 -->
 - Revisão 3.4.0.110: sem impacto operacional. Ajuste no espaço dos botões de edição de preços do AvantaPreços.
+
+<!-- ava-version: 3.4.0.111 -->
+- Revisão 3.4.0.111: Sem impacto operacional no AvantaVendas. Ajuste apenas na vitrine pública.

@@ -3534,3 +3534,5 @@ GUIAS['gestao-web'] += ' No Saldão da ficha do AvantaPreços, toque em Salvar p
 GUIAS['gestao-web'] += ' Na edição do custo ou do preço de referência do AvantaPreços, ✓ salva e × cancela a edição.';
 
 GUIAS['gestao-web'] += ' Uma nova oferta marcada como Destaque aparece na vitrine Saldão Ofertas aberta. Fechar o aviso devolve o cliente à tela em uso.';
+
+GUIAS['gestao-web'] += ' No Saldão Ofertas, o produto sai automaticamente de Promo após salvar a desativação do destaque ou quando o saldo do Saldão chega a zero.';

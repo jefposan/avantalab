@@ -95,6 +95,10 @@ test('destaque aparece na vitrine apenas com saldo do Saldão', () => {
  const f = fixture();
  f.products[0].clearance_featured_at = '2026-12-10T19:00:00Z';
  assert.equal(projectOffers(f)[0].featuredAt, f.products[0].clearance_featured_at);
+ f.products[0].clearance_featured_at = null;
+ assert.equal(projectOffers(f)[0].featuredAt, undefined);
+ assert.ok(projectOffers(f)[0].clearance);
+ f.products[0].clearance_featured_at = '2026-12-10T19:01:00Z';
  f.balances[1].quantity = 0;
  assert.equal(projectOffers(f)[0].featuredAt, undefined);
 });

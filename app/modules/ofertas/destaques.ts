@@ -1,3 +1,10 @@
+import type { Offer } from './catalog';
+
+export function ofertaEmDestaque(oferta: Pick<Offer, 'featuredAt' | 'clearance'>): boolean {
+  return Boolean(oferta.featuredAt && oferta.clearance &&
+    oferta.clearance.quantity > 0 && (oferta.clearance.priceCents ?? 0) > 0);
+}
+
 export type DestaquePublicado = { id: string; featuredAt?: string };
 
 /** Uma reativação da mesma oferta também conta como uma publicação nova. */

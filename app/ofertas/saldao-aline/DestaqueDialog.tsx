@@ -16,7 +16,7 @@ export default function DestaqueDialog({ offers, activeId, onSelect, onClose, on
 }) {
  const promoTouch = useRef<{x:number;y:number}|null>(null);
  const featuredOffers = offers;
- const currentPromo = Math.max(0, featuredOffers.findIndex(offer=>offer.id===activeId));
+ const currentPromo = featuredOffers.findIndex(offer=>offer.id===activeId);
  const featuredOffer = featuredOffers[currentPromo];
  const priceCents = featuredOffer?.clearance?.priceCents;
  if (!priceCents) return null;

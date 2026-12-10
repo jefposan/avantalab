@@ -7154,3 +7154,6 @@ Revisão 3.2.0.482: geração do DANFE não invalida o link temporário pelo tem
 
 <!-- ava-version: 3.4.0.110 -->
 - Revisão 3.4.0.110: sem impacto operacional. Ajuste no espaço dos botões de edição de preços do AvantaPreços.
+
+<!-- ava-version: 3.4.0.111 -->
+- Revisão 3.4.0.111: O produto sai de Promo e do pop-up quando o destaque é desativado e salvo ou quando o saldo do Saldão chega a zero.

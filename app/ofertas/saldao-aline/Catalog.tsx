@@ -9,7 +9,7 @@ import DestaqueDialog from './DestaqueDialog';
 import CardExpandidoModal from '@/app/components/CardExpandidoModal';
 import InstalarPwa from '@/app/components/InstalarPwa';
 import useInstalacaoPwa from '@/app/hooks/useInstalacaoPwa';
-import {encontrarNovoDestaque} from '@/app/modules/ofertas/destaques';
+import {encontrarNovoDestaque, ofertaEmDestaque} from '@/app/modules/ofertas/destaques';
 import {normalizarTexto} from '@/app/lib/formatters';
 import {OFFERS_CONTACTS,OFFERS_GROUP,offerMoney,offerSharePrice,offerShareCaption,offerContactUrl,type Offer} from '@/app/modules/ofertas/catalog';
 import styles from './catalog.module.css';
@@ -23,7 +23,6 @@ type Compra = {oferta: Offer; canal: 'online' | 'saldao'; total: number};
 type Data={offers:Offer[];updatedAt:string;pixAtivo?:boolean;pagamentoOficial?:boolean;pagamentoTeste?:boolean;faturaCartao?:boolean;pagamentoIndisponivel?:boolean;taxasCartao?:{ateSeis: TaxaCartao; ateDez: TaxaCartao};taxasCartaoTeste?:{ateSeis: TaxaCartao; ateDez: TaxaCartao}};
 export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: VendedorPublico | null; ofertaInicial?: string}){
  const [data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState('all'),[sort,setSort]=useState('name'),[limit,setLimit]=useState(12),[selected,setSelected]=useState<{id:string;name:string;marketplace:string}|null>(null),[contacts,setContacts]=useState<{offerId?:string}|null>(null);
- const [promoOpen,setPromoOpen]=useState(false);
  const seenFeatured=useRef(new Set<string>());
  const featuredSnapshotSeen=useRef(false);
  const [promoId,setPromoId]=useState<string>();
@@ -69,6 +68,9 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
  useEffect(()=>{if('serviceWorker' in navigator)void navigator.serviceWorker.register('/ofertas/saldao-aline/sw.js',{scope:'/ofertas/saldao-aline'}).catch(()=>{});},[]);
  const load=useCallback(async(signal?:AbortSignal)=>{const ticket=++requestVersion.current;try{const r=await fetch('/api/ofertas/saldao-aline',{cache:'no-store',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15000)]):AbortSignal.timeout(15000)});if(!r.ok)throw new Error();const body=await r.json() as Data;if(!Array.isArray(body.offers))throw new Error();if(signal?.aborted||ticket!==requestVersion.current)return;setData(body);setError('');return true;}catch{if(!signal?.aborted&&ticket===requestVersion.current)setError('Não foi possível atualizar as ofertas. Tente novamente.');return false;}},[]);
  const atualizar=useCallback(async()=>{if(atualizacaoEmCurso.current)return;atualizacaoEmCurso.current=true;setAtualizando(true);setAvisoAtualizacao('Atualizando ofertas…');try{const sucesso=await load();setAvisoAtualizacao(sucesso?'Ofertas atualizadas.':'Não foi possível atualizar. Tente novamente.');}finally{atualizacaoEmCurso.current=false;setAtualizando(false);}},[load]);
+ const featuredOffers=useMemo(()=>(data?.offers||[]).filter(ofertaEmDestaque)
+  .sort((a,b)=>Date.parse(b.featuredAt!)-Date.parse(a.featuredAt!)), [data]);
+ const promoOpen=featuredOffers.some(offer=>offer.id===promoId);
  const distanciaAtualizacao=usePuxarParaAtualizar(atualizar,atualizando||!!pix||!!compra||!!contacts||!!selected||!!pedidoRetorno||!!shareFallback||install.instructions||promoOpen);
  useEffect(()=>{
   const controller=new AbortController();
@@ -84,8 +86,6 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
   document.addEventListener('visibilitychange',refresh);
   return()=>{controller.abort();clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh);};
  },[load]);
- const featuredOffers=useMemo(()=>(data?.offers||[]).filter(o=>o.featuredAt&&o.clearance?.priceCents)
-  .sort((a,b)=>Date.parse(b.featuredAt!)-Date.parse(a.featuredAt!)), [data]);
  useEffect(()=>{
   if (!data || error) return;
   const firstLoad = !featuredSnapshotSeen.current;
@@ -95,10 +95,11 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
   const specificPage = focusId || pedidoRetorno || params.has('pagamento') || params.has('oferta');
   if (newOffer && (!firstLoad || !specificPage)) {
    setPromoId(newOffer.id);
-   setPromoOpen(true);
+  } else if (promoId && !promoOpen) {
+   setPromoId(undefined);
   }
- },[data,error,featuredOffers,focusId,pedidoRetorno]);
- const shown=useMemo(()=>{const q=normalizarTexto(query);const entries=data?.offers||[];if(focusId)return entries.filter(o=>o.id===focusId);const offers=entries.filter(o=>(filter==='all'||filter==='online'&&o.online||filter==='clearance'&&o.clearance||filter==='promo'&&o.featuredAt&&o.clearance?.priceCents)&&normalizarTexto([o.name,o.description,o.condition,o.details,o.clearance?.priceCents?offerMoney(o.clearance.priceCents):'',...(o.online?.links.map(l=>offerMoney(l.priceCents))||[])].join(' ')).includes(q));return sort==='name'?offers:[...offers].sort((a,b)=>price(a)-price(b));},[data,query,filter,sort,focusId]);
+ },[data,error,featuredOffers,focusId,pedidoRetorno,promoId,promoOpen]);
+ const shown=useMemo(()=>{const q=normalizarTexto(query);const entries=data?.offers||[];if(focusId)return entries.filter(o=>o.id===focusId);const offers=entries.filter(o=>(filter==='all'||filter==='online'&&o.online||filter==='clearance'&&o.clearance||filter==='promo'&&!error&&ofertaEmDestaque(o))&&normalizarTexto([o.name,o.description,o.condition,o.details,o.clearance?.priceCents?offerMoney(o.clearance.priceCents):'',...(o.online?.links.map(l=>offerMoney(l.priceCents))||[])].join(' ')).includes(q));return sort==='name'?offers:[...offers].sort((a,b)=>price(a)-price(b));},[data,query,filter,sort,focusId,error]);
  const contactOffer=contacts?.offerId?data?.offers.find(offer=>offer.id===contacts.offerId&&offer.clearance):undefined;
  const selectedLinks=selected?data?.offers.find(o=>o.id===selected.id)?.online?.links.filter(link=>link.marketplace===selected.marketplace):null;
  function price(o:Offer){return Math.min(...(filter!=='clearance'&&filter!=='promo'?o.online?.links.map(l=>l.priceCents)||[]:[]),...(filter!=='online'&&o.clearance?.priceCents?[o.clearance.priceCents]:[]),Infinity);}
@@ -197,7 +198,7 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
     const prices=[...(online?.links.map(link=>link.priceCents)??[]),...(clearance?.priceCents?[clearance.priceCents]:[])];
     const amount=prices.length?Math.min(...prices):null;
     return <article key={offer.id} className={styles.previewCard} data-promo={filter==='promo' || undefined}><a className={styles.previewOpen} onClick={evento=>abrirProduto(evento,offer.id)} href={`?oferta=${encodeURIComponent(offer.id)}`}>
-     <div className={styles.previewPhoto}>{filter==='promo' && offer.featuredAt && offer.clearance?.priceCents && <span className={styles.promoRibbon}>Oferta</span>}{offer.image?<img src={offer.image} alt="" loading="lazy" referrerPolicy="no-referrer"/>:<span>Foto indisponível</span>}</div>
+     <div className={styles.previewPhoto}>{filter==='promo' && ofertaEmDestaque(offer) && <span className={styles.promoRibbon}>Oferta</span>}{offer.image?<img src={offer.image} alt="" loading="lazy" referrerPolicy="no-referrer"/>:<span>Foto indisponível</span>}</div>
      <div className={styles.previewBody}>
       <h2>{offer.name}</h2>
       <div className={styles.badges}>
@@ -285,7 +286,7 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
    </section>
   </CardExpandidoModal>}
   {promoOpen&&!error&&<DestaqueDialog offers={featuredOffers} activeId={promoId} onSelect={setPromoId}
-    onClose={()=>setPromoOpen(false)} onOpen={abrirProduto} preservePage={!!(compra||pix||pedidoRetorno)} />}
+    onClose={()=>setPromoId(undefined)} onOpen={abrirProduto} preservePage={!!(compra||pix||pedidoRetorno)} />}
   <footer ref={rodape} className={styles.footer}><RodapeCompra vendedor={vendedor}/></footer>
  </main>;
 }
