@@ -40,6 +40,8 @@ export default function CardExpandidoModal({
     const foco = window.requestAnimationFrame(() => dialogoRef.current?.focus());
 
     const aoPressionarTecla = (evento: KeyboardEvent) => {
+      const dialogos = document.querySelectorAll('[data-avanta-card-modal]');
+      if (dialogos[dialogos.length - 1] !== dialogoRef.current) return;
       if (evento.key === 'Escape') {
         evento.preventDefault();
         onFecharRef.current();
@@ -88,6 +90,7 @@ export default function CardExpandidoModal({
         ref={dialogoRef}
         role="dialog"
         aria-modal="true"
+        data-avanta-card-modal
         aria-label={rotulo}
         tabIndex={-1}
         className={variante === 'avisos'

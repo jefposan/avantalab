@@ -1,3 +1,7 @@
+## 3.4.0.109 - 10/12/2026
+
+- Saldão Ofertas: novos destaques abrem sobre a tela em uso, incluindo páginas de informações. Fechar um destaque libera a exibição dos próximos. A consulta automática aguarda o término da anterior.
+
 ## 3.4.0.108 - 10/12/2026
 
 - AvantaPreços: o valor fica centralizado ao editar o Preço do Saldão.

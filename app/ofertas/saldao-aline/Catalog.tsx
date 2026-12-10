@@ -5,9 +5,11 @@ import IndicadorPuxarAtualizar from '@/app/components/IndicadorPuxarAtualizar';
 import LoadingPontos from '@/app/components/LoadingPontos';
 import CampoBusca from '@/app/components/CampoBusca';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
+import DestaqueDialog from './DestaqueDialog';
 import CardExpandidoModal from '@/app/components/CardExpandidoModal';
 import InstalarPwa from '@/app/components/InstalarPwa';
 import useInstalacaoPwa from '@/app/hooks/useInstalacaoPwa';
+import {encontrarNovoDestaque} from '@/app/modules/ofertas/destaques';
 import {normalizarTexto} from '@/app/lib/formatters';
 import {OFFERS_CONTACTS,OFFERS_GROUP,offerMoney,offerSharePrice,offerShareCaption,offerContactUrl,type Offer} from '@/app/modules/ofertas/catalog';
 import styles from './catalog.module.css';
@@ -21,9 +23,10 @@ type Compra = {oferta: Offer; canal: 'online' | 'saldao'; total: number};
 type Data={offers:Offer[];updatedAt:string;pixAtivo?:boolean;pagamentoOficial?:boolean;pagamentoTeste?:boolean;faturaCartao?:boolean;pagamentoIndisponivel?:boolean;taxasCartao?:{ateSeis: TaxaCartao; ateDez: TaxaCartao};taxasCartaoTeste?:{ateSeis: TaxaCartao; ateDez: TaxaCartao}};
 export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: VendedorPublico | null; ofertaInicial?: string}){
  const [data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState('all'),[sort,setSort]=useState('name'),[limit,setLimit]=useState(12),[selected,setSelected]=useState<{id:string;name:string;marketplace:string}|null>(null),[contacts,setContacts]=useState<{offerId?:string}|null>(null);
- const [promoDismissed,setPromoDismissed]=useState(false);
+ const [promoOpen,setPromoOpen]=useState(false);
+ const seenFeatured=useRef(new Set<string>());
+ const featuredSnapshotSeen=useRef(false);
  const [promoId,setPromoId]=useState<string>();
- const promoTouch=useRef<{x:number;y:number}|null>(null);
  const [pix,setPix]=useState<(Compra & {metodo: Metodo})|null>(null);
  const [compra,setCompra]=useState<Compra|null>(null);
  const [metodo,setMetodo]=useState<Metodo|null>(null);
@@ -66,16 +69,35 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
  useEffect(()=>{if('serviceWorker' in navigator)void navigator.serviceWorker.register('/ofertas/saldao-aline/sw.js',{scope:'/ofertas/saldao-aline'}).catch(()=>{});},[]);
  const load=useCallback(async(signal?:AbortSignal)=>{const ticket=++requestVersion.current;try{const r=await fetch('/api/ofertas/saldao-aline',{cache:'no-store',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15000)]):AbortSignal.timeout(15000)});if(!r.ok)throw new Error();const body=await r.json() as Data;if(!Array.isArray(body.offers))throw new Error();if(signal?.aborted||ticket!==requestVersion.current)return;setData(body);setError('');return true;}catch{if(!signal?.aborted&&ticket===requestVersion.current)setError('Não foi possível atualizar as ofertas. Tente novamente.');return false;}},[]);
  const atualizar=useCallback(async()=>{if(atualizacaoEmCurso.current)return;atualizacaoEmCurso.current=true;setAtualizando(true);setAvisoAtualizacao('Atualizando ofertas…');try{const sucesso=await load();setAvisoAtualizacao(sucesso?'Ofertas atualizadas.':'Não foi possível atualizar. Tente novamente.');}finally{atualizacaoEmCurso.current=false;setAtualizando(false);}},[load]);
- const distanciaAtualizacao=usePuxarParaAtualizar(atualizar,atualizando||!!pix||!!compra||!!contacts||!!selected||!!pedidoRetorno||!!shareFallback||install.instructions);
- useEffect(()=>{const controller=new AbortController();void load(controller.signal);const refresh=()=>{if(document.visibilityState==='visible'&&!atualizacaoEmCurso.current)void load(controller.signal);};const timer=setInterval(refresh,5000);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);return()=>{controller.abort();clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh);};},[load]);
+ const distanciaAtualizacao=usePuxarParaAtualizar(atualizar,atualizando||!!pix||!!compra||!!contacts||!!selected||!!pedidoRetorno||!!shareFallback||install.instructions||promoOpen);
+ useEffect(()=>{
+  const controller=new AbortController();
+  let consultando=false;
+  const refresh=async()=>{
+   if(document.visibilityState!=='visible'||consultando||atualizacaoEmCurso.current)return;
+   consultando=true;
+   try{await load(controller.signal);}finally{consultando=false;}
+  };
+  void refresh();
+  const timer=setInterval(refresh,5000);
+  window.addEventListener('focus',refresh);
+  document.addEventListener('visibilitychange',refresh);
+  return()=>{controller.abort();clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh);};
+ },[load]);
  const featuredOffers=useMemo(()=>(data?.offers||[]).filter(o=>o.featuredAt&&o.clearance?.priceCents)
   .sort((a,b)=>Date.parse(b.featuredAt!)-Date.parse(a.featuredAt!)), [data]);
- const currentPromo=Math.max(0,featuredOffers.findIndex(offer=>offer.id===promoId));
- const featuredOffer=featuredOffers[currentPromo];
- function changePromo(direction: number) {
-  if (featuredOffers.length < 2) return;
-  setPromoId(featuredOffers[(currentPromo+direction+featuredOffers.length)%featuredOffers.length].id);
- }
+ useEffect(()=>{
+  if (!data || error) return;
+  const firstLoad = !featuredSnapshotSeen.current;
+  featuredSnapshotSeen.current = true;
+  const newOffer = encontrarNovoDestaque(featuredOffers, seenFeatured.current);
+  const params = new URLSearchParams(location.search);
+  const specificPage = focusId || pedidoRetorno || params.has('pagamento') || params.has('oferta');
+  if (newOffer && (!firstLoad || !specificPage)) {
+   setPromoId(newOffer.id);
+   setPromoOpen(true);
+  }
+ },[data,error,featuredOffers,focusId,pedidoRetorno]);
  const shown=useMemo(()=>{const q=normalizarTexto(query);const entries=data?.offers||[];if(focusId)return entries.filter(o=>o.id===focusId);const offers=entries.filter(o=>(filter==='all'||filter==='online'&&o.online||filter==='clearance'&&o.clearance||filter==='promo'&&o.featuredAt&&o.clearance?.priceCents)&&normalizarTexto([o.name,o.description,o.condition,o.details,o.clearance?.priceCents?offerMoney(o.clearance.priceCents):'',...(o.online?.links.map(l=>offerMoney(l.priceCents))||[])].join(' ')).includes(q));return sort==='name'?offers:[...offers].sort((a,b)=>price(a)-price(b));},[data,query,filter,sort,focusId]);
  const contactOffer=contacts?.offerId?data?.offers.find(offer=>offer.id===contacts.offerId&&offer.clearance):undefined;
  const selectedLinks=selected?data?.offers.find(o=>o.id===selected.id)?.online?.links.filter(link=>link.marketplace===selected.marketplace):null;
@@ -233,57 +255,6 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
     setPedidoRetorno('');
     const url=new URL(location.href);url.searchParams.delete('pagamento');history.replaceState(history.state,'',url);
   }}/>}
-  {!promoDismissed&&filter==='all'&&!focusId&&!error&&!pix&&!compra&&!pedidoRetorno&&!contacts&&!selected&&!shareFallback&&!install.instructions&&featuredOffer?.clearance?.priceCents&&
-    <CardExpandidoModal aberto rotulo="Oferta em destaque" onFechar={()=>setPromoDismissed(true)} variante="compacto">
-      <div className={styles.promoPopup}>
-        <section className={styles.promoCard}
-          onTouchStart={event=>{
-            const touch=event.touches[0];
-            promoTouch.current=event.touches.length===1 && touch ? {x:touch.clientX,y:touch.clientY} : null;
-          }}
-          onTouchCancel={()=>{promoTouch.current=null;}}
-          onTouchEnd={event=>{
-            const start=promoTouch.current;
-            promoTouch.current=null;
-            const end=event.changedTouches[0];
-            if (!start || !end) return;
-            const dx=end.clientX-start.x;
-            const dy=end.clientY-start.y;
-            if (Math.abs(dx)>40 && Math.abs(dx)>Math.abs(dy)*1.5) changePromo(dx<0?1:-1);
-          }}>
-          <div className={styles.promoImage}>
-            {featuredOffer.image&&<img src={featuredOffer.image} alt="" referrerPolicy="no-referrer"/>}
-            <span className={styles.promoRibbon}>Oferta</span>
-          </div>
-          <div className={styles.promoContent}>
-            <h2>{featuredOffer.name}</h2>
-            <div className={styles.promoPrices}>
-              {featuredOffer.referenceCents !== null && featuredOffer.referenceCents > featuredOffer.clearance.priceCents &&
-                <span>De <del>{offerMoney(featuredOffer.referenceCents)}</del></span>}
-              <strong><small>Por</small> {offerMoney(featuredOffer.clearance.priceCents)}</strong>
-            </div>
-            <a className={styles.promoOfferLink} href={`?oferta=${encodeURIComponent(featuredOffer.id)}`}
-              onClick={event=>{setPromoDismissed(true);abrirProduto(event,featuredOffer.id);}}>Ver oferta <span aria-hidden="true">›</span></a>
-          </div>
-        </section>
-        <div className={styles.promoControls}>
-        {featuredOffers.length>1&&<nav className={styles.promoNavigation} aria-label="Navegar pelas ofertas em destaque">
-          <BotaoAcaoCompacto somenteIcone variante="discreto" aria-label="Oferta anterior" onClick={()=>changePromo(-1)}>
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 6-6 6 6 6" /></svg>
-          </BotaoAcaoCompacto>
-          <span role="status" aria-live="polite">{currentPromo+1} de {featuredOffers.length}</span>
-          <BotaoAcaoCompacto somenteIcone variante="discreto" aria-label="Próxima oferta" onClick={()=>changePromo(1)}>
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>
-          </BotaoAcaoCompacto>
-        </nav>}
-        <BotaoAcaoCompacto somenteIcone variante="discreto" className={styles.promoClose} aria-label="Fechar oferta em destaque" onClick={()=>setPromoDismissed(true)}>
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <path d="m6 6 12 12M18 6 6 18" />
-          </svg>
-        </BotaoAcaoCompacto>
-        </div>
-      </div>
-    </CardExpandidoModal>}
   {compra&&!pix&&<CardExpandidoModal aberto rotulo="Forma de pagamento" onFechar={()=>setCompra(null)} variante="compacto">
    <section className={`${styles.dialog} ${styles.paymentSelector}`}>
     <header><h2>Forma de pagamento</h2><button type="button" aria-label="Fechar formas de pagamento" onClick={()=>setCompra(null)}>×</button></header>
@@ -313,6 +284,8 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
      </>}
    </section>
   </CardExpandidoModal>}
+  {promoOpen&&!error&&<DestaqueDialog offers={featuredOffers} activeId={promoId} onSelect={setPromoId}
+    onClose={()=>setPromoOpen(false)} onOpen={abrirProduto} preservePage={!!(compra||pix||pedidoRetorno)} />}
   <footer ref={rodape} className={styles.footer}><RodapeCompra vendedor={vendedor}/></footer>
  </main>;
 }

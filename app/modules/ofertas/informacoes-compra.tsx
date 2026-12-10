@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { OFFERS_CONTACTS } from '@/app/modules/ofertas/catalog';
 import styles from '@/app/ofertas/saldao-aline/catalog.module.css';
+import DestaquesInformacoes from '@/app/ofertas/saldao-aline/DestaquesInformacoes';
 import { documentos } from '@/app/ofertas/saldao-aline/documentosCompra';
 import { lerVendedorPublico } from '@/app/ofertas/saldao-aline/vendedorPublico';
 
@@ -31,5 +32,6 @@ export default async function PaginaCompra({ params }: Props) {
       {documento.textos.map(texto => <p key={texto}>{texto}</p>)}
       <a href={OFFERS_CONTACTS[0].url} target="_blank" rel="noopener noreferrer">Solicitar atendimento pelo WhatsApp ↗</a>
     </article>
+    <DestaquesInformacoes />
   </main>;
 }

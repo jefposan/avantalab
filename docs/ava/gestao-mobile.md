@@ -6350,3 +6350,6 @@ Revisão 3.2.0.482: geração do DANFE não invalida o link temporário pelo tem
 
 <!-- ava-version: 3.4.0.108 -->
 - Revisão 3.4.0.108: sem impacto operacional. Alinhamento do campo Preço do Saldão no AvantaPreços.
+
+<!-- ava-version: 3.4.0.109 -->
+- Revisão 3.4.0.109: O Saldão Ofertas aberto mostra novos destaques. Fechar o aviso devolve o cliente à tela em uso.
