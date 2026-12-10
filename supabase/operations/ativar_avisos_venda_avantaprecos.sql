@@ -9,6 +9,12 @@ begin
   ) then
     raise exception 'Configure primeiro o segredo avantaprecos_sale_push_cron no Vault.';
   end if;
+  if not exists (
+    select 1 from vault.decrypted_secrets
+    where name = 'avantaprecos_sale_push_anon_jwt' and decrypted_secret like 'eyJ%.%.%'
+  ) then
+    raise exception 'Configure o JWT público legado no Vault.';
+  end if;
 end;
 $$;
 select cron.schedule(
@@ -19,7 +25,8 @@ select cron.schedule(
       url := 'https://qzewxhdkwettnlmkjoqd.supabase.co/functions/v1/processar-avisos-venda-avantaprecos',
       headers := jsonb_build_object(
         'Content-Type', 'application/json',
-        'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'avantaprecos_sale_push_cron')
+        'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'avantaprecos_sale_push_anon_jwt'),
+        'x-avanta-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'avantaprecos_sale_push_cron')
       ),
       body := '{}'::jsonb,
       timeout_milliseconds := 25000

@@ -11,7 +11,7 @@ const jobs = 'marketplace_price_sale_push_jobs';
 Deno.serve(async request => {
   if (request.method !== 'POST') return new Response(null, { status: 405 });
   const auth = request.headers.get('authorization');
-  if (!(key && auth === `Bearer ${key}`) && !(cronSecret && auth === `Bearer ${cronSecret}`)) return new Response(null, { status: 403 });
+  if (!(key && auth === `Bearer ${key}`) && !(cronSecret && request.headers.get('x-avanta-cron-secret') === cronSecret)) return new Response(null, { status: 403 });
   const publicKey = Deno.env.get('VAPID_PUBLIC_KEY');
   const privateKey = Deno.env.get('VAPID_PRIVATE_KEY');
   if (!publicKey || !privateKey) return new Response(null, { status: 503 });

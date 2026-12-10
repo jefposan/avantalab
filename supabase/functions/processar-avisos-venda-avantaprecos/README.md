@@ -1,10 +1,12 @@
 # Avisos de venda do AvantaPreços
 
 A migração `20261210180000_avantaprecos_sale_push` cria as inscrições e a fila
-isoladas. Publicar a função com `--no-verify-jwt`, pois ela autentica o segredo
-de execução no próprio handler. Reutilizar as chaves VAPID da Gestão. Configurar
-o mesmo segredo aleatório em `AVANTAPRECOS_SALE_PUSH_CRON_SECRET` e no Vault do banco sob o nome
-`avantaprecos_sale_push_cron`. Após publicar a função, ativar o agendamento com
+isoladas. Publicar a função com a verificação JWT padrão e reutilizar as
+chaves VAPID da Gestão. Configurar o JWT público legado no Vault como
+`avantaprecos_sale_push_anon_jwt`. Configurar o mesmo segredo aleatório em
+`AVANTAPRECOS_SALE_PUSH_CRON_SECRET` e no Vault como
+`avantaprecos_sale_push_cron`. O agendamento envia o JWT no cabeçalho
+`Authorization` e o segredo exclusivo em `x-avanta-cron-secret`. Após publicar a função, ativar o agendamento com
 `supabase/operations/ativar_avisos_venda_avantaprecos.sql`.
 
 O teste local emula a entrega e a abertura com nenhuma janela do PWA ativa.
