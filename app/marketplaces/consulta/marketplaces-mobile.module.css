@@ -291,3 +291,38 @@
 .productPricingRow[data-with-cost="true"] .referenceControls { justify-content: space-between; }
 .productPricingRow[data-with-cost="true"] .referenceControls strong { font-size: clamp(14px, 4vw, 20px); white-space: nowrap; }
 .productPricingRow .referenceRow p { margin: 0; font-size: 12px; }
+
+.salesPage { display: grid; gap: 12px; width: min(calc(100% - 24px), 960px); margin: 16px auto 24px; min-width: 0; }
+.salesPageToolbar { --sales-toolbar-height: 46px; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.salesPageToolbar > button[data-av-action="compact"] { flex: 0 0 auto; min-height: var(--sales-toolbar-height); padding-block: 0; }
+.salesPageToolbar > button[data-av-action="compact"] > span { min-height: var(--sales-toolbar-height); }
+.salesPage > article { min-width: 0; }
+
+.salePushSettings { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; width: min(calc(100% - 24px), 960px); margin: 12px auto; padding: 12px; border: 1px solid #cbd5e1; border-radius: 12px; background: #f8fafc; color: #1e293b; }
+.salesPage .salePushSettings { width: 100%; margin: 0; }
+.salePushSettings > div { flex: 1 1 200px; min-width: 0; }
+.salePushSettings :is(p, h1, dl, dd) { margin: 0; }
+.salePushSettings :is(ul, dl) { flex-basis: 100%; overflow-wrap: anywhere; }
+.salePushSettings dl { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.salePushSettings dt { font-weight: 600; }
+.dark .salePushSettings { background: #182235; border-color: #475569; color: #e2e8f0; }
+.salePushToggle { min-width: 0; text-align: right; font-size: 12px; }
+.salePushControl { --av-switch-off: #b42318; --av-switch-on: #15803d; display: flex; align-items: center; justify-content: flex-end; gap: 8px; box-sizing: border-box; min-height: var(--sales-toolbar-height); padding-inline: 8px; border: 1px solid #cbd5e1; border-radius: 10px; background: #f8fafc; color: #1e293b; }
+.dark .salePushControl { border-color: #475569; background: #182235; color: #e2e8f0; }
+.salePushToggle > p { margin: 4px 0 0; }
+
+@media (max-width: 699px) {
+  .content:has(> .manualCard) { padding-top: 10px; }
+  .manualCard { padding: 12px 14px; border-radius: 16px; }
+  .manualCard form { gap: 5px; margin-top: 8px; }
+  .manualCard .divider { margin-top: 7px; }
+  .manualCard .inputAction { grid-template-columns: minmax(0, 1fr) 48px; gap: 6px; }
+  .manualCard .inputAction input { height: 48px; }
+  .manualCard .inputAction > button { width: 48px; height: 48px; }
+  .scanActions { gap: 8px; margin: 10px 0 6px; }
+  .scanActions .scanButton { min-height: 88px; padding: 7px 6px; border-radius: 16px; }
+  .scanActions .scanButton > span { width: 36px; height: 36px; border-radius: 10px; }
+  .scanActions .scanButton > span svg { width: 24px; height: 24px; }
+  .scanSection :is(.connectionOk, .connectionAlert) { margin-bottom: 4px; padding-block: 4px; }
+  .scanSection + .allPricedProductsButton { margin-top: 8px; }
+}

@@ -19,6 +19,10 @@ import { isValidEan, normalizeEan } from '@/app/modules/marketplaces/services/ea
 import styles from './marketplaces-mobile.module.css';
 import recebimentosStyles from '@/app/recebimentos/recebimentos.module.css';
 import ColaboradorTopbar from '@/app/recebimentos/components/ColaboradorTopbar';
+import type { MonthlySaleRow } from '@/app/modules/marketplaces/sales-report-list';
+import PriceSaleDetail from './PriceSaleDetail';
+import PriceSaleNotifications from './PriceSaleNotifications';
+import SalesReport from '../SalesReport';
 import PriceLotsPanel from '../PriceLotsPanel';
 import usePriceSettings from '../usePriceSettings';
 import PriceProductStock from '../PriceProductStock';
@@ -37,7 +41,7 @@ import { boundedPriceRequest, waitForPriceSearch } from '@/app/modules/marketpla
 import CatalogCandidateChooser from '../CatalogCandidateChooser';
 import type { CatalogCandidate } from '@/app/modules/marketplaces/services/catalog-publication';
 
-type Company = { id: string; nome: string; perfil: string; canEditPrices?: boolean; [key: string]: unknown };
+type Company = { id: string; nome: string; perfil: string; canEditPrices?: boolean; canViewSales?: boolean; [key: string]: unknown };
 type PriceSource = 'active_offers' | 'catalog_reference' | 'manual_reference' | 'google_shopping' | 'openai_web_search' | 'local_reference' | 'mercadolivre_catalog';
 type PriceOffer = { title: string; seller: string; price: number; url: string };
 type Consultation = {
@@ -345,6 +349,10 @@ export default function MarketplaceMobileApp() {
     setCandidates([]); setError(''); setResultError('');
     if (!silent) requestAnimationFrame(() => searchTriggerRef.current?.focus());
   }, []);
+  const [salesCompanyId, setSalesCompanyId] = useState('');
+  const [notificationSaleId, setNotificationSaleId] = useState('');
+  const [selectedMonthlySale, setSelectedMonthlySale] = useState<MonthlySaleRow | null>(null);
+  const showingSaleDetail = Boolean(notificationSaleId || selectedMonthlySale);
   const [lotsPanel, setLotsPanel] = useState<{ id?: string; create?: boolean } | null>(null);
 
   const selectCompany = useCallback(async (selected: Company) => {
@@ -356,6 +364,15 @@ export default function MarketplaceMobileApp() {
   const selectCompanies = useCallback((items: Company[]) => {
     setCompanies(items);
     if (!items.length) { setAccess('no-company'); return; }
+    const params = new URL(window.location.href).searchParams;
+    const target = items.find(item => item.id === params.get('empresaVenda') && item.canViewSales);
+    const saleId = params.get('venda') || '';
+    if (target && /^[a-f0-9-]{36}$/i.test(saleId)) {
+      setSalesCompanyId(target.id);
+      setNotificationSaleId(saleId);
+      void selectCompany(target);
+      return;
+    }
     if (items.length === 1) { void selectCompany(items[0]); return; }
     let selectedId = '';
     try { selectedId = localStorage.getItem(SESSION_COMPANY_KEY) || ''; } catch {}
@@ -376,6 +393,14 @@ export default function MarketplaceMobileApp() {
     return body;
     }, options?.signal, options?.method && options.method !== 'GET' ? (/\/precos(?:\/produto)?$/.test(path) ? 125_000 : 65_000) : 25_000);
   }, []);
+  const requestSalesReport = useCallback(async (path: string, body?: unknown, signal?: AbortSignal) => {
+    return request(`/api/modulos/marketplaces/precos/${path}`, {
+      signal,
+      ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
+    });
+  }, [request]);
+  const canViewSales = company?.canViewSales ?? ['gestor_master', 'administrador', 'operador_completo', 'operador_simples'].includes(company?.perfil || '');
+  const salesOpen = Boolean(canViewSales && company && salesCompanyId === company.id);
   const lotCapture = usePriceLotCapture(company?.id || '', request);
   const priceSettings = usePriceSettings(company?.id || '', request);
   const effectiveDark = useTemaResolvido('profile', priceSettings.settings?.profileDark === true);
@@ -783,9 +808,34 @@ export default function MarketplaceMobileApp() {
       <button type="button" className={`${recebimentosStyles.btn} ${recebimentosStyles.btnGhost} ${recebimentosStyles.btnSm}`} disabled={stockBusy} onClick={() => void logout()}>Sair</button>
     </ColaboradorTopbar>
 
-    {!pricedProductsOpen&&!resultFromCatalog&&<section className={lotStyles.captureBar} aria-label="Lotes">
+    {salesOpen && company ? <main className={styles.salesPage}>
+      <div className={styles.salesPageToolbar}>
+        <BotaoAcaoCompacto onClick={() => {
+          if (selectedMonthlySale) setSelectedMonthlySale(null);
+        else if (notificationSaleId) {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('venda');
+            url.searchParams.delete('empresaVenda');
+            window.history.replaceState(null, '', url);
+            setNotificationSaleId('');
+          } else setSalesCompanyId('');
+        }}><Icon name="back" />{showingSaleDetail ? 'Voltar para Vendas' : 'Voltar à consulta'}</BotaoAcaoCompacto>
+        {!showingSaleDetail && <PriceSaleNotifications key={company.id} companyId={company.id} request={request} />}
+      </div>
+      {selectedMonthlySale && <PriceSaleDetail key={selectedMonthlySale.id} companyId={company.id} saleId={selectedMonthlySale.id} request={request}
+        summary={{ ...selectedMonthlySale, account: selectedMonthlySale.provider === 'direct' ? selectedMonthlySale.warehouse : selectedMonthlySale.account,
+          fees: selectedMonthlySale.financial?.fees ?? null, freight: selectedMonthlySale.financial?.freight ?? null, net: selectedMonthlySale.financial?.net ?? null }} />}
+      {notificationSaleId && <PriceSaleDetail key={notificationSaleId} companyId={company.id} saleId={notificationSaleId} request={request} />}
+      {!notificationSaleId && <div hidden={!!selectedMonthlySale}>
+        <SalesReport companyId={company.id} dark={effectiveDark} brand={priceSettings.settings?.profileColor || '#003E73'}
+          initialMonth={Number(new Intl.DateTimeFormat('en', { month: 'numeric', timeZone: 'America/Sao_Paulo' }).format(new Date()))}
+          request={requestSalesReport} compactMonthlyChart panelExpanded onOpenSale={setSelectedMonthlySale} />
+      </div>}
+    </main> : <>
+    {!pricedProductsOpen&&!resultFromCatalog&&<section className={lotStyles.captureBar} data-sales={canViewSales || undefined} aria-label="Lotes e vendas">
       <button type="button" disabled={loading||savingPrice||stockBusy} onClick={()=>setLotsPanel({create:true})}>Criar Lote</button>
       <button type="button" disabled={loading||savingPrice||stockBusy} onClick={()=>setLotsPanel({})}>Editar Lotes</button>
+      {canViewSales && company && <button type="button" disabled={loading||savingPrice||stockBusy||!!lotsPanel} onClick={() => setSalesCompanyId(company.id)}>Vendas</button>}
     </section>}
     {!pricedProductsOpen&&!resultFromCatalog&&lotCapture.active && <section className={lotStyles.activeLotBar} aria-label="Lote ativo">
       <strong>Lote {lotCapture.active.lot.name}</strong>
@@ -916,5 +966,6 @@ export default function MarketplaceMobileApp() {
     </div>}
     {scannerOpen && <ScannerModal initialEan={ean} issue={scannerIssue} onClose={() => setScannerOpen(false)} onConsult={(value) => { setEan(value); setScannerOpen(false); void consult({ ean: value }); }} />}
     {lotsPanel&&company&&<PriceLotsPanel dark={effectiveDark} key={company.id} companyId={company.id} request={request} initialId={lotsPanel.id} createInitially={lotsPanel.create} onClose={()=>setLotsPanel(null)} onActivate={lotCapture.activate} onUpdated={detail=>{if(lotCapture.active?.lot.id===detail.lot.id)lotCapture.activate(detail.lot.status==='open'?detail:null);}} onResolve={(item,lot)=>{setResult(null);setPricedProductsOpen(false);const input=isValidEan(item.scanned_code)?{ean:item.scanned_code}:{query:item.scanned_code};void consult({...input,lotRead:{companyId:company.id,lotId:lot.id,itemId:item.id}});}}/>}
+    </>}
   </div>;
 }

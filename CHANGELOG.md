@@ -1,3 +1,9 @@
+## 3.4.0.101 - 10/12/2026
+
+- AvantaPreços: abrir o Resultado de vendas pelo botão Vendas ao lado das ações de lote, com o mês atual e acesso às informações dos pedidos.
+- AvantaPreços: separar as vendas do mês em cards no celular e abrir o detalhe do pedido a partir da lista.
+- AvantaPreços: ativar ou desativar avisos de venda confirmada e abrir o pedido pelo aviso.
+
 # 3.4.0.100 — Recebimento do APP: validar, vincular e excluir conta
 
 - Preferências de preços, faturamento e aparência, além de edições de usuários existentes, salvas automaticamente; removido o botão geral Salvar alterações. Criação de usuário e ações da conta mantêm acionamento próprio.

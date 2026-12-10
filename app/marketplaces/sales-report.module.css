@@ -88,3 +88,45 @@
 .monthSalesFooter b { display:block;font-weight:600; }
 .listPagination { display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:8px;font-size:12px; }
 .listLoading { display:flex;justify-content:center;align-items:center;gap:12px;min-height:100px;font-size:13px; }
+
+@media (max-width: 760px) {
+  .bars[data-compact="true"] { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; }
+  .bars[data-compact="true"] .barButton { font-size: clamp(7px, 2.35vw, 10px); text-align: center; }
+  .bars[data-compact="true"] .barTrack { justify-content: center; }
+  .bars[data-compact="true"] .bar { width: 80%; border-radius: 3px 3px 0 0; }
+  .bars[data-compact="true"] .barButton[aria-pressed="true"] .bar { outline-offset: 0; }
+}
+
+.monthSaleCards { display: none; }
+@media (max-width: 760px) {
+  .monthSalesScroll[data-mobile-cards="true"] { display: none; }
+  .monthSaleCards { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .monthSaleCard { display: grid; gap: 5px; width: 100%; padding: 10px 12px; border: 1px solid var(--report-line); border-radius: 10px; background: var(--report-surface); color: var(--report-ink); text-align: start; overflow-wrap: anywhere; }
+  .monthSaleCard > span { color: var(--report-muted); font-size: 12px; }
+  .monthSaleCardFooter { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+  .monthSaleCardFooter b { color: var(--report-ink); font-size: 14px; }
+  .monthSaleCardFooter > :last-child { margin-inline-start: auto; color: var(--report-ink); }
+}
+
+@media (max-width: 760px) {
+  .table[data-compact="true"] tbody :is(th, td) { height: 32px; padding-block: 0; }
+  .table[data-compact="true"] .monthButton { min-height: 32px; }
+}
+
+@media (max-width: 760px) {
+  .chart[data-compact-composition="true"] .compositionHeading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    margin-bottom: 12px;
+  }
+  .chart[data-compact-composition="true"] .composition {
+    align-items: stretch;
+    min-height: 0;
+    gap: 10px;
+  }
+  .chart[data-compact-composition="true"] .composition > div { padding: 10px; }
+}
+
+.fullWidthSalesToggle { margin-block: 8px; }
+.fullWidthSalesToggle > button { width: 100%; }

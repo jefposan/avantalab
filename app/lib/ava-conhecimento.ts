@@ -3519,3 +3519,5 @@ GUIAS['gestao-web'] += ' Revisão 3.4.0.99: No PWA, abra o produto para acessar 
 GUIAS['gestao-web'] += ' Revisão 3.4.0.100: Conta de recebimento do APP mostra Conta Ativa com confirmação de disponibilidade. Validar e salvar conta valida a chave Asaas; Excluir conta remove o vínculo do APP somente após confirmação, desativa novas compras e preserva os pedidos existentes. Usuários Avantavendas identifica o cadastro.';
 
 // Revisão 3.4.0.100: preferências do painel de configurações e edições de usuários existentes usam salvamento automático; criação de usuário e ações Asaas permanecem explícitas.
+
+GUIAS['gestao-web'] += ' Em AvantaPreços, o botão Vendas fica ao lado das ações de lote e abre o Resultado de vendas para perfis já autorizados no Marketplace ou usuários dedicados com Registrar vendas. Ative ou desative as notificações pela chave Avisos de venda na área Vendas. No celular, os cards de Vendas do mês abrem o mesmo detalhe do pedido usado pelo aviso de venda confirmada.';

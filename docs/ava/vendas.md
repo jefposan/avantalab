@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.100 -->
+<!-- ava-version: 3.4.0.101 -->
+
+> Revisão 3.4.0.101: Sem impacto operacional.
 
 > Revisão 3.4.0.100: sem impacto operacional; configuração de recebimento e identificação de usuários revisadas.
 

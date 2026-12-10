@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.100 -->
+<!-- ava-version: 3.4.0.101 -->
+
+> Revisão 3.4.0.101: No AvantaPreços, use Vendas ao lado de Criar Lote e Editar Lotes para abrir o resultado do mês. No celular, toque em um card para abrir o pedido e use Voltar para Vendas para retornar à lista. O relatório fica disponível para quem tem acesso de leitura a Anúncios Marketplace ou permissão Registrar vendas no login dedicado. Em Vendas, use a chave Avisos de venda para ativar ou desativar as notificações. O toque no aviso abre o pedido, após login se necessário.
 
 > Revisão 3.4.0.100: Conta de recebimento do APP valida e salva a chave Asaas; sinal verde indica compras Pix/cartão disponíveis. Excluir conta remove apenas o vínculo do APP após confirmação, desabilita novas compras e preserva pedidos antigos. Usuários Avantavendas identifica o cadastro.
 

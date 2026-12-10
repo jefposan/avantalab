@@ -1,0 +1,36 @@
+import { authorizePriceSales } from '@/app/modules/marketplaces/services/price-access';
+import { managementFailure, MarketplaceError } from '@/app/modules/marketplaces/services/management-access';
+import { objectValue, uuidIsValid } from '@/app/modules/marketplaces/services/listing-model';
+import { readStoredFinancial, sameFinancialRevision } from '@/app/modules/marketplaces/services/sales-financial';
+import { toCents } from '@/app/modules/marketplaces/sales-financial';
+
+export const runtime = 'nodejs';
+export async function GET(request: Request) {
+  try {
+    const params = new URL(request.url).searchParams;
+    const { db, empresaId } = await authorizePriceSales(request, params.get('empresaId'));
+    const saleId = params.get('id');
+    if (!uuidIsValid(saleId)) throw new MarketplaceError(400, 'invalid_sale', 'Pedido inválido.');
+    const { data: sale, error } = await db.from('marketplace_sales')
+      .select('id,connection_id,provider,provider_order_id,status,updated_at,snapshot')
+      .eq('empresa_id', empresaId).eq('id', saleId).maybeSingle();
+    if (error) throw error;
+    if (!sale) throw new MarketplaceError(404, 'sale_not_found', 'Pedido não encontrado nesta empresa.');
+    const snapshot = objectValue(sale.snapshot);
+    const [account, financial] = await Promise.all([
+      db.from('marketplace_connections').select('seller_name').eq('empresa_id', empresaId).eq('id', sale.connection_id).maybeSingle(),
+      readStoredFinancial(db, empresaId, [sale.id]),
+    ]);
+    if (account.error) throw account.error;
+    const items = Array.isArray(snapshot.items) ? snapshot.items.slice(0, 100).map(raw => {
+      const item = objectValue(raw);
+      return { title: String(item.title || 'Produto').slice(0, 500), quantity: Number(item.quantity) || 0, unitPrice: toCents(item.unitPrice) };
+    }) : [];
+    const costs = sameFinancialRevision(financial.get(sale.id), sale.updated_at)?.value;
+    return Response.json({
+      orderId: sale.provider_order_id, provider: sale.provider, account: account.data?.seller_name || 'Conta indisponível',
+      status: sale.status, date: snapshot.soldAt, items, gross: toCents(snapshot.total),
+      fees: costs?.fees ?? null, freight: costs?.freight ?? null, net: costs?.net ?? null,
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
+  } catch (error) { return managementFailure(error); }
+}

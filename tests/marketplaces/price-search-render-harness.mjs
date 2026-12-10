@@ -38,6 +38,8 @@ export function createSearchRenderFixture(overrides={}){
    if(full.endsWith('PriceLabelReader'))return component(props=>React.createElement('button',{className:props.className},'Ler etiqueta'));
    if(full.endsWith('CatalogCandidateChooser'))return component(()=>null);
    if(full.endsWith('CarregamentoDadosModulo'))return component(props=>props.ativo?React.createElement('span',{'aria-label':props.titulo+'. '+props.mensagem},props.mensagem):null);
+   if(full.endsWith('/PriceSaleNotifications')||full.endsWith('/PriceSaleDetail'))return component(()=>null);
+   if(full.endsWith('/SalesReport'))return component(props=>React.createElement('section',{'data-month':props.initialMonth},'Resultado de vendas'));
    if(full.endsWith('PriceLotsPanel')||full.endsWith('ProductPost')||full.endsWith('InstalarPwa'))return component(()=>null);
    if(full.endsWith('price-lots'))return{lotTotals:()=>({quantity:0})};
    if(full.endsWith('scroll-panel-row'))return{scrollMarketplacePageTop:()=>()=>{}};

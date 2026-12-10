@@ -25,6 +25,41 @@ self.addEventListener('fetch', (event) => {
     return (await cache.match(shell)) || Response.error();
   }));
 });
+self.addEventListener('push', event => {
+  let payload;
+  try { payload = event.data?.json(); } catch { return; }
+  const id = /^[a-f0-9-]{36}$/i;
+  if (payload?.type !== 'avantaprecos-sale' || !id.test(payload.saleId) || !id.test(payload.companyId)) return;
+  event.waitUntil(self.registration.showNotification('Nova venda confirmada', {
+    body: String(payload.body || 'Toque para ver o pedido.').slice(0, 150),
+    icon: '/images/marketplaces-mobile-icon-192.png',
+    tag: 'avantaprecos-sale-' + payload.saleId,
+    data: { saleId: payload.saleId, companyId: payload.companyId },
+  }));
+});
+self.addEventListener('notificationclick', event => {
+  const { saleId, companyId } = event.notification.data || {};
+  const id = /^[a-f0-9-]{36}$/i;
+  if (!id.test(saleId) || !id.test(companyId)) return;
+  event.notification.close();
+  const link = new URL('/marketplaces/consulta', self.location.origin);
+  link.searchParams.set('empresaVenda', companyId);
+  link.searchParams.set('venda', saleId);
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const existing = windows.find(client => {
+      const url = new URL(client.url);
+      return url.origin === link.origin && url.pathname === link.pathname;
+    });
+    if (existing) {
+      try {
+        const navigated = await existing.navigate(link.href);
+        if (navigated) return navigated.focus();
+      } catch { /* Open another window if navigation is unavailable. */ }
+    }
+    return self.clients.openWindow(link.href);
+  })());
+});
 self.addEventListener('message', (event) => { if (event.data?.type === 'SKIP_WAITING') self.skipWaiting(); });
 `;
   return new Response(code, {

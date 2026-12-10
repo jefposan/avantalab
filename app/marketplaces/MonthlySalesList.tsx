@@ -4,12 +4,12 @@ import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import LoadingPontos from '@/app/components/LoadingPontos';
 import {formatarMoeda} from '@/app/lib/formatters';
 import {REPORT_MONTHS,type ReportFilters} from '@/app/modules/marketplaces/sales-report';
-import {monthlySaleStatus,type MonthlySalesPage} from '@/app/modules/marketplaces/sales-report-list';
+import {monthlySaleStatus,type MonthlySaleRow,type MonthlySalesPage} from '@/app/modules/marketplaces/sales-report-list';
 import type {FinancialEntry,FinancialMonth} from '@/app/modules/marketplaces/sales-financial';
 import {marketplaceClientRequest} from './Anunciados';
 import css from './sales-report.module.css';
-type Props={id:string;refreshKey?:number;companyId:string;year:number;month:number;filters:ReportFilters;brand:string;entries:FinancialEntry[];totals:FinancialMonth&{gross:number;orders:number};request:typeof marketplaceClientRequest;onClose:()=>void};
-export default function MonthlySalesList({id,refreshKey=0,companyId,year,month,filters,brand,entries,totals,request,onClose}:Props){
+type Props={id:string;refreshKey?:number;companyId:string;year:number;month:number;filters:ReportFilters;brand:string;entries:FinancialEntry[];totals:FinancialMonth&{gross:number;orders:number};request:typeof marketplaceClientRequest;onClose:()=>void;onOpenSale?:(sale:MonthlySaleRow)=>void};
+export default function MonthlySalesList({id,refreshKey=0,companyId,year,month,filters,brand,entries,totals,request,onClose,onOpenSale}:Props){
  const [page,setPage]=useState(1),[data,setData]=useState<MonthlySalesPage|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  const {provider,accountId,warehouseId}=filters;
  useEffect(()=>{
@@ -28,7 +28,22 @@ export default function MonthlySalesList({id,refreshKey=0,companyId,year,month,f
   {error&&<p role="alert" className={css.message}>{error} <BotaoAcaoCompacto onClick={()=>setRetry(n=>n+1)}>Tentar novamente</BotaoAcaoCompacto></p>}
   {data&&<>
    {data.total===0?<p role="status" className={css.message}>Nenhuma venda neste mês e filtros.</p>:<>
-    <div className={css.monthSalesScroll} role="region" aria-label="Lista de vendas do mês" tabIndex={0}>
+    {onOpenSale && <ul className={css.monthSaleCards} aria-label="Vendas do mês">
+      {data.rows.map(row => {
+        const title = row.items[0]?.title || 'Pedido';
+        const providerLabel = row.provider === 'mercado_livre' ? 'Mercado Livre' : row.provider === 'magalu' ? 'Magalu' : 'Venda direta';
+        const account = row.provider === 'direct' ? row.warehouse : row.account;
+        const financial = entries.find(entry => entry.id === row.id && entry.revision === row.revision)?.value || row.financial;
+        return <li key={row.id}><button type="button" className={css.monthSaleCard}
+          aria-label={`Ver detalhes de ${title}, pedido ${row.orderId}`}
+          onClick={() => onOpenSale({ ...row, financial: row.included ? financial : null })}>
+          <strong>{title}{row.items.length > 1 && <small> · +{row.items.length - 1} item(ns)</small>}</strong>
+          <span>{dateLabel(row.date)} · {providerLabel} · {account} · {row.units} un.</span>
+          <span className={css.monthSaleCardFooter}><b>{money(row.gross)}</b><span>{monthlySaleStatus(row.status)}</span><span aria-hidden="true">Ver detalhes ›</span></span>
+        </button></li>;
+      })}
+    </ul>}
+    <div data-mobile-cards={!!onOpenSale || undefined} className={css.monthSalesScroll} role="region" aria-label="Lista de vendas do mês" tabIndex={0}>
      <table className={css.monthSalesTable}><caption className={css.srOnly}>Pedidos do mês. Canceladas, estornadas e pagamentos pendentes não entram no total confirmado.</caption>
       <thead><tr>{['Data','Produto / pedido','Marketplace / conta','Estoque','Qtd.','Bruto','Taxas','Frete','Líquido','Situação'].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>
       <tbody>{data.rows.map(row=>{

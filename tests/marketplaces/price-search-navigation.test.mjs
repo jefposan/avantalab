@@ -165,3 +165,14 @@ test('nova tentativa por modelo mantém o GTIN lido no envio ao Mercado Livre', 
  await pending;
  assert.match(f.states.error, /Complete o cadastro na versão web/);
 });
+
+test('Vendas aparece com os lotes e abre o relatório do mês para o perfil autorizado',()=>{
+ const manager=createSearchRenderFixture();
+ assert.match(manager.render().html,/Criar Lote<\/button>.*Editar Lotes<\/button>.*>Vendas<\/button>/);
+ manager.state.salesCompanyId='fictitious';
+ assert.match(manager.render().html,/data-month="(?:[1-9]|1[0-2])">Resultado de vendas/);
+ const dedicated=createSearchRenderFixture({company:{id:'fictitious',nome:'Consulta',perfil:'consulta_precos'},salesCompanyId:'fictitious'});
+ assert.doesNotMatch(dedicated.render().html,/>Vendas<\/button>|Resultado de vendas/);
+ dedicated.state.company.canViewSales=true;
+ assert.match(dedicated.render().html,/Resultado de vendas/);
+});

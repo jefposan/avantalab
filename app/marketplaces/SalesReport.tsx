@@ -6,6 +6,7 @@ import LoadingPontos from '@/app/components/LoadingPontos';
 import { formatarMoeda } from '@/app/lib/formatters';
 import { REPORT_MONTHS, reportTotal, toggleReportMonth, type SalesReport as Report } from '@/app/modules/marketplaces/sales-report';
 import MarketplaceSelect from './MarketplaceSelect';
+import type {MonthlySaleRow} from '@/app/modules/marketplaces/sales-report-list';
 import MonthlySalesList from './MonthlySalesList';
 import {emptyFinancialMonths,mergeFinancial,sumFinancial,type FinancialMonth,type FinancialEntry} from '@/app/modules/marketplaces/sales-financial';
 import { marketplaceClientRequest } from './Anunciados';
@@ -15,18 +16,18 @@ import styles from './marketplaces.module.css';
 import reportStyles from './sales-report.module.css';
 import {usePanelExpansion,type PanelExpansionProps} from './panel-expansion';
 
-type Props=PanelExpansionProps & {companyId:string;brand:string;dark:boolean;refreshKey?:number;request?:typeof marketplaceClientRequest};
-export default function SalesReport({companyId,brand,dark,refreshKey=0,request=marketplaceClientRequest,panelExpanded,onPanelExpandedChange}:Props){
+type Props=PanelExpansionProps & {companyId:string;brand:string;dark:boolean;refreshKey?:number;initialMonth?:number;compactMonthlyChart?:boolean;onOpenSale?:(sale:MonthlySaleRow)=>void;request?:typeof marketplaceClientRequest};
+export default function SalesReport({companyId,brand,dark,refreshKey=0,initialMonth,compactMonthlyChart=false,onOpenSale,request=marketplaceClientRequest,panelExpanded,onPanelExpandedChange}:Props){
   const id=useId(),root=useRef<HTMLElement>(null);
   const [visible,setVisible]=useState(false);
   const [expanded,setExpanded]=usePanelExpansion({panelExpanded,onPanelExpandedChange});
   const [year,setYear]=useState(()=>Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'America/Sao_Paulo'}).format(new Date())));
-  const [provider,setProvider]=useState(''),[accountId,setAccount]=useState(''),[warehouseId,setWarehouse]=useState(''),[month,setMonth]=useState<number|null>(null);
+  const [provider,setProvider]=useState(''),[accountId,setAccount]=useState(''),[warehouseId,setWarehouse]=useState(''),[month,setMonth]=useState<number|null>(initialMonth ?? null);
   const [data,setData]=useState<Report|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState(''),[revision,setRevision]=useState(0);
   const scope=JSON.stringify([companyId,year,provider,accountId,warehouseId]),[loadedScope,setLoadedScope]=useState('');
   const current=data&&scope===loadedScope?data:null;
   const [financialResult,setFinance]=useState<{scope:string;months:FinancialMonth[];entries:FinancialEntry[]}>({scope:'',months:emptyFinancialMonths(),entries:[]}),[financialBusy,setFinancialBusy]=useState(false),[financialIssues,setFinancialIssues]=useState<string[]>([]);
-  const [salesListOpen,setSalesListOpen]=useState(false);
+  const [salesListOpen,setSalesListOpen]=useState(initialMonth != null);
   useEffect(()=>{
     if(!current){setFinancialBusy(false);return;}
     const controller=new AbortController();
@@ -84,6 +85,8 @@ export default function SalesReport({companyId,brand,dark,refreshKey=0,request=m
   const costLabel=(value:number,count:number)=>selected&&selected.orders>0&&count===0?'A apurar':money(value);
   const coverage=(count:number)=>selected&&count>0&&count<selected.orders?`${count}/${selected.orders} pedidos · parcial`:'';
 
+  const salesListToggle = month !== null ? <BotaoAcaoCompacto aria-expanded={salesListOpen} aria-controls={`${id}-sales-list`} onClick={()=>setSalesListOpen(open=>!open)}>{salesListOpen?'Ocultar vendas':'Ver vendas do mês'}</BotaoAcaoCompacto> : null;
+
   return <article ref={root} className={`${styles.panel} ${reportStyles.report} ${dark?reportStyles.dark:''}`} style={{'--brand':brand} as CSSProperties} aria-labelledby={`${id}-title`}>
     <div className={`${styles.panelHeading} ${reportStyles.heading}`}><div><h2 id={`${id}-title`}>Resultado de vendas</h2></div><div className={reportStyles.actions}>
       <BotaoAcaoCompacto disabled={loading||financialBusy} onClick={()=>setRevision(n=>n+1)}>{loading||financialBusy?'Atualizando…':'Atualizar'}</BotaoAcaoCompacto>
@@ -109,16 +112,16 @@ export default function SalesReport({companyId,brand,dark,refreshKey=0,request=m
         </div>
         {!annual.orders&&<p role="status" className={reportStyles.message}>Nenhuma venda confirmada nos filtros selecionados.</p>}
         <div className={reportStyles.content}>
-          <table className={reportStyles.table}><caption className={reportStyles.srOnly}>Vendas mensais de {year}. Selecione um mês no gráfico para detalhar a composição.</caption><thead><tr><th scope="col">Mês</th><th scope="col">{year}</th></tr></thead><tbody>
+          <table className={reportStyles.table} data-compact={compactMonthlyChart || undefined}><caption className={reportStyles.srOnly}>Vendas mensais de {year}. Selecione um mês no gráfico para detalhar a composição.</caption><thead><tr><th scope="col">Mês</th><th scope="col">{year}</th></tr></thead><tbody>
             {current.months.map(m=><tr key={m.month} data-selected={month===m.month}><th scope="row"><button type="button" className={reportStyles.monthButton} aria-pressed={month===m.month} aria-label={`Selecionar ${REPORT_MONTHS[m.month-1]} de ${year}`} onClick={()=>setMonth(toggleReportMonth(month,m.month))}>{REPORT_MONTHS[m.month-1]}</button></th><td>{m.missingGross?`${money(m.gross)} *`:money(m.gross)}</td></tr>)}
           </tbody><tfoot><tr><th scope="row">Total</th><td>{money(annual.gross)}{annual.missingGross?' *':''}</td></tr></tfoot></table>
           <div className={reportStyles.charts}>
-            <section className={reportStyles.chart} aria-labelledby={`${id}-monthly`}><h3 id={`${id}-monthly`}>Desempenho mensal · {year}</h3><div className={reportStyles.bars}>
+            <section className={reportStyles.chart} aria-labelledby={`${id}-monthly`}><h3 id={`${id}-monthly`}>Desempenho mensal · {year}</h3><div className={reportStyles.bars} data-compact={compactMonthlyChart || undefined}>
               {current.months.map(m=><button type="button" key={m.month} className={reportStyles.barButton} aria-pressed={month===m.month} aria-label={`${REPORT_MONTHS[m.month-1]}: ${money(m.gross)}, ${m.orders} pedidos${m.missingGross?', total incompleto':''}`} onClick={()=>setMonth(toggleReportMonth(month,m.month))}>
                 <span className={reportStyles.barTrack}><span className={reportStyles.bar} style={{height:`${m.gross/maximum*100}%`}}/></span><span>{REPORT_MONTHS[m.month-1].slice(0,3).toUpperCase()}</span>
               </button>)}
             </div></section>
-            <section className={reportStyles.chart} aria-labelledby={`${id}-composition`}><div className={reportStyles.compositionHeading}><h3 id={`${id}-composition`}>Do bruto ao líquido · {period}</h3>{month!==null&&<BotaoAcaoCompacto aria-expanded={salesListOpen} aria-controls={`${id}-sales-list`} onClick={()=>setSalesListOpen(open=>!open)}>{salesListOpen?'Ocultar vendas':'Ver vendas do mês'}</BotaoAcaoCompacto>}</div>
+            <section className={reportStyles.chart} data-compact-composition={compactMonthlyChart || undefined} aria-labelledby={`${id}-composition`}><div className={reportStyles.compositionHeading}><h3 id={`${id}-composition`}>Do bruto ao líquido · {period}</h3>{!compactMonthlyChart && salesListToggle}</div>
               {costs.netOrders===selected.orders&&!selected.missingGross?<FinancialWaterfall gross={selected.gross} fees={costs.fees} freight={costs.freight} adjustments={costs.adjustments} net={costs.net}/>:<div className={reportStyles.composition}>
                 <div><span>Bruto</span><strong>{money(selected.gross)}</strong></div><div data-tone="fees"><span>Taxas</span><strong>{costLabel(costs.fees,costs.feeOrders)}</strong></div><div data-tone="shipping"><span>Frete</span><strong>{costLabel(costs.freight,costs.freightOrders)}</strong></div><div data-tone="net"><span>Líquido</span><strong>{costLabel(costs.net,costs.netOrders)}</strong></div>
               </div>}
@@ -127,8 +130,9 @@ export default function SalesReport({companyId,brand,dark,refreshKey=0,request=m
             </section>
           </div>
         </div>
-        {month!==null&&salesListOpen&&<MonthlySalesList key={`${scope}:${month}`} refreshKey={revision} id={`${id}-sales-list`} companyId={companyId} year={year} month={month} filters={{provider,accountId,warehouseId}} brand={brand} request={request} entries={financialResult.scope===`${scope}:${JSON.stringify(current.months)}`?financialResult.entries:[]} totals={{...costs,gross:selected.gross,orders:selected.orders}} onClose={()=>setSalesListOpen(false)}/>}
-        <p className={reportStyles.note}>Vendas confirmadas em reais · canceladas e pagamentos pendentes excluídos. {warehouseId==='unassigned'||!warehouseId?'Pedidos sem origem histórica ficam em “Origem não identificada”.':''}{annual.missingGross?' * Há pedidos sem valor bruto informado.':''}</p>
+        {compactMonthlyChart && salesListToggle && <div className={reportStyles.fullWidthSalesToggle}>{salesListToggle}</div>}
+        {month!==null&&salesListOpen&&<MonthlySalesList key={`${scope}:${month}`} refreshKey={revision} id={`${id}-sales-list`} companyId={companyId} year={year} month={month} filters={{provider,accountId,warehouseId}} brand={brand} request={request} entries={financialResult.scope===`${scope}:${JSON.stringify(current.months)}`?financialResult.entries:[]} totals={{...costs,gross:selected.gross,orders:selected.orders}} onClose={()=>setSalesListOpen(false)} onOpenSale={onOpenSale}/>}
+        {!compactMonthlyChart && <p className={reportStyles.note}>Vendas confirmadas em reais · canceladas e pagamentos pendentes excluídos. {warehouseId==='unassigned'||!warehouseId?'Pedidos sem origem histórica ficam em “Origem não identificada”.':''}{annual.missingGross?' * Há pedidos sem valor bruto informado.':''}</p>}
       </div>}
     </div>
   </article>;
