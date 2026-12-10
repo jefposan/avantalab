@@ -1,5 +1,5 @@
 import {formatOfferCaption} from '../marketplaces/offer-caption.ts';
-import {POST_VOLTAGES} from '../marketplaces/product-post.ts';
+import {clearanceOfferFields, productPostConditionLabel, POST_VOLTAGES} from '../marketplaces/product-post.ts';
 import {DEFAULT_PRICE_PERCENTAGES,suggestedPriceCents,type PricePercentages} from '../marketplaces/price-settings.ts';
 /** Public DTO: deliberately excludes company, account IDs, costs and internal notes. */
 export type OfferLink={marketplace:string;url:string;priceCents:number};
@@ -24,7 +24,6 @@ export function publicImage(value:unknown):string|null{
 export type CatalogRows={products:Record<string,unknown>[];warehouses:Record<string,unknown>[];balances:Record<string,unknown>[];posts:Record<string,unknown>[];links:Record<string,unknown>[];listings:Record<string,unknown>[];accounts:Record<string,unknown>[]};
 const obj=(v:unknown):Record<string,unknown>=>v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const text=(v:unknown,max:number)=>typeof v==='string'?v.replace(/<[^>]*>/g,' ').trim().slice(0,max):'';
-const conditions:Record<string,string>={new:'Novo',used:'Usado',refurbished:'Recondicionado',damaged:'Avaria',detailed:'Com detalhe'};
 export function projectOffers(rows:CatalogRows,percentages:PricePercentages=DEFAULT_PRICE_PERCENTAGES):Offer[]{
  // Scope is checked again here so a mistakenly broader reader cannot publish another profile.
  const scoped=(rs:Record<string,unknown>[])=>rs.filter(r=>r.empresa_id===OFFERS_COMPANY);
@@ -60,10 +59,11 @@ export function projectOffers(rows:CatalogRows,percentages:PricePercentages=DEFA
   choices.sort((a,b)=>a.marketplace.localeCompare(b.marketplace,'pt-BR')||a.priceCents-b.priceCents||a.url.localeCompare(b.url));
   const pictures=Array.isArray(product.pictures)?product.pictures:[];
   const images=[...new Set(pictures.flatMap(p=>{const url=publicImage(typeof p==='string'?p:obj(p).url);return url?[url]:[]}))].slice(0,12);
+  const offerFields = clearanceOfferFields(clearanceQuantity ? product.clearance_offer ?? draft : draft);
   const voltage = POST_VOLTAGES.find(value => value === draft.voltage);
   const featuredAt=clearanceQuantity&&typeof product.clearance_featured_at==='string'&&Number.isFinite(Date.parse(product.clearance_featured_at))
    ? product.clearance_featured_at : undefined;
-  result.push({id,name,...(featuredAt?{featuredAt}:{}),...(voltage?{voltage}:{}),description:text(draft.description||name,180),image:images[0]||null,images,condition:conditions[String(draft.condition)]||'Consulte a condição',details:text(draft.details||draft.damage,160),referenceCents:reference,online:onlineQuantity&&choices.length?{quantity:onlineQuantity,links:choices}:null,clearance:clearanceQuantity?{quantity:clearanceQuantity,priceCents:positiveCents(product.clearance_price_cents)||positiveCents(draft.priceCents)||positiveCents(suggested?.medium)}:null});
+  result.push({id,name,...(featuredAt?{featuredAt}:{}),...(voltage?{voltage}:{}),description:offerFields.description||text(name,180),image:images[0]||null,images,condition:productPostConditionLabel(offerFields.condition)||'Consulte a condição',details:offerFields.details,referenceCents:reference,online:onlineQuantity&&choices.length?{quantity:onlineQuantity,links:choices}:null,clearance:clearanceQuantity?{quantity:clearanceQuantity,priceCents:positiveCents(product.clearance_price_cents)||positiveCents(draft.priceCents)||positiveCents(suggested?.medium)}:null});
  }
  return result.filter(p=>p.online||p.clearance).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
 }

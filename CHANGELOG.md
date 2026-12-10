@@ -1,3 +1,7 @@
+## 3.4.0.105 - 10/12/2026
+
+- AvantaPreços e Saldão Ofertas: a ficha separa Todos, Saldão e Online. A oferta do Saldão mostra condição e descrição já cadastradas e permite revisar, salvar ou cancelar no próprio produto.
+
 ## 3.4.0.104 - 10/12/2026
 
 - AvantaPreços: reorganizar os preços e apresentar as quatro ações de estoque em uma linha, com Adicionar saldo em azul-claro.

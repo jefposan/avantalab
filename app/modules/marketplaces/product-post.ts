@@ -53,3 +53,15 @@ export function productPostOfferContacts(companyId:string|undefined){
 export function productPostCaption(d:ProductPostDraft,companyId?:string){
  return formatOfferCaption({description:d.description,voltage:d.voltage,condition:productPostConditionLabel(d.condition)||undefined,details:productPostDetails(d),priceCents:d.priceCents,referenceCents:d.originalPriceCents,contacts:productPostOfferContacts(companyId)});
 }
+
+export type ClearanceOffer = { condition: string; description: string; details: string };
+
+export function clearanceOfferFields(value: unknown): ClearanceOffer {
+ const source = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+ const clean = (field: unknown, limit: number) => typeof field === 'string' ? field.replace(/<[^>]*>/g, ' ').trim().slice(0, limit) : '';
+ return {
+  condition: productPostConditionLabel(source.condition) ? String(source.condition) : '',
+  description: clean(source.description, 180),
+  details: clean(source.details || source.damage, 160),
+ };
+}

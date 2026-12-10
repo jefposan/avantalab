@@ -6787,3 +6787,6 @@ Revisão 3.2.0.482: geração do DANFE não invalida o link temporário pelo tem
 
 <!-- ava-version: 3.4.0.104 -->
 - Revisão 3.4.0.104: Sem impacto operacional no AvantaVendas. Ajuste no AvantaPreços e na vitrine do Saldão.
+
+<!-- ava-version: 3.4.0.105 -->
+- Revisão 3.4.0.105: Sem impacto operacional no AvantaVendas. Ajuste no AvantaPreços e na vitrine Saldão Ofertas.

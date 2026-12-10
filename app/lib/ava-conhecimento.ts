@@ -3525,3 +3525,5 @@ GUIAS['gestao-web'] += ' Em AvantaPreços, o botão Vendas fica ao lado das aç�
 GUIAS['gestao-web'] += ' Na ficha do AvantaPreços, Preço do Saldão pode ser alterado com Editar preços. A vitrine, os posts e os formulários de venda do Saldão usam o valor salvo. Os preços dos anúncios externos são editados por conta em Anúncios Marketplace.';
 
 GUIAS['gestao-web'] += ' Na ficha do AvantaPreços, use Destaque ao lado do Preço do Saldão. A vitrine abre a oferta destacada mais recente que tenha saldo e preço. Promo exibe os produtos destacados disponíveis.';
+
+GUIAS['gestao-web'] += ' No AvantaPreços, selecione Saldão no estoque da ficha para revisar preço, destaque, condição e texto público da oferta. As descrições anteriores aparecem automaticamente. Salve para gravar as mudanças ou cancele para conservar os dados anteriores.';

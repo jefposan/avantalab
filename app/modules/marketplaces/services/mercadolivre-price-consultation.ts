@@ -39,6 +39,8 @@ export type PriceConsultationResult = {
   clearancePriceCents?: number | null;
   savedClearancePrice?: number | null;
   clearanceFeatured?: boolean;
+  clearanceOffer?: import('../product-post').ClearanceOffer;
+  clearanceOfferSaved?: boolean;
   sample?: { count: number; minimum: number; maximum: number; source: PriceSampleSource; offers?: WebPriceOffer[] };
   pendingPriceTaskId?: string;
   historyId?: string;

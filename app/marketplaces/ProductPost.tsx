@@ -7,20 +7,20 @@ import {preparePostPhoto} from './product-post-photo';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import {formatarMoedaDigitada} from '@/app/lib/formatters';
 import {baixarImagem,compartilharImagem} from '@/app/lib/compartilhar-imagem';
-import {POST_CONDITIONS,POST_VOLTAGES,productPostCaption,postSummary,suggestedPostVoltage,validateProductPost,postPrimaryColor,type ProductPostDraft} from '@/app/modules/marketplaces/product-post';
+import {POST_CONDITIONS,POST_VOLTAGES,productPostCaption,postSummary,suggestedPostVoltage,validateProductPost,postPrimaryColor,type ClearanceOffer,type ProductPostDraft} from '@/app/modules/marketplaces/product-post';
 import {DirectDialog} from './DirectSaleActions';
 import {createProductPostImage,createProductPostSource} from './product-post-image';
 import styles from './product-post.module.css';
 import ProductPostFlow from './ProductPostFlow';
 
 export type PostProduct={id:string;name:string;description:string;image:string|null;internalNotes?:string;attributes?:Array<{id:string;name:string;value:string}>};
-export type ProductPostProps={product:PostProduct;companyName:string;storageScope?:PostScope;request?:PostRequest;referencePrice?:number;clearancePriceCents?:number;prices?:{minimum:number;medium:number;ideal:number};onClose:()=>void;onBusyChange?:(busy:boolean)=>void;dark?:boolean;primaryColor?:string};
+export type ProductPostProps={product:PostProduct;companyName:string;storageScope?:PostScope;request?:PostRequest;referencePrice?:number;clearancePriceCents?:number;clearanceOffer?:ClearanceOffer;prices?:{minimum:number;medium:number;ideal:number};onClose:()=>void;onBusyChange?:(busy:boolean)=>void;dark?:boolean;primaryColor?:string};
 const money=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 export default function ProductPost(props:ProductPostProps){
  return <ProductPostFlow {...props} renderImage={back=><ProductPostImage {...props} onBusyChange={undefined} onChooseDestination={back}/>}/>;
 }
-export function ProductPostImage({product,companyName,storageScope,request,referencePrice,clearancePriceCents,prices,onClose,onBusyChange,dark,primaryColor,onChooseDestination}:ProductPostProps&{onChooseDestination?:()=>void}){
- const [description,setDescription]=useState(()=>postSummary(product.name)),[voltage,setVoltage]=useState(()=>suggestedPostVoltage(product.name,product.attributes)),[condition,setCondition]=useState(''),[details,setDetails]=useState(()=>product.internalNotes || ''),[price,setPrice]=useState(()=>clearancePriceCents ? formatarMoedaDigitada(String(clearancePriceCents)) : prices?.medium!=null&&Number.isFinite(prices.medium)&&prices.medium>0?formatarMoedaDigitada(String(Math.round(prices.medium*100))):'');
+export function ProductPostImage({product,companyName,storageScope,request,referencePrice,clearancePriceCents,clearanceOffer,prices,onClose,onBusyChange,dark,primaryColor,onChooseDestination}:ProductPostProps&{onChooseDestination?:()=>void}){
+ const [description,setDescription]=useState(()=>clearanceOffer?.description || postSummary(product.name)),[voltage,setVoltage]=useState(()=>suggestedPostVoltage(product.name,product.attributes)),[condition,setCondition]=useState(clearanceOffer?.condition ?? ''),[details,setDetails]=useState(()=>clearanceOffer?.details ?? product.internalNotes ?? ''),[price,setPrice]=useState(()=>clearancePriceCents ? formatarMoedaDigitada(String(clearancePriceCents)) : prices?.medium!=null&&Number.isFinite(prices.medium)&&prices.medium>0?formatarMoedaDigitada(String(Math.round(prices.medium*100))):'');
  const [originalPrice,setOriginalPrice]=useState(()=>referencePrice!=null&&Number.isFinite(referencePrice)&&referencePrice>0?formatarMoedaDigitada(String(Math.round(referencePrice*100))):'');
  const [generating,setGenerating]=useState(false),[sharing,setSharing]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[file,setFile]=useState<File|null>(null),[preview,setPreview]=useState('');
  const [image,setImage]=useState(product.image||''),[photoBusy,setPhotoBusy]=useState(false),[loadingSaved,setLoadingSaved]=useState(Boolean(storageScope)),[saved,setSaved]=useState(false),[revision,setRevision]=useState(0),[source,setSource]=useState<Blob|null>(null),[loadFailed,setLoadFailed]=useState(false),[readyDraft,setReadyDraft]=useState<ProductPostDraft|null>(null);
@@ -47,7 +47,7 @@ export function ProductPostImage({product,companyName,storageScope,request,refer
   const controller=new AbortController();generation.current=controller;
   try{
    const localSource=URL.createObjectURL(saved.source);sourceUrl.current=localSource;
-   const d={...saved.draft,priceCents:clearancePriceCents ?? saved.draft.priceCents,image:localSource};setSource(saved.source);setRevision(saved.revision);setDescription(d.description);setVoltage(d.voltage);setCondition(d.condition);setDetails(d.details??d.damage??'');setPrice(formatarMoedaDigitada(String(d.priceCents)));setOriginalPrice(formatarMoedaDigitada(String(d.originalPriceCents)));setImage(d.image);setReadyDraft(d);setSaved(true);setSavedChoice(null);
+   const d={...saved.draft,...(clearanceOffer ? { ...clearanceOffer, description: clearanceOffer.description || postSummary(product.name) } : {}),priceCents:clearancePriceCents ?? saved.draft.priceCents,image:localSource};setSource(saved.source);setRevision(saved.revision);setDescription(d.description);setVoltage(d.voltage);setCondition(d.condition);setDetails(d.details??d.damage??'');setPrice(formatarMoedaDigitada(String(d.priceCents)));setOriginalPrice(formatarMoedaDigitada(String(d.originalPriceCents)));setImage(d.image);setReadyDraft(d);setSaved(true);setSavedChoice(null);
    // Usar o salvo reapresenta os mesmos dados sem criar revisão.
    const blob=await createProductPostImage(d,controller.signal);
    if(!alive.current||controller.signal.aborted)return;

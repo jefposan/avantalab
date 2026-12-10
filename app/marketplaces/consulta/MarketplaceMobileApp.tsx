@@ -26,7 +26,9 @@ import PriceSaleNotifications from './PriceSaleNotifications';
 import SalesReport from '../SalesReport';
 import PriceLotsPanel from '../PriceLotsPanel';
 import usePriceSettings from '../usePriceSettings';
-import PriceProductStock from '../PriceProductStock';
+import PriceProductStock, { type StockChannel } from '../PriceProductStock';
+import ClearanceOfferForm from './ClearanceOfferForm';
+import type { ClearanceOffer } from '@/app/modules/marketplaces/product-post';
 import PriceResearchDetails from '../PriceResearchDetails';
 import type {MarketPriceResearch} from '@/app/modules/marketplaces/market-price-research';
 import ProductPost from '../ProductPost';
@@ -60,6 +62,8 @@ type Consultation = {
   clearancePriceCents?: number | null;
   savedClearancePrice?: number | null;
   clearanceFeatured?: boolean;
+  clearanceOffer?: ClearanceOffer;
+  clearanceOfferSaved?: boolean;
   unitCostCents?: number | null;
   marketResearch?: MarketPriceResearch;
   referenceStatus?: 'saved' | 'missing' | 'preserved';
@@ -276,6 +280,7 @@ export default function MarketplaceMobileApp() {
   const [pendingInput, setPendingInput] = useState<{ ean?: string; query?: string; connectionId?: string }>({});
   const [candidates, setCandidates] = useState<CatalogCandidate[]>([]);
   const [result, setResult] = useState<Consultation | null>(null);
+  const [offerScope, setOfferScope] = useState<{ productId?: string; channel: StockChannel }>({ channel: 'all' });
   const [resultDetailsOpen, setResultDetailsOpen] = useState(false);
   const [stockRefreshContainer,setStockRefreshContainer]=useState<HTMLDivElement|null>(null);
   const [productFactsExpanded, setProductFactsExpanded] = useState(false);
@@ -787,7 +792,7 @@ export default function MarketplaceMobileApp() {
     </section>
   </main>;
 
-  const showClearanceInLocal = process.env.NODE_ENV === 'development' && result?.clearancePriceCents === undefined;
+  const stockChannel = result?.localProductId === offerScope.productId ? offerScope.channel : 'all';
   const canEditPrices = company?.canEditPrices ?? ['gestor_master', 'administrador', 'operador_completo'].includes(company?.perfil || '');
   const productActions = result?.status === 'found' ? <div className={styles.productResultActions}>
     <BotaoAcaoCompacto variante="primario" disabled={loading||savingPrice||stockBusy||!priceSettings.settings||Boolean(result.localProductId||result.historyId)&&resultNotes===undefined} onClick={()=>setPostOpen(true)}>Criar post</BotaoAcaoCompacto>
@@ -858,7 +863,7 @@ export default function MarketplaceMobileApp() {
       {!loading && priceResearchFeedback && priceResearchFeedback.productId === result.localProductId && <p className={priceResearchFeedback.error ? styles.error : styles.searchNotice} role={priceResearchFeedback.error ? 'alert' : 'status'}>{priceResearchFeedback.message}</p>}
       {searchNotice && <p className={styles.searchNotice} role="status">{searchNotice}</p>}
       <article className={styles.resultCard}>
-        {company && (result.historyId || result.localProductId) && <PriceProductStock compactSummary refreshContainer={stockRefreshContainer} key={`${company.id}:${result.historyId || result.localProductId}`} dark={effectiveDark} brand={priceSettings.settings?.profileColor} companyId={company.id} historyId={result.historyId} productId={result.localProductId} request={request} disabled={loading || savingPrice} stockActions={productActions} onBusyChange={setStockBusy} onStockUpdated={onStockUpdated} onInternalNotesLoaded={onInternalNotesLoaded} onProductRemoved={()=>{setResult(null);setResultDetailsOpen(false);setResultError('');setError('');setCandidates([]);setPricedProducts([]);setCatalogPage(1);setCatalogRefresh(value=>value+1);setRemovalNotice('Produto removido da lista ativa. Histórico preservado quando existente.');void loadHistory(company.id);}} />}
+        {company && (result.historyId || result.localProductId) && <PriceProductStock compactSummary stockChannel={stockChannel} onStockChannelChange={channel=>setOfferScope({ productId: result.localProductId, channel })} refreshContainer={stockRefreshContainer} key={`${company.id}:${result.historyId || result.localProductId}`} dark={effectiveDark} brand={priceSettings.settings?.profileColor} companyId={company.id} historyId={result.historyId} productId={result.localProductId} request={request} disabled={loading || savingPrice} stockActions={productActions} onBusyChange={setStockBusy} onStockUpdated={onStockUpdated} onInternalNotesLoaded={onInternalNotesLoaded} onProductRemoved={()=>{setResult(null);setResultDetailsOpen(false);setResultError('');setError('');setCandidates([]);setPricedProducts([]);setCatalogPage(1);setCatalogRefresh(value=>value+1);setRemovalNotice('Produto removido da lista ativa. Histórico preservado quando existente.');void loadHistory(company.id);}} />}
         {!(company && (result.historyId || result.localProductId)) && productActions}
         <div className={styles.productTop}>
           <div className={styles.productImage}>{result.product.image ? <img src={result.product.image} alt={`Imagem de ${result.product.name}`} /> : <Icon name="barcode" size={44} />}</div>
@@ -899,11 +904,12 @@ export default function MarketplaceMobileApp() {
           <p role="status">{loading ? 'Estamos acompanhando a coleta de ofertas automaticamente.' : searchNotice ? 'Você pode iniciar uma nova pesquisa.' : result.localProductId && canEditPrices ? 'Edite o Preço de referência no lápis ou toque em Atualizar preço para pesquisar novamente.' : 'Não foram encontradas ofertas comparáveis para este produto neste momento.'}</p>
           {!loading && result.historyId && <button type="button" className={styles.secondaryButton} onClick={() => void consult({ historyId: result.historyId })}><Icon name="refresh" />Consultar novamente</button>}
         </section>}
-        {company && result.localProductId && (result.clearancePriceCents !== undefined || showClearanceInLocal) && (
+        {company && result.localProductId && stockChannel === 'clearance' && result.clearancePriceCents !== undefined && (
+          <>
           <div className={styles.clearanceActions}>
           <ProductUnitCostForm key={`clearance:${company.id}:${result.localProductId}`} clearance
             costCents={result.clearancePriceCents ?? null} readOnly={!canEditPrices}
-            disabled={showClearanceInLocal || loading || savingPrice || stockBusy || !result.localProductRevision}
+            disabled={loading || savingPrice || stockBusy || !result.localProductRevision}
             onSave={async value => {
               const productId = result.localProductId;
               const run = consultationRunRef.current;
@@ -919,10 +925,10 @@ export default function MarketplaceMobileApp() {
                 }
               } finally { setSavingPrice(false); }
             }} />
-          {(result.clearanceFeatured !== undefined || showClearanceInLocal) && <div className={styles.clearanceFeatured}>
+          {result.clearanceFeatured !== undefined && <div className={styles.clearanceFeatured}>
             <span id="clearance-featured-label">Destaque</span>
             <ChaveAtivacao somenteChave aria-labelledby="clearance-featured-label"
-              checked={result.clearanceFeatured ?? false} disabled={showClearanceInLocal || !canEditPrices || loading || savingPrice || stockBusy || !result.localProductRevision}
+              checked={result.clearanceFeatured ?? false} disabled={!canEditPrices || loading || savingPrice || stockBusy || !result.localProductRevision}
               onChange={async featured => {
                 const productId = result.localProductId;
                 const run = consultationRunRef.current;
@@ -943,6 +949,24 @@ export default function MarketplaceMobileApp() {
               }} />
           </div>}
           </div>
+          {result.clearanceOffer && <ClearanceOfferForm key={result.localProductId} offer={result.clearanceOffer}
+            disabled={!canEditPrices || loading || savingPrice || stockBusy || !result.localProductRevision}
+            onSave={async offer => {
+              const productId = result.localProductId;
+              const run = consultationRunRef.current;
+              setSavingPrice(true);
+              try {
+                const response = await request('/api/modulos/marketplaces/precos/produto', {
+                  method: 'PATCH',
+                  body: JSON.stringify({ empresaId: company.id, action: 'edit_clearance_offer', productId, revision: result.localProductRevision, offer }),
+                });
+                const saved = response.offer as { clearanceOffer: ClearanceOffer; clearanceOfferSaved: boolean; localProductRevision: number };
+                if (run === consultationRunRef.current) {
+                  setResult(current => current && current.localProductId === productId && (current.localProductRevision ?? 0) < saved.localProductRevision ? { ...current, ...saved } : current);
+                }
+              } finally { setSavingPrice(false); }
+            }} />}
+          </>
         )}
         </section>
         {result.referenceStatus === 'preserved' && result.prices && !loading && <p className={styles.searchNotice} role="status">Referência anterior preservada e conferida no servidor.</p>}
@@ -952,7 +976,7 @@ export default function MarketplaceMobileApp() {
         <PriceResearchDetails centered key={`${result.localProductId||result.historyId}:${result.marketResearch?.checkedAt||result.consultedAt||"saved"}`} research={result.marketResearch} offers={result.sample?.offers} consultedAt={result.consultedAt} dark={effectiveDark} brand={priceSettings.settings?.profileColor}/>
 
         {priceSettings.error&&<p role="alert" className={styles.error}>{priceSettings.error}<BotaoAcaoCompacto onClick={priceSettings.refresh}>Atualizar configurações</BotaoAcaoCompacto></p>}
-        {postOpen&&company&&<ProductPost key={`${company.id}:${result.localProductId||result.historyId||result.product.id}`} product={{...result.product,internalNotes:resultNotes}} companyName={company.nome} request={request} storageScope={{companyId:company.id,...(result.localProductId?{productId:result.localProductId}:{historyId:result.historyId})}} clearancePriceCents={result.savedClearancePrice ?? undefined} referencePrice={result.prices?.market} primaryColor={priceSettings.settings?.profileColor} prices={result.prices?{minimum:result.prices.minimum,medium:result.prices.medium,ideal:result.prices.ideal}:undefined} dark={effectiveDark} onClose={()=>setPostOpen(false)} onBusyChange={setStockBusy}/>}
+        {postOpen&&company&&<ProductPost key={`${company.id}:${result.localProductId||result.historyId||result.product.id}`} product={{...result.product,internalNotes:resultNotes}} companyName={company.nome} request={request} storageScope={{companyId:company.id,...(result.localProductId?{productId:result.localProductId}:{historyId:result.historyId})}} clearancePriceCents={result.savedClearancePrice ?? undefined} clearanceOffer={result.clearanceOfferSaved ? result.clearanceOffer : undefined} referencePrice={result.prices?.market} primaryColor={priceSettings.settings?.profileColor} prices={result.prices?{minimum:result.prices.minimum,medium:result.prices.medium,ideal:result.prices.ideal}:undefined} dark={effectiveDark} onClose={()=>setPostOpen(false)} onBusyChange={setStockBusy}/>}
       </article>
     </section> : <div className={styles.content}>
       {pricedProductsOpen ? <section ref={catalogCard} data-marketplace-page-card="" className={styles.catalogWorkspace} aria-labelledby="priced-products-title">

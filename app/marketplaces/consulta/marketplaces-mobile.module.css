@@ -385,3 +385,9 @@
 .productPrices .priceGrid strong { font-size:clamp(12px,3.7vw,17px); font-variant-numeric:tabular-nums; }
 .productPrices .clearanceActions { padding-block-start:8px; border-block-start:1px solid var(--price-divider); gap:12px; }
 .productPrices .clearanceFeatured { grid-template-rows:auto 44px; align-items:center; }
+
+.clearanceOfferForm { display:grid; gap:8px; border-block-start:1px solid var(--price-divider); padding-block-start:8px; }
+.clearanceOfferForm label { display:grid; gap:4px; color:var(--price-muted); font-size:13px; font-weight:650; }
+.clearanceOfferForm :is(select,textarea) { width:100%; min-block-size:44px; border:1px solid var(--price-divider); border-radius:8px; background:transparent; color:inherit; padding:8px; font:inherit; font-weight:400; }
+.clearanceOfferForm textarea { resize:vertical; }
+.clearanceOfferButtons { display:flex; justify-content:flex-end; gap:8px; }

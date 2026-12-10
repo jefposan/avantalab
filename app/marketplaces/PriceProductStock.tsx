@@ -17,12 +17,14 @@ import ProductRemoval from './ProductRemoval';
 import { PRODUCT_INTERNAL_NOTES_LIMIT, type ProductInternalNotes } from '@/app/modules/marketplaces/product-internal-notes';
 
 type Stock = { productId: string; quantity: number | null; confirmed: boolean; revision: number; canManage: boolean;canDeleteProduct?:boolean;importStockReview?:boolean;syncHint?:string;syncLinkedCount?:number } & Partial<WarehouseContext> & Partial<ProductInternalNotes>;
+export type StockChannel = 'all' | 'clearance' | 'online';
+
 type NotesLoaded = { productId: string; historyId?: string; notes: string };
-type Props = { companyId: string; historyId?: string; productId?: string; request: LotsRequest; disabled?: boolean; onBusyChange?: (busy: boolean) => void; onStockUpdated?: (revision: number) => void; onAccessLoaded?: (canManage: boolean) => void; onInternalNotesLoaded?: (value: NotesLoaded) => void; showInternalNotes?: boolean; showRemoval?:boolean;onProductRemoved?:()=>void;initialWarehouseId?: string; idPrefix?: string; dark?:boolean; brand?:string; compactSummary?: boolean; detailCard?: boolean; stockActions?: ReactNode; refreshContainer?: HTMLElement | null };
+type Props = { stockChannel?: StockChannel; onStockChannelChange?: (channel: StockChannel) => void; companyId: string; historyId?: string; productId?: string; request: LotsRequest; disabled?: boolean; onBusyChange?: (busy: boolean) => void; onStockUpdated?: (revision: number) => void; onAccessLoaded?: (canManage: boolean) => void; onInternalNotesLoaded?: (value: NotesLoaded) => void; showInternalNotes?: boolean; showRemoval?:boolean;onProductRemoved?:()=>void;initialWarehouseId?: string; idPrefix?: string; dark?:boolean; brand?:string; compactSummary?: boolean; detailCard?: boolean; stockActions?: ReactNode; refreshContainer?: HTMLElement | null };
 export default function PriceProductStock(props: Props) {
   return <StockController key={`${props.companyId}:${props.historyId || props.productId}`} {...props} />;
 }
-function StockController({ companyId, historyId, productId, request, disabled, onBusyChange, onStockUpdated, onAccessLoaded, onInternalNotesLoaded, showInternalNotes = true, showRemoval=true,onProductRemoved,initialWarehouseId, idPrefix = 'price',dark,brand, compactSummary = false, detailCard = false, stockActions, refreshContainer }: Props) {
+function StockController({ stockChannel, onStockChannelChange, companyId, historyId, productId, request, disabled, onBusyChange, onStockUpdated, onAccessLoaded, onInternalNotesLoaded, showInternalNotes = true, showRemoval=true,onProductRemoved,initialWarehouseId, idPrefix = 'price',dark,brand, compactSummary = false, detailCard = false, stockActions, refreshContainer }: Props) {
   const [stock, setStock] = useState<Stock | null>(null), [loading, setLoading] = useState(true), [editing, setEditing] = useState(false), [quantity, setQuantity] = useState(''), [saving, setSaving] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState(''), [refresh, setRefresh] = useState(0);
   const [quantityLocked, setQuantityLocked] = useState(false);
   const [syncing,setSyncing]=useState(false),[syncContext,setSyncContext]=useState<StockSyncContext|null>(null);
@@ -139,10 +141,19 @@ function StockController({ companyId, historyId, productId, request, disabled, o
       {compactSummary ? <>
         <fieldset className={styles.balanceSummary}>
           <legend>Estoque disponível</legend>
-          <dl className={styles.balanceTotals} aria-label="Saldos por estoque">
+          {onStockChannelChange && stock.warehousesReady ? <div className={styles.balanceChannel} role="group" aria-label="Selecionar estoque">
+            {([
+              ['all','Todos',totalLabel],
+              ['clearance','Saldão',`${warehouses.filter(w=>!w.is_online).reduce((sum,w)=>sum+(w.quantity??0),0)} un.`],
+              ['online','Online',`${warehouses.filter(w=>w.is_online).reduce((sum,w)=>sum+(w.quantity??0),0)} un.`],
+            ] as const).map(([channel,label,balance])=> <BotaoAcaoCompacto key={channel} aria-pressed={stockChannel===channel}
+              variante="discreto" onClick={()=>onStockChannelChange(channel)}>
+              <span>{label}</span><strong>{balance}</strong>
+            </BotaoAcaoCompacto>)}
+          </div> : <dl className={styles.balanceTotals} aria-label="Saldos por estoque">
           <div><dt>Total</dt><dd>{totalLabel}</dd></div>
           {stock.warehousesReady&&warehouses.map(w=><div key={w.id} aria-label={`${w.name}: ${w.quantity??0} unidades`} data-quantity={w.quantity??0}><dt>{w.name}{w.is_online&&w.name.toLowerCase()!=='online'?' · Online':''}</dt><dd>{`${w.quantity??0} un.`}</dd>{!!w.reservedQuantity&&<small className={styles.reservedBadge}>Reservado · {w.reservedQuantity} un.</small>}</div>)}
-          </dl>
+          </dl>}
         </fieldset>
         {refreshContainer ? createPortal(<BotaoAcaoCompacto somenteIcone className={styles.refreshBalance} aria-label={syncing?"Atualizando saldos…":"Sincronizar e atualizar saldos"} disabled={busy} onClick={()=>void synchronizeAndRefresh()}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></BotaoAcaoCompacto>,refreshContainer) :         <div className={styles.balanceControls}><BotaoAcaoCompacto somenteIcone className={styles.refreshBalance} aria-label={syncing?"Atualizando saldos…":"Sincronizar e atualizar saldos"} disabled={busy} onClick={()=>void synchronizeAndRefresh()}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></BotaoAcaoCompacto></div>}
         {!editing && <div className={styles.balanceActions}>

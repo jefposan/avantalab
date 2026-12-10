@@ -98,3 +98,15 @@ test('destaque aparece na vitrine apenas com saldo do Saldão', () => {
  f.balances[1].quantity = 0;
  assert.equal(projectOffers(f)[0].featuredAt, undefined);
 });
+
+test('edição da oferta do Saldão prevalece no catálogo sem alterar o post original', () => {
+ const f = fixture();
+ f.products[0].clearance_offer = { condition:'detailed', description:'Cafeteira revisada', details:'Caixa rasgada' };
+ const [offer] = projectOffers(f);
+ assert.equal(offer.condition,'Com detalhe');
+ assert.equal(offer.description,'Cafeteira revisada');
+ assert.equal(offer.details,'Caixa rasgada');
+ assert.equal(f.posts[1].draft.details,'Sem caixa');
+ f.balances[1].quantity=0;
+ assert.equal(projectOffers(f)[0].description,'Cafeteira');
+});

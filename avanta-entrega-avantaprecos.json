@@ -1,13 +1,9 @@
 {
-  "baseDeploymentId": "dpl_DTzJ2vNmmturETyST2SxspNz3bee",
+  "baseDeploymentId": "dpl_8EtrjVjE9CbN1PRuoJzgU4QYGsyS",
   "migrations": [
     {
-      "path": "supabase/migrations/20261210200000_marketplace_clearance_price.sql",
-      "sha256": "2bce00a323e66f57402c992e68795832e7ce385f4b33f155b57e147726cf41eb"
-    },
-    {
-      "path": "supabase/migrations/20261210210000_marketplace_clearance_featured.sql",
-      "sha256": "243483759b3ffb2e486f0b321ea786afd711cc422ab3b9cc81b6ba14bc61444f"
+      "path": "supabase/migrations/20261210220000_marketplace_clearance_offer.sql",
+      "sha256": "6becf5b1580b1ffc5c26a43ecfa6c61e70801f1c5068303686fb5fb051b5ecc1"
     }
   ]
 }

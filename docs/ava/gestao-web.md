@@ -7135,3 +7135,6 @@ Revisão 3.2.0.482: geração do DANFE não invalida o link temporário pelo tem
 
 <!-- ava-version: 3.4.0.104 -->
 - Revisão 3.4.0.104: Na ficha do AvantaPreços, ligue Destaque ao lado de Preço do Saldão. A vitrine abre a oferta destacada mais recente com saldo e preço e reúne os destaques no filtro Promo.
+
+<!-- ava-version: 3.4.0.105 -->
+- Revisão 3.4.0.105: Na ficha do AvantaPreços, selecione Saldão no resumo de estoque para abrir Preço do Saldão, Destaque, Condição, Descrição da oferta e Detalhes da condição. Revise os dados já exibidos e salve somente as alterações desejadas. Todos e Online ocultam a edição da oferta.

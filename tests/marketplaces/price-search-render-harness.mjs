@@ -23,9 +23,10 @@ export function createSearchRenderFixture(overrides={}){
    if(id==='react/jsx-runtime')return require(id);
    const full=id.startsWith('@/')?id.slice(2):id.startsWith('.')?resolve(dirname(resolve(root,file)),id).slice(root.length+1):id;
    if(full==='app/marketplaces/product-stock-events')return load(full+'.ts');
+   if(full.includes('app/modules/marketplaces/') && (full.endsWith('/product-post') || full.endsWith('/offer-caption.ts')))return load(full.endsWith('.ts')?full:full+'.ts');
    if(full==='app/lib/formatters'||full==='app/lib/version')return load(full+'.ts');
    if(full.endsWith('/pwa-update'))return {startPricePwaUpdate:()=>undefined};
-   if(full.endsWith('/ProductUnitCostForm'))return load(full+'.tsx');
+   if(full.endsWith('/ProductUnitCostForm')||full.endsWith('/ClearanceOfferForm'))return load(full+'.tsx');
    if(['app/components/CampoMoeda','app/components/ChaveAtivacao'].includes(full))return load(full+'.tsx');
    if(full.endsWith('.css')){const key=styles.get(full)||'p'+styles.size;styles.set(full,key);return component(new Proxy({},{get:(_,name)=>`${key}_${String(name)}`}));}
    if(full==='app/lib/supabase')return{supabase:{auth:{getSession:()=>{throw Error('Não pode acessar rede no render');}}}};
