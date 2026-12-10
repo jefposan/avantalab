@@ -6,7 +6,7 @@ import { POST_CONDITIONS, type ClearanceOffer } from '@/app/modules/marketplaces
 import CampoMoeda from '@/app/components/CampoMoeda';
 import ChaveAtivacao from '@/app/components/ChaveAtivacao';
 import { formatarMoeda, formatarMoedaDigitada, moedaDigitadaParaNumero } from '@/app/lib/formatters';
-import { PriceEditIcon } from './ProductUnitCostForm';
+import { PriceCancelIcon, PriceEditIcon, PriceSaveIcon } from './ProductUnitCostForm';
 import styles from './marketplaces-mobile.module.css';
 
 type OfferChanges = { offer?: ClearanceOffer; clearancePriceCents?: number; featured?: boolean };
@@ -68,10 +68,17 @@ export default function ClearanceOfferForm({ offer, priceCents, featured, readOn
       <div className={styles.referenceRow} data-clearance>
         <label htmlFor={editingPrice ? 'product-clearance-price' : undefined}>Preço do Saldão</label>
         <div className={`${styles.referenceControls} ${styles.marketPrice}`}>
-          {editingPrice ? <CampoMoeda id="product-clearance-price" inputRef={priceInput} value={priceDraft}
+          {editingPrice ? <>
+            <CampoMoeda id="product-clearance-price" inputRef={priceInput} value={priceDraft}
             style={{ textAlign: 'center', paddingInline: 8 }}
             aria-invalid={invalidPrice} onChange={value => { setPriceDraft(value); setMessage(''); }}
-            disabled={locked} placeholder="0,00" /> : <>
+            disabled={locked} placeholder="0,00"
+            onKeyDown={event => { if (event.key === 'Escape' && !locked) setPriceDraft(null); }} />
+            <BotaoAcaoCompacto variante="primario" data-price-action="save" type="submit" somenteIcone
+              aria-label="Salvar alterações da oferta" disabled={locked || !changed || invalidPrice}><PriceSaveIcon /></BotaoAcaoCompacto>
+            <BotaoAcaoCompacto data-price-action="cancel" somenteIcone aria-label="Cancelar edição do preço do Saldão"
+              disabled={locked} onClick={() => { setPriceDraft(null); setMessage(''); }}><PriceCancelIcon /></BotaoAcaoCompacto>
+          </> : <>
             <strong>{priceCents === null ? '—' : formatarMoeda(priceCents / 100)}</strong>
             {!readOnly && <BotaoAcaoCompacto type="button" somenteIcone variante="discreto" aria-label="Editar preço do Saldão"
               disabled={locked} onClick={() => { setPriceDraft(priceCents === null ? '' : formatarMoedaDigitada(String(priceCents))); setMessage(''); }}><PriceEditIcon /></BotaoAcaoCompacto>}
@@ -94,7 +101,7 @@ export default function ClearanceOfferForm({ offer, priceCents, featured, readOn
     <label>Detalhes da condição<textarea rows={2} maxLength={160} value={value.details} disabled={locked}
       placeholder="Ex.: caixa rasgada, sem caixa, acessório ausente"
       onChange={event => { setDraft({ ...value, details: event.target.value }); setMessage(''); }} /></label>
-    {(changed || editingPrice) && <div className={styles.clearanceOfferButtons}>
+    {changed && !editingPrice && <div className={styles.clearanceOfferButtons}>
       <BotaoAcaoCompacto disabled={saving} onClick={() => { clearDraft(); setMessage(''); }}>Cancelar</BotaoAcaoCompacto>
       <BotaoAcaoCompacto type="submit" variante="primario" disabled={locked || !changed || invalidPrice}>{saving ? 'Salvando…' : 'Salvar'}</BotaoAcaoCompacto>
     </div>}

@@ -1,3 +1,7 @@
+## 3.4.0.110 - 10/12/2026
+
+- AvantaPreços: o campo de edição reserva espaço para Confirmar e Cancelar. As duas ações também ficam ao lado do Preço do Saldão durante a edição.
+
 ## 3.4.0.109 - 10/12/2026
 
 - Saldão Ofertas: novos destaques abrem sobre a tela em uso, incluindo páginas de informações. Fechar um destaque libera a exibição dos próximos. A consulta automática aguarda o término da anterior.

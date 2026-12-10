@@ -369,8 +369,14 @@
   box-shadow:inset 0 -2px var(--price-focus);
 }
 .productPrices .referenceControls button[data-av-action] { color:var(--price-focus); }
-.productPrices .referenceControls:has([data-price-action]) { gap:0; }
+.productPrices .referenceControls:has([data-price-action]) {
+  display:grid;
+  grid-template-columns:minmax(0, 1fr) 44px 44px;
+  gap:0;
+}
 .productPrices .referenceControls:has([data-price-action]) input {
+  inline-size:auto;
+  min-inline-size:0;
   margin-inline-end:clamp(4px, calc(5vw - 12px), 12px);
   font-size:clamp(13px, 4vw, 16px);
 }
