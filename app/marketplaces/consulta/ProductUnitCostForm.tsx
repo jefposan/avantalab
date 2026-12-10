@@ -24,53 +24,60 @@ function costInput(cents: number | null) {
   return cents === null ? '' : formatarMoedaDigitada(String(cents));
 }
 
-export default function ProductUnitCostForm({ costCents, disabled, onSave }: {
+export default function ProductUnitCostForm({ costCents, disabled, onSave, clearance = false, readOnly = false }: {
   costCents: number | null;
   disabled: boolean;
-  onSave: (cost: number | null) => Promise<SavedUnitCost>;
+  onSave: (cost: number | null) => Promise<unknown>;
+  clearance?: boolean;
+  readOnly?: boolean;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ error: boolean; message: string } | null>(null);
+  const fieldId = clearance ? 'product-clearance-price' : 'product-unit-cost';
+  const label = clearance ? 'Preço do Saldão' : 'Custo unitário';
   const input = useRef<HTMLInputElement>(null);
   const editing = draft !== null;
   useEffect(() => { if (editing) input.current?.focus(); }, [editing]);
   const saved = costInput(costCents);
   const value = draft ?? saved;
+  const amount = moedaDigitadaParaNumero(value);
+  const canSave = value !== saved && (!clearance || (amount ?? 0) > 0);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (disabled || saving || value === saved) return;
+    if (disabled || saving || !canSave) return;
     setSaving(true);
     setFeedback(null);
     try {
-      await onSave(value ? moedaDigitadaParaNumero(value) : null);
+      await onSave(amount);
       setDraft(null);
-      setFeedback({ error: false, message: 'Custo atualizado no cadastro.' });
+      setFeedback({ error: false, message: clearance ? 'Preço do Saldão atualizado.' : 'Custo atualizado no cadastro.' });
     } catch (error) {
-      setFeedback({ error: true, message: error instanceof Error ? error.message : 'Não foi possível salvar o custo.' });
+      setFeedback({ error: true, message: error instanceof Error ? error.message : 'Não foi possível salvar o valor.' });
     } finally {
       setSaving(false);
     }
   }
 
-  return <form className={styles.referenceRow} onSubmit={save}>
-    <label htmlFor={editing ? 'product-unit-cost' : undefined}>Custo unitário</label>
+  return <form className={styles.referenceRow} data-clearance={clearance || undefined} onSubmit={save}>
+    <label htmlFor={editing ? fieldId : undefined}>{label}</label>
     <div className={`${styles.referenceControls} ${styles.marketPrice}`}>
       {editing ? <>
-        <CampoMoeda id="product-unit-cost" inputRef={input} aria-describedby="product-unit-cost-help" value={value}
+        <CampoMoeda id={fieldId} inputRef={input} aria-label={label} aria-describedby={clearance ? undefined : "product-unit-cost-help"} value={value}
           onChange={setDraft} disabled={disabled || saving} placeholder="0,00"
           onKeyDown={event => { if (event.key === 'Escape' && !saving) setDraft(null); }} />
-        <BotaoAcaoCompacto key="save-cost" type="submit" somenteIcone aria-label={saving ? 'Atualizando custo' : 'Salvar custo'} disabled={disabled || saving || value === saved}>
+        <BotaoAcaoCompacto key="save-cost" type="submit" somenteIcone aria-label={saving ? `Atualizando ${label}` : `Salvar ${label}`} disabled={disabled || saving || !canSave}>
           <PriceSaveIcon />
         </BotaoAcaoCompacto>
+        {clearance && <BotaoAcaoCompacto type="button" somenteIcone aria-label="Cancelar edição do preço" disabled={saving} onClick={() => setDraft(null)}>×</BotaoAcaoCompacto>}
       </> : <>
         <strong>{costCents === null ? '—' : formatarMoeda(costCents / 100)}</strong>
-        <BotaoAcaoCompacto key="edit-cost" type="button" somenteIcone variante="discreto" aria-label="Editar custo unitário" disabled={disabled}
-          onClick={event => { event.preventDefault(); setFeedback(null); setDraft(saved); }}><PriceEditIcon /></BotaoAcaoCompacto>
+        {!readOnly && <BotaoAcaoCompacto key="edit-cost" type="button" somenteIcone variante="discreto" aria-label={`Editar ${label}`} disabled={disabled}
+          onClick={event => { event.preventDefault(); setFeedback(null); setDraft(saved); }}><PriceEditIcon /></BotaoAcaoCompacto>}
       </>}
     </div>
-    <small id="product-unit-cost-help" className={styles.referenceHelp}>Informe quanto você pagou por unidade. Visível apenas para a equipe autorizada.</small>
+    {!clearance && <small id="product-unit-cost-help" className={styles.referenceHelp}>Informe quanto você pagou por unidade. Visível apenas para a equipe autorizada.</small>}
     {feedback && <p className={feedback.error ? styles.error : undefined} role={feedback.error ? 'alert' : 'status'}>{feedback.message}</p>}
   </form>;
 }

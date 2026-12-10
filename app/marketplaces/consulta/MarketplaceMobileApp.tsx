@@ -1,4 +1,5 @@
 'use client';
+import ChaveAtivacao from '@/app/components/ChaveAtivacao';
 import { APP_VERSION } from '@/app/lib/version';
 import { startPricePwaUpdate } from './pwa-update';
 
@@ -56,6 +57,9 @@ type Consultation = {
   historyId?: string;
   localProductId?: string;
   localProductRevision?: number;
+  clearancePriceCents?: number | null;
+  savedClearancePrice?: number | null;
+  clearanceFeatured?: boolean;
   unitCostCents?: number | null;
   marketResearch?: MarketPriceResearch;
   referenceStatus?: 'saved' | 'missing' | 'preserved';
@@ -783,6 +787,7 @@ export default function MarketplaceMobileApp() {
     </section>
   </main>;
 
+  const showClearanceInLocal = process.env.NODE_ENV === 'development' && result?.clearancePriceCents === undefined;
   const canEditPrices = company?.canEditPrices ?? ['gestor_master', 'administrador', 'operador_completo'].includes(company?.perfil || '');
   const productActions = result?.status === 'found' ? <div className={styles.productResultActions}>
     <BotaoAcaoCompacto variante="primario" disabled={loading||savingPrice||stockBusy||!priceSettings.settings||Boolean(result.localProductId||result.historyId)&&resultNotes===undefined} onClick={()=>setPostOpen(true)}>Criar post</BotaoAcaoCompacto>
@@ -861,6 +866,7 @@ export default function MarketplaceMobileApp() {
         </div>
         {(result.product.description || result.product.attributes?.some(attribute=>attribute.id!=='GTIN')) && <section className={styles.productFacts} aria-labelledby="product-facts-title"><div className={styles.productFactsHeading}><h2 id="product-facts-title">Características</h2><BotaoExpandirCard variante="painel" somenteIcone modo="lista" contexto="características do produto" controlsId="product-facts-content" expandido={productFactsExpanded} onClick={()=>setProductFactsExpanded(value=>!value)} darkMode={effectiveDark} corPrimaria={priceSettings.settings?.profileColor}/></div><div id="product-facts-content" hidden={!productFactsExpanded}>{result.product.description && <p className={styles.description}>{result.product.description}</p>}<dl>{result.product.attributes?.filter(attribute=>attribute.id!=='GTIN').map(attribute=><div key={attribute.id}><dt>{attribute.name}</dt><dd>{attribute.value}</dd></div>)}</dl></div></section>}
         {!!result.product.sources?.length && <div className={styles.productFactSources}><span>Fontes da ficha:</span>{result.product.sources.map((url,index)=><a key={url} href={url} target="_blank" rel="noreferrer">Fonte {index+1}</a>)}</div>}
+        <section className={styles.productPrices} aria-label="Preços do produto">
         {(result.prices || result.localProductId || result.historyId) && (
           <div className={styles.productPricingRow} data-with-cost={result.unitCostCents !== undefined}>
             {referenceRow}
@@ -883,7 +889,7 @@ export default function MarketplaceMobileApp() {
             )}
           </div>
         )}
-        {result.prices ? <><div className={styles.priceGrid}>
+        {result.prices ? <><h2 className={styles.suggestedPriceHeading}>Preços sugeridos</h2><div className={styles.priceGrid}>
           <div className={styles.minimumPrice}><span>Mínimo</span><strong>{money.format(result.prices.minimum)}</strong></div>
           <div className={styles.mediumPrice}><span>Médio</span><strong>{money.format(result.prices.medium)}</strong></div>
           <div className={styles.idealPrice}><span>Ideal</span><strong>{money.format(result.prices.ideal)}</strong></div>
@@ -893,6 +899,52 @@ export default function MarketplaceMobileApp() {
           <p role="status">{loading ? 'Estamos acompanhando a coleta de ofertas automaticamente.' : searchNotice ? 'Você pode iniciar uma nova pesquisa.' : result.localProductId && canEditPrices ? 'Edite o Preço de referência no lápis ou toque em Atualizar preço para pesquisar novamente.' : 'Não foram encontradas ofertas comparáveis para este produto neste momento.'}</p>
           {!loading && result.historyId && <button type="button" className={styles.secondaryButton} onClick={() => void consult({ historyId: result.historyId })}><Icon name="refresh" />Consultar novamente</button>}
         </section>}
+        {company && result.localProductId && (result.clearancePriceCents !== undefined || showClearanceInLocal) && (
+          <div className={styles.clearanceActions}>
+          <ProductUnitCostForm key={`clearance:${company.id}:${result.localProductId}`} clearance
+            costCents={result.clearancePriceCents ?? null} readOnly={!canEditPrices}
+            disabled={showClearanceInLocal || loading || savingPrice || stockBusy || !result.localProductRevision}
+            onSave={async value => {
+              const productId = result.localProductId;
+              const run = consultationRunRef.current;
+              setSavingPrice(true);
+              try {
+                const response = await request('/api/modulos/marketplaces/precos/produto', {
+                  method: 'PATCH',
+                  body: JSON.stringify({ empresaId: company.id, action: 'edit_clearance_price', productId, revision: result.localProductRevision, clearancePriceCents: Math.round(Number(value) * 100) }),
+                });
+                const price = response.price as { clearancePriceCents: number; localProductRevision: number };
+                if (run === consultationRunRef.current) {
+                  setResult(current => current && current.localProductId === productId && (current.localProductRevision ?? 0) < price.localProductRevision ? { ...current, ...price, savedClearancePrice: price.clearancePriceCents } : current);
+                }
+              } finally { setSavingPrice(false); }
+            }} />
+          {(result.clearanceFeatured !== undefined || showClearanceInLocal) && <div className={styles.clearanceFeatured}>
+            <span id="clearance-featured-label">Destaque</span>
+            <ChaveAtivacao somenteChave aria-labelledby="clearance-featured-label"
+              checked={result.clearanceFeatured ?? false} disabled={showClearanceInLocal || !canEditPrices || loading || savingPrice || stockBusy || !result.localProductRevision}
+              onChange={async featured => {
+                const productId = result.localProductId;
+                const run = consultationRunRef.current;
+                setSavingPrice(true);
+                setResultError('');
+                try {
+                  const response = await request('/api/modulos/marketplaces/precos/produto', {
+                    method: 'PATCH',
+                    body: JSON.stringify({ empresaId: company.id, action: 'edit_clearance_featured', productId, revision: result.localProductRevision, featured }),
+                  });
+                  const saved = response.featured as { clearanceFeatured: boolean; localProductRevision: number };
+                  if (run === consultationRunRef.current) {
+                    setResult(current => current && current.localProductId === productId && (current.localProductRevision ?? 0) < saved.localProductRevision ? { ...current, ...saved } : current);
+                  }
+                } catch (error) {
+                  if (run === consultationRunRef.current) setResultError(error instanceof Error ? error.message : 'Não foi possível atualizar o destaque.');
+                } finally { setSavingPrice(false); }
+              }} />
+          </div>}
+          </div>
+        )}
+        </section>
         {result.referenceStatus === 'preserved' && result.prices && !loading && <p className={styles.searchNotice} role="status">Referência anterior preservada e conferida no servidor.</p>}
         {result.notice && !loading && !searchNotice && !priceResearchFeedback && <p className={styles.sampleNote} role="status">{result.notice}</p>}
         {catalogRetry?.result && <p className={styles.error} role="status">{catalogRetryMessage}</p>}
@@ -900,7 +952,7 @@ export default function MarketplaceMobileApp() {
         <PriceResearchDetails centered key={`${result.localProductId||result.historyId}:${result.marketResearch?.checkedAt||result.consultedAt||"saved"}`} research={result.marketResearch} offers={result.sample?.offers} consultedAt={result.consultedAt} dark={effectiveDark} brand={priceSettings.settings?.profileColor}/>
 
         {priceSettings.error&&<p role="alert" className={styles.error}>{priceSettings.error}<BotaoAcaoCompacto onClick={priceSettings.refresh}>Atualizar configurações</BotaoAcaoCompacto></p>}
-        {postOpen&&company&&<ProductPost key={`${company.id}:${result.localProductId||result.historyId||result.product.id}`} product={{...result.product,internalNotes:resultNotes}} companyName={company.nome} request={request} storageScope={{companyId:company.id,...(result.localProductId?{productId:result.localProductId}:{historyId:result.historyId})}} referencePrice={result.prices?.market} primaryColor={priceSettings.settings?.profileColor} prices={result.prices?{minimum:result.prices.minimum,medium:result.prices.medium,ideal:result.prices.ideal}:undefined} dark={effectiveDark} onClose={()=>setPostOpen(false)} onBusyChange={setStockBusy}/>}
+        {postOpen&&company&&<ProductPost key={`${company.id}:${result.localProductId||result.historyId||result.product.id}`} product={{...result.product,internalNotes:resultNotes}} companyName={company.nome} request={request} storageScope={{companyId:company.id,...(result.localProductId?{productId:result.localProductId}:{historyId:result.historyId})}} clearancePriceCents={result.savedClearancePrice ?? undefined} referencePrice={result.prices?.market} primaryColor={priceSettings.settings?.profileColor} prices={result.prices?{minimum:result.prices.minimum,medium:result.prices.medium,ideal:result.prices.ideal}:undefined} dark={effectiveDark} onClose={()=>setPostOpen(false)} onBusyChange={setStockBusy}/>}
       </article>
     </section> : <div className={styles.content}>
       {pricedProductsOpen ? <section ref={catalogCard} data-marketplace-page-card="" className={styles.catalogWorkspace} aria-labelledby="priced-products-title">

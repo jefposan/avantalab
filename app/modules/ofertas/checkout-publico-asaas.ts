@@ -117,6 +117,9 @@ export async function iniciarCheckoutPublicoAsaas(request: Request, origemChecko
     const oferta = offers.find(item => item.id === dados.oferta);
     const cotacao = oferta && await cotarCheckoutOferta(db, oferta, dados.canal);
     if (!oferta || !cotacao) return Response.json({ mensagem: 'Oferta sem saldo disponível.' }, { status: 409, headers });
+    if (dados.precoExibidoCentavos !== undefined && dados.precoExibidoCentavos !== cotacao.valorCentavos) {
+      return Response.json({ mensagem: 'O preço mudou. Feche o pagamento e confira o valor atualizado da oferta.' }, { status: 409, headers });
+    }
     if (dados.metodo === 'PIX' && cotacao.valorCentavos < 500) {
       return Response.json({ mensagem: 'O valor mínimo para pagamento por Pix é R$ 5,00.' }, { status: 422, headers });
     }

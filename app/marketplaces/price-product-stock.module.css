@@ -49,7 +49,31 @@
 .balanceActions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .balanceActions button[data-av-action="compact"] { min-width: 0; padding-inline: 0; }
 .balanceActions button > span {padding-inline:3px;font-size:12px;}
-.stock.compactSummary .balanceActions button.reserveBalance[data-stock-action] > span {color:inherit;background:transparent;border-color:color-mix(in srgb,currentColor 30%,transparent);box-shadow:none;}
+.stock.compactSummary .balanceActions button[data-av-action="compact"] > span {
+  box-sizing:border-box;
+  min-block-size:36px;
+  padding:3px 4px;
+  border:1px solid color-mix(in srgb,currentColor 23%,transparent);
+  border-radius:9px;
+  background:transparent;
+  box-shadow:none;
+  color:inherit;
+  font-weight:600;
+  line-height:1.15;
+  text-align:center;
+  white-space:normal;
+}
+.stock.compactSummary .balanceActions button.addBalance[data-av-action="compact"] > span {
+  background:#e2f0fa;
+  border-color:#c7dff1;
+  color:#064675;
+  font-weight:700;
+}
+.stock[data-stock-dark].compactSummary .balanceActions button.addBalance[data-av-action="compact"] > span {
+  background:#23415b;
+  border-color:#40627e;
+  color:#d5ecff;
+}
 @container (max-width: 290px) { .balanceActions { gap: 4px; }.balanceActions button > span { font-size: 11px; padding-inline: 2px; } }
 .form { display: grid; gap: 12px; margin-top: 8px; padding:12px; border-radius:18px; background:color-mix(in srgb,currentColor 3%,transparent); border:1px solid color-mix(in srgb,var(--stock-accent) 18%,transparent); }
 .form label { font-size: 12px; font-weight:500; }

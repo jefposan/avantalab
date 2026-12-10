@@ -21,7 +21,7 @@ async function load(){
   throw new Error('catalog_capacity'); // Never silently truncate inventory.
  }
  const [products,warehouses,balances,posts,links,listings,accounts,priceSettings]=await Promise.all([
-  read('marketplace_products','id,empresa_id,name,pictures,price_cents,archived_at'),
+  read('marketplace_products','id,empresa_id,name,pictures,price_cents,clearance_price_cents,clearance_featured_at,archived_at'),
   read('marketplace_warehouses','id,empresa_id,is_online,archived_at'),
   read('marketplace_warehouse_balances','empresa_id,warehouse_id,product_id,quantity','product_id'),
   read('marketplace_product_posts','id,empresa_id,product_id,revision,draft'),

@@ -1,3 +1,4 @@
+import {readClearancePrice} from '@/app/modules/marketplaces/services/clearance-price';
 import {NextResponse} from 'next/server';
 import {authorizePriceConsultation} from '@/app/modules/marketplaces/services/price-access';
 import {authorizeMarketplace,MarketplaceError,managementFailure} from '@/app/modules/marketplaces/services/management-access';
@@ -25,8 +26,9 @@ export async function POST(request:Request){
   const canWithdraw=a.stockPermission||['gestor_master','administrador','operador_completo'].includes(a.perfil);
   if(b.action==='context'){
    const product=await priceStockProduct(a.db,a.empresaId,b);
+   const clearancePriceCents=await readClearancePrice(a.db,a.empresaId,product.id);
    const settings=await readPriceSettings(a.db,a.empresaId);
-   return NextResponse.json({actorId:a.usuario.id,canSell,canWithdraw,product:{id:product.id,name:product.name,ean:product.ean,picture:product.pictures[0]||null,referenceCents:product.price_cents},percentages:settings.percentages,...await warehouseContext(a.db,a.empresaId,product.id)},{headers});
+   return NextResponse.json({actorId:a.usuario.id,canSell,canWithdraw,clearancePriceCents,product:{id:product.id,name:product.name,ean:product.ean,picture:product.pictures[0]||null,referenceCents:product.price_cents},percentages:settings.percentages,...await warehouseContext(a.db,a.empresaId,product.id)},{headers});
   }
   if(b.action==='withdraw'?!canWithdraw:!canSell)throw new MarketplaceError(403,'forbidden','Seu acesso não permite esta operação.');
   // Resolver história no servidor; o ator e a empresa nunca vêm do formulário.

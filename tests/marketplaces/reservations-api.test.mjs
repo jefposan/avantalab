@@ -23,6 +23,7 @@ test('API real exige sessão e permissão Registrar vendas, escopa leitura e usa
   'next/server':{NextResponse:{json:(data,options)=>Response.json(data,options)}},
   '/price-access':{async authorizePriceConsultation(req,id){if(req.headers.get('authorization')!=='Bearer teste')throw new MarketplaceError(401,'unauthorized','Sessão inválida');if(id!==company||!companyAccess)throw new MarketplaceError(403,'forbidden','Perfil não autorizado');return access;}},
   '/management-access':{MarketplaceError,managementFailure:e=>Response.json({message:e.message},{status:e.status||503}),async authorizeMarketplace(req,id,scope){scopes.push([id,scope]);return access;}},
+  '/clearance-price':{async readClearancePrice(db,id,p){assert.equal(id,company);assert.equal(p,product);return 44990;}},
   '/direct-sales':{async directSalePermission(){return can;}},
   '/price-product-stock':{async priceStockProduct(db,id,input){assert.equal(id,company);return {id:product};}},
   '/warehouses':{async warehouseContext(db,id,p){assert.equal(id,company);assert.equal(p,product);return {warehousesReady:true,warehouses:[]};}},
@@ -32,7 +33,7 @@ test('API real exige sessão e permissão Registrar vendas, escopa leitura e usa
  assert.equal((await route.POST(req({action:'context'},'inválido'))).status,401);assert.equal(calls.length,0);
  can=false;assert.equal((await route.POST(req(payload()))).status,403);assert.equal(calls.length,0);can=true;
  companyAccess=false;assert.equal((await route.POST(req(payload()))).status,403);companyAccess=true;
- let r=await route.POST(req({action:'context',productId:product}));assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'no-store');assert.equal((await r.json()).actorId,actor);
+ let r=await route.POST(req({action:'context',productId:product}));assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'no-store');const context=await r.json();assert.equal(context.actorId,actor);assert.equal(context.clearancePriceCents,44990);
  r=await route.POST(req({...payload(),actorId:'falso'}));assert.equal(r.status,200);assert.deepEqual(calls[0].slice(0,2),[company,actor]);
  access.dedicated=false;await route.POST(req({action:'context',productId:product}));await route.POST(req(payload()));assert.deepEqual(scopes,[[company,'view'],[company,'manage']]);
 });

@@ -1,3 +1,4 @@
+import { editClearanceFeatured, editClearancePrice } from '@/app/modules/marketplaces/services/clearance-price';
 import { NextResponse } from 'next/server';
 import { editLocalProductCost } from '@/app/modules/marketplaces/services/local-products';
 import { authorizePriceConsultation, canManagePriceProductCost } from '@/app/modules/marketplaces/services/price-access';
@@ -27,6 +28,14 @@ export async function PATCH(request: Request) {
     const body = await request.json(), { db, empresaId, usuario, perfil, pricePermission } = await authorizePriceConsultation(request, body.empresaId);
     const canManageCost = canManagePriceProductCost(perfil, pricePermission);
     if (!canManageCost) throw new MarketplaceError(403, 'forbidden', 'Seu perfil não permite editar preços.');
+    if (body.action === 'edit_clearance_featured') {
+      const featured = await editClearanceFeatured(db, empresaId, body);
+      return NextResponse.json({ featured }, { headers: { 'Cache-Control': 'no-store' } });
+    }
+    if (body.action === 'edit_clearance_price') {
+      const price = await editClearancePrice(db, empresaId, body);
+      return NextResponse.json({ price }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     if (body.action === 'edit_cost') {
       const cost = await editLocalProductCost(db, empresaId, body);
       return NextResponse.json({ cost }, { headers: { 'Cache-Control': 'no-store' } });

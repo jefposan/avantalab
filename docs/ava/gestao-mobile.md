@@ -6331,3 +6331,9 @@ Revisão 3.2.0.482: geração do DANFE não invalida o link temporário pelo tem
 
 <!-- ava-version: 3.4.0.102 -->
 - Revisão 3.4.0.102: No AvantaPreços, os avisos de vendas confirmadas incluem quantidade e título dos itens de pedidos do Mercado Livre, Magalu e vendas diretas. Ao tocar, o PWA abre a venda.
+
+<!-- ava-version: 3.4.0.103 -->
+- Revisão 3.4.0.103: Em AvantaPreços, edite Preço do Saldão pelo lápis na ficha com a permissão Editar preços. O valor salvo alimenta a vitrine, os posts e o preenchimento das vendas dos estoques do Saldão.
+
+<!-- ava-version: 3.4.0.104 -->
+- Revisão 3.4.0.104: Na ficha do AvantaPreços, ligue Destaque ao lado de Preço do Saldão. A vitrine abre a oferta destacada mais recente com saldo e preço e reúne os destaques no filtro Promo.

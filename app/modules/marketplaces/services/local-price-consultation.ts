@@ -6,6 +6,7 @@ import { validEan } from './catalog-publication';
 import { objectValue, uuidIsValid } from './listing-model';
 import { calculatePriceSuggestions, type PriceConsultationResult } from './mercadolivre-price-consultation';
 import { readPriceSettings } from './price-settings';
+import { readClearanceFeatured, readClearancePrice } from './clearance-price';
 import { sourceUrl } from './web-product-facts';
 import { readPersistedReference } from './price-persistence';
 import {readProductMarketResearch} from './mercadolivre-market-prices';
@@ -45,9 +46,21 @@ export async function consultLocalPrice(db: SupabaseClient, companyId: string, a
       historyId = saved.id;
     }
   }
+  const [savedClearancePrice, clearanceFeatured] = await Promise.all([
+    readClearancePrice(db, companyId, product.id), readClearanceFeatured(db, companyId, product.id),
+  ]);
+  let clearancePriceCents = savedClearancePrice;
+  if (clearancePriceCents === null) {
+    const { data: post, error } = await db.from('marketplace_product_posts').select('draft')
+      .eq('empresa_id', companyId).eq('product_id', product.id).order('revision', { ascending: false }).limit(1).maybeSingle();
+    if (error) throw new MarketplaceError(503, 'products_database', 'Não foi possível consultar o preço anterior do Saldão.');
+    const postPrice = objectValue(post?.draft).priceCents;
+    clearancePriceCents = typeof postPrice === 'number' && Number.isSafeInteger(postPrice) && postPrice > 0 && postPrice <= 999999999
+      ? postPrice : prices ? Math.round(prices.medium * 100) : null;
+  }
   const marketResearch=await readProductMarketResearch(db,companyId,product.id)||historyResearch;
   const researchSources=objectValue(product.publication_form).web_research_sources;
-  return { status: 'found', ...(includeCost && product.unit_cost_cents !== undefined ? { unitCostCents: product.unit_cost_cents } : {}), ...(marketResearch?{marketResearch}:{}), ean: product.ean, query: null, localProductId: product.id, localProductRevision: product.revision, historyId,
+  return { status: 'found', ...(includeCost && product.unit_cost_cents !== undefined ? { unitCostCents: product.unit_cost_cents } : {}), ...(marketResearch?{marketResearch}:{}), ean: product.ean, query: null, localProductId: product.id, localProductRevision: product.revision, clearancePriceCents, savedClearancePrice, clearanceFeatured, historyId,
     product: { id: `LOCAL:${product.id}`, name: product.name, description: product.description, image: product.pictures[0] || null, attributes: product.attributes, sources:(Array.isArray(researchSources)?researchSources:[]).slice(0,20).map(sourceUrl).filter((url):url is string=>Boolean(url)) }, prices,
     referenceStatus: prices ? 'saved' : 'missing',
     ...(prices ? { sample: { count: 1, minimum: prices.market, maximum: prices.market, source: 'local_reference' as const } } : { notice: 'Produto cadastrado sem preço. Informe uma referência manual ou use Atualizar preço para pesquisar novamente.' }) };

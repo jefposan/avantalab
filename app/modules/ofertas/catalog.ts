@@ -3,7 +3,7 @@ import {POST_VOLTAGES} from '../marketplaces/product-post.ts';
 import {DEFAULT_PRICE_PERCENTAGES,suggestedPriceCents,type PricePercentages} from '../marketplaces/price-settings.ts';
 /** Public DTO: deliberately excludes company, account IDs, costs and internal notes. */
 export type OfferLink={marketplace:string;url:string;priceCents:number};
-export type Offer={id:string;name:string;description:string;image:string|null;images?:string[];condition:string;details:string;voltage?:string;referenceCents:number|null;online:{quantity:number;links:OfferLink[]}|null;clearance:{quantity:number;priceCents:number|null}|null};
+export type Offer={id:string;featuredAt?:string;name:string;description:string;image:string|null;images?:string[];condition:string;details:string;voltage?:string;referenceCents:number|null;online:{quantity:number;links:OfferLink[]}|null;clearance:{quantity:number;priceCents:number|null}|null};
 export const OFFERS_COMPANY='baa8c115-634a-41d3-9e2a-8666dce11454';
 export const OFFERS_CONTACTS=[{label:'Contato 1',url:'https://wa.me/5511983044391'},{label:'Contato 2',url:'https://wa.me/5511987885611'}] as const;
 export const OFFERS_GROUP='https://chat.whatsapp.com/HMoUgB9TLWvIm2kDWhiKjJ';
@@ -61,7 +61,9 @@ export function projectOffers(rows:CatalogRows,percentages:PricePercentages=DEFA
   const pictures=Array.isArray(product.pictures)?product.pictures:[];
   const images=[...new Set(pictures.flatMap(p=>{const url=publicImage(typeof p==='string'?p:obj(p).url);return url?[url]:[]}))].slice(0,12);
   const voltage = POST_VOLTAGES.find(value => value === draft.voltage);
-  result.push({id,name,...(voltage?{voltage}:{}),description:text(draft.description||name,180),image:images[0]||null,images,condition:conditions[String(draft.condition)]||'Consulte a condição',details:text(draft.details||draft.damage,160),referenceCents:reference,online:onlineQuantity&&choices.length?{quantity:onlineQuantity,links:choices}:null,clearance:clearanceQuantity?{quantity:clearanceQuantity,priceCents:positiveCents(draft.priceCents)||positiveCents(suggested?.medium)}:null});
+  const featuredAt=clearanceQuantity&&typeof product.clearance_featured_at==='string'&&Number.isFinite(Date.parse(product.clearance_featured_at))
+   ? product.clearance_featured_at : undefined;
+  result.push({id,name,...(featuredAt?{featuredAt}:{}),...(voltage?{voltage}:{}),description:text(draft.description||name,180),image:images[0]||null,images,condition:conditions[String(draft.condition)]||'Consulte a condição',details:text(draft.details||draft.damage,160),referenceCents:reference,online:onlineQuantity&&choices.length?{quantity:onlineQuantity,links:choices}:null,clearance:clearanceQuantity?{quantity:clearanceQuantity,priceCents:positiveCents(product.clearance_price_cents)||positiveCents(draft.priceCents)||positiveCents(suggested?.medium)}:null});
  }
  return result.filter(p=>p.online||p.clearance).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
 }

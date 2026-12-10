@@ -14,13 +14,13 @@ import styles from './product-post.module.css';
 import ProductPostFlow from './ProductPostFlow';
 
 export type PostProduct={id:string;name:string;description:string;image:string|null;internalNotes?:string;attributes?:Array<{id:string;name:string;value:string}>};
-export type ProductPostProps={product:PostProduct;companyName:string;storageScope?:PostScope;request?:PostRequest;referencePrice?:number;prices?:{minimum:number;medium:number;ideal:number};onClose:()=>void;onBusyChange?:(busy:boolean)=>void;dark?:boolean;primaryColor?:string};
+export type ProductPostProps={product:PostProduct;companyName:string;storageScope?:PostScope;request?:PostRequest;referencePrice?:number;clearancePriceCents?:number;prices?:{minimum:number;medium:number;ideal:number};onClose:()=>void;onBusyChange?:(busy:boolean)=>void;dark?:boolean;primaryColor?:string};
 const money=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 export default function ProductPost(props:ProductPostProps){
  return <ProductPostFlow {...props} renderImage={back=><ProductPostImage {...props} onBusyChange={undefined} onChooseDestination={back}/>}/>;
 }
-export function ProductPostImage({product,companyName,storageScope,request,referencePrice,prices,onClose,onBusyChange,dark,primaryColor,onChooseDestination}:ProductPostProps&{onChooseDestination?:()=>void}){
- const [description,setDescription]=useState(()=>postSummary(product.name)),[voltage,setVoltage]=useState(()=>suggestedPostVoltage(product.name,product.attributes)),[condition,setCondition]=useState(''),[details,setDetails]=useState(()=>product.internalNotes || ''),[price,setPrice]=useState(()=>prices?.medium!=null&&Number.isFinite(prices.medium)&&prices.medium>0?formatarMoedaDigitada(String(Math.round(prices.medium*100))):'');
+export function ProductPostImage({product,companyName,storageScope,request,referencePrice,clearancePriceCents,prices,onClose,onBusyChange,dark,primaryColor,onChooseDestination}:ProductPostProps&{onChooseDestination?:()=>void}){
+ const [description,setDescription]=useState(()=>postSummary(product.name)),[voltage,setVoltage]=useState(()=>suggestedPostVoltage(product.name,product.attributes)),[condition,setCondition]=useState(''),[details,setDetails]=useState(()=>product.internalNotes || ''),[price,setPrice]=useState(()=>clearancePriceCents ? formatarMoedaDigitada(String(clearancePriceCents)) : prices?.medium!=null&&Number.isFinite(prices.medium)&&prices.medium>0?formatarMoedaDigitada(String(Math.round(prices.medium*100))):'');
  const [originalPrice,setOriginalPrice]=useState(()=>referencePrice!=null&&Number.isFinite(referencePrice)&&referencePrice>0?formatarMoedaDigitada(String(Math.round(referencePrice*100))):'');
  const [generating,setGenerating]=useState(false),[sharing,setSharing]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[file,setFile]=useState<File|null>(null),[preview,setPreview]=useState('');
  const [image,setImage]=useState(product.image||''),[photoBusy,setPhotoBusy]=useState(false),[loadingSaved,setLoadingSaved]=useState(Boolean(storageScope)),[saved,setSaved]=useState(false),[revision,setRevision]=useState(0),[source,setSource]=useState<Blob|null>(null),[loadFailed,setLoadFailed]=useState(false),[readyDraft,setReadyDraft]=useState<ProductPostDraft|null>(null);
@@ -47,7 +47,7 @@ export function ProductPostImage({product,companyName,storageScope,request,refer
   const controller=new AbortController();generation.current=controller;
   try{
    const localSource=URL.createObjectURL(saved.source);sourceUrl.current=localSource;
-   const d={...saved.draft,image:localSource};setSource(saved.source);setRevision(saved.revision);setDescription(d.description);setVoltage(d.voltage);setCondition(d.condition);setDetails(d.details??d.damage??'');setPrice(formatarMoedaDigitada(String(d.priceCents)));setOriginalPrice(formatarMoedaDigitada(String(d.originalPriceCents)));setImage(d.image);setReadyDraft(d);setSaved(true);setSavedChoice(null);
+   const d={...saved.draft,priceCents:clearancePriceCents ?? saved.draft.priceCents,image:localSource};setSource(saved.source);setRevision(saved.revision);setDescription(d.description);setVoltage(d.voltage);setCondition(d.condition);setDetails(d.details??d.damage??'');setPrice(formatarMoedaDigitada(String(d.priceCents)));setOriginalPrice(formatarMoedaDigitada(String(d.originalPriceCents)));setImage(d.image);setReadyDraft(d);setSaved(true);setSavedChoice(null);
    // Usar o salvo reapresenta os mesmos dados sem criar revisão.
    const blob=await createProductPostImage(d,controller.signal);
    if(!alive.current||controller.signal.aborted)return;
@@ -141,7 +141,7 @@ export function ProductPostImage({product,companyName,storageScope,request,refer
      {prices&&<div className={styles.suggestions}>{Object.entries(prices).map(([key,value])=><BotaoAcaoCompacto key={key} data-price-level={key} aria-pressed={price!==''&&Number(price.replace(/\D/g,''))===Math.round(value*100)} disabled={generating||!Number.isFinite(value)||value<=0} onClick={()=>setPrice(formatarMoedaDigitada(String(Math.round(value*100))))}><span>{key==='minimum'?'Mínimo':key==='medium'?'Médio':'Ideal'}</span><strong>{money.format(value)}</strong></BotaoAcaoCompacto>)}</div>}
      <div className={styles.grid}>
       <label htmlFor="post-original-price">De · preço anterior (R$)<CampoMoeda id="post-original-price" value={originalPrice} maxLength={15} disabled={generating} placeholder="0,00" onChange={setOriginalPrice} required/></label>
-      <label htmlFor="post-price">Por · preço de venda (R$)<CampoMoeda id="post-price" value={price} maxLength={15} disabled={generating} placeholder="0,00" onChange={setPrice} required/></label>
+      <label htmlFor="post-price">{clearancePriceCents ? 'Preço do Saldão (R$)' : 'Por · preço de venda (R$)'}<CampoMoeda id="post-price" value={price} maxLength={15} disabled={generating || clearancePriceCents !== undefined} placeholder="0,00" onChange={setPrice} required/></label>
      </div>
     </section>
     <div className={styles.actions}><BotaoAcaoCompacto onClick={onClose}>Cancelar</BotaoAcaoCompacto><BotaoAcaoCompacto type="submit" variante="primario" disabled={generating||photoBusy||!image}>{generating?'Gerando imagem…':'Gerar e salvar'}</BotaoAcaoCompacto></div>

@@ -1,3 +1,14 @@
+## 3.4.0.104 - 10/12/2026
+
+- AvantaPreços: reorganizar os preços e apresentar as quatro ações de estoque em uma linha, com Adicionar saldo em azul-claro.
+- Saldão: manter os controles do pop-up fixos, preservar a oferta exibida nas atualizações da lista e pedir nova confirmação quando o preço mudar antes de iniciar o checkout.
+
+- AvantaPreços e Saldão: destacar produtos na ficha e exibir os destaques na abertura da vitrine e no filtro Promo. O controle de fechar fica centralizado abaixo do card, com contorno branco. Os filtros ficam em texto na mesma linha, com Promo em vermelho e a seleção sublinhada. Com várias ofertas em destaque, o pop-up permite navegar por setas ou por gesto.
+
+## 3.4.0.103 - 10/12/2026
+
+- AvantaPreços e Saldão: editar o preço de venda do Saldão e usar o valor salvo na vitrine, nos posts e no preenchimento de vendas e reservas.
+
 ## 3.4.0.102 - 10/12/2026
 
 - AvantaPreços: avisar sobre vendas diretas e mostrar quantidade e título dos itens nos avisos de venda.

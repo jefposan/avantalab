@@ -3521,3 +3521,7 @@ GUIAS['gestao-web'] += ' Revisão 3.4.0.100: Conta de recebimento do APP mostra 
 // Revisão 3.4.0.100: preferências do painel de configurações e edições de usuários existentes usam salvamento automático; criação de usuário e ações Asaas permanecem explícitas.
 
 GUIAS['gestao-web'] += ' Em AvantaPreços, o botão Vendas fica ao lado das ações de lote e abre o Resultado de vendas para perfis já autorizados no Marketplace ou usuários dedicados com Registrar vendas. Ative ou desative as notificações pela chave Avisos de venda na área Vendas. No celular, os cards de Vendas do mês abrem o mesmo detalhe do pedido usado pelo aviso de venda confirmada. Os avisos do Mercado Livre, Magalu e vendas diretas exibem a quantidade e o título dos itens vendidos.';
+
+GUIAS['gestao-web'] += ' Na ficha do AvantaPreços, Preço do Saldão pode ser alterado com Editar preços. A vitrine, os posts e os formulários de venda do Saldão usam o valor salvo. Os preços dos anúncios externos são editados por conta em Anúncios Marketplace.';
+
+GUIAS['gestao-web'] += ' Na ficha do AvantaPreços, use Destaque ao lado do Preço do Saldão. A vitrine abre a oferta destacada mais recente que tenha saldo e preço. Promo exibe os produtos destacados disponíveis.';

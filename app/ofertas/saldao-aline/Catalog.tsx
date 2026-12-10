@@ -21,6 +21,9 @@ type Compra = {oferta: Offer; canal: 'online' | 'saldao'; total: number};
 type Data={offers:Offer[];updatedAt:string;pixAtivo?:boolean;pagamentoOficial?:boolean;pagamentoTeste?:boolean;faturaCartao?:boolean;pagamentoIndisponivel?:boolean;taxasCartao?:{ateSeis: TaxaCartao; ateDez: TaxaCartao};taxasCartaoTeste?:{ateSeis: TaxaCartao; ateDez: TaxaCartao}};
 export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: VendedorPublico | null; ofertaInicial?: string}){
  const [data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState('all'),[sort,setSort]=useState('name'),[limit,setLimit]=useState(12),[selected,setSelected]=useState<{id:string;name:string;marketplace:string}|null>(null),[contacts,setContacts]=useState<{offerId?:string}|null>(null);
+ const [promoDismissed,setPromoDismissed]=useState(false);
+ const [promoId,setPromoId]=useState<string>();
+ const promoTouch=useRef<{x:number;y:number}|null>(null);
  const [pix,setPix]=useState<(Compra & {metodo: Metodo})|null>(null);
  const [compra,setCompra]=useState<Compra|null>(null);
  const [metodo,setMetodo]=useState<Metodo|null>(null);
@@ -65,10 +68,18 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
  const atualizar=useCallback(async()=>{if(atualizacaoEmCurso.current)return;atualizacaoEmCurso.current=true;setAtualizando(true);setAvisoAtualizacao('Atualizando ofertas…');try{const sucesso=await load();setAvisoAtualizacao(sucesso?'Ofertas atualizadas.':'Não foi possível atualizar. Tente novamente.');}finally{atualizacaoEmCurso.current=false;setAtualizando(false);}},[load]);
  const distanciaAtualizacao=usePuxarParaAtualizar(atualizar,atualizando||!!pix||!!compra||!!contacts||!!selected||!!pedidoRetorno||!!shareFallback||install.instructions);
  useEffect(()=>{const controller=new AbortController();void load(controller.signal);const refresh=()=>{if(document.visibilityState==='visible'&&!atualizacaoEmCurso.current)void load(controller.signal);};const timer=setInterval(refresh,5000);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);return()=>{controller.abort();clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh);};},[load]);
- const shown=useMemo(()=>{const q=normalizarTexto(query);const entries=data?.offers||[];if(focusId)return entries.filter(o=>o.id===focusId);const offers=entries.filter(o=>(filter==='all'||filter==='online'&&o.online||filter==='clearance'&&o.clearance)&&normalizarTexto([o.name,o.description,o.condition,o.details,o.clearance?.priceCents?offerMoney(o.clearance.priceCents):'',...(o.online?.links.map(l=>offerMoney(l.priceCents))||[])].join(' ')).includes(q));return sort==='name'?offers:[...offers].sort((a,b)=>price(a)-price(b));},[data,query,filter,sort,focusId]);
+ const featuredOffers=useMemo(()=>(data?.offers||[]).filter(o=>o.featuredAt&&o.clearance?.priceCents)
+  .sort((a,b)=>Date.parse(b.featuredAt!)-Date.parse(a.featuredAt!)), [data]);
+ const currentPromo=Math.max(0,featuredOffers.findIndex(offer=>offer.id===promoId));
+ const featuredOffer=featuredOffers[currentPromo];
+ function changePromo(direction: number) {
+  if (featuredOffers.length < 2) return;
+  setPromoId(featuredOffers[(currentPromo+direction+featuredOffers.length)%featuredOffers.length].id);
+ }
+ const shown=useMemo(()=>{const q=normalizarTexto(query);const entries=data?.offers||[];if(focusId)return entries.filter(o=>o.id===focusId);const offers=entries.filter(o=>(filter==='all'||filter==='online'&&o.online||filter==='clearance'&&o.clearance||filter==='promo'&&o.featuredAt&&o.clearance?.priceCents)&&normalizarTexto([o.name,o.description,o.condition,o.details,o.clearance?.priceCents?offerMoney(o.clearance.priceCents):'',...(o.online?.links.map(l=>offerMoney(l.priceCents))||[])].join(' ')).includes(q));return sort==='name'?offers:[...offers].sort((a,b)=>price(a)-price(b));},[data,query,filter,sort,focusId]);
  const contactOffer=contacts?.offerId?data?.offers.find(offer=>offer.id===contacts.offerId&&offer.clearance):undefined;
  const selectedLinks=selected?data?.offers.find(o=>o.id===selected.id)?.online?.links.filter(link=>link.marketplace===selected.marketplace):null;
- function price(o:Offer){return Math.min(...(filter!=='clearance'?o.online?.links.map(l=>l.priceCents)||[]:[]),...(filter!=='online'&&o.clearance?.priceCents?[o.clearance.priceCents]:[]),Infinity);}
+ function price(o:Offer){return Math.min(...(filter!=='clearance'&&filter!=='promo'?o.online?.links.map(l=>l.priceCents)||[]:[]),...(filter!=='online'&&o.clearance?.priceCents?[o.clearance.priceCents]:[]),Infinity);}
  const shareLock=useRef(false),preparedArt=useRef<{key:string;file:File}|null>(null);
  const [settledArtKey,setSettledArtKey]=useState('');
  const focusedOffer=data?.offers.find(o=>o.id===focusId);
@@ -138,18 +149,18 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
   {data?.pagamentoTeste&&<p className={styles.notice} role="note">Simulação local: produtos e estoque de teste. Nenhuma cobrança real.</p>}
   <IndicadorPuxarAtualizar distancia={distanciaAtualizacao} atualizando={atualizando} cabecalhoRef={cabecalho}/>
   <p className={styles.refreshStatus} role="status" aria-live="polite">{avisoAtualizacao}</p>
-  <div className={`${styles.container} ${styles.catalogContent}`}><section className={`${styles.intro} ${focusId?styles.productHeader:''}`}>{focusId&&<BotaoAcaoCompacto variante="secundario" aria-label="Voltar às ofertas" onClick={clearFocus}>‹ Voltar</BotaoAcaoCompacto>}<h1 id="offers-title" tabIndex={-1}>Ofertas Saldão Aline</h1></section>
+  <div className={`${styles.container} ${styles.catalogContent}`}><section className={`${styles.intro} ${focusId?styles.productHeader:''}`}>{focusId&&<BotaoAcaoCompacto variante="secundario" aria-label="Voltar às ofertas" onClick={clearFocus}>‹ Voltar</BotaoAcaoCompacto>}<h1 className="sr-only" id="offers-title" tabIndex={-1}>Ofertas Saldão Aline</h1></section>
   {!focusId&&<>
   <div className={styles.search}><svg className={styles.searchIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><CampoBusca aria-label="Pesquisar produtos" value={query} onChange={v=>{setQuery(v);setLimit(12);}} placeholder="Buscar produto, marca ou detalhe"/></div>
   <div className={styles.filters}>
    <div className={styles.conditionFilters} role="group" aria-label="Condição do produto">
     {([
-     {id:'all',label:'Todos',icon:'▦'},
-     {id:'online',label:'Produto novo',icon:'✦'},
-     {id:'clearance',label:'Produto de saldo',icon:'✦'},
-    ] as const).map(({id,label,icon})=><BotaoAcaoCompacto key={id} className={styles.conditionFilter} data-condition={id} aria-pressed={filter===id} onClick={()=>{setFilter(id);setLimit(12);}}>
-     {icon&&<span aria-hidden="true">{icon}</span>}
-     {label}<span className={styles.conditionCheck} aria-hidden="true">✓</span>
+     {id:'all',label:'Todos'},
+     {id:'online',label:'Novos'},
+     {id:'clearance',label:'Saldão'},
+     {id:'promo',label:'Promo'},
+    ] as const).map(({id,label})=><BotaoAcaoCompacto key={id} className={styles.conditionFilter} data-condition={id} aria-pressed={filter===id} onClick={()=>{setFilter(id);setLimit(12);}}>
+     {label}
     </BotaoAcaoCompacto>)}
    </div>
   </div>
@@ -159,12 +170,12 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
   {shareMessage&&<p role="status" className={styles.status}>{shareMessage}</p>}{data&&!shown.length&&<div className={styles.empty}>{focusId?'Esta oferta não está disponível no momento. Veja as demais ofertas.':'Nenhuma oferta encontrada. Experimente outra busca.'}</div>}
   {!focusId&&<section className={styles.previewGrid} aria-label="Vitrine de ofertas">
    {shown.slice(0,limit).map(offer=>{
-    const online=filter==='clearance'?null:offer.online;
+    const online=filter==='clearance'||filter==='promo'?null:offer.online;
     const clearance=filter==='online'?null:offer.clearance;
     const prices=[...(online?.links.map(link=>link.priceCents)??[]),...(clearance?.priceCents?[clearance.priceCents]:[])];
     const amount=prices.length?Math.min(...prices):null;
     return <article key={offer.id} className={styles.previewCard}><a className={styles.previewOpen} onClick={evento=>abrirProduto(evento,offer.id)} href={`?oferta=${encodeURIComponent(offer.id)}`}>
-     <div className={styles.previewPhoto}>{offer.image?<img src={offer.image} alt="" loading="lazy" referrerPolicy="no-referrer"/>:<span>Foto indisponível</span>}</div>
+     <div className={styles.previewPhoto}>{filter==='promo' && offer.featuredAt && offer.clearance?.priceCents && <span className={styles.promoRibbon}>Oferta</span>}{offer.image?<img src={offer.image} alt="" loading="lazy" referrerPolicy="no-referrer"/>:<span>Foto indisponível</span>}</div>
      <div className={styles.previewBody}>
       <h2>{offer.name}</h2>
       <div className={styles.badges}>
@@ -222,6 +233,51 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
     setPedidoRetorno('');
     const url=new URL(location.href);url.searchParams.delete('pagamento');history.replaceState(history.state,'',url);
   }}/>}
+  {!promoDismissed&&filter==='all'&&!focusId&&!error&&!pix&&!compra&&!pedidoRetorno&&!contacts&&!selected&&!shareFallback&&!install.instructions&&featuredOffer?.clearance?.priceCents&&
+    <CardExpandidoModal aberto rotulo="Oferta em destaque" onFechar={()=>setPromoDismissed(true)} variante="compacto">
+      <div className={styles.promoPopup}>
+        <section className={styles.promoCard}
+          onTouchStart={event=>{
+            const touch=event.touches[0];
+            promoTouch.current=event.touches.length===1 && touch ? {x:touch.clientX,y:touch.clientY} : null;
+          }}
+          onTouchCancel={()=>{promoTouch.current=null;}}
+          onTouchEnd={event=>{
+            const start=promoTouch.current;
+            promoTouch.current=null;
+            const end=event.changedTouches[0];
+            if (!start || !end) return;
+            const dx=end.clientX-start.x;
+            const dy=end.clientY-start.y;
+            if (Math.abs(dx)>40 && Math.abs(dx)>Math.abs(dy)*1.5) changePromo(dx<0?1:-1);
+          }}>
+          <div className={styles.promoImage}>
+            {featuredOffer.image&&<img src={featuredOffer.image} alt="" referrerPolicy="no-referrer"/>}
+          </div>
+          <span className={styles.promoRibbon}>Oferta</span>
+          <h2>{featuredOffer.name}</h2>
+          <strong>{offerMoney(featuredOffer.clearance.priceCents)}</strong>
+          <a className={styles.previewDetails} href={`?oferta=${encodeURIComponent(featuredOffer.id)}`}
+            onClick={event=>{setPromoDismissed(true);abrirProduto(event,featuredOffer.id);}}>Ver oferta <span aria-hidden="true">›</span></a>
+        </section>
+        <div className={styles.promoControls}>
+        {featuredOffers.length>1&&<nav className={styles.promoNavigation} aria-label="Navegar pelas ofertas em destaque">
+          <BotaoAcaoCompacto somenteIcone variante="discreto" aria-label="Oferta anterior" onClick={()=>changePromo(-1)}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 6-6 6 6 6" /></svg>
+          </BotaoAcaoCompacto>
+          <span role="status" aria-live="polite">{currentPromo+1} de {featuredOffers.length}</span>
+          <BotaoAcaoCompacto somenteIcone variante="discreto" aria-label="Próxima oferta" onClick={()=>changePromo(1)}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>
+          </BotaoAcaoCompacto>
+        </nav>}
+        <BotaoAcaoCompacto somenteIcone variante="discreto" className={styles.promoClose} aria-label="Fechar oferta em destaque" onClick={()=>setPromoDismissed(true)}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+        </BotaoAcaoCompacto>
+        </div>
+      </div>
+    </CardExpandidoModal>}
   {compra&&!pix&&<CardExpandidoModal aberto rotulo="Forma de pagamento" onFechar={()=>setCompra(null)} variante="compacto">
    <section className={`${styles.dialog} ${styles.paymentSelector}`}>
     <header><h2>Forma de pagamento</h2><button type="button" aria-label="Fechar formas de pagamento" onClick={()=>setCompra(null)}>×</button></header>

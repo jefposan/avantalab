@@ -80,3 +80,21 @@ test('galeria preserva todas as fotos próprias autorizadas, capa e ordem, sem a
  const offer=projectOffers(f)[0];assert.equal(offer.image,photos[0]);assert.deepEqual(offer.images,photos);
  for(const url of [photos[0].replace(company,'22222222-2222-4222-8222-222222222222'),photos[0]+'?token=private',photos[0].replace('/public/','/sign/'),photos[0].replace('qzewxhdkwettnlmkjoqd','other-project')])assert.equal(publicImage(url),null);
 });
+
+test('preço editado no AvantaPreços prevalece na vitrine e no compartilhamento do Saldão', () => {
+ const f = fixture();
+ f.products[0].clearance_price_cents = 44990;
+ const [offer] = projectOffers(f);
+ assert.equal(offer.clearance.priceCents, 44990);
+ assert.equal(offer.referenceCents, 55090);
+ assert.deepEqual(offer.online.links.map(link => link.priceCents), [49500, 49600]);
+ assert.match(offerShareCaption({...offer, online:null}), /449,90/);
+});
+
+test('destaque aparece na vitrine apenas com saldo do Saldão', () => {
+ const f = fixture();
+ f.products[0].clearance_featured_at = '2026-12-10T19:00:00Z';
+ assert.equal(projectOffers(f)[0].featuredAt, f.products[0].clearance_featured_at);
+ f.balances[1].quantity = 0;
+ assert.equal(projectOffers(f)[0].featuredAt, undefined);
+});

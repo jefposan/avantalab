@@ -24,7 +24,7 @@ const {consultLocalPrice,editLocalReference}=await import('../../app/modules/mar
 const {POST,PATCH}=await import('../../app/api/modulos/marketplaces/precos/produto/route.ts');hooks.deregister();
 const { estimatePublicationProfit } = await import('../../app/modules/marketplaces/publication-shipping.ts');
 const company='00000000-0000-4000-8000-000000000001',id='00000000-0000-4000-8000-000000000002';
-function dbFake(){const product={id,name:'Nome manual',ean:'7908103790527',description:'Texto manual',pictures:['https://loja.example/manual.jpg'],attributes:[],category_id:'',revision:3,unit_cost_cents:null,price_cents:20000,stock_quantity:7};return {current:product,writes:0,snapshots:0,matches:[{id}],filters:[],async product(c,p){assert.equal(c,company);assert.equal(p,id);return {...this.current};},async rpc(name,args){assert.equal(name,'marketplace_price_reference_edit');assert.deepEqual(Object.keys(args).sort(),['p_actor_id','p_empresa_id','p_price_cents','p_product_id','p_request_key','p_revision']);const c=args.p_empresa_id,a=args.p_actor_id,data={revision:args.p_revision,price_cents:args.p_price_cents,pictures:product.pictures,name:product.name},key=args.p_request_key,action='update';assert.equal(c,company);assert.equal(a,'actor');assert.equal(action,'update');assert.equal(data.stock_quantity,undefined);assert.deepEqual(data.pictures,product.pictures);assert.equal(data.name,product.name);assert.equal(data.revision,this.current.revision);assert.match(key,/^[a-f0-9-]{36}$/);this.writes++;this.current.price_cents=data.price_cents;this.current.revision++;return {data:{}};},from(table){const filters={};const self=this,q={select(){return q},eq(k,v){filters[k]=v;return q},is(k,v){filters[k]=v;return q},in(k,v){filters[k]=v;return q},limit(){return q},order(){return q},then(done){self.filters.push(filters);done({data:self.matches});},async maybeSingle(){assert.equal(filters.empresa_id,company);if(table==='marketplace_products'){assert.equal(filters.id,id);assert.equal(filters.archived_at,null);return {data:{...self.current}};}assert.equal(filters.local_product_id,id);return {data:{id:'snapshot',product_name:product.name,product_description:product.description,image_url:product.pictures[0],ean:product.ean,minimum_price_cents:10000,medium_price_cents:14000,ideal_price_cents:18000}}},insert(data){self.snapshots++;assert.equal(data.sample_source,'local_reference');assert.equal(data.provider_product_id,`LOCAL:${id}`);assert.equal(data.stock_quantity,undefined);return {select(){return {async single(){return {data:{id:'new-snapshot'}}}}}}}};assert.ok(['marketplace_products','marketplace_price_consultations'].includes(table));return q;}};}
+function dbFake(){const product={id,name:'Nome manual',ean:'7908103790527',description:'Texto manual',pictures:['https://loja.example/manual.jpg'],attributes:[],category_id:'',revision:3,unit_cost_cents:null,clearance_price_cents:null,price_cents:20000,stock_quantity:7};return {current:product,writes:0,snapshots:0,matches:[{id}],filters:[],async product(c,p){assert.equal(c,company);assert.equal(p,id);return {...this.current};},async rpc(name,args){assert.equal(name,'marketplace_price_reference_edit');assert.deepEqual(Object.keys(args).sort(),['p_actor_id','p_empresa_id','p_price_cents','p_product_id','p_request_key','p_revision']);const c=args.p_empresa_id,a=args.p_actor_id,data={revision:args.p_revision,price_cents:args.p_price_cents,pictures:product.pictures,name:product.name},key=args.p_request_key,action='update';assert.equal(c,company);assert.equal(a,'actor');assert.equal(action,'update');assert.equal(data.stock_quantity,undefined);assert.deepEqual(data.pictures,product.pictures);assert.equal(data.name,product.name);assert.equal(data.revision,this.current.revision);assert.match(key,/^[a-f0-9-]{36}$/);this.writes++;this.current.price_cents=data.price_cents;this.current.revision++;return {data:{}};},from(table){const filters={};const self=this;let changes;const q={update(data){changes=data;return q},select(){return q},eq(k,v){filters[k]=v;return q},is(k,v){filters[k]=v;return q},in(k,v){filters[k]=v;return q},limit(){return q},order(){return q},then(done){self.filters.push(filters);done({data:self.matches});},async maybeSingle(){assert.equal(filters.empresa_id,company);if(table==='marketplace_products'){assert.equal(filters.id,id);assert.equal(filters.archived_at,null);if(changes){if(filters.revision!==self.current.revision)return {data:null};Object.assign(self.current,changes);self.writes++;}return {data:{...self.current}};}if(table==='marketplace_product_posts'){assert.equal(filters.product_id,id);return {data:null};}assert.equal(filters.local_product_id,id);return {data:{id:'snapshot',product_name:product.name,product_description:product.description,image_url:product.pictures[0],ean:product.ean,minimum_price_cents:10000,medium_price_cents:14000,ideal_price_cents:18000}}},insert(data){self.snapshots++;assert.equal(data.sample_source,'local_reference');assert.equal(data.provider_product_id,`LOCAL:${id}`);assert.equal(data.stock_quantity,undefined);return {select(){return {async single(){return {data:{id:'new-snapshot'}}}}}}}};assert.ok(['marketplace_products','marketplace_price_consultations','marketplace_product_posts'].includes(table));return q;}};}
 test('EAN existente exibe cadastro/saldo preservados sem nova pesquisa, inserção ou alteração do produto',async()=>{
   const db=dbFake();const result=await consultLocalPrice(db,company,'actor',{ean:'07908103790527'});
   assert.equal(result.localProductId,id);assert.equal(result.localProductRevision,3);assert.equal(result.historyId,'snapshot');assert.equal(result.prices.market,200);assert.equal(result.sample.source,'local_reference');assert.equal(db.current.stock_quantity,7);assert.equal(db.writes,0);assert.equal(db.snapshots,0);assert.ok(db.filters[0].ean.includes('7908103790527'));
@@ -77,6 +77,7 @@ test('EAN bipado: custo salvo no cadastro por perfil autorizado alimenta o lucro
     `);
     const migration = await import('node:fs/promises').then(fs => fs.readFile(new URL('../../supabase/migrations/20261208170000_marketplace_product_unit_cost.sql', import.meta.url), 'utf8'));
     await db.exec(migration);
+    await db.exec(await import('node:fs/promises').then(fs => fs.readFile(new URL('../../supabase/migrations/20261210200000_marketplace_clearance_price.sql', import.meta.url), 'utf8')));
     const ean = '7908103790527';
     await db.query(`insert into marketplace_products
       (id,empresa_id,ean,name,description,pictures,attributes,stock_quantity,revision)
@@ -87,6 +88,7 @@ test('EAN bipado: custo salvo no cadastro por perfil autorizado alimenta o lucro
     globalThis.localPriceDb = {
       product: readProduct,
       from(table) {
+        if (table === 'marketplace_product_posts') { const query = { select: () => query, eq: () => query, order: () => query, limit: () => query, maybeSingle: async () => ({ data: null }) }; return query; }
         assert.equal(table, 'marketplace_products');
         const filters = {};
         let change;
@@ -100,6 +102,7 @@ test('EAN bipado: custo salvo no cadastro por perfil autorizado alimenta o lucro
           },
           update(fields) { change = fields; return this; },
           async maybeSingle() {
+            if (!change) return { data: await readProduct(filters.empresa_id, filters.id) };
             const { rows } = await db.query(`update marketplace_products set unit_cost_cents=$1,revision=$2,updated_at=$3
               where empresa_id=$4 and id=$5 and revision=$6 and archived_at is null
               returning unit_cost_cents,revision`, [change.unit_cost_cents, change.revision, change.updated_at, filters.empresa_id, filters.id, filters.revision]);
@@ -133,4 +136,28 @@ test('EAN bipado: custo salvo no cadastro por perfil autorizado alimenta o lucro
     delete globalThis.localPriceDb;
     await db.close();
   }
+});
+
+test('Preço do Saldão respeita permissão e revisão, sem sobrescrever outros valores', async () => {
+ const db=globalThis.localPriceDb=dbFake();
+ const request=(role,revision)=>new Request('http://localhost/api',{method:'PATCH',headers:{authorization:'Bearer '+role},body:JSON.stringify({empresaId:company,productId:id,action:'edit_clearance_price',revision,clearancePriceCents:44990})});
+ assert.equal((await PATCH(request('reader',3))).status,403);
+ const saved=await PATCH(request('price-editor',3));
+ assert.equal(saved.status,200);
+ assert.equal((await saved.json()).price.clearancePriceCents,44990);
+ assert.equal((await PATCH(request('price-editor',3))).status,409);
+ assert.equal((await consultLocalPrice(db,company,'actor',{productId:id})).clearancePriceCents,44990);
+ assert.equal(db.current.price_cents,20000);
+ assert.equal(db.current.stock_quantity,7);
+});
+
+test('Destaque do Saldão salva e desativa na ficha com permissão e revisão', async () => {
+ const db=globalThis.localPriceDb=dbFake();
+ const request=(role,revision,featured)=>new Request('http://localhost/api',{method:'PATCH',headers:{authorization:'Bearer '+role},body:JSON.stringify({empresaId:company,productId:id,action:'edit_clearance_featured',revision,featured})});
+ assert.equal((await PATCH(request('reader',3,true))).status,403);
+ assert.equal((await PATCH(request('price-editor',3,true))).status,200);
+ assert.equal((await consultLocalPrice(db,company,'actor',{productId:id})).clearanceFeatured,true);
+ assert.equal((await PATCH(request('price-editor',3,false))).status,409);
+ assert.equal((await PATCH(request('price-editor',4,false))).status,200);
+ assert.equal((await consultLocalPrice(db,company,'actor',{productId:id})).clearanceFeatured,false);
 });

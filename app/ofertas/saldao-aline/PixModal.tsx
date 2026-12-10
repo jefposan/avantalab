@@ -91,7 +91,7 @@ export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = f
       try {
         const resposta = await fetch(endpoint, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ oferta, canal, tentativa: id, metodo, ...(acompanharParcelas ? { parcelas, totalCentavos: opcaoAtual?.total } : {}), ...comprador }), signal: signal(),
+          body: JSON.stringify({ oferta, canal, tentativa: id, metodo, precoExibidoCentavos: valorCentavos, ...(acompanharParcelas ? { parcelas, totalCentavos: opcaoAtual?.total } : {}), ...comprador }), signal: signal(),
         });
         if (resposta.status === 202 && restam > 0 && !controller.signal.aborted) {
           timer = setTimeout(() => void gerar(id, restam - 1), 1500);
@@ -143,7 +143,7 @@ export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = f
       controller.abort();
       clearTimeout(timer);
     };
-  }, [oferta, canal, tentativa, comprador, oficial, metodo, pedidoRetorno, teste, acompanharParcelas, parcelas, opcaoAtual?.total, faturaCartao]);
+  }, [oferta, canal, tentativa, comprador, oficial, metodo, pedidoRetorno, teste, acompanharParcelas, parcelas, opcaoAtual?.total, faturaCartao, valorCentavos]);
 
   async function copiar() {
     if (!pix) return;

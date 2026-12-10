@@ -76,30 +76,45 @@
 }
 .previewDetails span {font-size:20px}
 
-.conditionFilters {display:flex;flex-wrap:wrap;align-items:center;gap:4px}
-.conditionFilters .conditionFilter {min-width:0}
+.conditionFilters {display:flex;flex-wrap:nowrap;align-items:center;gap:clamp(4px,2vw,12px);max-inline-size:100%}
+.conditionFilters .conditionFilter {min-inline-size:44px;color:var(--ink)}
 .conditionFilters .conditionFilter > span {
-  display:flex;
-  align-items:center;
-  gap:4px;
-  padding-inline:clamp(5px,1.6vw,10px);
-  font-size:clamp(10px,2.85vw,13px);
-  white-space:nowrap;
-  border-radius:999px;
-  background:var(--condition-soft);
-  color:var(--condition-text);
-  border-color:color-mix(in srgb,var(--condition-text) 18%,var(--condition-soft));
+  position:relative;
+  min-block-size:32px;
+  padding-inline:clamp(6px,2vw,12px);
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+  color:inherit;
+  font-size:clamp(12px,3.3vw,14px);
 }
-.conditionFilter[data-condition="all"] {--condition-soft:#edf0f3;--condition-text:#344358;--condition-active:var(--brand)}
-.conditionFilter[data-condition="online"] {--condition-soft:#e8f6ee;--condition-text:#146044;--condition-active:#176447}
-.conditionFilter[data-condition="clearance"] {--condition-soft:#f1ebfa;--condition-text:#5d3490;--condition-active:#603891}
+.conditionFilters .conditionFilter[data-condition="promo"] {color:#b42318}
 .conditionFilters .conditionFilter[aria-pressed="true"] > span {
-  background:var(--condition-active);
-  border-color:var(--condition-active);
-  color:white;
+  font-weight:750;
+  border:0;
+  box-shadow:none;
 }
-.conditionCheck {visibility:hidden}
-.conditionFilter[aria-pressed="true"] .conditionCheck {visibility:visible}
+.page .conditionFilters .conditionFilter:focus-visible {
+  outline:none;
+  text-decoration:underline dotted;
+  text-underline-offset:3px;
+}
+.page .conditionFilters .conditionFilter[aria-pressed="true"]:focus-visible {
+  text-decoration:none;
+}
+.page .conditionFilters .conditionFilter[aria-pressed="true"]:focus-visible > span::after {
+  block-size:3px;
+}
+.conditionFilters .conditionFilter[aria-pressed="true"] > span::after {
+  content:"";
+  position:absolute;
+  inset-inline:6px;
+  inset-block-end:0;
+  block-size:2px;
+  border-radius:2px;
+  background:currentColor;
+}
 
 :global([role="dialog"]):has(> .offerContactsDialog) {
   align-self:flex-end;
@@ -283,3 +298,39 @@
 }
 
 .offerActions .checkoutButton:disabled>span{background:#e5e7eb;border-color:#d1d5db;color:#6b7280;box-shadow:none}
+
+
+.promoRibbon { display: inline-flex; border-radius: 6px; padding: 4px 10px; background: #a61b1b; color: #fff; font-size: .8rem; font-weight: 750; }
+.previewPhoto > .promoRibbon { position: absolute; inset-block-start: 8px; inset-inline-start: 8px; z-index: 1; }
+.promoPopup {
+  display:grid;
+  grid-template-rows:minmax(0,1fr) 100px;
+  gap:6px;
+  box-sizing:border-box;
+  block-size:min(490px,calc(100dvh - 2rem));
+  padding:4px;
+}
+.promoControls { display:grid; grid-template-rows:44px 44px; align-content:space-between; justify-items:center; }
+.promoClose { grid-row:2; background:transparent; }
+.promoClose[data-av-action] > span { background:transparent; border:2px solid #fff; border-radius:50%; box-shadow:none; color:#fff; }
+.promoCard {
+  touch-action:pan-y pinch-zoom;
+  display:grid;
+  grid-template-rows:minmax(0,1fr) auto auto auto auto;
+  justify-items:center;
+  align-items:center;
+  gap:clamp(4px,1.6dvh,10px);
+  min-block-size:0;
+  overflow:auto;
+  padding:clamp(8px,2dvh,16px);
+  border-radius:16px;
+  background:#fff;
+  color:#172033;
+  text-align:center;
+}
+.promoImage { inline-size:100%; block-size:100%; min-block-size:0; }
+.promoImage img { display:block; inline-size:100%; block-size:100%; object-fit:contain; }
+.promoCard h2 { margin:0; font-size:clamp(1rem,4vw,1.25rem); overflow-wrap:anywhere; }
+.promoCard strong { color:#a61b1b; font-size:1.4rem; }
+.promoNavigation { display:flex; align-items:center; justify-content:center; gap:12px; color:#fff; font-size:.875rem; }
+.promoNavigation button[data-av-action] > span { color:#fff; background:transparent; border-color:#ffffff66; border-radius:50%; }

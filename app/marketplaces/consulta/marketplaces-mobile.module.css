@@ -279,6 +279,9 @@
 .referenceRow button[data-av-action] > span {background:transparent;color:inherit;border-color:transparent;}
 .referenceHelp {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
 
+.referenceRow[data-clearance] { grid-template-columns: max-content minmax(0, 1fr); padding-inline: 0; }
+.referenceRow[data-clearance] .referenceControls { justify-content: space-between; padding-inline: 8px 2px; border-radius: 12px; }
+.referenceRow[data-clearance] p { grid-column: 1 / -1; }
 .productPricingRow { display: grid; gap: 8px; margin-top: 10px; }
 .productPricingRow[data-with-cost="true"] { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 .referenceControls { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; block-size: 48px; }
@@ -326,3 +329,59 @@
   .scanSection :is(.connectionOk, .connectionAlert) { margin-bottom: 4px; padding-block: 4px; }
   .scanSection + .allPricedProductsButton { margin-top: 8px; }
 }
+
+
+.clearanceActions { display: flex; align-items: start; gap: 8px; }
+.clearanceActions > form { flex: 1; min-inline-size: 0; }
+.clearanceActions .referenceRow[data-clearance] { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.clearanceFeatured { display: grid; justify-items: center; gap: 4px; font-size: 12px; font-weight: 900; }
+
+/* Preços da ficha: linhas discretas e sublinhado de foco nos campos editáveis. */
+.productPrices {
+  --price-divider: color-mix(in srgb, currentColor 16%, transparent);
+  --price-muted: #526277;
+  --price-focus: #006c84;
+  display:grid;
+  gap:8px;
+  margin-block:12px;
+}
+.dark .productPrices { --price-muted:#bac9d9; --price-focus:#74d8e4; }
+.productPrices .productPricingRow { margin:0; column-gap:16px; }
+.productPrices .referenceRow { padding:0; border-radius:0; }
+.productPrices .referenceRow label,
+.productPrices .clearanceFeatured > span,
+.productPrices .suggestedPriceHeading {
+  color:var(--price-muted);
+  font-size:12px;
+  font-weight:650;
+}
+.productPrices .referenceRow .referenceControls {
+  justify-content:space-between;
+  padding:0;
+  block-size:44px;
+  min-block-size:44px;
+  border-radius:0;
+  border-block-end:1px solid var(--price-divider);
+  background:none;
+  color:inherit;
+}
+.productPrices .referenceRow .referenceControls:focus-within {
+  box-shadow:inset 0 -2px var(--price-focus);
+}
+.productPrices .referenceControls button[data-av-action] { color:var(--price-focus); }
+.productPrices .referenceControls input {
+  padding-inline:0;
+  background:transparent;
+  color:inherit;
+  border:0;
+}
+.productPrices .referenceControls input:focus-visible { outline:none; }
+.productPrices .referenceControls strong { font-size:clamp(15px,4.2vw,21px); font-variant-numeric:tabular-nums; }
+.productPrices .suggestedPriceHeading { margin:6px 0 0; }
+.productPrices .priceGrid { margin:0; gap:0; padding-block:6px; }
+.productPrices .priceGrid > div { background:none; border-radius:0; padding:3px 2px; }
+.productPrices .priceGrid > div + div { border-inline-start:1px solid var(--price-divider); }
+.productPrices .priceGrid span { font-weight:650; }
+.productPrices .priceGrid strong { font-size:clamp(12px,3.7vw,17px); font-variant-numeric:tabular-nums; }
+.productPrices .clearanceActions { padding-block-start:8px; border-block-start:1px solid var(--price-divider); gap:12px; }
+.productPrices .clearanceFeatured { grid-template-rows:auto 44px; align-items:center; }

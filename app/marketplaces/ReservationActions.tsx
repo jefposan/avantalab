@@ -1,4 +1,5 @@
 'use client';
+import {formatarMoedaDigitada} from '@/app/lib/formatters';
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import CampoMoeda from '@/app/components/CampoMoeda';
@@ -12,7 +13,7 @@ import {DirectDialog,directMoney} from './DirectSaleActions';
 import useDirectSaleCommand from './useDirectSaleCommand';
 import type {LotsRequest} from './usePriceLotCapture';
 import styles from './direct-sales.module.css';
-export type ReservationContext=WarehouseContext&{actorId:string;canReserve:boolean;productId:string;reservations:StockReservation[];sync?:{status:'none'|'pending'|'synced';message:string}};
+export type ReservationContext={clearancePriceCents?:number|null}&WarehouseContext&{actorId:string;canReserve:boolean;productId:string;reservations:StockReservation[];sync?:{status:'none'|'pending'|'synced';message:string}};
 export default function ReservationActions({companyId,productId,request,disabled,dark,brand,className,onBusyChange,onChanged,readOnOpen=false}:{companyId:string;productId:string;request:LotsRequest;disabled?:boolean;dark?:boolean;brand?:string;className?:string;onBusyChange?:(busy:boolean)=>void;onChanged?:()=>void;readOnOpen?:boolean}){
  const [open,setOpen]=useState(false),[context,setContext]=useState<ReservationContext|null>(null),[error,setError]=useState('');
  const trigger=useRef<HTMLButtonElement>(null),generation=useRef(0);
@@ -77,7 +78,7 @@ function ReservationManager({companyId,context,request,contextError,dark,brand,o
    </form>}
    {!creating&&!selected&&<section aria-label="Reservas ativas">{context.reservations.length?context.reservations.map(r=><article className={styles.formSection} key={r.id}>
     <strong>Reservado · {r.buyer}</strong><p>{context.warehouses.find(w=>w.id===r.warehouseId)?.name} · {r.quantity} un.{r.actorId===context.actorId?' · Você':''}</p><small>{marketplaceDateTimeLabel(r.createdAt)}</small>{r.note&&<p>{r.note}</p>}
-    <div className={styles.actions}><BotaoAcaoCompacto variante="primario" onClick={()=>{setSelected(r);setAction('sell');setPrice('');}}>Concluir venda</BotaoAcaoCompacto><BotaoAcaoCompacto onClick={()=>{setSelected(r);setAction('cancel');setReview({action:'cancel',reservationId:r.id,reservationRevision:r.revision,buyerLabel:r.buyer,quantityLabel:r.quantity});}}>Cancelar reserva</BotaoAcaoCompacto></div>
+    <div className={styles.actions}><BotaoAcaoCompacto variante="primario" onClick={()=>{setSelected(r);setAction('sell');setPrice(context.clearancePriceCents && context.warehouses.some(w => w.id === r.warehouseId && !w.is_online) ? formatarMoedaDigitada(String(context.clearancePriceCents)) : '');}}>Concluir venda</BotaoAcaoCompacto><BotaoAcaoCompacto onClick={()=>{setSelected(r);setAction('cancel');setReview({action:'cancel',reservationId:r.id,reservationRevision:r.revision,buyerLabel:r.buyer,quantityLabel:r.quantity});}}>Cancelar reserva</BotaoAcaoCompacto></div>
    </article>):<p>Nenhuma reserva ativa deste produto.</p>}</section>}
    {selected&&action==='sell'&&<form onSubmit={prepare} className={styles.formSection}><h3>Concluir venda · {selected.buyer}</h3><p>{selected.quantity} un. de {context.warehouses.find(w=>w.id===selected.warehouseId)?.name}</p><label>Valor unitário (R$)<CampoMoeda value={price} onChange={setPrice} required/></label><label>Data da venda<CampoData anoCurto value={soldOn} onChange={setSoldOn} min="2000-01-01" max={saleToday()} required/></label><div className={styles.actions}><BotaoAcaoCompacto onClick={()=>setSelected(null)}>Voltar</BotaoAcaoCompacto><BotaoAcaoCompacto type="submit" variante="primario">Revisar venda</BotaoAcaoCompacto></div></form>}
   </>}

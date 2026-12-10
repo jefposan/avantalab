@@ -36,6 +36,9 @@ export type PriceConsultationResult = {
   };
   candidates?: Array<{ id: string; name: string; picture: string | null }>;
   prices?: PriceSuggestions;
+  clearancePriceCents?: number | null;
+  savedClearancePrice?: number | null;
+  clearanceFeatured?: boolean;
   sample?: { count: number; minimum: number; maximum: number; source: PriceSampleSource; offers?: WebPriceOffer[] };
   pendingPriceTaskId?: string;
   historyId?: string;
