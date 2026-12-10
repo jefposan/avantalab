@@ -20,6 +20,12 @@ export function PriceSaveIcon() {
   </svg>;
 }
 
+export function PriceCancelIcon() {
+  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+    <path d="m6 6 12 12M18 6 6 18" />
+  </svg>;
+}
+
 function costInput(cents: number | null) {
   return cents === null ? '' : formatarMoedaDigitada(String(cents));
 }
@@ -64,13 +70,13 @@ export default function ProductUnitCostForm({ costCents, disabled, onSave, clear
     <label htmlFor={editing ? fieldId : undefined}>{label}</label>
     <div className={`${styles.referenceControls} ${styles.marketPrice}`}>
       {editing ? <>
-        <CampoMoeda id={fieldId} inputRef={input} aria-label={label} aria-describedby={clearance ? undefined : "product-unit-cost-help"} value={value}
+        <CampoMoeda style={{ textAlign: 'center' }} id={fieldId} inputRef={input} aria-label={label} aria-describedby={clearance ? undefined : "product-unit-cost-help"} value={value}
           onChange={setDraft} disabled={disabled || saving} placeholder="0,00"
           onKeyDown={event => { if (event.key === 'Escape' && !saving) setDraft(null); }} />
-        <BotaoAcaoCompacto key="save-cost" type="submit" somenteIcone aria-label={saving ? (clearance ? 'Atualizando preço do Saldão' : 'Atualizando custo') : (clearance ? 'Salvar preço do Saldão' : 'Salvar custo')} disabled={disabled || saving || !canSave}>
+        <BotaoAcaoCompacto key="save-cost" variante="primario" data-price-action="save" type="submit" somenteIcone aria-label={saving ? (clearance ? 'Atualizando preço do Saldão' : 'Atualizando custo') : (clearance ? 'Salvar preço do Saldão' : 'Salvar custo')} disabled={disabled || saving || !canSave}>
           <PriceSaveIcon />
         </BotaoAcaoCompacto>
-        {clearance && <BotaoAcaoCompacto type="button" somenteIcone aria-label="Cancelar edição do preço" disabled={saving} onClick={() => setDraft(null)}>×</BotaoAcaoCompacto>}
+        <BotaoAcaoCompacto data-price-action="cancel" somenteIcone aria-label={clearance ? "Cancelar edição do preço" : "Cancelar edição do custo"} disabled={disabled || saving} onClick={() => setDraft(null)}><PriceCancelIcon /></BotaoAcaoCompacto>
       </> : <>
         <strong>{costCents === null ? '—' : formatarMoeda(costCents / 100)}</strong>
         {!readOnly && <BotaoAcaoCompacto key="edit-cost" type="button" somenteIcone variante="discreto" aria-label={clearance ? 'Editar preço do Saldão' : 'Editar custo unitário'} disabled={disabled}

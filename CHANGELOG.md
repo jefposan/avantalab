@@ -1,3 +1,8 @@
+## 3.4.0.107 - 10/12/2026
+
+- No AvantaPreços, abrir um produto ou salvar preços exibe o carregamento central. Em Saldão, Salvar grava juntos o preço da oferta, o destaque, a condição e os textos alterados. A ficha usa a revisão confirmada no próximo salvamento.
+- AvantaPreços: a edição do custo e da referência destaca o botão de confirmar e oferece um botão de cancelar com contorno visível. O valor fica centralizado no espaço antes dos botões. O campo em edição ganha fundo suave e contorno mais forte durante a digitação. Os preços sugeridos voltam a usar os fundos de cada faixa.
+
 ## 3.4.0.106 - 10/12/2026
 
 - Saldão Ofertas: padrão visual coral com tarja diagonal nas promoções e preço De/Por no pop-up, quando houver referência superior ao preço atual.

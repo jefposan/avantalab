@@ -7141,3 +7141,7 @@ Revisão 3.2.0.482: geração do DANFE não invalida o link temporário pelo tem
 
 <!-- ava-version: 3.4.0.106 -->
 - Revisão 3.4.0.106: sem impacto operacional. Refinamento visual da vitrine Saldão Ofertas.
+
+<!-- ava-version: 3.4.0.107 -->
+- No AvantaPreços, abrir um produto ou salvar preços exibe o carregamento central. Em Saldão, Salvar grava juntos o preço da oferta, o destaque, a condição e os textos alterados. A ficha usa a revisão confirmada no próximo salvamento.
+- Na edição do custo ou da referência, toque em ✓ para salvar ou em × para descartar a edição.

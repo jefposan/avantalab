@@ -61,20 +61,45 @@ export async function readClearanceOffer(db: SupabaseClient, companyId: string, 
 }
 
 export async function editClearanceOffer(db: SupabaseClient, companyId: string, input: unknown) {
-  const { productId, revision, offer } = objectValue(input);
+  const { productId, revision, offer, clearancePriceCents, featured } = objectValue(input);
   const raw = objectValue(offer);
-  const value = clearanceOfferFields(raw);
   if (!uuidIsValid(productId) || !Number.isSafeInteger(revision) || Number(revision) < 1 ||
+      (offer === undefined && clearancePriceCents === undefined && featured === undefined)) {
+    throw new MarketplaceError(400, 'invalid_clearance_offer', 'Confira os dados da oferta.');
+  }
+  if (offer !== undefined && (
       typeof raw.condition !== 'string' || (raw.condition !== '' && !productPostConditionLabel(raw.condition)) ||
       typeof raw.description !== 'string' || raw.description.length > 180 ||
-      typeof raw.details !== 'string' || raw.details.length > 160) {
+      typeof raw.details !== 'string' || raw.details.length > 160)) {
     throw new MarketplaceError(400, 'invalid_clearance_offer', 'Confira a condição, a descrição e os detalhes da oferta.');
   }
+  if (clearancePriceCents !== undefined &&
+      (!Number.isSafeInteger(clearancePriceCents) || Number(clearancePriceCents) < 1 || Number(clearancePriceCents) > 999999999)) {
+    throw new MarketplaceError(400, 'invalid_clearance_price', 'Informe um preço válido para o Saldão.');
+  }
+  if (featured !== undefined && typeof featured !== 'boolean') {
+    throw new MarketplaceError(400, 'invalid_clearance_featured', 'Confira o destaque da oferta.');
+  }
+
+  const now = new Date().toISOString();
   const { data, error } = await db.from('marketplace_products')
-    .update({ clearance_offer: value, revision: Number(revision) + 1, updated_at: new Date().toISOString() })
+    .update({
+      revision: Number(revision) + 1,
+      updated_at: now,
+      ...(offer !== undefined && { clearance_offer: clearanceOfferFields(raw) }),
+      ...(clearancePriceCents !== undefined && { clearance_price_cents: clearancePriceCents }),
+      ...(featured !== undefined && { clearance_featured_at: featured ? now : null }),
+    })
     .eq('empresa_id', companyId).eq('id', productId).eq('revision', revision).is('archived_at', null)
-    .select('revision,clearance_offer').maybeSingle();
+    .select('revision,clearance_offer,clearance_price_cents,clearance_featured_at').maybeSingle();
   if (error) throw new MarketplaceError(503, 'products_database', 'Não foi possível salvar a oferta do Saldão.');
   if (!data) throw new MarketplaceError(409, 'product_conflict', 'O cadastro mudou. Reabra o produto antes de editar a oferta.');
-  return { clearanceOffer: clearanceOfferFields(data.clearance_offer), clearanceOfferSaved: true, localProductRevision: data.revision };
+  return {
+    ...(data.clearance_offer && { clearanceOffer: clearanceOfferFields(data.clearance_offer) }),
+    clearanceOfferSaved: Boolean(data.clearance_offer),
+    ...(data.clearance_price_cents != null && { clearancePriceCents: data.clearance_price_cents }),
+    savedClearancePrice: data.clearance_price_cents ?? null,
+    clearanceFeatured: Boolean(data.clearance_featured_at),
+    localProductRevision: data.revision,
+  };
 }

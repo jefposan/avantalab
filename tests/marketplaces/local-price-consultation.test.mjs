@@ -168,11 +168,36 @@ test('Oferta do Saldão abre com o post anterior e mantém campos ao salvar', as
  const before=await consultLocalPrice(db,company,'actor',{productId:id});
  assert.deepEqual(before.clearanceOffer,{condition:'detailed',description:'Air Fryer sem uso',details:'Caixa rasgada'});
  assert.equal(db.writes,0);
- const request=new Request('http://localhost/api',{method:'PATCH',headers:{authorization:'Bearer price-editor'},body:JSON.stringify({empresaId:company,productId:id,action:'edit_clearance_offer',revision:3,offer:{...before.clearanceOffer,details:'Sem a caixa original'}})});
- const response=await PATCH(request);
+ const save=changes=>PATCH(new Request('http://localhost/api',{
+   method:'PATCH',
+   headers:{authorization:'Bearer price-editor'},
+   body:JSON.stringify({empresaId:company,productId:id,action:'edit_clearance_offer',...changes}),
+ }));
+ const textEdit=await save({revision:before.localProductRevision,offer:{...before.clearanceOffer,description:'Air Fryer revisada'}});
+ assert.equal(textEdit.status,200);
+ const { offer: savedText }=await textEdit.json();
+ assert.equal(savedText.clearanceOffer.description,'Air Fryer revisada');
+ const response=await save({
+   revision:savedText.localProductRevision,
+   offer:{...savedText.clearanceOffer,details:'Sem a caixa original'},
+   clearancePriceCents:22990,
+   featured:true,
+ });
  assert.equal(response.status,200);
  const after=await consultLocalPrice(db,company,'actor',{productId:id});
- assert.deepEqual(after.clearanceOffer,{condition:'detailed',description:'Air Fryer sem uso',details:'Sem a caixa original'});
+ assert.deepEqual(after.clearanceOffer,{condition:'detailed',description:'Air Fryer revisada',details:'Sem a caixa original'});
+ assert.equal(db.writes,2);
+ assert.equal(after.clearancePriceCents,22990);
+ assert.equal(after.clearanceFeatured,true);
+ const originalFeaturedAt=db.current.clearance_featured_at;
+ const saved=(await response.json()).offer;
+ const editAgain=await save({revision:saved.localProductRevision,clearancePriceCents:21990});
+ assert.equal(editAgain.status,200);
+ const updated=(await editAgain.json()).offer;
+ assert.equal(updated.localProductRevision,saved.localProductRevision+1);
+ assert.equal(updated.clearancePriceCents,21990);
+ assert.deepEqual(updated.clearanceOffer,after.clearanceOffer);
+ assert.equal(db.current.clearance_featured_at,originalFeaturedAt);
  assert.equal(db.post.draft.damage,'Caixa rasgada');
  assert.equal(db.current.stock_quantity,7);
 });

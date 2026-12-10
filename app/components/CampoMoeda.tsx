@@ -22,7 +22,7 @@ export function posicionarCursorMoeda(input: HTMLInputElement) {
 /** Campo monetário oficial: centavos, agrupamento pt-BR e cursor à direita. */
 export default function CampoMoeda({ value, onChange, inputRef, onFocus, onClick, style, ...props }: Props) {
   return <input {...props} ref={inputRef} type="text" inputMode="numeric" autoComplete={props.autoComplete ?? 'off'}
-    data-av-money="true" style={{ ...style, textAlign: 'right' }} value={formatarMoedaDigitada(value)}
+    data-av-money="true" style={{ textAlign: 'right', ...style }} value={formatarMoedaDigitada(value)}
     onFocus={event => { posicionarCursorMoeda(event.currentTarget); onFocus?.(event); }}
     onClick={event => { posicionarCursorMoeda(event.currentTarget); onClick?.(event); }}
     onChange={event => {

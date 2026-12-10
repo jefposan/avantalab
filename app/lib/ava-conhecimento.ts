@@ -3527,3 +3527,8 @@ GUIAS['gestao-web'] += ' Na ficha do AvantaPreços, Preço do Saldão pode ser a
 GUIAS['gestao-web'] += ' Na ficha do AvantaPreços, use Destaque ao lado do Preço do Saldão. A vitrine abre a oferta destacada mais recente que tenha saldo e preço. Promo exibe os produtos destacados disponíveis.';
 
 GUIAS['gestao-web'] += ' No AvantaPreços, selecione Saldão no estoque da ficha para revisar preço, destaque, condição e texto público da oferta. As descrições anteriores aparecem automaticamente. Salve para gravar as mudanças ou cancele para conservar os dados anteriores.';
+
+
+GUIAS['gestao-web'] += ' No Saldão da ficha do AvantaPreços, toque em Salvar para gravar juntos o preço, o destaque, a condição e os textos alterados. A próxima edição pode ser feita na mesma ficha.';
+
+GUIAS['gestao-web'] += ' Na edição do custo ou do preço de referência do AvantaPreços, ✓ salva e × cancela a edição.';

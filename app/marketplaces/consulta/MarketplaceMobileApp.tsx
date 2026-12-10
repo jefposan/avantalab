@@ -1,5 +1,4 @@
 'use client';
-import ChaveAtivacao from '@/app/components/ChaveAtivacao';
 import { APP_VERSION } from '@/app/lib/version';
 import { startPricePwaUpdate } from './pwa-update';
 
@@ -9,7 +8,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/app/lib/supabase';
 import CampoBusca from '@/app/components/CampoBusca';
 import CampoMoeda from '@/app/components/CampoMoeda';
-import ProductUnitCostForm, { PriceEditIcon, PriceSaveIcon, type SavedUnitCost } from './ProductUnitCostForm';
+import ProductUnitCostForm, { PriceCancelIcon, PriceEditIcon, PriceSaveIcon, type SavedUnitCost } from './ProductUnitCostForm';
 import { formatarMoedaDigitada } from '@/app/lib/formatters';
 import CarregamentoDadosModulo from '@/app/components/CarregamentoDadosModulo';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
@@ -326,7 +325,7 @@ export default function MarketplaceMobileApp() {
   const [savingPrice, setSavingPrice] = useState(false);
   const [stockBusy, setStockBusy] = useState(false);
   const [postOpen,setPostOpen]=useState(false);
-  const onStockUpdated = useCallback((revision: number) => setResult(current => current ? { ...current, localProductRevision: revision } : current), []);
+  const onStockUpdated = useCallback((revision: number) => setResult(current => current && revision > (current.localProductRevision ?? 0) ? { ...current, localProductRevision: revision } : current), []);
   const [internalNotes,setInternalNotes] = useState<{companyId:string;productId:string;historyId?:string;notes:string}|null>(null);
   const onInternalNotesLoaded = useCallback((value:{productId:string;historyId?:string;notes:string}) => setInternalNotes({...value,companyId:company?.id || ''}), [company?.id]);
   const resultNotes = internalNotes?.companyId===company?.id && (result?.localProductId ? internalNotes?.productId===result.localProductId : !!result?.historyId && internalNotes?.historyId===result.historyId) ? internalNotes?.notes : undefined;
@@ -803,8 +802,10 @@ export default function MarketplaceMobileApp() {
     <label htmlFor={editingReference?'history-market-price':undefined}>Preço de referência</label>
     <div className={`${styles.referenceControls} ${result.unitCostCents !== undefined ? styles.marketPrice : ''}`}>
     {editingReference && canEditPrices ? <>
-      <CampoMoeda id="history-market-price" inputRef={referenceInput} aria-label="Preço de referência" aria-describedby="reference-price-help" value={marketPriceDraft} onChange={setMarketPriceDraft} placeholder="0,00" disabled={loading||savingPrice||stockBusy} required onKeyDown={event=>{if(event.key==='Escape'&&!savingPrice){setEditingReference(false);setMarketPriceDraft(result.prices?formatarMoedaDigitada(String(Math.round(result.prices.market*100))):'');}}}/>
-      <BotaoAcaoCompacto key="save-reference" type="submit" somenteIcone aria-label={savingPrice ? 'Atualizando referência' : 'Salvar referência'} disabled={loading||savingPrice||stockBusy}><PriceSaveIcon /></BotaoAcaoCompacto>
+      <CampoMoeda style={{ textAlign: 'center' }} id="history-market-price" inputRef={referenceInput} aria-label="Preço de referência" aria-describedby="reference-price-help" value={marketPriceDraft} onChange={setMarketPriceDraft} placeholder="0,00" disabled={loading||savingPrice||stockBusy} required onKeyDown={event=>{if(event.key==='Escape'&&!savingPrice){setEditingReference(false);setMarketPriceDraft(result.prices?formatarMoedaDigitada(String(Math.round(result.prices.market*100))):'');}}}/>
+      <BotaoAcaoCompacto key="save-reference" variante="primario" data-price-action="save" type="submit" somenteIcone aria-label={savingPrice ? 'Atualizando referência' : 'Salvar referência'} disabled={loading||savingPrice||stockBusy}><PriceSaveIcon /></BotaoAcaoCompacto>
+      <BotaoAcaoCompacto data-price-action="cancel" somenteIcone aria-label="Cancelar edição da referência"
+        disabled={loading || savingPrice || stockBusy} onClick={() => setEditingReference(false)}><PriceCancelIcon /></BotaoAcaoCompacto>
     </>:<>
       <strong>{result.prices?money.format(result.prices.market):'—'}</strong>
       {canEditPrices && (result.localProductId||result.historyId)&&<BotaoAcaoCompacto key="edit-reference" type="button" somenteIcone variante="discreto" aria-label="Editar preço de referência" disabled={loading||savingPrice||stockBusy} onClick={event=>{event.preventDefault();setMarketPriceDraft(result.prices?formatarMoedaDigitada(String(Math.round(result.prices.market*100))):'');setEditingReference(true);}}><PriceEditIcon /></BotaoAcaoCompacto>}
@@ -814,6 +815,10 @@ export default function MarketplaceMobileApp() {
   </form> : null;
 
   return <div className={`${recebimentosStyles.page} ${styles.page} ${effectiveDark ? `${styles.dark} ${lotStyles.dark}` : ''}`} data-avantaprecos-viewport="ready">
+    <CarregamentoDadosModulo ativo={loading || savingPrice} escurecerFundo
+      titulo={savingPrice ? 'Salvando alterações…' : 'Carregando produto…'} mensagem="Aguarde um instante."
+      corPrimaria={priceSettings.settings?.profileColor} temaEscuro={effectiveDark}
+      onCancelar={loading && searchCancelable && !savingPrice ? () => cancelPriceSearch() : undefined} />
     <ColaboradorTopbar nomeDoPerfil={(company?.nome || 'Perfil da empresa').toLocaleUpperCase('pt-BR')} descricaoDaOperacao="Consulta rápida de produtos e preços">
       <button type="button" className={`${recebimentosStyles.btn} ${recebimentosStyles.btnGhost} ${recebimentosStyles.btnSm}`} disabled={stockBusy} onClick={() => void logout()}>Sair</button>
     </ColaboradorTopbar>
@@ -881,15 +886,18 @@ export default function MarketplaceMobileApp() {
                 onSave={async unitCost => {
                   const productId = result.localProductId;
                   const run = consultationRunRef.current;
-                  const response = await request('/api/modulos/marketplaces/precos/produto', {
-                    method: 'PATCH',
-                    body: JSON.stringify({ empresaId: company.id, action: 'edit_cost', productId, revision: result.localProductRevision, unitCost }),
-                  });
-                  const cost = response.cost as SavedUnitCost;
-                  if (run === consultationRunRef.current) {
-                    setResult(current => current && current.localProductId === productId && (current.localProductRevision ?? 0) < cost.localProductRevision ? { ...current, ...cost } : current);
-                  }
-                  return cost;
+                  setSavingPrice(true);
+                  try {
+                    const response = await request('/api/modulos/marketplaces/precos/produto', {
+                      method: 'PATCH',
+                      body: JSON.stringify({ empresaId: company.id, action: 'edit_cost', productId, revision: result.localProductRevision, unitCost }),
+                    });
+                    const cost = response.cost as SavedUnitCost;
+                    if (run === consultationRunRef.current) {
+                      setResult(current => current && current.localProductId === productId && (current.localProductRevision ?? 0) <= cost.localProductRevision ? { ...current, ...cost } : current);
+                    }
+                    return cost;
+                  } finally { setSavingPrice(false); }
                 }} />
             )}
           </div>
@@ -905,68 +913,24 @@ export default function MarketplaceMobileApp() {
           {!loading && result.historyId && <button type="button" className={styles.secondaryButton} onClick={() => void consult({ historyId: result.historyId })}><Icon name="refresh" />Consultar novamente</button>}
         </section>}
         {company && result.localProductId && stockChannel === 'clearance' && result.clearancePriceCents !== undefined && (
-          <>
-          <div className={styles.clearanceActions}>
-          <ProductUnitCostForm key={`clearance:${company.id}:${result.localProductId}`} clearance
-            costCents={result.clearancePriceCents ?? null} readOnly={!canEditPrices}
+          result.clearanceOffer && <ClearanceOfferForm key={result.localProductId} offer={result.clearanceOffer}
+            priceCents={result.clearancePriceCents} featured={result.clearanceFeatured} readOnly={!canEditPrices}
             disabled={loading || savingPrice || stockBusy || !result.localProductRevision}
-            onSave={async value => {
+            onSave={async changes => {
               const productId = result.localProductId;
               const run = consultationRunRef.current;
               setSavingPrice(true);
               try {
                 const response = await request('/api/modulos/marketplaces/precos/produto', {
                   method: 'PATCH',
-                  body: JSON.stringify({ empresaId: company.id, action: 'edit_clearance_price', productId, revision: result.localProductRevision, clearancePriceCents: Math.round(Number(value) * 100) }),
+                  body: JSON.stringify({ empresaId: company.id, action: 'edit_clearance_offer', productId, revision: result.localProductRevision, ...changes }),
                 });
-                const price = response.price as { clearancePriceCents: number; localProductRevision: number };
+                const saved = response.offer as Partial<Consultation> & { localProductRevision: number };
                 if (run === consultationRunRef.current) {
-                  setResult(current => current && current.localProductId === productId && (current.localProductRevision ?? 0) < price.localProductRevision ? { ...current, ...price, savedClearancePrice: price.clearancePriceCents } : current);
+                  setResult(current => current && current.localProductId === productId && (current.localProductRevision ?? 0) <= saved.localProductRevision ? { ...current, ...saved } : current);
                 }
               } finally { setSavingPrice(false); }
             }} />
-          {result.clearanceFeatured !== undefined && <div className={styles.clearanceFeatured}>
-            <span id="clearance-featured-label">Destaque</span>
-            <ChaveAtivacao somenteChave aria-labelledby="clearance-featured-label"
-              checked={result.clearanceFeatured ?? false} disabled={!canEditPrices || loading || savingPrice || stockBusy || !result.localProductRevision}
-              onChange={async featured => {
-                const productId = result.localProductId;
-                const run = consultationRunRef.current;
-                setSavingPrice(true);
-                setResultError('');
-                try {
-                  const response = await request('/api/modulos/marketplaces/precos/produto', {
-                    method: 'PATCH',
-                    body: JSON.stringify({ empresaId: company.id, action: 'edit_clearance_featured', productId, revision: result.localProductRevision, featured }),
-                  });
-                  const saved = response.featured as { clearanceFeatured: boolean; localProductRevision: number };
-                  if (run === consultationRunRef.current) {
-                    setResult(current => current && current.localProductId === productId && (current.localProductRevision ?? 0) < saved.localProductRevision ? { ...current, ...saved } : current);
-                  }
-                } catch (error) {
-                  if (run === consultationRunRef.current) setResultError(error instanceof Error ? error.message : 'Não foi possível atualizar o destaque.');
-                } finally { setSavingPrice(false); }
-              }} />
-          </div>}
-          </div>
-          {result.clearanceOffer && <ClearanceOfferForm key={result.localProductId} offer={result.clearanceOffer}
-            disabled={!canEditPrices || loading || savingPrice || stockBusy || !result.localProductRevision}
-            onSave={async offer => {
-              const productId = result.localProductId;
-              const run = consultationRunRef.current;
-              setSavingPrice(true);
-              try {
-                const response = await request('/api/modulos/marketplaces/precos/produto', {
-                  method: 'PATCH',
-                  body: JSON.stringify({ empresaId: company.id, action: 'edit_clearance_offer', productId, revision: result.localProductRevision, offer }),
-                });
-                const saved = response.offer as { clearanceOffer: ClearanceOffer; clearanceOfferSaved: boolean; localProductRevision: number };
-                if (run === consultationRunRef.current) {
-                  setResult(current => current && current.localProductId === productId && (current.localProductRevision ?? 0) < saved.localProductRevision ? { ...current, ...saved } : current);
-                }
-              } finally { setSavingPrice(false); }
-            }} />}
-          </>
         )}
         </section>
         {result.referenceStatus === 'preserved' && result.prices && !loading && <p className={styles.searchNotice} role="status">Referência anterior preservada e conferida no servidor.</p>}
