@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
+import { saleNotificationBody } from './sale-notification.ts';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -20,14 +21,18 @@ Deno.serve(async request => {
   const { data: batch, error } = await db.rpc('claim_marketplace_price_sale_push');
   if (error) return new Response(null, { status: 503 });
   const results = await Promise.allSettled((batch || []).map(async job => {
+    const direct = Boolean(job.direct_sale_id);
+    const saleKey = direct ? 'direct_sale_id' : 'sale_id';
     const [subscription, order] = await Promise.all([
       db.from(subscriptions).select('*').eq('id', job.subscription_id).maybeSingle(),
-      db.from('marketplace_sales').select('id,empresa_id,provider,status').eq('id', job.sale_id).maybeSingle(),
+      direct
+        ? db.from('marketplace_direct_sales').select('id,empresa_id,status,product_name,quantity').eq('id', job.direct_sale_id).maybeSingle()
+        : db.from('marketplace_sales').select('id,empresa_id,provider,status,snapshot').eq('id', job.sale_id).maybeSingle(),
     ]);
     if (subscription.error || order.error) throw new Error('load');
     const sub = subscription.data, sale = order.data;
     if (!sub || !sale || sub.empresa_id !== sale.empresa_id) return;
-    const match = { sale_id: sale.id, subscription_id: sub.id, attempts: job.attempts };
+    const match = { [saleKey]: sale.id, subscription_id: sub.id, attempts: job.attempts };
     const finish = async () => {
       const response = await db.from(jobs).update({ sent_at: new Date().toISOString() }).match(match);
       if (response.error) throw new Error('acknowledgement');
@@ -39,12 +44,12 @@ Deno.serve(async request => {
     ]);
     if (membership.error || dedicated.error || module.error) throw new Error('access');
     if ((!membership.data?.length && !dedicated.data?.length) || !module.data?.ativo || (module.data.expira_em && Date.parse(module.data.expira_em) <= Date.now()) ||
-        !(sale.status === 'paid' || (sale.provider === 'magalu' && sale.status === 'confirmed'))) return finish();
+        !(sale.status === 'paid' || sale.status === 'confirmed')) return finish();
     try {
       await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify({
         type: 'avantaprecos-sale', saleId: sale.id, companyId: sale.empresa_id,
         title: 'Nova venda confirmada',
-        body: sale.provider === 'magalu' ? 'Magalu · Toque para ver o pedido.' : 'Mercado Livre · Toque para ver o pedido.',
+        body: saleNotificationBody('snapshot' in sale ? sale.snapshot?.items : [{ title: sale.product_name, quantity: sale.quantity }]),
       }), { TTL: 3600, topic: sale.id.replaceAll('-', ''), timeout: 8000 });
     } catch (cause) {
       const status = (cause as { statusCode?: number }).statusCode;

@@ -2,6 +2,7 @@ import { authorizePriceSales } from '@/app/modules/marketplaces/services/price-a
 import { managementFailure, MarketplaceError } from '@/app/modules/marketplaces/services/management-access';
 import { objectValue, uuidIsValid } from '@/app/modules/marketplaces/services/listing-model';
 import { readStoredFinancial, sameFinancialRevision } from '@/app/modules/marketplaces/services/sales-financial';
+import { publicDirectSale, directSaleAsMarketplace } from '@/app/modules/marketplaces/services/direct-sales';
 import { toCents } from '@/app/modules/marketplaces/sales-financial';
 
 export const runtime = 'nodejs';
@@ -15,7 +16,19 @@ export async function GET(request: Request) {
       .select('id,connection_id,provider,provider_order_id,status,updated_at,snapshot')
       .eq('empresa_id', empresaId).eq('id', saleId).maybeSingle();
     if (error) throw error;
-    if (!sale) throw new MarketplaceError(404, 'sale_not_found', 'Pedido não encontrado nesta empresa.');
+    if (!sale) {
+      const direct = await db.from('marketplace_direct_sales').select('*')
+        .eq('empresa_id', empresaId).eq('id', saleId).maybeSingle();
+      if (direct.error) throw direct.error;
+      if (!direct.data) throw new MarketplaceError(404, 'sale_not_found', 'Pedido não encontrado nesta empresa.');
+      const record = publicDirectSale(direct.data);
+      const detail = directSaleAsMarketplace(record);
+      return Response.json({
+        orderId: detail.orderId, provider: 'direct', account: record.warehouseName, status: detail.status,
+        date: detail.soldAt, items: [{ title: record.productName, quantity: record.quantity, unitPrice: record.unitPriceCents }],
+        gross: record.totalCents, fees: null, freight: null, net: null,
+      }, { headers: { 'Cache-Control': 'private, no-store' } });
+    }
     const snapshot = objectValue(sale.snapshot);
     const [account, financial] = await Promise.all([
       db.from('marketplace_connections').select('seller_name').eq('empresa_id', empresaId).eq('id', sale.connection_id).maybeSingle(),

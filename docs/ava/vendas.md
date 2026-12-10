@@ -6778,3 +6778,6 @@ Revisão 3.2.0.482: geração do DANFE não invalida o link temporário pelo tem
 - Revisão 3.2.0.554: Sem impacto operacional no AvantaVendas; regra de confirmação alterada apenas na Gestão Financeira Web/Mobile.
 
 - Revisão 3.4.0.100: configurações de preços, faturamento e aparência são salvas automaticamente após a alteração válida, assim como edições de usuários existentes. Não há botão geral Salvar alterações; criar usuário, validar ou excluir conta continuam sendo ações explícitas.
+
+<!-- ava-version: 3.4.0.102 -->
+- Revisão 3.4.0.102: Sem impacto operacional no AvantaVendas. A atualização é dos avisos no AvantaPreços.

@@ -7126,3 +7126,6 @@ Revisão 3.2.0.482: geração do DANFE não invalida o link temporário pelo tem
 - Revisão 3.2.0.554: Despesas fixas e parceladas programadas não são efetivadas pela passagem da data. Permanecem previstas e, ao vencer, pendentes de confirmação até Confirmar na data ou Aceitar hoje. Salvar edição preserva previsão. Lançamentos avulsos atuais informados diretamente continuam sendo registros manuais.
 
 - Revisão 3.4.0.100: configurações de preços, faturamento e aparência são salvas automaticamente após a alteração válida, assim como edições de usuários existentes. Não há botão geral Salvar alterações; criar usuário, validar ou excluir conta continuam sendo ações explícitas.
+
+<!-- ava-version: 3.4.0.102 -->
+- Revisão 3.4.0.102: No AvantaPreços, os avisos de vendas confirmadas incluem quantidade e título dos itens de pedidos do Mercado Livre, Magalu e vendas diretas. Ao tocar, o PWA abre a venda.

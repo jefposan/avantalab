@@ -3520,4 +3520,4 @@ GUIAS['gestao-web'] += ' Revisão 3.4.0.100: Conta de recebimento do APP mostra 
 
 // Revisão 3.4.0.100: preferências do painel de configurações e edições de usuários existentes usam salvamento automático; criação de usuário e ações Asaas permanecem explícitas.
 
-GUIAS['gestao-web'] += ' Em AvantaPreços, o botão Vendas fica ao lado das ações de lote e abre o Resultado de vendas para perfis já autorizados no Marketplace ou usuários dedicados com Registrar vendas. Ative ou desative as notificações pela chave Avisos de venda na área Vendas. No celular, os cards de Vendas do mês abrem o mesmo detalhe do pedido usado pelo aviso de venda confirmada.';
+GUIAS['gestao-web'] += ' Em AvantaPreços, o botão Vendas fica ao lado das ações de lote e abre o Resultado de vendas para perfis já autorizados no Marketplace ou usuários dedicados com Registrar vendas. Ative ou desative as notificações pela chave Avisos de venda na área Vendas. No celular, os cards de Vendas do mês abrem o mesmo detalhe do pedido usado pelo aviso de venda confirmada. Os avisos do Mercado Livre, Magalu e vendas diretas exibem a quantidade e o título dos itens vendidos.';

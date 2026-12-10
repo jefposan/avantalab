@@ -1,9 +1,9 @@
 {
-  "baseDeploymentId": "dpl_7MHTokp9fHttgmi2Y77nZive7cxk",
+  "baseDeploymentId": "dpl_5hUhX67zdmjgnwUaU7tiUeKXFxwE",
   "migrations": [
     {
-      "path": "supabase/migrations/20261210180000_avantaprecos_sale_push.sql",
-      "sha256": "139fe987e59ac92872f6d01111fbc013b32ca4ff95c63e51624675dc8aca18b7"
+      "path": "supabase/migrations/20261210190000_avantaprecos_direct_sale_push.sql",
+      "sha256": "bd25d4e5fdfcb39a7db8338a41c683736061e90e6b338ce5e3d746b5677126a2"
     }
   ]
 }

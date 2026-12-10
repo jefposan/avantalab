@@ -12,3 +12,8 @@ chaves VAPID da Gestão. Configurar o JWT público legado no Vault como
 O teste local emula a entrega e a abertura com nenhuma janela do PWA ativa.
 Para validar o transporte real até o celular, é necessário um ambiente de teste
 HTTPS com o PWA instalado, a migração e a função com credenciais VAPID.
+
+A migração `20261210190000_avantaprecos_direct_sale_push` inclui vendas diretas,
+inclusive reservas convertidas em venda. Em uma atualização, publicar primeiro
+a versão compatível do processador e a rota de detalhe do AvantaPreços antes
+de ativar o gatilho para vendas diretas.

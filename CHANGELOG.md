@@ -1,3 +1,7 @@
+## 3.4.0.102 - 10/12/2026
+
+- AvantaPreços: avisar sobre vendas diretas e mostrar quantidade e título dos itens nos avisos de venda.
+
 ## 3.4.0.101 - 10/12/2026
 
 - AvantaPreços: abrir o Resultado de vendas pelo botão Vendas ao lado das ações de lote, com o mês atual e acesso às informações dos pedidos.
