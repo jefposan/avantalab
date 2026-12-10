@@ -1,3 +1,7 @@
+## 3.4.0.108 - 10/12/2026
+
+- AvantaPreços: o valor fica centralizado ao editar o Preço do Saldão.
+
 ## 3.4.0.107 - 10/12/2026
 
 - No AvantaPreços, abrir um produto ou salvar preços exibe o carregamento central. Em Saldão, Salvar grava juntos o preço da oferta, o destaque, a condição e os textos alterados. A ficha usa a revisão confirmada no próximo salvamento.

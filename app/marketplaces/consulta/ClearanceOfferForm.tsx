@@ -69,6 +69,7 @@ export default function ClearanceOfferForm({ offer, priceCents, featured, readOn
         <label htmlFor={editingPrice ? 'product-clearance-price' : undefined}>Preço do Saldão</label>
         <div className={`${styles.referenceControls} ${styles.marketPrice}`}>
           {editingPrice ? <CampoMoeda id="product-clearance-price" inputRef={priceInput} value={priceDraft}
+            style={{ textAlign: 'center', paddingInline: 8 }}
             aria-invalid={invalidPrice} onChange={value => { setPriceDraft(value); setMessage(''); }}
             disabled={locked} placeholder="0,00" /> : <>
             <strong>{priceCents === null ? '—' : formatarMoeda(priceCents / 100)}</strong>
