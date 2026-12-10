@@ -26,7 +26,7 @@ export function createSearchRenderFixture(overrides={}){
    if(full==='app/lib/formatters'||full==='app/lib/version')return load(full+'.ts');
    if(full.endsWith('/pwa-update'))return {startPricePwaUpdate:()=>undefined};
    if(full.endsWith('/ProductUnitCostForm'))return load(full+'.tsx');
-   if(full==='app/components/CampoMoeda')return load(full+'.tsx');
+   if(['app/components/CampoMoeda','app/components/ChaveAtivacao'].includes(full))return load(full+'.tsx');
    if(full.endsWith('.css')){const key=styles.get(full)||'p'+styles.size;styles.set(full,key);return component(new Proxy({},{get:(_,name)=>`${key}_${String(name)}`}));}
    if(full==='app/lib/supabase')return{supabase:{auth:{getSession:()=>{throw Error('Não pode acessar rede no render');}}}};
    if(full.endsWith('usePriceLotCapture'))return component(()=>({active:null,capture:async()=>null,resolve:async()=>{},activate:()=>{}}));
@@ -51,7 +51,7 @@ export function createSearchRenderFixture(overrides={}){
    if(full.endsWith('ColaboradorTopbar')||full.endsWith('CampoBusca')||full.endsWith('BotaoAcaoCompacto')||full.endsWith('PriceSearchProgress')||full.endsWith('PriceResearchDetails')||full.endsWith('DetalhesRolaveis'))return load(full+'.tsx');
    throw Error('Import não simulado: '+id);
   };
-  vm.runInNewContext(ts.transpileModule(readFileSync(resolve(root,file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:localRequire,Intl,AbortController,AbortSignal,crypto,setTimeout,clearTimeout,requestAnimationFrame:fn=>fn(),cancelAnimationFrame:()=>{},console});
+  vm.runInNewContext(ts.transpileModule(readFileSync(resolve(root,file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:localRequire,process:{env:{NODE_ENV:"test"}},Intl,AbortController,AbortSignal,crypto,setTimeout,clearTimeout,requestAnimationFrame:fn=>fn(),cancelAnimationFrame:()=>{},console});
   return exports;
  }
  const app=load(main).default;

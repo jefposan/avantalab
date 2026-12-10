@@ -67,13 +67,13 @@ export default function ProductUnitCostForm({ costCents, disabled, onSave, clear
         <CampoMoeda id={fieldId} inputRef={input} aria-label={label} aria-describedby={clearance ? undefined : "product-unit-cost-help"} value={value}
           onChange={setDraft} disabled={disabled || saving} placeholder="0,00"
           onKeyDown={event => { if (event.key === 'Escape' && !saving) setDraft(null); }} />
-        <BotaoAcaoCompacto key="save-cost" type="submit" somenteIcone aria-label={saving ? `Atualizando ${label}` : `Salvar ${label}`} disabled={disabled || saving || !canSave}>
+        <BotaoAcaoCompacto key="save-cost" type="submit" somenteIcone aria-label={saving ? (clearance ? 'Atualizando preço do Saldão' : 'Atualizando custo') : (clearance ? 'Salvar preço do Saldão' : 'Salvar custo')} disabled={disabled || saving || !canSave}>
           <PriceSaveIcon />
         </BotaoAcaoCompacto>
         {clearance && <BotaoAcaoCompacto type="button" somenteIcone aria-label="Cancelar edição do preço" disabled={saving} onClick={() => setDraft(null)}>×</BotaoAcaoCompacto>}
       </> : <>
         <strong>{costCents === null ? '—' : formatarMoeda(costCents / 100)}</strong>
-        {!readOnly && <BotaoAcaoCompacto key="edit-cost" type="button" somenteIcone variante="discreto" aria-label={`Editar ${label}`} disabled={disabled}
+        {!readOnly && <BotaoAcaoCompacto key="edit-cost" type="button" somenteIcone variante="discreto" aria-label={clearance ? 'Editar preço do Saldão' : 'Editar custo unitário'} disabled={disabled}
           onClick={event => { event.preventDefault(); setFeedback(null); setDraft(saved); }}><PriceEditIcon /></BotaoAcaoCompacto>}
       </>}
     </div>
