@@ -300,8 +300,44 @@
 .offerActions .checkoutButton:disabled>span{background:#e5e7eb;border-color:#d1d5db;color:#6b7280;box-shadow:none}
 
 
-.promoRibbon { display: inline-flex; border-radius: 6px; padding: 4px 10px; background: #a61b1b; color: #fff; font-size: .8rem; font-weight: 750; }
-.previewPhoto > .promoRibbon { position: absolute; inset-block-start: 8px; inset-inline-start: 8px; z-index: 1; }
+.promoRibbon {
+  position:absolute;
+  z-index:1;
+  inset-block-start:28px;
+  inset-inline-start:-55px;
+  inline-size:186px;
+  padding-block:7px;
+  background:linear-gradient(135deg,#dc0709,#a10005);
+  color:#fff;
+  box-shadow:0 2px 6px #78000440;
+  font-size:15px;
+  font-weight:800;
+  line-height:1.25;
+  letter-spacing:.06em;
+  text-align:center;
+  text-transform:uppercase;
+  transform:rotate(-45deg);
+  pointer-events:none;
+}
+.promoImage,.previewCard[data-promo] .previewPhoto {
+  position:relative;
+  overflow:hidden;
+  isolation:isolate;
+  background:
+    radial-gradient(ellipse at 115% 135%,#ee554d8c 0 60%,transparent 60.5%),
+    radial-gradient(ellipse at 10% 18%,#ffe3cf 0,transparent 69%),
+    linear-gradient(150deg,#ffad90,#f78273);
+}
+.previewCard[data-promo] .previewPhoto { border-radius:inherit; }
+.previewCard[data-promo] .previewPhoto > .promoRibbon {
+  inset-block-start:17px;
+  inset-inline-start:-58px;
+  inline-size:164px;
+  padding-block:5px;
+  font-size:11px;
+}
+.previewCard[data-promo] .previewPhoto img,.promoImage img { mix-blend-mode:multiply; }
+.previewCard[data-promo] .previewPrices strong { color:#a10005; }
 .promoPopup {
   display:grid;
   grid-template-rows:minmax(0,1fr) 100px;
@@ -316,21 +352,42 @@
 .promoCard {
   touch-action:pan-y pinch-zoom;
   display:grid;
-  grid-template-rows:minmax(0,1fr) auto auto auto auto;
-  justify-items:center;
-  align-items:center;
-  gap:clamp(4px,1.6dvh,10px);
+  grid-template-rows:minmax(70px,1fr) auto;
   min-block-size:0;
   overflow:auto;
-  padding:clamp(8px,2dvh,16px);
-  border-radius:16px;
-  background:#fff;
+  border-radius:18px;
+  background:#fff6ed;
   color:#172033;
   text-align:center;
 }
-.promoImage { inline-size:100%; block-size:100%; min-block-size:0; }
-.promoImage img { display:block; inline-size:100%; block-size:100%; object-fit:contain; }
-.promoCard h2 { margin:0; font-size:clamp(1rem,4vw,1.25rem); overflow-wrap:anywhere; }
-.promoCard strong { color:#a61b1b; font-size:1.4rem; }
+.promoImage { inline-size:100%; min-block-size:0; }
+.promoImage img {
+  display:block;
+  inline-size:100%;
+  block-size:100%;
+  box-sizing:border-box;
+  padding:8px 16% 7px;
+  object-fit:contain;
+}
+.promoContent { display:grid; justify-items:center; gap:clamp(5px,1.3dvh,11px); padding:clamp(8px,1.7dvh,14px); }
+.promoContent h2 { margin:0; font-size:clamp(1rem,4vw,1.25rem); overflow-wrap:anywhere; }
+.promoPrices { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:center; gap:3px 12px; }
+.promoPrices > span { color:#564e4b; font-size:clamp(.78rem,3.4vw,.95rem); white-space:nowrap; }
+.promoPrices strong { color:#a10005; font-size:clamp(1.2rem,5.3vw,1.65rem); white-space:nowrap; }
+.promoPrices small { font-size:.7em; }
+.promoOfferLink {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  min-block-size:44px;
+  padding-inline:20px;
+  border-radius:10px;
+  background:#b4080b;
+  color:#fff;
+  font-weight:700;
+  text-decoration:none;
+}
+.promoOfferLink:focus-visible { outline:2px solid #8a0004; outline-offset:3px; }
 .promoNavigation { display:flex; align-items:center; justify-content:center; gap:12px; color:#fff; font-size:.875rem; }
 .promoNavigation button[data-av-action] > span { color:#fff; background:transparent; border-color:#ffffff66; border-radius:50%; }

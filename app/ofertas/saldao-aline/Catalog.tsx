@@ -174,7 +174,7 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
     const clearance=filter==='online'?null:offer.clearance;
     const prices=[...(online?.links.map(link=>link.priceCents)??[]),...(clearance?.priceCents?[clearance.priceCents]:[])];
     const amount=prices.length?Math.min(...prices):null;
-    return <article key={offer.id} className={styles.previewCard}><a className={styles.previewOpen} onClick={evento=>abrirProduto(evento,offer.id)} href={`?oferta=${encodeURIComponent(offer.id)}`}>
+    return <article key={offer.id} className={styles.previewCard} data-promo={filter==='promo' || undefined}><a className={styles.previewOpen} onClick={evento=>abrirProduto(evento,offer.id)} href={`?oferta=${encodeURIComponent(offer.id)}`}>
      <div className={styles.previewPhoto}>{filter==='promo' && offer.featuredAt && offer.clearance?.priceCents && <span className={styles.promoRibbon}>Oferta</span>}{offer.image?<img src={offer.image} alt="" loading="lazy" referrerPolicy="no-referrer"/>:<span>Foto indisponível</span>}</div>
      <div className={styles.previewBody}>
       <h2>{offer.name}</h2>
@@ -253,12 +253,18 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
           }}>
           <div className={styles.promoImage}>
             {featuredOffer.image&&<img src={featuredOffer.image} alt="" referrerPolicy="no-referrer"/>}
+            <span className={styles.promoRibbon}>Oferta</span>
           </div>
-          <span className={styles.promoRibbon}>Oferta</span>
-          <h2>{featuredOffer.name}</h2>
-          <strong>{offerMoney(featuredOffer.clearance.priceCents)}</strong>
-          <a className={styles.previewDetails} href={`?oferta=${encodeURIComponent(featuredOffer.id)}`}
-            onClick={event=>{setPromoDismissed(true);abrirProduto(event,featuredOffer.id);}}>Ver oferta <span aria-hidden="true">›</span></a>
+          <div className={styles.promoContent}>
+            <h2>{featuredOffer.name}</h2>
+            <div className={styles.promoPrices}>
+              {featuredOffer.referenceCents !== null && featuredOffer.referenceCents > featuredOffer.clearance.priceCents &&
+                <span>De <del>{offerMoney(featuredOffer.referenceCents)}</del></span>}
+              <strong><small>Por</small> {offerMoney(featuredOffer.clearance.priceCents)}</strong>
+            </div>
+            <a className={styles.promoOfferLink} href={`?oferta=${encodeURIComponent(featuredOffer.id)}`}
+              onClick={event=>{setPromoDismissed(true);abrirProduto(event,featuredOffer.id);}}>Ver oferta <span aria-hidden="true">›</span></a>
+          </div>
         </section>
         <div className={styles.promoControls}>
         {featuredOffers.length>1&&<nav className={styles.promoNavigation} aria-label="Navegar pelas ofertas em destaque">

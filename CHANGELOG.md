@@ -1,3 +1,7 @@
+## 3.4.0.106 - 10/12/2026
+
+- Saldão Ofertas: padrão visual coral com tarja diagonal nas promoções e preço De/Por no pop-up, quando houver referência superior ao preço atual.
+
 ## 3.4.0.105 - 10/12/2026
 
 - AvantaPreços e Saldão Ofertas: a ficha separa Todos, Saldão e Online. A oferta do Saldão mostra condição e descrição já cadastradas e permite revisar, salvar ou cancelar no próprio produto.
