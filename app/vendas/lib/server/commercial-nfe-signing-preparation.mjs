@@ -142,7 +142,7 @@ export function createPostgresCommercialNfeSigningPreparationRepository({ pool }
           nr.id as numero_reserva_id,nr.company_id as numero_empresa_id,nr.establishment_id as numero_establishment_id,
           nr.emission_id as numero_emissao_id,nr.document_type as numero_documento_tipo,
           nr.series as numero_serie,nr.number as numero_valor,nr.status as numero_situacao,
-          case when prepared.public_payload->>'draftContentDigest'=c.correction_digest
+          case when coalesce(prepared.public_payload->>'draftDigest', prepared.public_payload->>'draftContentDigest')=c.correction_digest
                then prepared.public_payload
                else coalesce(c.preparation_payload,prepared.public_payload) end as preparacao_publica
         from fiscal_private.emissions e

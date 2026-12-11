@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {PGlite} from '@electric-sql/pglite';
 import {createFiscalDraftDeleteService,handleFiscalDraftDelete} from '../../app/vendas/lib/server/fiscal-draft-delete.mjs';
 import {createPostgresFiscalRepository} from '../../app/vendas/lib/server/fiscal-postgres-repository.mjs';
 import {createFiscalEmissionLifecycleService} from '../../app/vendas/lib/server/fiscal-emission-lifecycle.mjs';
 import {createCommercialNfeCancellationService,NFE_CANCELLATION_CONFIRMATION} from '../../app/vendas/lib/server/commercial-nfe-cancellation.mjs';
 import {runFiscalCheckout} from '../../app/vendas/lib/server/fiscal-checkout.mjs';
+import {createCommercialNfePreparationService} from '../../app/vendas/lib/server/commercial-nfe-preparation.mjs';
 import {listReleasedFiscalGaps} from '../../app/vendas/lib/server/fiscal-number-availability.mjs';
 const companyId='ec9604fd-38f2-429b-9c00-c4bc6c642b0e',actorId='20000000-0000-4000-8000-000000000001',draftId='30000000-0000-4000-8000-000000000001',otherId='30000000-0000-4000-8000-000000000002';
 const context={companyId,actorId,moduleId:'vendas',active:true,moduleActive:true,effectivePermissions:{'fiscal.cancel':true}};
@@ -173,14 +175,33 @@ test('falha antes do transporte devolve o número, revalida o mesmo rascunho e c
     const read = () => repo.runInTransaction(tx => tx.getEmission(draftId));
     const fullContext = {...context,effectivePermissions:{'fiscal.issue':true,'fiscal.prepare':true}};
     const input = {action:'issue',draftId,idempotencyKey:'retry-after-unsent'};
+    await db.query('update fiscal_private.emissions set origin_id=draft_id where id=$1', [draftId]);
+    const issuer = {establishmentId:companyId};
+    const digest = createHash('sha256').update(JSON.stringify({
+      companyId, customer:{}, documentType:'nfe', issuer, items:[], orderId:draftId, payment:{}, totals:{},
+    })).digest('hex');
+    const draft = {id:draftId, companyId, operationId:draftId, originType:'avulsa', documentType:'nfe',
+      status:'pronto', issuerSnapshot:issuer, customerSnapshot:{}, itemsSnapshot:[], totalsSnapshot:{},
+      paymentSnapshot:{}, contentDigest:digest};
+    const blocked = await lifecycle.transition({
+      companyId, emissionId:draftId, expectedVersion:1, operationKey:'block-private-material', toState:'prepared',
+      publicPayload:{xml:'<NFe/>', nested:{certificate:'certificado-sintetico', password:'senha-sintetica'}},
+    });
+    assert.equal(blocked.ok,false);
+    assert.equal(blocked.errors.length,3);
+    assert.ok(blocked.errors.every(error=>error.code==='AV-FISCAL-LIFECYCLE-SENSITIVE'));
     let signingCalls=0;
     const runtime = {
       fiscalExecution:{environment:'producao',transmissionAllowed:true,productionTransmissionAllowed:true},
       fiscalLifecycle:lifecycle,
       fiscalDraftRepository:{get:async()=>({companyId,documentType:'nfe',emission:await read()})},
-      nfePreparationService:{prepare:async({idempotencyKey})=>lifecycle.transition({
-        companyId,emissionId:draftId,expectedVersion:(await read()).version,operationKey:idempotencyKey,toState:'prepared',
-      })},
+      nfePreparationService:createCommercialNfePreparationService({
+        repository:{load:async()=>({draft,emission:await read()}),findPreparedOperation:async()=>null},
+        emissionLifecycle:lifecycle, environment:'producao', clock:()=>syntheticNow,
+        fiscalRuleResolver:async()=>({valid:true,items:{}}),
+        preparationBuilder:async()=>({valid:true,schemaValid:true,preparationId:'synthetic-checkout',series:'2',
+          candidateNumber:1,accessKeyPreview:'1'.repeat(44),technicalNumericCode:'12345678'}),
+      }),
       nfeNumberReservationService:{reserve:({emissionId,expectedVersion,idempotencyKey})=>lifecycle.reserveNumber({
         companyId,emissionId,expectedVersion,operationKey:idempotencyKey,
       })},
@@ -194,7 +215,13 @@ test('falha antes do transporte devolve o número, revalida o mesmo rascunho e c
     assert.equal(saved.ok,true);
     assert.equal((await db.query('select count(*)::int n from fiscal_private.number_reservations')).rows[0].n,0);
     const first=await runFiscalCheckout({context:fullContext,input,runtime});
-    assert.equal(first.code,'AV-NFE-SIGN-CERTIFICATE');
+    assert.equal(first.code,'AV-NFE-SIGN-CERTIFICATE',JSON.stringify(first));
+    const {rows:[{public_payload:prepared}]} = await db.query(
+      "select public_payload from fiscal_private.events where emission_id=$1 and event_type='emission.prepared'", [draftId],
+    );
+    assert.equal(prepared.draftDigest,digest);
+    assert.equal(Object.hasOwn(prepared,'draftContentDigest'),false);
+    assert.equal(Object.hasOwn(prepared,'xml'),false);
     assert.equal((await read()).state,'draft');
     assert.equal((await numbering(repo,'producao')(otherId)).reservation.number,1);
     const repeated=await runFiscalCheckout({context:fullContext,input,runtime});

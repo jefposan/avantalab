@@ -367,7 +367,7 @@ export default function VendasIntegrado({ initialContext, initialCompanyId }: { 
     try{
       const {data}=await supabase.auth.getSession();const token=data.session?.access_token;
       if(!token){send(false,[],'Confirme novamente sua sessão na Gestão.');return false;}
-      const records=await fetchCommercialPages({url:`/api/modulos/vendas/commercial/receivables?companyId=${perfilId}`,key:'receivables',token});
+      const records=await fetchCommercialPages({url:`/api/modulos/vendas/commercial/receivables?companyId=${perfilId}`,key:'receivables',token,signal:AbortSignal.timeout(30_000)});
       send(true,records);return true;
     }catch{send(false,[],'A conexão com os recebimentos está indisponível.');return false;}
   },[origemPrototipo]);
@@ -447,28 +447,36 @@ export default function VendasIntegrado({ initialContext, initialCompanyId }: { 
       destination.postMessage({ type: OPERATION_SNAPSHOT_TYPE, ...payload }, origemPrototipo);
     };
     send({ state: 'loading' });
+    const channels = ['vendas', 'servicos'];
     try {
-      const { data } = await supabase.auth.getSession();
+      const { data } = await aguardarComLimite(supabase.auth.getSession(), 10_000, 'Sessão indisponível.');
       const token = data.session?.access_token;
       if (!token) throw new Error('Sessão indisponível');
       const signal = AbortSignal.timeout(30_000);
-      const results = await Promise.allSettled(['vendas', 'servicos'].map(async channel => {
-        const params = new URLSearchParams({ companyId: perfilId, channel });
-        const operations = await fetchCommercialPages({
-          url: `/api/modulos/vendas/commercial/operations?${params}`, key: 'operations', token, signal,
-        }).catch(error => {
-          if (error?.status === 403) return [];
-          throw error;
-        });
-        send({ state: 'loading', ok: true, channel, operations });
+      const results = await Promise.all(channels.map(async channel => {
+        try {
+          const params = new URLSearchParams({ companyId: perfilId, channel });
+          const operations = await fetchCommercialPages({
+            url: `/api/modulos/vendas/commercial/operations?${params}`, key: 'operations', token, signal,
+          }).catch(error => {
+            if (error?.status === 403) return [];
+            throw error;
+          });
+          send({ state: 'ready', ok: true, channel, operations });
+          return true;
+        } catch {
+          send({ state: 'error', channel });
+          return false;
+        }
       }));
-      if (results.every(result => result.status === 'fulfilled')) {
-        send({ state: 'ready' });
-        return true;
-      }
-    } catch { /* A lista exibida permanece disponível para nova tentativa. */ }
-    send({ state: 'error' });
-    return false;
+      const complete = results.every(Boolean);
+      send({ state: complete ? 'ready' : 'error' });
+      return complete;
+    } catch {
+      for (const channel of channels) send({ state: 'error', channel });
+      send({ state: 'error' });
+      return false;
+    }
   }, [origemPrototipo]);
 
   const carregarResumo = useCallback(async (companyId:string, start?:string, end?:string) => {

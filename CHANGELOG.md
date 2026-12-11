@@ -1,3 +1,9 @@
+## 3.4.0.115 — Vendas: corrigir a emissão de NF-e, salvar clientes incompletos e agilizar a navegação
+
+- Corrige o registro de auditoria que interrompia a preparação da NF-e antes da reserva de número. O registro usa somente a impressão digital da revisão, com a proteção de XML e credenciais preservada.
+- Salva preferências comerciais de clientes com dados fiscais incompletos, mantém a situação Revisar cadastro e fecha o formulário após confirmação.
+- Libera as páginas de Vendas e Serviços quando a própria lista fica pronta e agrupa consultas das ordens de serviço por página.
+
 ## 3.4.0.114 - 11/12/2026
 
 - Anúncios Marketplace: card de Produtos cadastrados com preços por canal e datas registradas, detalhes por conta e edição de custo e referência até R$ 99.000,00.

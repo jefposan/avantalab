@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.114 -->
+<!-- ava-version: 3.4.0.115 -->
+
+> Revisão 3.4.0.115: Em Vendas e Serviços, a lista de preços do cliente pode ser alterada com os dados fiscais incompletos. O cadastro fica em revisão.
 
 > Revisão 3.4.0.114: A navegação lateral de Vendas e Serviços indica qual página está carregando e mantém o menu aberto no desktop. Pedidos bonificados de Vendas e Serviços têm total a cobrar de R$ 0,00 e ficam fora das entradas automáticas de Venda Avantalab.
 

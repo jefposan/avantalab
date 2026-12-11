@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.114 -->
+<!-- ava-version: 3.4.0.115 -->
+
+> Revisão 3.4.0.115: Salvar alterações fecha a edição do cliente após confirmação. É possível mudar a lista de preços com o endereço incompleto. O cliente fica como Revisar cadastro até completar os dados fiscais. Corrigida a falha de auditoria na preparação da NF-e, antes da reserva e do envio. A nota pode ser retomada no mesmo rascunho.
 
 > Revisão 3.4.0.114: Ao selecionar uma página no menu lateral de Vendas e Serviços, o indicador de carregamento aparece no topo da área de conteúdo até a página estar pronta. Ative **Pedido bonificado** em **Condições comerciais** no pedido. Os preços dos itens ficam como referência, o total a cobrar fica zerado e os campos de pagamento ficam inativos. O fluxo de faturamento baixa os produtos com estoque controlado, sem criar parcelas nem enviar receita à Gestão.
 

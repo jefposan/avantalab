@@ -27,9 +27,14 @@ test('SQL real: consumidor final assina com dados e preparação da mesma revis�
  const loaded=await repo.load({companyId:'company',emissionId:'note'});assert.equal(loaded.draft.customerSnapshot.consumerFinal,true);assert.equal(loaded.draft.totalsSnapshot.operationNature,'Venda para consumidor final');assert.deepEqual(loaded.preparationPayload,current);assert.equal(commercialNfeFiscalSnapshotDigest(loaded,rules,issuedAt),current.fiscalSnapshotDigest);assert.notEqual(current.fiscalSnapshotDigest,old.fiscalSnapshotDigest);
  assert.equal(await repo.load({companyId:'other',emissionId:'note'}),null);
  await db.query('update fiscal_private.emission_corrections set preparation_payload=$1 where emission_id=$2',[{schemaValid:false,source:'saved_pending_revision'},'note']);assert.equal((await repo.load({companyId:'company',emissionId:'note'})).preparationPayload.schemaValid,false,'Revisão pendente nunca pode herdar evidência válida antiga.');
- const revalidated = {...current,draftContentDigest:'revised'};
- await db.query('insert into fiscal_private.events values ($1,$2,$3,4,$4)',['company','note','emission.prepared',revalidated]);
+ const legacy = {...current,draftContentDigest:'revised'};
+ await db.query('insert into fiscal_private.events values ($1,$2,$3,4,$4)',['company','note','emission.prepared',legacy]);
+ assert.deepEqual((await repo.load({companyId:'company',emissionId:'note'})).preparationPayload,legacy);
+ const revalidated = {...current,draftDigest:'revised'};
+ await db.query('insert into fiscal_private.events values ($1,$2,$3,5,$4)',['company','note','emission.prepared',revalidated]);
  assert.deepEqual((await repo.load({companyId:'company',emissionId:'note'})).preparationPayload,revalidated);
+ await db.query('insert into fiscal_private.events values ($1,$2,$3,6,$4)',['company','note','emission.prepared',{...old,draftDigest:'base'}]);
+ assert.equal((await repo.load({companyId:'company',emissionId:'note'})).preparationPayload.schemaValid,false);
 
  }finally{await db.close();}
 });

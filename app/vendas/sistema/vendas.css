@@ -1753,6 +1753,7 @@ td strong { color: #293c4e; font-size: 10.7px; }
 .form-error { margin: 10px 0 0; color: var(--av-danger); font-size: 10px; font-weight: 750; }
 .dialog-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 9px; min-width: 0; padding: 8px 22px; background: var(--av-surface-soft,#f7f9fb); border-top: 1px solid var(--av-border-soft); }
 .dialog-footer > [data-av-action="compact"] { flex-shrink: 0; }
+.client-form-save-error { flex-basis: 100%; margin: 0; }
 .dialog:has(.commercial-action-menu) { width: min(1100px,100%); }
 .dialog:has(.commercial-action-menu) > header { padding: 20px 28px; color: var(--av-profile-on-primary,#fff); background: var(--av-profile-primary,var(--av-blue-900)); border-bottom: 0; align-items: center; }
 .dialog:has(.commercial-action-menu) > header h2 { color: inherit; font-size: 22px; font-weight: 600; }

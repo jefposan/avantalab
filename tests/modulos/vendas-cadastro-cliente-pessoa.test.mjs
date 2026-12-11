@@ -56,7 +56,8 @@ test('formulário pede tipo de pessoa antes do documento e esconde campos empres
   assert.match(form, /client-address-district/);
   assert.match(form, /client-address-city/);
   assert.match(form, /client-address-state/);
-  assert.match(form, /!municipalityIsResolved\(form\.cityCode\) &&/);
+  assert.match(form, /!clientFiscalRegistrationReady\(form\) &&/);
+  assert.match(form, /Com dados fiscais incompletos, o cliente fica como <strong>Revisar cadastro<\/strong>/);
   assert.match(form, /className="form-grid client-commercial-grid"/);
   assert.doesNotMatch(form, /lookup-notice/);
   assert.match(styles, /\.client-address-grid > \.client-address-district, \.client-address-grid > \.client-address-city \{ grid-column: span 5; \}/);

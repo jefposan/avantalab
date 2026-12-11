@@ -409,7 +409,7 @@ export function createCommercialNfePreparationService({
           documentGeneratorReference: NFE_SP_XML_REFERENCE,
           issuancePreparationReference: NFE_ISSUANCE_PREPARATION_REFERENCE,
           schemaValid: true,
-          draftContentDigest: data.draft.contentDigest,
+          draftDigest: data.draft.contentDigest,
           candidateSeries: preparation.series,
           candidateNumber: preparation.candidateNumber,
           issuedAt,

@@ -83,7 +83,7 @@ test('a lista de Vendas chega ao iframe mesmo quando a consulta de Serviços fal
  const destination={postMessage:payload=>messages.push(payload)};
  let rejectServices;
  const services=new Promise((_,reject)=>{rejectServices=reject;});
- const env={exports:{},URLSearchParams,AbortSignal,useCallback:fn=>fn,iframeRef:{current:{contentWindow:destination}},
+ const env={exports:{},URLSearchParams,AbortSignal,useCallback:fn=>fn,aguardarComLimite:promise=>promise,iframeRef:{current:{contentWindow:destination}},
   operacoesGenerationRef:{current:0},activeCompanyRef:{current:'perfil'},UUID_PATTERN:/^perfil$/,
   OPERATION_SNAPSHOT_TYPE:'operacoes',origemPrototipo:'http://localhost:3000',
   supabase:{auth:{getSession:async()=>({data:{session:{access_token:'sessao-sintetica'}}})}},
@@ -96,9 +96,13 @@ test('a lista de Vendas chega ao iframe mesmo quando a consulta de Serviços fal
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(messages[0].state,'loading');
  assert.equal(messages[1].channel,'vendas');
+ assert.equal(messages[1].state,'ready');
+ assert.equal(messages.length,2);
  assert.equal(messages[1].operations[0].id,'ORC-1');
  rejectServices(new Error('Resposta sintética indisponível'));
  assert.equal(await loaded,false);
+ assert.equal(messages.at(-2).channel,'servicos');
+ assert.equal(messages.at(-2).state,'error');
  assert.equal(messages.at(-1).state,'error');
 });
 

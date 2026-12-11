@@ -3249,9 +3249,20 @@ function formatName(value: string) {
   }).join('');
 }
 
+function clientFiscalRegistrationReady(client: ClientRecord, cityCode = client.cityCode) {
+  const addressReady = client.cep.replace(/\D/g, '').length === 8 && client.street.trim()
+    && client.number.trim() && client.district.trim() && client.cityName.trim()
+    && /^[A-Z]{2}$/i.test(client.state.trim()) && municipalityIsResolved(cityCode);
+  const stateRegistrationReady = client.profile === 'Pessoa física' || client.fiscal !== 'Contribuinte ICMS'
+    || Boolean(client.stateRegistration.trim() && client.stateRegistration.trim().toLowerCase() !== 'isento');
+  return Boolean(addressReady && stateRegistrationReady);
+}
+
 function ClientFormDialog({ priceTables=[],open, client, clientRecords, sellers, defaultSeller, connected, onClose, onSave }: { priceTables?:FiscalNoteEditorOptions['priceTables'];open: boolean; client: ClientRecord | null; clientRecords: ClientRecord[]; sellers: string[]; defaultSeller: string; connected: boolean; onClose: () => void; onSave: (client: ClientRecord) => Promise<ConfirmedSave> }) {
   const completeActions = useContext(RecordActionFlowContext)?.complete;
   const cepLookupRequestRef=useRef(0);
+  const saveInProgress = useRef(false);
+  const saveErrorRef = useRef<HTMLParagraphElement>(null);
   const [form, setForm] = useState<ClientRecord>(() => client ? { ...client } : emptyClient(defaultSeller));
   const [error, setError] = useState('');
   const [lookup, setLookup] = useState<{ kind: 'cnpj' | 'cep'; message: string; tone: 'success' | 'error' } | null>(null);
@@ -3271,6 +3282,9 @@ function ClientFormDialog({ priceTables=[],open, client, clientRecords, sellers,
   }, [client, defaultSeller, open]);
 
   useEffect(()=>()=>{cepLookupRequestRef.current+=1;},[client,open]);
+  useEffect(() => {
+    if (error) saveErrorRef.current?.focus();
+  }, [error]);
 
   const update = <K extends keyof ClientRecord>(key: K, value: ClientRecord[K]) => setForm((current) => ({ ...current, [key]: value }));
   const updateMunicipality = (patch: Partial<Pick<ClientRecord, 'cityName' | 'state' | 'cep'>>) => {
@@ -3437,7 +3451,7 @@ function ClientFormDialog({ priceTables=[],open, client, clientRecords, sellers,
     }
   };
   const save = async () => {
-    if (saving) return;
+    if (saveInProgress.current) return;
     const isIndividual = form.profile === 'Pessoa física';
     const documentDigits = isIndividual ? form.document.replace(/\D/g, '') : sanitizarCnpj(form.document);
     const cepDigits = form.cep.replace(/\D/g, '');
@@ -3446,11 +3460,11 @@ function ClientFormDialog({ priceTables=[],open, client, clientRecords, sellers,
     if (!form.legalName.trim()) { setError(isIndividual ? 'Informe o nome completo.' : 'Informe a razão social.'); return; }
     if (form.email.trim() && !isValidEmail(form.email)) { setError('Informe um e-mail válido ou deixe o campo em branco.'); return; }
     if (form.phone.trim() && ![10, 11].includes(form.phone.replace(/\D/g, '').length)) { setError('Informe um telefone com DDD válido ou deixe o campo em branco.'); return; }
-    if (form.fiscal === 'Contribuinte ICMS' && !form.stateRegistration.trim()) { setError('Informe a inscrição estadual do contribuinte de ICMS.'); return; }
-    if (cepDigits.length !== 8 || !form.street.trim() || !form.number.trim() || !form.district.trim() || !form.cityName.trim() || form.state.trim().length !== 2) { setError('Complete o CEP, logradouro, número, bairro, cidade e UF.'); return; }
-    if (!municipalityIsResolved(cityCode)) { setError('Não foi possível identificar o município fiscal. Use Buscar CEP ou revise cidade e UF.'); return; }
+    if (cepDigits && cepDigits.length !== 8) { setError('Informe o CEP com 8 dígitos ou deixe o campo em branco.'); return; }
+    const state = form.state.trim().toUpperCase();
+    if (state && !/^[A-Z]{2}$/.test(state)) { setError('Informe a UF com duas letras ou deixe o campo em branco.'); return; }
     const duplicate = clientRecords.some((item) => item.id !== form.id && item.document.replace(/[.\/\-\s]/g, '').toUpperCase() === documentDigits);
-    if (duplicate) { setError('Já existe um cliente cadastrado com este CNPJ.'); return; }
+    if (duplicate) { setError(`Já existe um cliente cadastrado com este ${isIndividual ? 'CPF' : 'CNPJ'}.`); return; }
     const saved: ClientRecord = {
       ...form,
       id: form.id || `CLI-${Date.now().toString().slice(-6)}`,
@@ -3460,18 +3474,27 @@ function ClientFormDialog({ priceTables=[],open, client, clientRecords, sellers,
       document: isIndividual ? formatCpf(form.document) : formatCnpj(form.document),
       cep: formatCep(form.cep),
       cityCode,
-      state: form.state.trim().toLocaleUpperCase('pt-BR').slice(0, 2),
-      city: `${form.cityName.trim()}/${form.state.trim().toLocaleUpperCase('pt-BR').slice(0, 2)}`,
+      state,
+      city: state && form.cityName.trim() ? `${form.cityName.trim()}/${state}` : form.cityName.trim(),
+      status: form.status === 'Inativo' || clientFiscalRegistrationReady(form, cityCode) ? form.status : 'Revisar cadastro',
     };
+    saveInProgress.current = true;
+    setError('');
     setSaving(true);
-    const result = await onSave(saved);
-    setSaving(false);
-    if (result.ok) {
-      completeActions?.();
-      onClose();
-      return;
+    try {
+      const result = await onSave(saved);
+      if (result.ok) {
+        completeActions?.();
+        onClose();
+      } else {
+        setError(result.message || 'Não foi possível salvar o cliente. Os dados foram mantidos para uma nova tentativa.');
+      }
+    } catch {
+      setError('A conexão foi interrompida. Confira a lista antes de tentar salvar novamente.');
+    } finally {
+      saveInProgress.current = false;
+      setSaving(false);
     }
-    setError(result.message || 'Não foi possível salvar o cliente. Os dados foram mantidos para uma nova tentativa.');
   };
   const isIndividual = form.profile === 'Pessoa física';
 
@@ -3501,14 +3524,14 @@ function ClientFormDialog({ priceTables=[],open, client, clientRecords, sellers,
       <section className="client-form-section" aria-labelledby="client-address-title">
         <div className="client-section-heading"><h3 id="client-address-title">Endereço de faturamento e entrega</h3></div>
         <div className="form-grid client-address-grid">
-          <label className="field"><span>CEP *</span><div className="lookup-control"><input inputMode="numeric" maxLength={9} value={form.cep} onChange={(event) => updateMunicipality({ cep: formatCep(event.target.value) })} placeholder="00000-000"/><button type="button" onClick={searchCep} disabled={searching === 'cep'}>{searching === 'cep' ? 'Buscando…' : 'Buscar'}</button></div>{lookup?.kind === 'cep' && <small className={`lookup-message ${lookup.tone}`} role="status">{lookup.message}</small>}</label>
-          <label className="field"><span>Logradouro *</span><input value={form.street} onChange={(event) => update('street', event.target.value)} placeholder="Rua, avenida ou estrada"/></label>
-          <label className="field"><span>Número *</span><input value={form.number} onChange={(event) => update('number', event.target.value)} placeholder="Número ou S/N"/></label>
+          <label className="field"><span>CEP</span><div className="lookup-control"><input inputMode="numeric" maxLength={9} value={form.cep} onChange={(event) => updateMunicipality({ cep: formatCep(event.target.value) })} placeholder="00000-000"/><button type="button" onClick={searchCep} disabled={searching === 'cep'}>{searching === 'cep' ? 'Buscando…' : 'Buscar'}</button></div>{lookup?.kind === 'cep' && <small className={`lookup-message ${lookup.tone}`} role="status">{lookup.message}</small>}</label>
+          <label className="field"><span>Logradouro</span><input value={form.street} onChange={(event) => update('street', event.target.value)} placeholder="Rua, avenida ou estrada"/></label>
+          <label className="field"><span>Número</span><input value={form.number} onChange={(event) => update('number', event.target.value)} placeholder="Número ou S/N"/></label>
           <label className="field"><span>Complemento</span><input value={form.complement} onChange={(event) => update('complement', event.target.value)} placeholder="Sala, bloco, conjunto"/></label>
-          <label className="field client-address-district"><span>Bairro *</span><input value={form.district} onChange={(event) => update('district', event.target.value)} placeholder="Bairro"/></label>
-          <label className="field client-address-city"><span>Cidade *</span><input value={form.cityName} onChange={(event) => updateMunicipality({ cityName: event.target.value })} placeholder="Município"/></label>
-          <label className="field client-address-state"><span>UF *</span><input maxLength={2} value={form.state} onChange={(event) => updateMunicipality({ state: event.target.value.toLocaleUpperCase('pt-BR') })} placeholder="SP"/></label>
-          {!municipalityIsResolved(form.cityCode) && <p className="field-message error client-address-error" role="status">Busque o CEP ou revise cidade e UF para identificar o município fiscal.</p>}
+          <label className="field client-address-district"><span>Bairro</span><input value={form.district} onChange={(event) => update('district', event.target.value)} placeholder="Bairro"/></label>
+          <label className="field client-address-city"><span>Cidade</span><input value={form.cityName} onChange={(event) => updateMunicipality({ cityName: event.target.value })} placeholder="Município"/></label>
+          <label className="field client-address-state"><span>UF</span><input maxLength={2} value={form.state} onChange={(event) => updateMunicipality({ state: event.target.value.toLocaleUpperCase('pt-BR') })} placeholder="SP"/></label>
+          {form.status !== 'Inativo' && !clientFiscalRegistrationReady(form) && <p className="field-message client-address-error" role="status">Com dados fiscais incompletos, o cliente fica como <strong>Revisar cadastro</strong>.</p>}
         </div>
       </section>
       <section className="client-form-section" aria-labelledby="client-commercial-title">
@@ -3520,9 +3543,12 @@ function ClientFormDialog({ priceTables=[],open, client, clientRecords, sellers,
           <label className="field client-commercial-status"><span>Status</span><select value={form.status} onChange={(event) => update('status', event.target.value as ClientRecord['status'])}><option>Ativo</option><option>Revisar cadastro</option><option>Inativo</option></select></label>
         </div>
       </section>
-      {error && <p className="form-error" role="alert">{error}</p>}
     </div>
-    <footer className="dialog-footer"><BotaoAcaoCompacto type="button" variante="secundario" onClick={onClose} disabled={saving}>Cancelar</BotaoAcaoCompacto><BotaoAcaoCompacto type="button" variante="primario" onClick={() => void save()} disabled={saving}>{saving ? 'Salvando…' : client ? 'Salvar alterações' : 'Cadastrar cliente'}</BotaoAcaoCompacto></footer>
+    <footer className="dialog-footer">
+      {error && <p ref={saveErrorRef} className="form-error client-form-save-error" role="alert" tabIndex={-1}>{error}</p>}
+      <BotaoAcaoCompacto type="button" variante="secundario" onClick={onClose} disabled={saving}>Cancelar</BotaoAcaoCompacto>
+      <BotaoAcaoCompacto type="button" variante="primario" onClick={() => void save()} disabled={saving}>{saving ? 'Salvando…' : client ? 'Salvar alterações' : 'Cadastrar cliente'}</BotaoAcaoCompacto>
+    </footer>
   </Dialog>;
 }
 
@@ -6665,6 +6691,10 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
   const [fiscalResultRequest, setFiscalResultRequest] = useState<{draftId:string;requestId:string}>();
   const [created, setCreated] = useState<CreatedRecord[]>([]);
   const [operationsState, setOperationsState] = useState<'loading'|'ready'|'error'>(integratedManagementRuntime ? 'loading' : 'ready');
+  const [operationsChannels, setOperationsChannels] = useState<{ vendas: typeof operationsState; servicos: typeof operationsState }>(() => ({
+    vendas: integratedManagementRuntime ? 'loading' : 'ready',
+    servicos: integratedManagementRuntime ? 'loading' : 'ready',
+  }));
   const [clientRecords, setClientRecords] = useState<ClientRecord[]>(integratedManagementRuntime ? [] : clients);
   const [supplierRecords, setSupplierRecords] = useState<SupplierRecord[]>([]);
   const [catalogRecords, setCatalogRecords] = useState<CatalogItem[]>(() => integratedManagementRuntime ? [] : inventory.map((item) => normalizeCatalogTaxProfile(item) as CatalogItem));
@@ -6800,7 +6830,8 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
   const catalogSectionLoading = catalogLoading && viewNeedsCatalog;
   const menuWaitingForData = menuDestination === view && (
     catalogSectionLoading
-    || (['vendas', 'servicos', 'orcamentos'].includes(view) && operationsState === 'loading')
+    || ((view === 'vendas' || view === 'servicos') && operationsChannels[view] === 'loading')
+    || (view === 'orcamentos' && operationsChannels.vendas === 'loading' && operationsChannels.servicos === 'loading')
     || (view === 'clientes' && customerOptionsStatus === 'loading')
     || (view === 'recebimentos' && financialState === 'loading')
   );
@@ -7007,6 +7038,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     setMenuDestination(null);
     setCreated([]);
     setOperationsState('loading');
+    setOperationsChannels({ vendas: 'loading', servicos: 'loading' });
     setClientRecords([]);
     setCustomerOptionsStatus('loading');
     setSupplierRecords([]);
@@ -7301,8 +7333,14 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
       }
       if (event.data?.type === OPERATION_SNAPSHOT_TYPE) {
         const {state, channel, operations} = event.data;
-        if (state === 'loading' || state === 'ready' || state === 'error') setOperationsState(state);
-        if (!Array.isArray(operations) || !['vendas', 'servicos'].includes(channel) || event.data.ok !== true) return;
+        if (channel !== 'vendas' && channel !== 'servicos') {
+          if (state === 'loading' || state === 'ready' || state === 'error') setOperationsState(state);
+          return;
+        }
+        if (state === 'ready' || state === 'error') {
+          setOperationsChannels(current => ({ ...current, [channel]: state }));
+        }
+        if (!Array.isArray(operations) || event.data.ok !== true) return;
         const statusLabel = (value: string): CreatedRecord['status'] => ({ rascunho: 'Rascunho', salvo: 'Salvo', confirmado: 'Confirmado', em_separacao: 'Em separação', faturado: 'Faturado', cancelado: 'Cancelado', devolvido: 'Devolvido', agendado: 'Agendado', em_execucao: 'Em execução', concluido: 'Concluído' } as Record<string, CreatedRecord['status']>)[value] || 'Salvo';
         const records = operations.flatMap<CreatedRecord>((operation: any) => {
           if (operation?.channel !== channel || !operation?.id || !['orcamento', 'pedido', 'ordem_servico'].includes(operation.type)) return [];
@@ -9419,6 +9457,14 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
         {(view === 'orcamentos' || (view === 'novo_orcamento' && editingQuote)) && <div hidden={view !== 'orcamentos'}><QuotesView suspended={view !== 'orcamentos'} brand={profileColor} company={moduleSettings.company} companyLogoUrl={companyLogoUrl} created={created} state={operationsState} canView={can}
           onNew={() => openQuote('vendas')} onRetry={() => window.parent.postMessage({type: OPERATION_READY_TYPE}, managementBridgeOrigin)}
           onEdit={openQuoteEditor} onConvert={openQuoteAsOrder} onNotify={setToast}/></div>}
+        {(view === 'vendas' || view === 'servicos') && operationsChannels[view] === 'error' && <div role="status">
+          <p>Não foi possível atualizar a lista.</p>
+          <BotaoAcaoCompacto onClick={() => {
+            setOperationsChannels(current => ({ ...current, [view]: 'loading' }));
+            setMenuDestination(view);
+            if (managementBridgeOrigin) window.parent.postMessage({ type: OPERATION_READY_TYPE }, managementBridgeOrigin);
+          }}>Tentar novamente</BotaoAcaoCompacto>
+        </div>}
         {view === 'vendas' && <SalesView payments={moduleSettings.payments} receivables={receivableRecords} financialState={financialState} stockControlEnabled={stockControls.enabled} brand={profileColor}
           companyLogoUrl={companyLogoUrl}
           paperSize={moduleSettings.commercial.orderPrintPaper||'A4'}

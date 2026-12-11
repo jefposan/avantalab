@@ -22,7 +22,7 @@ test('menu indica a página solicitada até a renderização ou a resposta dos d
  const end=source.indexOf('  useEffect(',start);
  const code=source.slice(start,end)+'\nexports.loading=menuLoading;';
  const state={exports:{},view:'painel',menuDestination:'clientes',menuTransitionPending:true,
-   customerOptionsStatus:'loading',operationsState:'loading',financialState:'ready',catalogSectionLoading:false};
+   customerOptionsStatus:'loading',operationsChannels:{vendas:'loading',servicos:'loading'},financialState:'ready',catalogSectionLoading:false};
  const check=(change,expected)=>{
    Object.assign(state,change);
    vm.runInNewContext(code,{...state});
@@ -32,8 +32,10 @@ test('menu indica a página solicitada até a renderização ou a resposta dos d
  check({view:'clientes',menuTransitionPending:false},true);
  check({customerOptionsStatus:'ready'},false);
  check({view:'vendas',menuDestination:'vendas'},true);
- check({view:'orcamentos',menuDestination:'orcamentos'},true);
- check({operationsState:'error'},false);
+ check({operationsChannels:{vendas:'ready',servicos:'loading'}},false);
+ check({view:'servicos',menuDestination:'servicos'},true);
+ check({view:'orcamentos',menuDestination:'orcamentos'},false);
+ check({view:'servicos',menuDestination:'servicos',operationsChannels:{vendas:'ready',servicos:'error'}},false);
  check({view:'estoque',menuDestination:'estoque',catalogSectionLoading:true},true);
  check({catalogSectionLoading:false},false);
  check({view:'recebimentos',menuDestination:'recebimentos',financialState:'loading'},true);

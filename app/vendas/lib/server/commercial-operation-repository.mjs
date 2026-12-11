@@ -114,6 +114,38 @@ const confirmedOrderId = `case when source.tipo='orcamento' then (
       limit 1
     ) end as pedido_confirmado_id`;
 
+async function loadServiceOrders(client, companyId, orders) {
+  if (!orders.length) return new Map();
+  const ids = orders.map(order => order.id);
+  const [services, checklist, materials, attachments] = await Promise.all([
+    client.query('select * from public.vendas_ordens_servico where empresa_id=$1 and operacao_id=any($2::uuid[])', [companyId, ids]),
+    client.query('select * from public.vendas_os_checklist where empresa_id=$1 and operacao_id=any($2::uuid[]) order by operacao_id,posicao,id', [companyId, ids]),
+    client.query('select * from public.vendas_os_materiais where empresa_id=$1 and operacao_id=any($2::uuid[]) order by operacao_id,criado_em,id', [companyId, ids]),
+    client.query('select * from public.vendas_os_anexos where empresa_id=$1 and operacao_id=any($2::uuid[]) order by operacao_id,criado_em,id', [companyId, ids]),
+  ]);
+  const byOperation = ({ rows = [] }) => {
+    const grouped = new Map();
+    for (const row of rows) {
+      const group = grouped.get(row.operacao_id);
+      if (group) group.push(row);
+      else grouped.set(row.operacao_id, [row]);
+    }
+    return grouped;
+  };
+  const serviceById = new Map((services.rows || []).map(row => [row.operacao_id, row]));
+  const checklistById = byOperation(checklist);
+  const materialsById = byOperation(materials);
+  const attachmentsById = byOperation(attachments);
+  return new Map(orders.map(order => {
+    const details = mapServiceOrder(serviceById.get(order.id), checklistById.get(order.id), materialsById.get(order.id), attachmentsById.get(order.id));
+    return [order.id, details && {
+      id: order.id, companyId: order.companyId, year: Number(order.year), number: Number(order.number),
+      status: order.status, version: order.version, convertedFromId: order.convertedFromId || null,
+      customerSnapshot: order.customerSnapshot, total: order.total, ...details,
+    }];
+  }));
+}
+
 async function loadOperation(client, companyId, operationId) {
   const operation = await client.query(`select source.*, ${confirmedOrderId}
     from public.vendas_operacoes source where source.empresa_id=$1 and source.id=$2`, [companyId, operationId]);
@@ -121,13 +153,8 @@ async function loadOperation(client, companyId, operationId) {
   const items = await client.query('select * from public.vendas_operacao_itens where empresa_id=$1 and operacao_id=$2 order by posicao,id', [companyId, operationId]);
   const mapped = mapOperation(operation.rows[0], (items.rows || []).map(mapItem));
   if (mapped.type !== 'ordem_servico') return mapped;
-  const [service, checklist, materials, attachments] = await Promise.all([
-    client.query('select * from public.vendas_ordens_servico where empresa_id=$1 and operacao_id=$2', [companyId, operationId]),
-    client.query('select * from public.vendas_os_checklist where empresa_id=$1 and operacao_id=$2 order by posicao,id', [companyId, operationId]),
-    client.query('select * from public.vendas_os_materiais where empresa_id=$1 and operacao_id=$2 order by criado_em,id', [companyId, operationId]),
-    client.query('select * from public.vendas_os_anexos where empresa_id=$1 and operacao_id=$2 order by criado_em,id', [companyId, operationId]),
-  ]);
-  return { ...mapped, serviceOrder: mapServiceOrder(service.rows?.[0], checklist.rows || [], materials.rows || [], attachments.rows || []) };
+  const serviceOrders = await loadServiceOrders(client, companyId, [mapped]);
+  return { ...mapped, serviceOrder: serviceOrders.get(operationId) };
 }
 
 async function appendEvent(client, { companyId, operationId, event, summary, actorId, metadata = {} }) {
@@ -358,9 +385,11 @@ export function createPostgresCommercialOperationRepository({ pool } = {}) {
           group.push(mapItem(row));
           itemsByOperation.set(row.operacao_id, group);
         }
-        return Promise.all(rows.map(row => row.tipo === 'ordem_servico'
-          ? loadOperation(client, companyId, row.id)
-          : mapOperation(row, itemsByOperation.get(row.id))));
+        const operations = rows.map(row => mapOperation(row, itemsByOperation.get(row.id)));
+        const serviceOrders = await loadServiceOrders(client, companyId, operations.filter(operation => operation.type === 'ordem_servico'));
+        return operations.map(operation => operation.type === 'ordem_servico'
+          ? { ...operation, serviceOrder: serviceOrders.get(operation.id) }
+          : operation);
       });
     },
   });

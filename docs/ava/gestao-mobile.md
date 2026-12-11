@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.114 -->
+<!-- ava-version: 3.4.0.115 -->
+
+> Revisão 3.4.0.115: Sem impacto operacional no aplicativo Gestão.
 
 > Revisão 3.4.0.114: Sem impacto operacional no aplicativo Gestão. Pedidos bonificados do módulo Vendas não compõem as entradas automáticas de Venda Avantalab.
 

@@ -3398,6 +3398,7 @@ GUIAS['vendas'] += " Em Relatórios, selecione o cliente, expanda Produtos mais 
 GUIAS['gestao-web'] += ' Em Publicações iguais, configure frete grátis e medidas uma vez e confira as regras e os custos de cada conta. Se uma regra divergir, revise a configuração compartilhada ou use Publicações distintas para ajustar cada destino.';
 
 GUIAS['vendas'] += ' Ao escolher uma página no menu lateral de Vendas e Serviços, o indicador no topo do conteúdo mostra qual página está carregando.';
+GUIAS['vendas'] += ' Na edição do cliente em Vendas e Serviços, Salvar alterações fecha o formulário após confirmar. É possível atualizar a lista de preços com endereço incompleto, mantendo Revisar cadastro. Se a preparação da NF-e parou no registro de auditoria, retome a emissão no mesmo rascunho após a correção.';
 GUIAS['vendas'] += ' Em Condições comerciais do pedido, ative Pedido bonificado para manter os preços dos itens como referência, desativar os campos de pagamento e zerar o total a cobrar. O faturamento baixa os produtos com estoque controlado, sem criar recebíveis.';
 GUIAS['gestao-web'] += ' Pedidos bonificados de Vendas e Serviços ficam fora das entradas automáticas de Venda Avantalab.';
 GUIAS['gestao-web'] += ' Em Vendas e Serviços Web, produtos podem ter preço de R$ 0,00 em pedidos de doação ou outras saídas sem cobrança. O formulário avisa e permite salvar como rascunho ou confirmar. Com controle de estoque, o fluxo de conclusão baixa o saldo. Pedidos com total zero não geram contas a receber.';
