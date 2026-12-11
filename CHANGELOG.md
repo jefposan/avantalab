@@ -1,5 +1,7 @@
 ## 3.4.0.113 — Vendas: concluir execução em projeto independente
 
+- Gate de transição: fixtures de cada módulo isolam explicitamente a flag Vendas; teste de execução confirma exclusão e restauração byte a byte das 32 entradas, incluindo falha de build.
+
 - Gestão encaminha as duas telas, ativos e 30 APIs próprias ao projeto Vendas; as entradas redundantes deixam o build da Gestão com reversão por flag.
 - Mantém sessão, permissões, cadastro central, OAuth e configurações originais; reutiliza 29 configurações fiscais e três de Supabase sem expor valores.
 - Remove o endpoint temporário de reutilização e impede reativar o preview após a troca.
