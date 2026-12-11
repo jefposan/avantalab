@@ -61,7 +61,7 @@ test('migração libera só campos operacionais e preserva RLS, identidade e doc
 
 test('exceção mantém diagnóstico seguro sem criar etapa manual de consulta ou expor segredo',async()=>{
  let report;
- const service=createCommercialNfeSubmissionService({repository:{load:async()=>{throw Object.assign(Error('password=secret signedXml=private'),{code:'42501'});}},certificateBindingResolver:async()=>null,artifactStorage:{readByReference(){},putImmutable(){}},authorizationAdapter:{authorizeProtected(){}},lifecycle:{beginSubmission(){},commitAuthorization(){},transition(){}},internalErrorReporter:event=>{report=event;}});
+ const service=createCommercialNfeSubmissionService({repository:{load:async()=>{throw Object.assign(Error('password=secret signedXml=private'),{code:'42501'});}},certificateBindingResolver:async()=>null,artifactStorage:{readByReference(){},putImmutable(){}},authorizationAdapter:{authorizeProtected(){}},lifecycle:{beginSubmission(){},endSubmission(){},commitAuthorization(){},transition(){}},internalErrorReporter:event=>{report=event;}});
  const result=await service.submit({context:{companyId:company,actorId:actor,moduleId:'vendas',active:true,moduleActive:true,effectivePermissions:{'fiscal.issue':true}},emissionId:emission,expectedVersion:4,idempotencyKey:'synthetic-submission-error'});
  assert.equal(result.ok,false);assert.equal(result.errors[0].code,'AV-NFE-SUBMISSION-DOCUMENT-READ');assert.match(result.errors[0].message,/leitura do documento fiscal/);assert.match(result.errors[0].message,/42501/);assert.doesNotMatch(JSON.stringify(result),/password|secret|signedXml|private/);assert.equal(report.diagnostic.transmissionAttempted,false);
  assert.equal(fiscalCheckoutCorrection({code:result.errors[0].code}),'');assert.equal(fiscalCorrectionAction('submission-status').target,'note');
@@ -87,6 +87,15 @@ test('PostgreSQL: retorno 217 de produção preserva a mesma série, número e t
   const first = { companyId:company, emissionId:emission, expectedVersion:4, operationKey:'first-production-attempt', actorId:actor, accessKey, signedChecksum:checksum, batchId:'1234567' };
   const opened = await f.lifecycle.beginSubmission(first);
   assert.equal(opened.ok, true, JSON.stringify(opened.errors));
+  await f.apply();
+  const scope = { companyId:company, emissionId:emission };
+  const queue = createFiscalRecoveryQueueService({ repository:f.repo, clock:()=>now });
+  assert.equal((await queue.claim({...scope,workerId:'consult-while-submitting',manualConsultation:true})).jobs.length,0);
+  assert.equal((await queue.claim({...scope,workerId:'automatic-while-submitting'})).jobs.length,0);
+  assert.equal(await f.lifecycle.endSubmission({...scope,consultationLease:opened.consultationLease}),true);
+  const claimed = (await queue.claim({...scope,workerId:'consult-after-submission',manualConsultation:true})).jobs;
+  assert.equal(claimed.length,1);
+  assert.equal(claimed[0].attemptCount,1);
   const input = { companyId:company, emissionId:emission, expectedVersion:opened.emission.version, operationKey:'protocol-query-217' };
   const query = { valid:true, networkAttempted:true, responseReceived:true, kind:'protocol', status:'217', environment:'1', stateCode:'35', queriedAccessKey:accessKey, reason:'Não localizada' };
   assert.equal((await f.lifecycle.resumeUnreceivedSubmission({ ...input, query:{ ...query, environment:'2' } })).ok, false);
@@ -99,8 +108,15 @@ test('PostgreSQL: retorno 217 de produção preserva a mesma série, número e t
   assert.equal(result.emission.series, '1');
   assert.equal((await f.db.query('select count(*)::int as total from fiscal_private.transmission_attempts')).rows[0].total,1);
   const next = { ...first, expectedVersion:result.emission.version, operationKey:'explicit-production-retry', batchId:'1234568' };
-  assert.equal((await f.lifecycle.beginSubmission(next)).ok,true);
+  const reopened = await f.lifecycle.beginSubmission(next);
+  assert.equal(reopened.ok,true);
   assert.equal((await f.lifecycle.beginSubmission(next)).reused,true);
+  assert.equal(await f.lifecycle.endSubmission({...scope,consultationLease:opened.consultationLease}),false);
+  const expired = createFiscalRecoveryQueueService({ repository:f.repo, clock:()=>'2026-11-05T22:02:01.000Z' });
+  const recovered = await expired.claim({...scope,workerId:'after-worker-crash',manualConsultation:true});
+  assert.equal(recovered.jobs.length,1);
+  assert.equal(recovered.jobs[0].id,reopened.consultationLease.jobId);
+  assert.equal(recovered.jobs[0].attemptCount,1);
   assert.equal((await f.db.query('select count(*)::int as total from fiscal_private.transmission_attempts')).rows[0].total,2);
  } finally {
   await f.db.close();

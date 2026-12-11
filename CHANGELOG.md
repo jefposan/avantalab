@@ -1,3 +1,8 @@
+## 3.4.0.120 — Vendas: mostrar o resultado da consulta da NF-e junto às ações
+
+- O andamento da consulta da NF-e e seu retorno aparecem em um único aviso padrão junto aos botões. O resumo identifica a autorização pendente enquanto o retorno está em aberto.
+- O prazo da chamada à SEFAZ cobre desde o início da conexão até a leitura da resposta. A fila aguarda o término do envio da mesma NF-e antes de consultar, inclusive quando o operador abre a nota em outra sessão.
+
 ## 3.4.0.119 — Vendas: separar consulta e reenvio da NF-e
 
 - Consultar situação usa a rota exclusiva de consulta. A compatibilidade com telas antigas também encerra a ação após o resultado, inclusive na rejeição 588, e exige um novo comando explícito para transmitir.

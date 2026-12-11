@@ -99,8 +99,11 @@ async function runPendingReceiptScenario() {
     assert(repeated.ok === true && repeated.result?.processing === true && lab.metrics.syntheticAuthorizationCalls === 1, 'Continuar durante o processamento deve apenas reler o estado existente.');
 
     const pending = await lab.runRecoveryOnce({ limit: 2 });
-    assert(pending.retried === 2 && lab.metrics.receiptQueries === 2, 'As respostas 105 devem reagendar as consultas sem transmitir novamente.');
+    assert(pending.completed === 1 && pending.retried === 1 && lab.metrics.receiptQueries === 1, 'A tarefa de autorização ficou obsoleta. Somente o recibo atual deve ser consultado e reagendado após 105.');
     lab.advanceSeconds(16);
+    const pendingAgain = await lab.runRecoveryOnce({ limit: 1 });
+    assert(pendingAgain.retried === 1 && lab.metrics.receiptQueries === 2, 'O segundo retorno 105 deve reagendar somente a tarefa do recibo.');
+    lab.advanceSeconds(31);
     const reconciled = await lab.runRecoveryOnce({ limit: 1 });
     assert(reconciled.completed === 1 && lab.snapshot().state === 'authorized', 'A duplicidade deve ser conferida pela consulta de protocolo antes de autorizar.');
     await lab.runRecoveryOnce();
@@ -117,7 +120,7 @@ async function runPendingReceiptScenario() {
       authorizationCalls: lab.metrics.syntheticAuthorizationCalls,
       receiptQueries: lab.metrics.receiptQueries,
       protocolQueries: lab.metrics.protocolQueries,
-      retriedJobs: pending.retried,
+      retriedJobs: pending.retried + pendingAgain.retried,
       completedJobs: snapshot.jobs.length,
     };
   } finally {

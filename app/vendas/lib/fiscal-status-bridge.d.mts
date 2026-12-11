@@ -133,4 +133,6 @@ export type FiscalCorrectedEmission = Readonly<{ savedOnly?: boolean; emissionId
 export function parseFiscalCorrectionResponse(data: unknown): Readonly<{ requestId: string; ok: false; message: string;code?:string;field?:string } | { requestId: string; ok: true; emission: FiscalCorrectedEmission }> | null;
 export type FiscalCanceledEmission = Readonly<{ emissionId: string; state: 'canceled'; version: number; series: string; number: number; cancellationStatusCode: '135' | '155'; cancellationProtocol: string; canceledAt: string; canceled: true; eventStored: true; transmitted: true; originalAuthorizationPreserved: true; externalContentReturned: false; sensitiveMaterialReturned: false }>;
 export function parseFiscalCancellationResponse(data: unknown): Readonly<{ requestId: string; ok: false; message: string } | { requestId: string; ok: true; emission: FiscalCanceledEmission }> | null;
+export type FiscalConsultationFeedback = { title: string; message: string; error: boolean };
+export function fiscalConsultationFeedback(status?: FiscalEmissionStatus, requestError?: string): FiscalConsultationFeedback | undefined;
 export function fiscalStatusPresentation(status: FiscalEmissionStatus): Readonly<{ label: string; tone: 'success' | 'danger' | 'info' | 'warning'; detail: string }>;

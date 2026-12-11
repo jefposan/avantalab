@@ -556,6 +556,33 @@ export function parseFiscalValidateResponse(data) {
   });
 }
 
+export function fiscalConsultationFeedback(status, requestError) {
+  const failedQuery = 'Não foi possível consultar a situação';
+  if (text(requestError)) return { title: failedQuery, message: text(requestError), error: true };
+  if (['submitted', 'processing'].includes(status?.state)) {
+    if (status.consultationErrorCode) return {
+      title: failedQuery,
+      message: `O retorno da SEFAZ não foi confirmado. A tentativa permanece registrada. Você pode consultar novamente. Referência ${status.consultationErrorCode}.`,
+      error: true,
+    };
+    return { title: 'Autorização pendente', message: 'A consulta ainda não confirmou o resultado da nota. Você pode consultar novamente.', error: false };
+  }
+  if (status?.state === 'rejected') return {
+    title: 'NF-e rejeitada',
+    message: text(status.statusReason) || 'Revise os dados fiscais da nota antes de uma nova tentativa.',
+    error: true,
+  };
+  if (status?.state === 'signed') {
+    if (status.statusCode === '217') return {
+      title: 'NF-e não localizada',
+      message: 'A SEFAZ retornou o código 217. A série e o número da nota foram preservados.',
+      error: false,
+    };
+    return { title: 'Autorização ainda não confirmada', message: 'O XML assinado está preservado.', error: false };
+  }
+  return undefined;
+}
+
 export function fiscalStatusPresentation(status) {
   const state = text(status?.state);
   const labels = {draft:'Rascunho',prepared:'Aguardando emissão',number_reserved:'Aguardando emissão',signed:'Aguardando emissão',submitted:'Emissão não concluída',processing:'Emissão não concluída',authorized:'Autorizada',artifacts_stored:'Autorizada',danfe_ready:'Autorizada',rejected:'Rejeitada',failed:'Falha na emissão',canceled:'Cancelada'};

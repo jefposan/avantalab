@@ -19,6 +19,25 @@ export function observeNfeHttpsRequest(request) {
   });
 }
 
+export function monitorNfeHttpsRequest(request, { timeoutMs, resolve, reject }) {
+  const diagnosticError = observeNfeHttpsRequest(request);
+  let settled = false;
+  const settle = (callback, value) => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(deadline);
+    callback(value);
+  };
+  const fail = (cause) => settle(reject, diagnosticError(cause));
+  const deadline = setTimeout(() => {
+    const error = Object.assign(new Error('O prazo para a comunicação fiscal terminou.'), { code: 'ETIMEDOUT' });
+    fail(error);
+    request.destroy(error);
+  }, timeoutMs);
+  request.on('error', fail);
+  return { succeed: (response) => settle(resolve, response), fail };
+}
+
 /** Somente códigos de HTTP/Node; nunca mensagem, XML, URL privada ou credencial. */
 export function nfeTransportDiagnostic(cause) {
   const code = CODES.has(cause?.code) ? cause.code : 'CONNECTION_FAILED';

@@ -121,9 +121,16 @@ function createTransactionalMemoryRepository() {
           const existing = [...draft.jobs.values()].find((item) => item.companyId === job.companyId && item.idempotencyKey === job.idempotencyKey);
           if (existing) return structuredClone(existing);
           draft.jobSequence += 1;
-          const stored = { id: `job-${draft.jobSequence}`, state: 'pending', attemptCount: 0, workerId: '', leasedAt: '', leaseExpiresAt: '', completedAt: '', lastErrorCode: '', lastErrorReason: '', updatedAt: job.createdAt, ...structuredClone(job) };
+          const { submissionLease, ...jobData } = job;
+          const stored = { id: `job-${draft.jobSequence}`, state: submissionLease ? 'leased' : 'pending', attemptCount: 0, workerId: submissionLease?.workerId || '', leasedAt: submissionLease ? job.createdAt : '', leaseExpiresAt: submissionLease?.expiresAt || '', completedAt: '', lastErrorCode: '', lastErrorReason: '', updatedAt: job.createdAt, ...structuredClone(jobData) };
           draft.jobs.set(stored.id, stored);
           return structuredClone(stored);
+        },
+        async releaseSubmissionRecoveryJob({ companyId, emissionId, jobId, workerId, now }) {
+          const job = draft.jobs.get(jobId);
+          if (!job || job.companyId !== companyId || job.emissionId !== emissionId || job.jobType !== 'authorization_status' || job.state !== 'leased' || job.workerId !== workerId) return false;
+          Object.assign(job, { state: 'pending', workerId: '', leasedAt: '', leaseExpiresAt: '', availableAt: now, updatedAt: now });
+          return true;
         },
         async recoverExpiredRecoveryJobs({ now }) {
           const recovered = [];
@@ -331,8 +338,10 @@ export async function createSyntheticNfeOrchestratorLab({ authorizationResponder
       recoveryWorker,
     });
     const context = { companyId: COMPANY, actorId: ACTOR, moduleId: 'vendas', active: true, moduleActive: true, effectivePermissions: { 'fiscal.issue': true, 'fiscal.prepare': true } };
-    const statusService = createFiscalEmissionStatusService({ repository });
+    const reconcile = (input) => orchestrator.runRecoveryOnceProtected({ ...input, activationToken: TOKEN, workerId: 'checkout-lab' });
+    const statusService = createFiscalEmissionStatusService({ repository, reconcile });
     const statusBoundary = { source: 'authenticated', authenticated: true, userId: ACTOR, companyId: COMPANY, moduleId: 'vendas', userActive: true, membershipActive: true, companyActive: true, moduleActive: true };
+    const statusInput = { boundary: statusBoundary, effectivePermissions: { 'fiscal.view': true }, emissionId: EMISSION };
     return Object.freeze({
       get reservations() { return reservations; },
       checkout(input = {}) {
@@ -341,7 +350,7 @@ export async function createSyntheticNfeOrchestratorLab({ authorizationResponder
           fiscalDraftRepository: { get: async () => ({ ...draft, documentType: 'nfe', emission: repository.state.emissions.get(EMISSION) }) },
           nfeNumberReservationService: { reserve: ({ context, emissionId, expectedVersion, idempotencyKey }) => lifecycle.reserveNumber({ companyId: context.companyId, actorId: context.actorId, emissionId, expectedVersion, operationKey: idempotencyKey }) },
           nfeAutomaticIssuanceService: { continue: (input) => orchestrator.continueProtected({ ...input, activationToken: TOKEN }) },
-          reconcileFiscalEmission: (input) => orchestrator.runRecoveryOnceProtected({ ...input, activationToken: TOKEN, workerId: 'checkout-lab' }),
+          reconcileFiscalEmission: reconcile,
         };
         return runFiscalCheckout({ runtime, context, input: { action: 'issue', draftId: EMISSION, idempotencyKey: 'checkout-lab-production', ...input } });
       },
@@ -356,7 +365,10 @@ export async function createSyntheticNfeOrchestratorLab({ authorizationResponder
         return orchestrator.runRecoveryOnceProtected({ activationToken: TOKEN, workerId, limit, leaseSeconds });
       },
       getStatus() {
-        return statusService.get({ boundary: statusBoundary, effectivePermissions: { 'fiscal.view': true }, emissionId: EMISSION });
+        return statusService.get(statusInput);
+      },
+      consultStatus() {
+        return statusService.consult(statusInput);
       },
       advanceSeconds(seconds) {
         currentTime = new Date(Date.parse(currentTime) + (Number(seconds) * 1000)).toISOString();

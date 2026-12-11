@@ -330,10 +330,24 @@ function createTransaction(client, schema) {
       return mapTransmissionAttempt(result.rows?.[0]);
     },
     async enqueueRecoveryJob(job) {
-      const result = await client.query(`insert into ${jobs} (company_id,emission_id,job_type,idempotency_key,max_attempts,available_at,created_at,updated_at) values ($1,$2,$3,$4,$5,$6,$7,$7) on conflict (company_id,idempotency_key) do nothing returning *`, [job.companyId, job.emissionId, job.jobType, job.idempotencyKey, job.maxAttempts, job.availableAt, job.createdAt]);
+      const lease = job.submissionLease;
+      const result = await client.query(`
+        insert into ${jobs} (company_id,emission_id,job_type,idempotency_key,max_attempts,available_at,created_at,updated_at,state,worker_id,leased_at,lease_expires_at)
+        values ($1,$2,$3,$4,$5,$6,$7,$7,$8,$9,$10,$11)
+        on conflict (company_id,idempotency_key) do nothing returning *
+      `, [job.companyId, job.emissionId, job.jobType, job.idempotencyKey, job.maxAttempts, job.availableAt, job.createdAt,
+        lease ? 'leased' : 'pending', lease?.workerId ?? null, lease ? job.createdAt : null, lease?.expiresAt ?? null]);
       const row = result.rows?.[0] || (await client.query(`select * from ${jobs} where company_id=$1 and idempotency_key=$2`, [job.companyId, job.idempotencyKey])).rows?.[0];
       if (!row || text(row.emission_id).toLowerCase() !== text(job.emissionId).toLowerCase() || row.job_type !== job.jobType) throw Object.assign(new Error('A chave da fila pertence a outra operação fiscal.'), { code: 'AV-FISCAL-RECOVERY-IDEMPOTENCY' });
       return mapRecoveryJob(row);
+    },
+    async releaseSubmissionRecoveryJob({ companyId, emissionId, jobId, workerId, now }) {
+      const result = await client.query(`
+        update ${jobs} set state='pending',available_at=$5,updated_at=$5,worker_id=null,leased_at=null,lease_expires_at=null
+        where company_id=$1 and emission_id=$2 and id=$3 and worker_id=$4 and state='leased' and job_type='authorization_status'
+        returning id
+      `, [companyId, emissionId, jobId, workerId, now]);
+      return Boolean(result.rows?.length);
     },
     async claimRecoveryJobs({ workerId, limit, leaseSeconds, now, companyId, emissionId, manualConsultation }) {
       const scope = companyId && emissionId ? ' and company_id=$5 and emission_id=$6' : '';
@@ -344,7 +358,7 @@ function createTransaction(client, schema) {
         ? `state in ('pending', 'dead_letter') and id = (
             select id from ${jobs} where company_id=$5 and emission_id=$6
               and job_type in ('authorization_status', 'receipt_status')
-            order by created_at desc, id desc limit 1
+            order by created_at desc, substring(idempotency_key from '^lifecycle:[^:]+:([0-9]+):')::numeric desc nulls last, id desc limit 1
           )`
         : "state = 'pending' and available_at <= $1";
       const result = await client.query(`with candidates as (select id from ${jobs} where ${criteria}${scope} order by available_at,id for update skip locked limit $2) update ${jobs} as job set state='leased',attempt_count=job.attempt_count+1,leased_at=$1,lease_expires_at=$1::timestamptz + make_interval(secs => $3),worker_id=$4,updated_at=$1 from candidates where job.id=candidates.id returning job.*`, [now, manualConsultation ? 1 : limit, leaseSeconds, workerId, ...(scope ? [companyId, emissionId] : [])]);

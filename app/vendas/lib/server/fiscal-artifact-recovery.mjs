@@ -52,6 +52,8 @@ export function createFiscalArtifactRecoveryHandlers({ repository, storageProvid
     if (emission.environment !== environment) return failure('AV-FISCAL-RECOVERY-ENVIRONMENT', 'A consulta fiscal exige uma emissão no ambiente configurado.');
     if (['authorized', 'artifacts_stored', 'danfe_ready', 'rejected', 'failed', 'canceled'].includes(emission.state)) return { ok: true, reconciled: true, stale: true, state: emission.state, contentReturned: false };
     if (!['submitted', 'processing'].includes(emission.state)) return failure('AV-FISCAL-RECOVERY-STATE', 'A emissão não está aguardando consulta de autorização.');
+    const lifecycleJobVersion = /^lifecycle:[^:]+:(\d+):(?:authorization_status|receipt_status)$/.exec(job.idempotencyKey || '')?.[1];
+    if (lifecycleJobVersion && Number(lifecycleJobVersion) !== emission.version) return { ok: true, reconciled: true, stale: true, state: emission.state, contentReturned: false };
     if (!returnAdapter?.queryReceiptProtected || !returnAdapter?.queryProtocolProtected || typeof certificateBindingResolver !== 'function' || typeof issuerDocumentResolver !== 'function') return failure('AV-FISCAL-RECOVERY-RETURN-ADAPTER', 'A consulta segura de retorno fiscal ainda não está configurada.');
     let binding;
     let expectedDocument;

@@ -27,8 +27,24 @@ test('falha de revisão e vínculo divergente não enviam; autorização abre re
  const saved=setup({saved:{ok:true}});await saved.save({},false);assert.equal(saved.calls.length,1);assert.equal(saved.calls[0].at(-1),true);
 });
 
-test('217, processamento e rejeição permanecem na conferência; tentativa assinada não grava nem troca dados',async()=>{
- for(const state of ['signed','submitted','processing']){const error={ok:false,code:state==='signed'?'AV-NFE-NOT-RECEIVED':'AV-FISCAL-CHECKOUT-REJECTED',message:'Retorno fiscal sintético'};const x=setup({state,checkout:error});assert.equal(await x.save({},true),error);assert.equal(x.calls.length,1);assert.equal(x.calls[0][0],'checkout');assert.equal(x.calls[0][1].remoteState,state);assert.equal(x.closed.length,0);const save=setup({state});assert.equal((await save.save({},false)).ok,false);assert.equal(save.calls.length,0);}
+test('notas pendentes usam somente a consulta; tentativa assinada só envia com ação explícita',async()=>{
+ const error={ok:false,code:'AV-NFE-NOT-RECEIVED',message:'Retorno fiscal sintético'};
+ const signed=setup({state:'signed',checkout:error});
+ assert.equal(await signed.save({},true),error);
+ assert.equal(signed.calls.length,1);
+ assert.equal(signed.calls[0][0],'checkout');
+ assert.equal(signed.calls[0][1].remoteState,'signed');
+ assert.equal(signed.closed.length,0);
+ const save=setup({state:'signed'});
+ assert.equal((await save.save({},false)).ok,false);
+ assert.equal(save.calls.length,0);
+ for(const state of ['submitted','processing']){
+  const pending=setup({state});
+  assert.match((await pending.save({},true)).message,/Use Consultar situação/);
+  assert.equal((await pending.save({},false)).ok,false);
+  assert.deepEqual(pending.calls,[]);
+  assert.deepEqual(pending.closed,[]);
+ }
  const authorized=setup({state:'signed',checkout:{ok:true,emission:{state:'authorized'}}});await authorized.save({},true);assert.equal(authorized.closed.length,2);
  const editable=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='FiscalView').body.statements.find(n=>ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.getText(ast)==='editableDraft')).declarationList.declarations[0].initializer;
  const issue=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='FiscalView').body.statements.find(n=>ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.getText(ast)==='rejectedDraft')).declarationList.declarations[0].initializer;

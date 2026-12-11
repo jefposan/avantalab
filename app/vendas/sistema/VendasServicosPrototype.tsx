@@ -139,7 +139,7 @@ import { NFE_SP_HOMOLOGATION_REFERENCE, buildNfeSpHomologationExecutionPlan, cre
 import { evaluateNfeCertificateInstallationReadiness } from '../lib/nfe-certificate-installation.mjs';
 import { configureFiscalSequence, createFiscalNumberingLedger, normalizeFiscalNumberingLedger, requestFiscalNumberVoid, validateFiscalNumberingLedger, type FiscalNumberingLedger, type FiscalNumberingSequence } from '../lib/fiscal-numbering.mjs';
 import { isAllowedLocalManagementOrigin, MANAGEMENT_CATALOG_READY_TYPE, parseManagementCatalogMessage, type ManagementCatalogBridge } from '../lib/management-catalog-bridge.mjs';
-import { createFiscalCancellationRequest, createFiscalCertificateActivateRequest, createFiscalCertificateInstallRequest, createFiscalCertificateStatusRequest, createFiscalCorrectionRequest, createFiscalDownloadRequest, createFiscalIssueRequest, createFiscalNumberRequest, createFiscalPrepareRequest, createFiscalStatusRequest, createFiscalValidateRequest, fiscalStatusPresentation, parseFiscalCancellationResponse, parseFiscalCertificateActivateResponse, parseFiscalCertificateInstallResponse, parseFiscalCertificateStatusResponse, parseFiscalCorrectionResponse, parseFiscalDownloadResponse, parseFiscalIssueResponse, parseFiscalNumberResponse, parseFiscalPrepareResponse, parseFiscalStatusResponse, parseFiscalValidateResponse, type FiscalArtifactType, type FiscalCertificateStatus, type FiscalEmissionStatus, type FiscalExecutionReadiness, type FiscalPreparedEmission } from '../lib/fiscal-status-bridge.mjs';
+import { createFiscalCancellationRequest, createFiscalCertificateActivateRequest, createFiscalCertificateInstallRequest, createFiscalCertificateStatusRequest, createFiscalCorrectionRequest, createFiscalDownloadRequest, createFiscalIssueRequest, createFiscalNumberRequest, createFiscalPrepareRequest, createFiscalStatusRequest, createFiscalValidateRequest, fiscalConsultationFeedback, fiscalStatusPresentation, parseFiscalCancellationResponse, parseFiscalCertificateActivateResponse, parseFiscalCertificateInstallResponse, parseFiscalCertificateStatusResponse, parseFiscalCorrectionResponse, parseFiscalDownloadResponse, parseFiscalIssueResponse, parseFiscalNumberResponse, parseFiscalPrepareResponse, parseFiscalStatusResponse, parseFiscalValidateResponse, type FiscalArtifactType, type FiscalCertificateStatus, type FiscalConsultationFeedback, type FiscalEmissionStatus, type FiscalExecutionReadiness, type FiscalPreparedEmission } from '../lib/fiscal-status-bridge.mjs';
 import { parseFiscalDocumentsMessage, STANDALONE_FISCAL_SAVE_REQUEST_TYPE, STANDALONE_FISCAL_SAVE_RESPONSE_TYPE, type PersistedFiscalDocument } from '../lib/fiscal-documents-bridge.mjs';
 import { createCommercialOrderWorkflowRequest, isCommercialOrderVersionConflict, parseCommercialOrderWorkflowResponse } from '../lib/commercial-order-bridge.mjs';
 import { createCommercialServiceWorkflowRequest, parseCommercialServiceWorkflowResponse } from '../lib/commercial-service-workflow-bridge.mjs';
@@ -1369,7 +1369,7 @@ const ProductRegistration = dynamic(()=>import('../../custos/CustosClient'),{ssr
 
 const FISCAL_NOTE_PAYMENT_METHODS = ['PIX estático','PIX dinâmico','Dinheiro','Boleto','Transferência bancária','Cartão de crédito','Cartão de débito','Sem pagamento'];
 
-type NoteCorrection = { draft: FiscalDraftRecord; status: FiscalEmissionStatus; consultation: { run: () => void; loading: boolean; message: string }; onSave: (note: Record<string, unknown>, issue: boolean) => Promise<ConfirmedSave> };
+type NoteCorrection = { draft: FiscalDraftRecord; status: FiscalEmissionStatus; consultation: { run: () => void; loading: boolean; feedback?: FiscalConsultationFeedback }; onSave: (note: Record<string, unknown>, issue: boolean) => Promise<ConfirmedSave> };
 
 function InstallmentOptions({ selected }: { selected: number }) {
   return <>
@@ -1490,6 +1490,11 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
   const [savingFiscal, setSavingFiscal] = useState(false);
   const productionRetry = correction?.status.environment === 'producao' && correction.status.state === 'signed' && correction.status.statusCode === '217';
   const pendingFiscalConsultation = correction && ['submitted', 'processing'].includes(correction.status.state) ? correction.consultation : undefined;
+  const consultationFeedback = correction && !savingFiscal
+    ? pendingFiscalConsultation?.loading
+      ? { title: 'Consulta em andamento', message: 'Aguardando o retorno da SEFAZ.', error: false }
+      : correction.consultation?.feedback ?? fiscalConsultationFeedback(correction.status)
+    : undefined;
   const fiscalAttemptLocked=Boolean(correction && ['signed','submitted','processing'].includes(correction.status.state)
     && (correction.status.environment === 'producao' || correction.status.state !== 'signed' || correction.status.statusCode !== '217'));
   const formRef=useRef<HTMLDivElement>(null);
@@ -1500,6 +1505,7 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
   const savedOrderInConflict = orderConflict ? findSavedOrder?.(orderConflict.operationId) : undefined;
   const [fiscalSaveTitle, setFiscalSaveTitle] = useState('Não foi possível concluir');
   const [fiscalSaveIssue, setFiscalSaveIssue] = useState<ConfirmedSave | null>(null);
+  const actionNotice = fiscalSaveError ? { title: fiscalSaveTitle, message: fiscalSaveError, error: true } : consultationFeedback;
   const fiscalSaveCorrection = fiscalCheckoutCorrection(fiscalSaveIssue || {});
   const enabledFiscalDocuments = settings.fiscal.documentScope;
   const [selectedFiscalDocument, setFiscalDocument] = useState(initialOrder?.fiscalDocument);
@@ -1865,17 +1871,23 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
       </div>
 
       <aside ref={noteSummaryRef} className={`order-summary${fiscalOnly ? ' note-summary-floating' : ''}`} aria-label={fiscalOnly ? 'Resumo da nota' : 'Resumo do pedido'}>
-        {fiscalAttemptLocked && correction && <div className="order-validation" role="status"><strong>Autorização ainda não confirmada</strong><p>{pendingFiscalConsultation?.message || fiscalStatusPresentation(correction.status).detail}</p></div>}
         <section>
-          <header><span>{fiscalOnly ? 'Resumo da nota' : 'Resumo do pedido'}</span><Badge tone={orderReady ? 'success' : 'warning'}>{orderReady ? 'Pronto para confirmar' : fiscalOnly ? 'Revisar nota' : 'Revisar pedido'}</Badge></header>
+          <header><span>{fiscalOnly ? 'Resumo da nota' : 'Resumo do pedido'}</span><Badge tone={pendingFiscalConsultation || !orderReady ? 'warning' : 'success'}>{pendingFiscalConsultation ? 'Aguardando autorização' : orderReady ? 'Pronto para confirmar' : fiscalOnly ? 'Revisar nota' : 'Revisar pedido'}</Badge></header>
           <dl><div><dt>Itens</dt><dd>{money(fiscalEditor?productsTotal:totals.subtotal)}</dd></div><div><dt>Desconto</dt><dd>− {money(fiscalEditor?lineDiscountTotal+totals.discount:totals.discount)}</dd></div><div><dt>Frete</dt><dd>{money(commercialNumber(freight))}</dd></div>{fiscalEditor&&<><div><dt>Seguro</dt><dd>{money(commercialNumber(insurance))}</dd></div><div><dt>Outras despesas</dt><dd>{money(commercialNumber(otherExpenses))}</dd></div></>}{bonified && <div><dt>Bonificação</dt><dd>− {money(totals.total)}</dd></div>}<div className="order-total"><dt>{bonified ? "Total a cobrar" : "Total"}</dt><dd>{money(amountDue)}</dd></div></dl>
           {!fiscalOnly && !bonified && <div className="order-margin"><span>Margem bruta estimada</span><strong>{percent(estimatedMargin)}</strong><small>Custo publicado: {money(totalCost)}</small></div>}
           <div className="order-effects"><div><Icon name="stock" size={16}/><span><strong>{reserveStock ? 'Reserva prevista' : 'Sem reserva'}</strong><small>{physicalProductCount} {physicalProductCount === 1 ? 'produto físico' : 'produtos físicos'}</small></span></div><div><Icon name="money" size={16}/><span><strong>{paymentScheduleDisabled || totals.total === 0 ? 'Sem parcelas' : `${installments} ${installments === '1' ? 'parcela' : 'parcelas'}`}</strong><small>{bonified ? 'Sem cobrança' : paymentMethod.toLocaleUpperCase('pt-BR')}</small></span></div><div><Icon name="fiscal" size={16}/><span><strong>{fiscalDocument === 'nenhum' ? 'Fiscal não definido' : fiscalDocument.toLocaleUpperCase('pt-BR')}</strong><small>{fiscalDocument === 'nenhum' ? operationNature : issuerError || 'Empresa ativa aplicada automaticamente'}</small></span></div></div>
         </section>
-        {submitted&&!fiscalSaveError&&previewIssues.length>0&&<section role="alert" className="order-validation">{previewIssues.map(issue=><p className="error" key={issue}>{issue}</p>)}</section>}
-        {((submitted&&!fiscalSaveError) || validation.warnings.length > 0) && <section className="order-validation" aria-live="polite"><h3>Validação</h3>{submitted && !fiscalSaveError && [...validation.errors, ...(issuerError ? [issuerError] : [])].map((message) => <p className="error" key={message}><Icon name="warning" size={15}/>{message}</p>)}{validation.warnings.map((message) => <p className="warning" key={message}><Icon name="warning" size={15}/>{message}</p>)}</section>}
+        {!fiscalAttemptLocked&&submitted&&!fiscalSaveError&&previewIssues.length>0&&<section role="alert" className="order-validation">{previewIssues.map(issue=><p className="error" key={issue}>{issue}</p>)}</section>}
+        {!fiscalAttemptLocked && ((submitted&&!fiscalSaveError) || validation.warnings.length > 0) && <section className="order-validation" aria-live="polite"><h3>Validação</h3>{submitted && !fiscalSaveError && [...validation.errors, ...(issuerError ? [issuerError] : [])].map((message) => <p className="error" key={message}><Icon name="warning" size={15}/>{message}</p>)}{validation.warnings.map((message) => <p className="warning" key={message}><Icon name="warning" size={15}/>{message}</p>)}</section>}
 
-        <div className={`order-actions${fiscalOnly ? ' fiscal-checkout-actions' : ''}`}>{fiscalSaveError && <AvisoFormulario data-validation-summary titulo={fiscalSaveTitle} mensagem={fiscalSaveError} idMensagem="note-save-validation-message">{fiscalSaveCorrection&&fiscalSaveIssue&&onFiscalCorrection&&<span data-fiscal-correction-action><BotaoAcaoCompacto disabled={!can(fiscalCorrectionAction(fiscalSaveCorrection).permission)} onClick={()=>onFiscalCorrection(fiscalSaveIssue)}>{fiscalCorrectionAction(fiscalSaveCorrection).label}</BotaoAcaoCompacto></span>}{orderConflict && savedOrderInConflict?.persistence
+        <div className={`order-actions${fiscalOnly ? ' fiscal-checkout-actions' : ''}`}>
+          {actionNotice && <AvisoFormulario
+            data-validation-summary={fiscalSaveError ? '' : undefined}
+            titulo={actionNotice.title}
+            mensagem={actionNotice.message}
+            idMensagem={fiscalSaveError ? 'note-save-validation-message' : 'note-consultation-message'}
+            role={actionNotice.error ? 'alert' : 'status'}
+          >{fiscalSaveError&&fiscalSaveCorrection&&fiscalSaveIssue&&onFiscalCorrection&&<span data-fiscal-correction-action><BotaoAcaoCompacto disabled={!can(fiscalCorrectionAction(fiscalSaveCorrection).permission)} onClick={()=>onFiscalCorrection(fiscalSaveIssue)}>{fiscalCorrectionAction(fiscalSaveCorrection).label}</BotaoAcaoCompacto></span>}{fiscalSaveError && orderConflict && savedOrderInConflict?.persistence
           && savedOrderInConflict.persistence.version > orderConflict.openedVersion
           && <span data-order-conflict-action><BotaoAcaoCompacto onClick={() => setOrderConflictPreview(savedOrderInConflict)}>Conferir versão salva</BotaoAcaoCompacto></span>}</AvisoFormulario>}{fiscalOnly ? <><BotaoAcaoCompacto variante="secundario" disabled={savingFiscal||fiscalAttemptLocked||!can('fiscal.prepare')||!connected} onClick={()=>void finish('Confirmado',false)}>{savingFiscal?'Salvando…':'Salvar'}</BotaoAcaoCompacto>{pendingFiscalConsultation ? <BotaoAcaoCompacto variante="primario" data-action-emphasis="fiscal" disabled={pendingFiscalConsultation.loading||!can('fiscal.view')||!connected} onClick={()=>{setFiscalSaveError('');setFiscalSaveIssue(null);pendingFiscalConsultation.run();}}>{pendingFiscalConsultation.loading ? 'Consultando…' : 'Consultar situação'}</BotaoAcaoCompacto> : <BotaoAcaoCompacto variante="primario" data-action-emphasis="fiscal" disabled={savingFiscal||!can('fiscal.prepare')||!can('fiscal.issue')||!connected} onClick={()=>void finish('Confirmado',true)}>{savingFiscal ? 'Aguarde…' : productionRetry ? 'Reenviar mesma NF-e' : 'Salvar e emitir'}</BotaoAcaoCompacto>}<BotaoAcaoCompacto variante="secundario" disabled={savingFiscal} onClick={onCancel}>Cancelar</BotaoAcaoCompacto></> : <><button type="button" className="button secondary" onClick={onCancel}>Cancelar</button><button type="button" className="button secondary" onClick={()=>void finish('Rascunho')}>{editing?'Salvar alterações':'Salvar rascunho'}</button><button type="button" className="button primary" disabled={!can('sales.edit')||(stockControlEnabled&&!can('stock.exit'))} onClick={()=>void finish('Confirmado')}><Icon name="check" size={17}/>Confirmar pedido</button></>}</div>
       </aside>
@@ -5143,10 +5155,10 @@ function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEdi
   const [fiscalBridgeOrigin, setFiscalBridgeOrigin] = useState('');
   const [remoteStatuses, setRemoteStatuses] = useState<Record<string, FiscalEmissionStatus>>({});
   useEffect(()=>{onStatusesChange?.(remoteStatuses);},[remoteStatuses,onStatusesChange]);
-  const [statusSync, setStatusSync] = useState<Record<string, { loading: boolean; message: string }>>({});
+  const [statusSync, setStatusSync] = useState<Record<string, { loading: boolean; message: string; feedback?: FiscalConsultationFeedback }>>({});
   const [fiscalBridgeMessage, setFiscalBridgeMessage] = useState('');
   const requestedEmissionsRef = useRef(new Set<string>());
-  const pendingFiscalRequestsRef = useRef(new Map<string, { kind: 'status' | 'download' | 'share' | 'correction' | 'cancellation' | 'delete'; targetId: string; timer: number }>());
+  const pendingFiscalRequestsRef = useRef(new Map<string, { kind: 'status' | 'download' | 'share' | 'correction' | 'cancellation' | 'delete'; targetId: string; timer: number; consult?: boolean }>());
 
   useEffect(() => {
     setRemoteStatuses((current) => {
@@ -5195,9 +5207,10 @@ function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEdi
     setStatusSync((current) => ({ ...current, [draft.emissionId as string]: { loading: true, message: consult ? 'Verificando o resultado do envio na SEFAZ…' : '' } }));
     const timer = window.setTimeout(() => {
       pendingFiscalRequestsRef.current.delete(requestId);
-      setStatusSync((current) => ({ ...current, [draft.emissionId as string]: { loading: false, message: 'Não foi possível carregar o resultado desta nota. Tente novamente.' } }));
+      const message = 'Não foi possível carregar o resultado desta nota. Tente novamente.';
+      setStatusSync((current) => ({ ...current, [draft.emissionId as string]: { loading: false, message, feedback: consult ? fiscalConsultationFeedback(undefined, message) : undefined } }));
     }, 120_000);
-    pendingFiscalRequestsRef.current.set(requestId, { kind: 'status', targetId: draft.emissionId, timer });
+    pendingFiscalRequestsRef.current.set(requestId, { kind: 'status', targetId: draft.emissionId, timer, consult });
     window.parent.postMessage(message, fiscalBridgeOrigin);
   }, [fiscalBridgeOrigin]);
 
@@ -5358,11 +5371,11 @@ function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEdi
         pendingFiscalRequestsRef.current.delete(statusResponse.requestId);
         if (statusResponse.ok && statusResponse.emission.id === pending.targetId) {
           setRemoteStatuses((current) => current[statusResponse.emission.id]?.version > statusResponse.emission.version ? current : ({ ...current, [statusResponse.emission.id]: statusResponse.emission }));
-          setStatusSync((current) => ({ ...current, [statusResponse.emission.id]: { loading: false, message: '' } }));
-          if (['submitted','processing'].includes(statusResponse.emission.state) && statusResponse.emission.consultationErrorCode) setFiscalBridgeMessage(`A consulta não confirmou a autorização. Referência: ${statusResponse.emission.consultationErrorCode}. Nenhuma nova nota foi enviada.`);
+          const feedback = pending.consult ? fiscalConsultationFeedback(statusResponse.emission) : undefined;
+          setStatusSync((current) => ({ ...current, [statusResponse.emission.id]: { loading: false, message: '', feedback } }));
         } else {
           const message = statusResponse.ok ? 'A resposta fiscal não corresponde ao documento consultado.' : statusResponse.message;
-          setStatusSync((current) => ({ ...current, [pending.targetId]: { loading: false, message } }));
+          setStatusSync((current) => ({ ...current, [pending.targetId]: { loading: false, message, feedback: pending.consult ? fiscalConsultationFeedback(undefined, message) : undefined } }));
         }
         return;
       }
@@ -5535,7 +5548,7 @@ function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEdi
     const status=remoteStatuses[rejectedDraft.emissionId];
     const original=records.find(record=>record.id===rejectedDraft.originId);
     const initialRecord: CreatedRecord={id:original?.id || rejectedDraft.originId,type:'nfe',client:rejectedDraft.client,customerId:clientRecords.find(client=>Boolean(rejectedDraft.clientDocument) && sanitizarCnpj(client.document)===sanitizarCnpj(rejectedDraft.clientDocument))?.id,status:'Rascunho',createdAt:rejectedDraft.createdAt,total:rejectedDraft.total,order:{...original?.order,lines:rejectedDraft.items.map(item=>({catalogItemId:item.catalogItemId||catalogRecords.find(product=>product.sku===item.sku)?.catalogItemId,sku:item.sku,name:item.name,kind:item.kind,unit:item.unit,quantity:item.quantity,unitPrice:item.unitPrice,unitDiscount:item.unitDiscount,cost:0,...(item.noteItemOverrides?{noteItem:item.noteItemOverrides}:{}),...(item.noteCfopOverride?{cfop:item.noteCfopOverride}:{})})),commercialTotals:rejectedDraft.commercialTotals,reserveStock:false,stockState:'Sem movimentação',seller:original?.order?.seller || '',fiscalDocument:'nfe',paymentMethod:rejectedDraft.paymentMethod,paymentDetails:rejectedDraft.paymentDetails,installments:rejectedDraft.paymentInstallments || original?.order?.installments || 1,firstDueDate:rejectedDraft.paymentFirstDueDate || original?.order?.firstDueDate || todayIso(),operationNature:rejectedDraft.operationNature || original?.order?.operationNature,notes:rejectedDraft.additionalInfo || '',fiscalForm:rejectedDraft.fiscalForm}};
-    return <NewOrderView onSaveClient={onSaveClient} fiscalEditor={fiscalEditor} companyId={companyId} key={`correct-note-${rejectedDraft.id}`} clientRecords={clientRecords} catalogRecords={catalogRecords.filter(item=>item.category!=='Serviço')} settings={settings} issuerRegistry={issuerRegistry} connected={Boolean(fiscalBridgeOrigin)} initialRecord={initialRecord} fiscalOnly correction={{draft:rejectedDraft,status,consultation:{run:()=>requestFiscalStatus(rejectedDraft,true),loading:statusSync[status.id]?.loading === true,message:statusSync[status.id]?.message || ''},onSave:async(note,issue)=>{
+    return <NewOrderView onSaveClient={onSaveClient} fiscalEditor={fiscalEditor} companyId={companyId} key={`correct-note-${rejectedDraft.id}`} clientRecords={clientRecords} catalogRecords={catalogRecords.filter(item=>item.category!=='Serviço')} settings={settings} issuerRegistry={issuerRegistry} connected={Boolean(fiscalBridgeOrigin)} initialRecord={initialRecord} fiscalOnly correction={{draft:rejectedDraft,status,consultation:{run:()=>requestFiscalStatus(rejectedDraft,true),loading:statusSync[status.id]?.loading === true,feedback:statusSync[status.id]?.feedback},onSave:async(note,issue)=>{
       if (['submitted', 'processing'].includes(status.state)) return { ok:false, message:'Use Consultar situação para conferir o resultado desta nota.' };
       if (status.state === 'signed' && (status.environment === 'producao' || status.statusCode !== '217')) {
         if (!issue) return { ok: false, message: 'Os dados da tentativa assinada estão preservados. Conclua a emissão antes de alterar a nota.' };

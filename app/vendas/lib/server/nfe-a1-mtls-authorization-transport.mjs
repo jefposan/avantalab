@@ -1,6 +1,6 @@
 import { request as nodeHttpsRequest } from 'node:https';
 import { NFE_SERVER_CA } from './nfe-server-trust.mjs';
-import { observeNfeHttpsRequest } from './nfe-transport-diagnostic.mjs';
+import { monitorNfeHttpsRequest } from './nfe-transport-diagnostic.mjs';
 
 import { prepareNfeA1Pkcs12ForMutualTls } from './nfe-a1-certificate.mjs';
 import {
@@ -114,12 +114,6 @@ function readResponse(response, maxResponseBytes) {
 
 function postWithMutualTls({ requestImpl, url, request, pkcs12, passphrase }) {
   return new Promise((resolve, reject) => {
-    let settled = false;
-    const finish = (callback, value) => {
-      if (settled) return;
-      settled = true;
-      callback(value);
-    };
     const socketRequest = requestImpl({
       protocol: 'https:',
       hostname: url.hostname,
@@ -141,12 +135,9 @@ function postWithMutualTls({ requestImpl, url, request, pkcs12, passphrase }) {
       },
     }, (response) => {
       readResponse(response, request.maxResponseBytes)
-        .then((value) => finish(resolve, value))
-        .catch((error) => finish(reject, transportFailure(error)));
+        .then(exchange.succeed, exchange.fail);
     });
-    const transportFailure = observeNfeHttpsRequest(socketRequest);
-    socketRequest.setTimeout(request.timeoutMs, () => socketRequest.destroy(Object.assign(new Error('A autorização excedeu o tempo limite.'),{code:'ETIMEDOUT'})));
-    socketRequest.on('error', cause => finish(reject, transportFailure(cause)));
+    const exchange = monitorNfeHttpsRequest(socketRequest, { timeoutMs: request.timeoutMs, resolve, reject });
     socketRequest.end(request.body, 'utf8');
   });
 }

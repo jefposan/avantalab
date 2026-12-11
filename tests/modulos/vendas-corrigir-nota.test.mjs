@@ -10,7 +10,7 @@ import ts from 'typescript';
 import {randomUUID} from 'node:crypto';
 import {opcoesClientePedido,clienteDoRegistro} from '../../app/vendas/lib/customer-selection.ts';
 import {applyFiscalNoteEdit} from '../../app/vendas/lib/server/fiscal-note-edit.mjs';
-import {createFiscalCorrectionRequest} from '../../app/vendas/lib/fiscal-status-bridge.mjs';
+import {createFiscalCorrectionRequest,fiscalConsultationFeedback} from '../../app/vendas/lib/fiscal-status-bridge.mjs';
 const draft={issuerSnapshot:{document:'12345678000195',establishmentId:'issuer'},customerSnapshot:{document:'11144477735',displayName:'Cliente',address:{city:'São Paulo'}},itemsSnapshot:[{sku:'A',quantity:1,unitPrice:10,unitDiscount:0,fiscal:{ncm:'33059000',cfop:'5102',origin:'0',csosn:'102'}}],totalsSnapshot:{total:10,additionalInfo:'Preservar observação'},paymentSnapshot:{method:'PIX',amount:10}};
 const note={customerName:'Cliente',customerDocument:'11144477735',paymentMethod:'PIX estático',items:[{sku:'A',quantity:2,unitPrice:10,unitDiscount:1,ncm:'33059000',cfop:'5102'}],freight:2,insurance:0,otherExpenses:0,generalDiscount:1};
 test('edição de nota altera retratos fiscais e recalcula totais; não toca origem, emissor nem objetos originais',()=>{
@@ -28,7 +28,7 @@ test('correção usa a página real de emissão, sem Dialog e sem gravar pedido;
  const orderFiscalDefault=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='defaultOrderFiscalDocument');assert.ok(orderFiscalDefault);
  const fn=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='NewOrderView');assert.ok(fn);assert.equal(ast.statements.some(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='FiscalRejectedCorrectionDialog'),false);
  const slots=[];let cursor=0,saved,commercialWrites=0;const node=(type,props)=>typeof type==='function'?type(props):({type,props});const scope={sanitizarCnpj,officialCfop,cfopNature,cfopOperation,configuredNoteCfop,noteItemCfop,focarCampoComErro:()=>()=>{},fiscalValidationTarget:()=>'',fiscalValidationIssue,newFiscalNoteFields,updateFiscalNoteFields,syncFiscalNoteNumbering,exports:{},require:()=>({jsx:node,jsxs:node}),useContext:()=>({can:()=>true}),PermissionContext:{},useRef:()=>({current:null}),useState:initial=>{const i=cursor++;if(!(i in slots))slots[i]=typeof initial==='function'?initial():initial;return[slots[i],value=>slots[i]=typeof value==='function'?value(slots[i]):value];},useEffect:()=>{},calculateOrder,validateOrder,parseCommercialNumber,formatLineNumber:String,commercialNumber:Number,todayIso:()=> '2026-11-06',isoAfterDays:()=> '2026-11-07',orderLineFromRecord:(line)=>({...line,id:line.sku,catalogItemId:'40000000-0000-4000-8000-000000000001',available:100,fiscalStatus:'Completo'}),validateFiscalIssuerRegistry:()=>({establishments:[]}),resolveFiscalIssuerSelection:()=>({valid:true,warnings:[]}),documentLabel:String,fiscalCheckoutCorrection:()=>'',fiscalOperationContext:()=>({destination:'Dentro da UF'}),resolveFiscalMatrixRule:()=>({rule:{cfopOverride:'5102'}}),usaFiscalEmpresa:()=>true,ModalConfirmacao:'ModalConfirmacao',NoteItemEditor:'NoteItemEditor',ProductRegistration:'ProductRegistration',ClientFormDialog:'ClientFormDialog',Dialog:'Dialog',window:{parent:{postMessage:()=>{}},location:{origin:'https://example.test'}},fittedNumericFontSize:()=>14,money:String,percent:String,Tooltip:'Tooltip',Badge:'Badge',Icon:'Icon',EmptyState:'EmptyState',CatalogSearch:'CatalogSearch',LineNumberEditor:'LineNumberEditor',MoneyInput:'MoneyInput',CampoMoeda:'CampoMoeda',BotaoAcaoCompacto:'Button',paymentMethodLabel:String};
- Object.assign(scope,{repriceNoteLines,crypto:{randomUUID},useMemo:fn=>fn(),opcoesClientePedido,clienteDoRegistro,CampoSelecaoPesquisavel:'CampoSelecaoPesquisavel'});
+ Object.assign(scope,{repriceNoteLines,crypto:{randomUUID},useMemo:fn=>fn(),opcoesClientePedido,clienteDoRegistro,fiscalConsultationFeedback,CampoSelecaoPesquisavel:'CampoSelecaoPesquisavel'});
  const noticeScope={exports:{},require:id=>id.endsWith('.css')?{default:{}}:{jsx:node,jsxs:node}};vm.runInNewContext(ts.transpileModule(readFileSync('app/components/AvisoFormulario.tsx','utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS}}).outputText,noticeScope);scope.AvisoFormulario=noticeScope.exports.default;
  vm.runInNewContext(ts.transpileModule(paymentMethods.getText(ast)+'\n'+installmentOptions.getText(ast)+'\n'+orderFiscalDefault.getText(ast)+'\n'+fn.getText(ast)+'\nexports.render=NewOrderView;',{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,scope);
  const nodes=n=>!n||typeof n!=='object'?[]:[n,...[n.props?.children].flat(Infinity).flatMap(nodes)];
@@ -66,6 +66,32 @@ test('correção usa a página real de emissão, sem Dialog e sem gravar pedido;
  tree.find(n=>n.type==='NoteDetailsFields').props.onChange({destination:'2'});tree=render();cfop=tree.find(n=>n.props?.name==='itemCfop');assert.equal(cfop.props.value,'6102');
  cfop.props.onChange({target:{value:'6108'}});tree=render();assert.equal(tree.find(n=>n.props?.name==='itemCfop').props.value,'6108');
  await tree.find(n=>n.type==='Button'&&n.props.children==='Salvar').props.onClick();await new Promise(resolve=>setImmediate(resolve));assert.equal(saved.note.items[0].cfop,'6108');assert.equal(commercialWrites,0);
+
+ let consultations=0;
+ props.correction.status={state:'submitted',environment:'producao'};
+ props.correction.consultation={run:()=>consultations++,loading:false};
+ tree=render();
+ tree.find(n=>n.type==='Button'&&n.props.children==='Consultar situação').props.onClick();
+ assert.equal(consultations,1);
+ const fiscalNotice=(role,title)=>{
+  const summary=render().find(n=>n.type==='aside');
+  const directChildren=[summary.props.children].flat(Infinity).filter(Boolean);
+  assert.equal(directChildren[0].type,'section');
+  const messages=nodes(summary).filter(n=>n.props?.role==='alert'||n.props?.role==='status');
+  assert.equal(messages.length,1);
+  assert.equal(messages[0].props.role,role);
+  const actions=directChildren.find(n=>n.props?.className?.includes('order-actions'));
+  assert.ok(nodes(actions).includes(messages[0]));
+  assert.ok(nodes(messages[0]).some(n=>n.type==='strong'&&n.props.children===title));
+ };
+ fiscalNotice('status','Autorização pendente');
+ props.correction.consultation.loading=true;
+ fiscalNotice('status','Consulta em andamento');
+ props.correction.consultation.loading=false;
+ props.correction.status={state:'submitted',environment:'producao',consultationErrorCode:'AV-FISCAL-RECOVERY-RETURN'};
+ fiscalNotice('alert','Não foi possível consultar a situação');
+ props.correction.status={state:'signed',environment:'producao',statusCode:'217'};
+ fiscalNotice('status','NF-e não localizada');
 });
 
 test('adição e remoção usam produtos resolvidos no perfil; troca de destinatário exige cadastro do perfil',()=>{

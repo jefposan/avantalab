@@ -6,6 +6,7 @@ import ts from 'typescript';
 import {fiscalNoteResult,nfeStandardCancellationAvailability,nfePublicConsultationUrl} from '../../app/vendas/lib/fiscal-note-result.mjs';
 import {handleFiscalEmissionStatusRequest} from '../../app/vendas/lib/server/fiscal-emission-status-http.mjs';
 import {createFiscalEmissionStatusService} from '../../app/vendas/lib/server/fiscal-emission-status-service.mjs';
+import {fiscalConsultationFeedback} from '../../app/vendas/lib/fiscal-status-bridge.mjs';
 import {createNfeAuthorizationAdapter,parseNfeAuthorizationSoapResponse} from '../../app/vendas/lib/server/nfe-authorization-service.mjs';
 import {fiscalCheckoutCorrection} from '../../app/vendas/lib/fiscal-correction.mjs';
 import {createCommercialNfeCancellationService,NFE_CANCELLATION_CONFIRMATION} from '../../app/vendas/lib/server/commercial-nfe-cancellation.mjs';
@@ -114,6 +115,28 @@ test('Consultar situação aponta para a rota fiscal exclusiva e a rejeição re
  assert.equal(response.status,200);
  assert.equal((await response.json()).emission.statusCode,'588');
  assert.equal(submitted,0);
+});
+
+test('aviso junto às ações distingue falha de consulta, resultado pendente, rejeição e retorno 217',()=>{
+ const pending={...status,state:'submitted'};
+ const failed=fiscalConsultationFeedback({...pending,consultationErrorCode:'AV-FISCAL-RECOVERY-RETURN'});
+ assert.equal(failed.title,'Não foi possível consultar a situação');
+ assert.equal(failed.error,true);
+ assert.match(failed.message,/Você pode consultar novamente.*AV-FISCAL-RECOVERY-RETURN/);
+ assert.deepEqual(fiscalConsultationFeedback(pending),{
+  title:'Autorização pendente',
+  message:'A consulta ainda não confirmou o resultado da nota. Você pode consultar novamente.',
+  error:false,
+ });
+ assert.equal(fiscalConsultationFeedback({...pending,state:'rejected',statusReason:'CFOP incompatível'}).message,'CFOP incompatível');
+ assert.match(fiscalConsultationFeedback({...pending,state:'signed',statusCode:'217'}).message,/217.*número da nota foram preservados/);
+ assert.equal(fiscalConsultationFeedback(undefined,'Tempo limite da consulta').message,'Tempo limite da consulta');
+ assert.equal(fiscalConsultationFeedback(status),undefined);
+
+ const source=readFileSync('app/vendas/sistema/VendasServicosPrototype.tsx','utf8');
+ assert.match(source,/className=\{\x60order-actions[^>]+>[\s\S]*?idMensagem=\{fiscalSaveError \? 'note-save-validation-message' : 'note-consultation-message'\}[\s\S]*?Consultar situação/);
+ assert.match(source,/pendingFiscalConsultation \? 'Aguardando autorização'/);
+ assert.match(source,/pending\.consult \? fiscalConsultationFeedback\(statusResponse\.emission\)/);
 });
 
 test('reabrir nota carregada conserva documentos e não dispara leitura ou consulta externa',()=>{

@@ -41,6 +41,34 @@ test('retomada bloqueia resposta incerta, outra chave/empresa/versão, autoriza�
  }finally{await lab.cleanup();}
 });
 
+test('duas sessões: a consulta aguarda o envio em curso e não aceita um 217 prematuro', async () => {
+ const entered = Promise.withResolvers(), release = Promise.withResolvers();
+ const lab = await createSyntheticNfeOrchestratorLab({
+  environment:'producao',startPrepared:true,
+  authorizationResponder: async ({accessKey})=>{
+   entered.resolve();
+   await release.promise;
+   return authorized(accessKey).replaceAll('<tpAmb>2</tpAmb>', '<tpAmb>1</tpAmb>');
+  },
+  returnResponder: async ({accessKey})=>absent(accessKey).replaceAll('<tpAmb>2</tpAmb>', '<tpAmb>1</tpAmb>'),
+ });
+ const original = lab.checkout();
+ try {
+  await Promise.race([entered.promise,original.then(()=>{throw new Error('O transporte simulado não foi iniciado');})]);
+  assert.equal((await lab.consultStatus()).emission.state,'submitted');
+  assert.equal((await lab.runRecoveryOnce()).claimed,0);
+  assert.equal(lab.metrics.protocolQueries,0);
+  release.resolve();
+  assert.equal((await original).ok,true);
+  assert.equal((await lab.consultStatus()).emission.authorized,true);
+  assert.equal(lab.metrics.syntheticAuthorizationCalls,1);
+ } finally {
+  release.resolve();
+  await original.catch(()=>{});
+  await lab.cleanup();
+ }
+});
+
 test('consulta manual imediata após falha obtém 217 e exige ação explícita para reenviar o mesmo XML assinado', async () => {
  const sentXml = [];
  const lab = await createSyntheticNfeOrchestratorLab({

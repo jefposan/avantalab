@@ -82,7 +82,7 @@ export function createPostgresCommercialNfeSubmissionRepository({ pool } = {}) {
 export function createCommercialNfeSubmissionService({ repository, certificateBindingResolver, artifactStorage, authorizationAdapter, lifecycle, internalErrorReporter, environment = 'homologacao' } = {}) {
   if (!repository?.load || typeof certificateBindingResolver !== 'function') throw new TypeError('Informe o repositório e o resolvedor interno do envio.');
   if (!artifactStorage?.readByReference || !artifactStorage?.putImmutable) throw new TypeError('Informe o armazenamento fiscal imutável com leitura protegida.');
-  if (!authorizationAdapter?.authorizeProtected || !lifecycle?.beginSubmission || !lifecycle?.commitAuthorization || !lifecycle?.transition) throw new TypeError('Informe o autorizador protegido e o ciclo fiscal transacional.');
+  if (!authorizationAdapter?.authorizeProtected || !lifecycle?.beginSubmission || !lifecycle?.endSubmission || !lifecycle?.commitAuthorization || !lifecycle?.transition) throw new TypeError('Informe o autorizador protegido e o ciclo fiscal transacional.');
   return Object.freeze({
     id: 'avantalab-commercial-nfe-submission-v1',
     async submit({ context, emissionId, expectedVersion, idempotencyKey } = {}) {
@@ -93,6 +93,7 @@ export function createCommercialNfeSubmissionService({ repository, certificateBi
       if (!UUID.test(normalizedEmissionId) || !Number.isInteger(expectedVersion) || expectedVersion < 1 || !KEY.test(normalizedKey)) return { ok: false, errors: [issue('AV-NFE-SUBMISSION-INPUT', 'emission', 'Atualize a Central Fiscal e tente novamente.')] };
       let stage = 'document';
       let transmissionAttempted = false;
+      let begun;
       try {
         const data = await repository.load({ companyId: context.companyId, emissionId: normalizedEmissionId });
         const invalid = validateLoaded(data, expectedVersion, environment);
@@ -108,7 +109,6 @@ export function createCommercialNfeSubmissionService({ repository, certificateBi
         if (!binding?.secureReference) return { ok: false, errors: [issue('AV-NFE-SUBMISSION-CERTIFICATE', 'certificate', 'Ative o certificado digital da empresa antes de transmitir a NF-e.')] };
         const batchId = deriveNfeLotId(normalizedKey, normalizedEmissionId);
         stage = 'authority';
-        let begun;
         const authorization = await authorizationAdapter.authorizeProtected({ signedXml, lotId: batchId, secureReference: binding.secureReference, expectedDocument: data.draft.issuerSnapshot.document, expectedMode: binding.expectedMode || 'Certificado A1', expectedAccessKey: data.emission.accessKey, beforeTransmission: async () => {
           stage = 'registration';
           begun = await lifecycle.beginSubmission({ companyId: context.companyId, emissionId: normalizedEmissionId, expectedVersion, operationKey: normalizedKey, actorId: context.actorId, accessKey: data.emission.accessKey, signedChecksum: data.emission.signedChecksum, batchId, publicPayload: { authority: 'SEFAZ/SP', environment, synchronous: true } });
@@ -168,6 +168,14 @@ export function createCommercialNfeSubmissionService({ repository, certificateBi
         const [suffix, label] = SUBMISSION_STAGES[stage];
         const next = transmissionAttempted ? 'O resultado precisa ser consultado antes de qualquer nova transmissão.' : 'A SEFAZ não foi acionada nesta tentativa. Consulte a situação da mesma nota, sem criar outra.';
         return { ok: false, pendingRecovery: transmissionAttempted, errors: [issue(`AV-NFE-SUBMISSION-${suffix}`, 'submission', `Falha interna na etapa de ${label}. ${next} Referência: ${diagnosticCode}.`)] };
+      } finally {
+        if (begun?.consultationLease) {
+          try {
+            await lifecycle.endSubmission({ companyId: context.companyId, emissionId: normalizedEmissionId, consultationLease: begun.consultationLease });
+          } catch {
+            console.error('AVANTA_FISCAL_SUBMISSION_RECOVERY_RELEASE', { code: 'AV-FISCAL-SUBMISSION-LEASE' });
+          }
+        }
       }
     },
   });

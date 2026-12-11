@@ -461,7 +461,8 @@ export function createFiscalEmissionLifecycleService({ repository = createDisabl
           if (!matchesOperation(priorOperation, operation)) return { ok: false, valid: false, persisted: false, reused: false, emission: priorEmission, attempt: priorAttempt || null, errors: [error('AV-FISCAL-LIFECYCLE-IDEMPOTENCY-CONFLICT', 'operationKey', 'A chave idempotente já pertence a outra operação fiscal.')] };
           return { ok: true, valid: true, persisted: true, reused: true, emission: priorEmission, attempt: priorAttempt || null, errors: [] };
         }
-        if (typeof tx.findTransmissionAttempt !== 'function' || typeof tx.insertTransmissionAttempt !== 'function' || typeof tx.findArtifact !== 'function') return { ok: false, valid: false, persisted: false, reused: false, emission: null, attempt: null, errors: [error('AV-FISCAL-LIFECYCLE-REPOSITORY', 'repository', 'O repositório fiscal não oferece registro transacional de tentativas.')] };
+        if (typeof tx.findTransmissionAttempt !== 'function' || typeof tx.insertTransmissionAttempt !== 'function' || typeof tx.findArtifact !== 'function'
+          || typeof tx.enqueueRecoveryJob !== 'function' || typeof tx.releaseSubmissionRecoveryJob !== 'function') return { ok: false, valid: false, persisted: false, reused: false, emission: null, attempt: null, errors: [error('AV-FISCAL-LIFECYCLE-REPOSITORY', 'repository', 'O repositório fiscal não oferece registro transacional de tentativas e consulta.')] };
         const current = await tx.getEmission(emissionId, { forUpdate: true });
         if (!current || current.companyId !== companyId) return { ok: false, valid: false, persisted: false, reused: false, emission: null, attempt: null, errors: [error('AV-FISCAL-LIFECYCLE-NOT-FOUND', 'emissionId', 'A emissão fiscal não foi encontrada nesta empresa.')] };
         if (current.version !== expectedVersion) return { ok: false, valid: false, persisted: false, reused: false, emission: publicEmission(current), attempt: null, errors: [error('AV-FISCAL-LIFECYCLE-CONFLICT', 'expectedVersion', 'A emissão foi alterada por outro processo; recarregue o estado antes de continuar.')] };
@@ -480,9 +481,19 @@ export function createFiscalEmissionLifecycleService({ repository = createDisabl
         if (updated === false) throw Object.assign(new Error('A emissão mudou durante a abertura da tentativa.'), { code: '40001' });
         await tx.appendEvent({ emissionId, companyId, sequence: next.version, fromState: current.state, toState: next.state, eventType: 'emission.submitted', actorId: text(input.actorId) || null, publicPayload: { ...payload.value, batchId, attemptId: text(attempt.id), attemptNumber: Number(attempt.attemptNumber) }, occurredAt: at });
         await tx.insertOperation({ companyId, operationKey, ...operation, resultingVersion: next.version, createdAt: at });
-        if (typeof tx.enqueueRecoveryJob === 'function') await tx.enqueueRecoveryJob({ companyId, emissionId, jobType: 'authorization_status', idempotencyKey: `lifecycle:${emissionId}:${next.version}:authorization_status`, maxAttempts: 8, availableAt: at, createdAt: at });
-        return { ok: true, valid: true, persisted: true, reused: false, emission: publicEmission(next), attempt: copy(attempt), errors: [] };
+        // O executor da Vercel tem até 120 s. A reserva da tarefa cobre uma queda
+        // do executor sem permitir que uma consulta antecipe o fim do envio.
+        const workerId = `submission:${attempt.id}`;
+        const job = await tx.enqueueRecoveryJob({ companyId, emissionId, jobType: 'authorization_status', idempotencyKey: `lifecycle:${emissionId}:${next.version}:authorization_status`, maxAttempts: 8, availableAt: at, createdAt: at,
+          submissionLease: { workerId, expiresAt: new Date(Date.parse(at) + 120_000).toISOString() } });
+        if (job?.state !== 'leased' || job.workerId !== workerId) throw Object.assign(new Error('A tentativa não pôde proteger a consulta durante o envio.'), { code: 'AV-FISCAL-SUBMISSION-LEASE' });
+        return { ok: true, valid: true, persisted: true, reused: false, emission: publicEmission(next), attempt: copy(attempt), consultationLease: { jobId: job.id, workerId }, errors: [] };
       });
+    },
+    async endSubmission({ companyId, emissionId, consultationLease } = {}) {
+      const { jobId, workerId } = consultationLease || {};
+      if (!companyId || !emissionId || !jobId || !/^submission:[a-zA-Z0-9-]{1,80}$/.test(workerId || '')) return false;
+      return repository.runInTransaction(tx => tx.releaseSubmissionRecoveryJob({ companyId, emissionId, jobId, workerId, now: clock() }), { isolationLevel: 'read committed' });
     },
     async commitAuthorization(input = {}) {
       const companyId = text(input.companyId);

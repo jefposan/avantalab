@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.119 -->
+<!-- ava-version: 3.4.0.120 -->
+
+> Revisão 3.4.0.120: Acompanhe Consultar situação no aviso único junto aos botões da nota. Se a consulta falhar, o aviso preserva a referência do retorno quando disponível e permite consultar novamente. Se outra sessão estiver enviando a mesma nota, a consulta pode ser refeita assim que o envio concluir.
 
 > Revisão 3.4.0.119: Consultar situação usa a consulta fiscal da nota existente. Se a SEFAZ responder com rejeição, a tela apresenta o retorno para revisão. Um reenvio exige uma ação explícita.
 
