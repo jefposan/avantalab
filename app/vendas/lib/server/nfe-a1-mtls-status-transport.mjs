@@ -1,5 +1,6 @@
 import { request as nodeHttpsRequest } from 'node:https';
 import { NFE_SERVER_CA } from './nfe-server-trust.mjs';
+import { observeNfeHttpsRequest } from './nfe-transport-diagnostic.mjs';
 
 import { prepareNfeA1Pkcs12ForMutualTls } from './nfe-a1-certificate.mjs';
 import { validateSecureCertificateReference } from './nfe-certificate-vault.mjs';
@@ -122,12 +123,13 @@ function postWithMutualTls({ requestImpl, url, request, pkcs12, passphrase }) {
     }, (response) => {
       readResponse(response, request.maxResponseBytes)
         .then((value) => finish(resolve, value))
-        .catch((error) => finish(reject, error));
+        .catch((error) => finish(reject, transportFailure(error)));
     });
+    const transportFailure = observeNfeHttpsRequest(socketRequest);
     socketRequest.setTimeout(request.timeoutMs, () => {
       socketRequest.destroy(Object.assign(new Error('A consulta de status excedeu o tempo limite.'), { code: 'ETIMEDOUT' }));
     });
-    socketRequest.on('error', (cause) => finish(reject, cause));
+    socketRequest.on('error', (cause) => finish(reject, transportFailure(cause)));
     socketRequest.end(request.body, 'utf8');
   });
 }

@@ -150,7 +150,7 @@ export function createCommercialNfeSubmissionService({ repository, certificateBi
         const responseErrors=(authorization.errors||[]).filter(item=>/^AV-NFE-AUTH-RESPONSE-/.test(item.code||''));
         if(authorization.responseReceived===true && responseErrors.length)return {ok:false,pendingRecovery:true,state:begun.emission.state,version:begun.emission.version,errors:responseErrors};
         const diagnosticCodes = (authorization.errors || []).map(item => /^[A-Z0-9-]{1,80}$/.test(item.code || '') ? item.code : 'AV-NFE-AUTH-RETURN');
-        console.error('AVANTA_FISCAL_AUTHORIZATION_UNCONFIRMED', { codes: diagnosticCodes, batchStatus: /^\d{3,4}$/.test(authorization.batchStatus || '') ? authorization.batchStatus : '', protocolStatus: /^\d{3,4}$/.test(authorization.protocolStatus || '') ? authorization.protocolStatus : '', transmissionAttempted: authorization.transmissionAttempted === true, transportErrorCode:authorization.transportErrorCode || '',httpStatus:authorization.httpStatus || 0 });
+        console.error('AVANTA_FISCAL_AUTHORIZATION_UNCONFIRMED', { codes: diagnosticCodes, batchStatus: /^\d{3,4}$/.test(authorization.batchStatus || '') ? authorization.batchStatus : '', protocolStatus: /^\d{3,4}$/.test(authorization.protocolStatus || '') ? authorization.protocolStatus : '', transmissionAttempted: authorization.transmissionAttempted === true, transportErrorCode:authorization.transportErrorCode || '',transportPhase:authorization.transportPhase || '',httpStatus:authorization.httpStatus || 0 });
         const reason = authorization.transportErrorCode === 'ECONNRESET'
           ? 'A conexão caiu durante a autorização.'
           : authorization.transportErrorCode === 'ETIMEDOUT'

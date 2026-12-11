@@ -105,12 +105,24 @@ test('checkout integra com o serviço automático existente: preparar assinatura
 });
 
 
-test('Salvar e emitir resolve consulta 217 internamente e segue no mesmo clique com o mesmo número',async()=>{
+test('a consulta de uma tela antiga encerra a solicitação ao receber 217 e preserva o número',async()=>{
  const f=fixture('submitted');
  f.runtime.reconcileFiscalEmission=async()=>{f.calls.push('conferencia-interna');Object.assign(f.getEmission(),{state:'signed',statusCode:'217',version:3});};
- const result=await f.run();assert.equal(result.ok,true);assert.equal(result.emission.number,10);assert.deepEqual(f.calls,['conferencia-interna','sign-send']);
+ const result=await f.run();assert.equal(result.code,'AV-NFE-NOT-RECEIVED');assert.equal(result.emission.number,10);assert.deepEqual(f.calls,['conferencia-interna']);
  const uncertain=fixture('submitted');uncertain.runtime.reconcileFiscalEmission=async()=>uncertain.calls.push('conferencia-interna');
  assert.equal((await uncertain.run()).ok,false);assert.deepEqual(uncertain.calls,['conferencia-interna']);
+});
+
+test('a consulta em produção, inclusive por cliente legado, nunca corrige nem reenvia uma rejeição 588',async()=>{
+ const f=fixture('submitted');
+ f.runtime.fiscalExecution={environment:'producao',transmissionAllowed:true,productionTransmissionAllowed:true};
+ f.runtime.reconcileFiscalEmission=async()=>{f.calls.push('consultar');Object.assign(f.getEmission(),{state:'rejected',statusCode:'588',statusReason:'Rejeição simulada',version:3});};
+ f.runtime.nfeRejectionCorrectionService={prepare:async()=>{throw new Error('Consultar não pode corrigir a nota');}};
+ const result=await f.run();
+ assert.equal(result.code,'AV-FISCAL-CHECKOUT-REJECTED');
+ assert.equal(result.emission.state,'rejected');
+ assert.equal(result.emission.number,10);
+ assert.deepEqual(f.calls,['consultar']);
 });
 
 

@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.118 -->
+<!-- ava-version: 3.4.0.119 -->
+
+> Revisão 3.4.0.119: Consultar situação usa a consulta fiscal da nota existente. Se a SEFAZ responder com rejeição, a tela apresenta o retorno para revisão. Um reenvio exige uma ação explícita.
 
 > Revisão 3.4.0.118: Em NF-e com resultado pendente, Consultar situação solicita o retorno imediatamente. Se a consulta falhar, pode tentar de novo assim que a solicitação terminar. A consulta não reenvia a nota.
 

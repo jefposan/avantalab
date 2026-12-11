@@ -101,6 +101,21 @@ test('GET nunca consulta SEFAZ; POST explícito consulta e conserva os controles
  assert.equal((await handleFiscalEmissionStatusRequest({request:request('POST'),emissionId,runtime})).status,401);assert.equal(queries,1);assert.equal(reads,before);
 });
 
+test('Consultar situação aponta para a rota fiscal exclusiva e a rejeição retorna sem emissão',async()=>{
+ const source=readFileSync('app/vendas/sistema/VendasServicosPrototype.tsx','utf8');
+ assert.match(source,/onClick=\{\(\)=>\{setFiscalSaveError\(''\);setFiscalSaveIssue\(null\);pendingFiscalConsultation\.run\(\);\}\}/);
+ assert.match(source,/consultation:\{run:\(\)=>requestFiscalStatus\(rejectedDraft,true\)/);
+ let submitted=0,record={...status,state:'submitted',recoveryJobs:[]};
+ const repository={configured:true,findEmissionStatus:async()=>record};
+ const service=createFiscalEmissionStatusService({repository,reconcile:async()=>{record={...record,state:'rejected',statusCode:'588',statusReason:'Rejeição simulada'};}});
+ const runtime={configured:true,statusService:service,accessResolver:{resolve:async()=>({authenticated:true,boundary,effectivePermissions:{'fiscal.view':true}})},nfeAutomaticIssuanceService:{continue:async()=>{submitted++;}}};
+ const request=new Request(`https://example.com/api/status/${emissionId}?companyId=${companyId}`,{method:'POST'});
+ const response=await handleFiscalEmissionStatusRequest({request,emissionId,runtime});
+ assert.equal(response.status,200);
+ assert.equal((await response.json()).emission.statusCode,'588');
+ assert.equal(submitted,0);
+});
+
 test('reabrir nota carregada conserva documentos e não dispara leitura ou consulta externa',()=>{
  const source=readFileSync('app/vendas/sistema/VendasServicosPrototype.tsx','utf8'),ast=ts.createSourceFile('test.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
  const fn=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name.text==='FiscalView');

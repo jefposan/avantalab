@@ -1,5 +1,6 @@
 import { request as nodeHttpsRequest } from 'node:https';
 import { NFE_SERVER_CA } from './nfe-server-trust.mjs';
+import { observeNfeHttpsRequest } from './nfe-transport-diagnostic.mjs';
 
 import { prepareNfeA1Pkcs12ForMutualTls } from './nfe-a1-certificate.mjs';
 import {
@@ -101,7 +102,8 @@ function readResponse(response, maxResponseBytes) {
       }
       chunks.push(bytes);
     });
-    response.on('error', () => fail(new Error('A resposta de autorização foi interrompida.')));
+    response.on('error', fail);
+    response.on('aborted', () => fail(Object.assign(new Error('A resposta de autorização foi interrompida.'), { code: 'ECONNRESET' })));
     response.on('end', () => {
       if (settled) return;
       settled = true;
@@ -140,10 +142,11 @@ function postWithMutualTls({ requestImpl, url, request, pkcs12, passphrase }) {
     }, (response) => {
       readResponse(response, request.maxResponseBytes)
         .then((value) => finish(resolve, value))
-        .catch((error) => finish(reject, error));
+        .catch((error) => finish(reject, transportFailure(error)));
     });
+    const transportFailure = observeNfeHttpsRequest(socketRequest);
     socketRequest.setTimeout(request.timeoutMs, () => socketRequest.destroy(Object.assign(new Error('A autorização excedeu o tempo limite.'),{code:'ETIMEDOUT'})));
-    socketRequest.on('error', cause => finish(reject, Object.assign(new Error('A conexão mTLS com o serviço de autorização não foi concluída.'),{code:cause?.code})));
+    socketRequest.on('error', cause => finish(reject, transportFailure(cause)));
     socketRequest.end(request.body, 'utf8');
   });
 }

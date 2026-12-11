@@ -1,14 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import {createSyntheticNfeOrchestratorLab} from '../../app/vendas/scripts/verificar-orquestrador-nfe-local.mjs';
 import {buildNfeAuthorizationSoapRequest} from '../../app/vendas/lib/server/nfe-authorization-service.mjs';
-import {nfeTransportDiagnostic} from '../../app/vendas/lib/server/nfe-transport-diagnostic.mjs';
+import {nfeTransportDiagnostic,observeNfeHttpsRequest} from '../../app/vendas/lib/server/nfe-transport-diagnostic.mjs';
 
 test('uma NF-e exige resposta síncrona; diagnóstico de transporte contém somente código e status permitidos',()=>{
  const result=buildNfeAuthorizationSoapRequest({signedXml:'invalid',lotId:'1',synchronous:false});assert.equal(result.valid,false);assert.ok(result.errors.some(item=>item.code==='AV-NFE-AUTH-SYNCHRONOUS-REQUIRED'));
  assert.deepEqual(nfeTransportDiagnostic({code:'HTTP_STATUS',httpStatus:403,message:'password=private',signedXml:'private'}),{transportErrorCode:'HTTP_STATUS',httpStatus:403});
  assert.deepEqual(nfeTransportDiagnostic({code:'UNABLE_TO_VERIFY_LEAF_SIGNATURE',httpStatus:999}),{transportErrorCode:'UNABLE_TO_VERIFY_LEAF_SIGNATURE',httpStatus:0});
  assert.deepEqual(nfeTransportDiagnostic({code:'PRIVATE_DATA',message:'secret'}),{transportErrorCode:'CONNECTION_FAILED',httpStatus:0});
+});
+
+test('diagnóstico separa DNS, TCP, TLS, espera de HTTP e leitura da resposta',()=>{
+ const request=new EventEmitter();
+ const socket=new EventEmitter();
+ const failure=observeNfeHttpsRequest(request);
+ request.emit('socket',socket);
+ const diagnostic=()=>nfeTransportDiagnostic(failure(Object.assign(new Error('conteúdo privado'),{code:'ECONNRESET'})));
+ assert.deepEqual(diagnostic(),{transportErrorCode:'ECONNRESET',httpStatus:0,transportPhase:'dns'});
+ socket.emit('lookup',null);
+ assert.equal(diagnostic().transportPhase,'tcp');
+ socket.emit('connect');
+ assert.equal(diagnostic().transportPhase,'tls');
+ socket.emit('secureConnect');
+ assert.equal(diagnostic().transportPhase,'http');
+ request.emit('response');
+ assert.equal(diagnostic().transportPhase,'response');
 });
 
 function soap(body) {

@@ -168,7 +168,7 @@ test('status de produção repete falha transitória e registra apenas códigos 
       assert.doesNotMatch(JSON.stringify(payload), /dados técnicos privados|PRIVATE_DEBUG_CODE|vault:|frase-sintetica/);
       const [name, diagnostic] = warn.mock.calls.at(-1).arguments;
       assert.equal(name, 'AVANTA_NFE_STATUS_TRANSPORT');
-      assert.deepEqual(diagnostic, { authority: 'SEFAZ São Paulo', environment: 'producao', latencyMs: result.latencyMs, transportErrorCode: expected, httpStatus });
+      assert.deepEqual(diagnostic, { authority: 'SEFAZ São Paulo', environment: 'producao', latencyMs: result.latencyMs, transportErrorCode: expected, httpStatus, transportPhase: httpStatus ? 'response' : 'dns' });
     } else {
       assert.equal(result.valid, true);
       assert.equal(result.cStat, '107');

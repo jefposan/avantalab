@@ -2,9 +2,26 @@ const CODES = new Set(['HTTP_STATUS','ETIMEDOUT','ECONNRESET','ECONNREFUSED','EN
   'CLIENT_IDENTITY_UNAVAILABLE','CLIENT_IDENTITY_PREPARATION','EPROTO','ENETUNREACH',
   'ERR_SSL_SSLV3_ALERT_BAD_CERTIFICATE','ERR_SSL_TLSV1_ALERT_UNKNOWN_CA','ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED',
   'ERR_SSL_TLSV1_ALERT_ACCESS_DENIED','ERR_SSL_TLSV1_ALERT_CERTIFICATE_EXPIRED','ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR','ERR_SSL_UNSAFE_LEGACY_RENEGOTIATION_DISABLED']);
+const PHASES = new Set(['dns', 'tcp', 'tls', 'http', 'response']);
+
+export function observeNfeHttpsRequest(request) {
+  let phase = 'dns';
+  request.on('socket', (socket) => {
+    socket.once('lookup', (error) => { if (!error) phase = 'tcp'; });
+    socket.once('connect', () => { phase = 'tls'; });
+    socket.once('secureConnect', () => { phase = 'http'; });
+  });
+  request.once('response', () => { phase = 'response'; });
+  return (cause) => Object.assign(new Error('A comunicação HTTPS fiscal foi interrompida.'), {
+    code: cause?.code,
+    httpStatus: cause?.httpStatus,
+    transportPhase: cause?.httpStatus ? 'response' : phase,
+  });
+}
+
 /** Somente códigos de HTTP/Node; nunca mensagem, XML, URL privada ou credencial. */
 export function nfeTransportDiagnostic(cause) {
   const code = CODES.has(cause?.code) ? cause.code : 'CONNECTION_FAILED';
   const httpStatus = Number.isInteger(cause?.httpStatus) && cause.httpStatus >= 100 && cause.httpStatus <= 599 ? cause.httpStatus : 0;
-  return {transportErrorCode:code,httpStatus};
+  return {transportErrorCode:code,httpStatus,...(PHASES.has(cause?.transportPhase) ? {transportPhase:cause.transportPhase} : {})};
 }

@@ -39,7 +39,13 @@ export async function runFiscalCheckout({ runtime, context, input }) {
     if (['submitted','processing'].includes(emission?.state)) {
       await runtime.reconcileFiscalEmission?.({ companyId: context.companyId, emissionId: emission.id, manualConsultation: true });
       emission = (await load())?.emission || emission;
-      if (!['authorized','artifacts_stored','danfe_ready','rejected'].includes(emission.state) && !(emission.state === 'signed' && emission.statusCode === '217')) return {...fail('AV-NFE-SUBMISSION-UNCONFIRMED','A SEFAZ ainda não confirmou o resultado. A tentativa foi preservada. Tente consultar esta nota novamente em alguns segundos.'),draftId,emission:publicEmission(emission)};
+      // Compatibilidade com telas antigas que consultavam usando a ação de emissão.
+      // O resultado da consulta encerra a solicitação, inclusive após uma rejeição corrigível.
+      const result = { draftId, emission: publicEmission(emission) };
+      if (result.emission.authorized) return { ok: true, ...result, message: authorizationMessage };
+      if (emission.state === 'rejected') return { ...fail('AV-FISCAL-CHECKOUT-REJECTED', emission.statusReason || 'A SEFAZ rejeitou a nota. Revise o retorno fiscal.'), ...result };
+      if (emission.state === 'signed' && emission.statusCode === '217') return { ...fail('AV-NFE-NOT-RECEIVED', 'A SEFAZ não localizou esta NF-e (217). Confirme uma nova tentativa na mesma nota.'), ...result };
+      return { ...fail('AV-NFE-SUBMISSION-UNCONFIRMED', 'A consulta ainda não confirmou o resultado. A tentativa foi preservada. Você pode consultar a mesma nota novamente.'), ...result };
     }
     if (['authorized','artifacts_stored','danfe_ready'].includes(emission?.state)) return { ok: true, draftId, emission: publicEmission(emission), message: 'Nota já autorizada. Nenhum novo envio foi feito.' };
     const productionRetryAvailable = production && emission?.state === 'signed' && emission.statusCode === '217';

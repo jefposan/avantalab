@@ -79,7 +79,7 @@ export function createFiscalArtifactRecoveryHandlers({ repository, storageProvid
     }
     if (result?.pending === true) return failure('AV-FISCAL-RECOVERY-PENDING', 'A SEFAZ ainda está processando o lote; a consulta será repetida sem retransmissão.');
     if (result?.valid !== true) {
-      console.error('AVANTA_FISCAL_QUERY_UNCONFIRMED',{codes:(result?.errors || []).map(item=>/^AV-[A-Z0-9-]{1,80}$/.test(item.code || '')?item.code:'INVALID_RESPONSE'),transportErrorCode:result?.transportErrorCode || '',httpStatus:result?.httpStatus || 0});
+      console.error('AVANTA_FISCAL_QUERY_UNCONFIRMED',{codes:(result?.errors || []).map(item=>/^AV-[A-Z0-9-]{1,80}$/.test(item.code || '')?item.code:'INVALID_RESPONSE'),transportErrorCode:result?.transportErrorCode || '',transportPhase:result?.transportPhase || '',httpStatus:result?.httpStatus || 0});
       return result?.httpStatus ? failure(`AV-FISCAL-RECOVERY-HTTP-${result.httpStatus}`, `O serviço de consulta respondeu HTTP ${result.httpStatus}; a autorização não foi confirmada.`) : failure('AV-FISCAL-RECOVERY-RETURN', 'A resposta da consulta não pôde ser validada com segurança.');
     }
     if (result.kind === 'protocol' && result.status === '217' && emission.state === 'submitted' && !emission.receiptNumber) {

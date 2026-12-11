@@ -3554,3 +3554,4 @@ GUIAS['vendas'] += ' Se a consulta de status falhar antes da emissão, a NF-e co
 GUIAS['vendas'] += ' Se uma NF-e de produção ficar sem confirmação, abra a mesma nota e clique em Consultar situação. Se a SEFAZ retornar 217 para a mesma chave, use Reenviar mesma NF-e. Oriente a retomar o documento original.';
 
 GUIAS['vendas'] += ' Consultar situação solicita imediatamente o retorno da mesma NF-e de produção. Se a consulta falhar, pode tentar novamente assim que a solicitação terminar, sem reenviar a nota.';
+GUIAS['vendas'] += ' Se Consultar situação retornar uma rejeição, revise o motivo na mesma nota e use a ação de emissão somente após a revisão. A consulta e o reenvio são ações distintas.';

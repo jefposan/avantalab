@@ -16,6 +16,10 @@ test('SQL real entrega código e motivo ao checkout: corrige 588 e distingue ret
   const context={companyId,actorId,moduleId:'vendas',active:true,moduleActive:true,effectivePermissions:{'fiscal.prepare':true,'fiscal.issue':true}},input={action:'issue',draftId,idempotencyKey:'repository-real-checkout-001'};
   assert.equal((await runFiscalCheckout({runtime,context,input})).ok,true);assert.deepEqual(calls,['repair-588','issue']);
   await db.query(`update fiscal_private.emissions set state='submitted',version=12,status_code=null,status_reason=null where id=$1`,[draftId]);runtime.reconcileFiscalEmission=async()=>{calls.push('reconcile-217');await db.query(`update fiscal_private.emissions set state='signed',version=13,status_code='217',status_reason='Não consta' where id=$1`,[draftId]);};
-  assert.equal((await runFiscalCheckout({runtime,context,input:{...input,idempotencyKey:'repository-real-checkout-002'}})).ok,true);assert.deepEqual(calls,['repair-588','issue','reconcile-217','issue']);
+  const lookup=await runFiscalCheckout({runtime,context,input:{...input,idempotencyKey:'repository-real-checkout-002'}});
+  assert.equal(lookup.code,'AV-NFE-NOT-RECEIVED');assert.equal(lookup.emission.number,1);
+  assert.deepEqual(calls,['repair-588','issue','reconcile-217']);
+  assert.equal((await runFiscalCheckout({runtime,context,input:{...input,idempotencyKey:'repository-real-checkout-003'}})).ok,true);
+  assert.deepEqual(calls,['repair-588','issue','reconcile-217','issue']);
  }finally{await db.close();}
 });

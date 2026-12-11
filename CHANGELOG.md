@@ -1,3 +1,8 @@
+## 3.4.0.119 — Vendas: separar consulta e reenvio da NF-e
+
+- Consultar situação usa a rota exclusiva de consulta. A compatibilidade com telas antigas também encerra a ação após o resultado, inclusive na rejeição 588, e exige um novo comando explícito para transmitir.
+- O diagnóstico interno do transporte fiscal informa se a falha ocorreu na resolução do endereço, conexão TCP, negociação TLS ou resposta HTTP, sem expor dados da nota ou do certificado.
+
 ## 3.4.0.118 — Vendas: consulta manual imediata da NF-e
 
 - Consultar situação consulta a mesma NF-e sem aguardar o reagendamento automático. Após uma falha, o operador pode tentar novamente assim que a solicitação atual terminar. A consulta não retransmite a nota.
