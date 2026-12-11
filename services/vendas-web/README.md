@@ -18,7 +18,7 @@ Gestão mantém sessão, vínculo, concessões, permissões, cadastro central e 
 
 Reversão: desligar a flag e publicar a Gestão pela fila oficial; as entradas legadas são restauradas no build. Manter o deployment anterior de cada projeto e preservar dados, certificados e histórico.
 
-## Estado inicial
+## Histórico inicial
 
 Base: main `ed956baf7d6b3a21dc5f773af2413926769fabaa`, versão 3.4.0.111. Código candidato 3.4.0.112. Flag de produção não habilitada. Configurações fiscais e validação autenticada são requisitos pendentes; preview parcial não significa separação concluída.
 
@@ -33,3 +33,7 @@ O acesso `/validacao/vendas?empresaId=...` usa a sessão existente da Gestão, e
 O destino de preview é sempre explícito no CLI (`--environment preview`), e a identificação rejeita um retorno marcado como produção. O primeiro deploy do projeto vazio foi classificado automaticamente como produção pela Vercel, sem encaminhamento da Gestão; esse snapshot é preservado como base técnica e não constitui a transição dos usuários. A validação autenticada aponta apenas ao alias `avanta-vendas-validacao.vercel.app`, reservado a candidatos em preview, sem alterar o domínio de produção.
 
 O empacotamento adapta somente as duas navegações externas de `VendasIntegrado`: fora do iframe, retorno/troca entre projetos usa navegação completa conforme Next multi-zones; dentro da Gestão continua a ponte existente. A fonte da tela permanece no mesmo caminho para os ajustes do outro chat.
+
+## Transição 3.4.0.113
+
+Preview explícito `dpl_8XjPBcjM1fW7M8WFMeGRJo8HXUPi` validado com sessão real de Gestor Master no perfil Saldão Aline. Catálogo, clientes, estoque, recebimentos, certificado, regras e matriz de quatro perfis carregados; retorno à Gestão preservou a sessão. Outros perfis e operações financeiras foram verificados por testes automatizados, sem impersonar usuários nem emitir documentos reais. 29 configurações fiscais e três de Supabase reutilizadas, originais preservadas. Endpoint temporário removido da entrega final. Com a flag ativa, o cookie antigo não seleciona o preview. A exceção temporária de proteção no alias de validação, expressamente autorizada, deve ser revogada após a troca.

@@ -1,3 +1,11 @@
+## 3.4.0.113 — Vendas: concluir execução em projeto independente
+
+- Gestão encaminha as duas telas, ativos e 30 APIs próprias ao projeto Vendas; as entradas redundantes deixam o build da Gestão com reversão por flag.
+- Mantém sessão, permissões, cadastro central, OAuth e configurações originais; reutiliza 29 configurações fiscais e três de Supabase sem expor valores.
+- Remove o endpoint temporário de reutilização e impede reativar o preview após a troca.
+- Preview autenticado: catálogo, clientes, estoque, recebimentos, certificado, regras fiscais, permissões, pedido incompleto e retorno à Gestão. Escritas financeiras e emissão fiscal verificadas em testes isolados, sem transação real.
+- Preserva os arquivos de tela para continuidade dos ajustes paralelos.
+
 ## 3.4.0.112 — Vendas: preparar execução independente em preview
 
 - Pacote próprio de Vendas e serviços, com duas telas, 30 APIs, ativos exclusivos e schemas fiscais.

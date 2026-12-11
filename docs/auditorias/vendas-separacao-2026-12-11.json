@@ -1,7 +1,7 @@
 {
   "baseMain": "ed956baf7d6b3a21dc5f773af2413926769fabaa",
-  "estado": "preparacao-preview",
-  "gestaoAlterada": false,
+  "estado": "preview-autenticado-validado-troca-pendente",
+  "gestaoAlterada": true,
   "vendasProject": "prj_tZ2AIToxcY3rIjn3uEpY2zXb9AaV",
   "routes": [
     "app/api/modulos/vendas/catalogo/route.ts",
@@ -44,15 +44,31 @@
     "OAuth"
   ],
   "pendencias": [
-    "credenciais fiscais existentes",
-    "preview autenticado",
     "troca e reversao",
-    "confirmacao do isolamento dos builds"
+    "confirmacao do isolamento dos builds",
+    "revogar excecao temporaria do alias"
   ],
-  "modeloConfirmado": "reutilizar configura\u00e7\u00f5es necess\u00e1rias, preservando originais",
+  "modeloConfirmado": "reutilizar configurações necessárias, preservando originais",
   "preview": {
-    "id": "dpl_BRoVEW1UZRckcQM15rvezsxRTzuM",
+    "id": "dpl_8XjPBcjM1fW7M8WFMeGRJo8HXUPi",
     "estado": "READY",
-    "url": "https://avanta-vendas-il6ee6eay-jeff-projetos.vercel.app"
+    "ambiente": "preview",
+    "url": "https://avanta-vendas-yap4t48xd-jeff-projetos.vercel.app"
+  },
+  "preparoGestao": "dpl_4QLLicFimpab7sx3U7j6uKN5hYxL",
+  "configuracoes": {
+    "supabase": 3,
+    "fiscais": 29,
+    "originais": "preservadas",
+    "valoresExpostos": false
+  },
+  "validacao": {
+    "sessaoReal": "Gestor Master, perfil Saldao Aline",
+    "dados": "2 produtos, 2 clientes, estoque e recebimentos consultados; certificado produção disponível; regra fiscal v2",
+    "permissoesReais": "4 perfis carregados; 45/45/35/10 permissões; sem alterações",
+    "perfisNegados": "testes automatizados; não houve login real como operador",
+    "operacoes": "formulário e bloqueio de pedido sem cliente; nenhuma cobrança, baixa ou emissão real",
+    "retornoGestao": true,
+    "suiteCompleta": "684 arquivos; zero falhas"
   }
 }

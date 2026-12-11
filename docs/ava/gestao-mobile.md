@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.112 -->
+<!-- ava-version: 3.4.0.113 -->
+
+> Revisão 3.4.0.113: Vendas e Serviços executa em projeto independente, mantendo entrada pelo menu da Gestão, sessão, perfil, permissões e dados existentes. Não solicitar novo cadastro, novo login ou reconexão devido à separação. Sem outras mudanças na orientação operacional.
 
 > Revisão 3.4.0.112: conferida apresentação da data com ano curto no detalhe de vendas do AvantaPreços, sem mudança de operação. Preparação da separação de Vendas e serviços, sem impacto operacional enquanto a flag estiver desligada. A entrada continua pelo menu da Gestão e preserva sessão, concessões, dados e conexões. Não orientar novo cadastro ou reconexão por causa da separação.
 
