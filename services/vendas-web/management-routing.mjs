@@ -15,4 +15,4 @@ export const sharedManagementPaths=['/api/modulos/permissoes','/api/modulos','/a
 
 // Seleção temporária de destino, nunca concessão de acesso. APIs reconfirmam sessão e perfil.
 export const vendasPreviewCookie='avanta-vendas-preview';
-export function vendasPreviewRoutes(){return vendasRoutes().map(route=>({...route,has:[{type:'cookie',key:vendasPreviewCookie,value:'3.4.0.112'}]}));}
+export function vendasPreviewRoutes(){return vendasRoutes('https://avanta-vendas-validacao.vercel.app').map(route=>({...route,has:[{type:'cookie',key:vendasPreviewCookie,value:'3.4.0.112'}]}));}

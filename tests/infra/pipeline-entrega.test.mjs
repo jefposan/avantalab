@@ -186,6 +186,7 @@ test('upload simulado conserva build remoto, identificação visível e preview 
   assert.ok(chamadas.every(c => c.bin === 'git' || c.args[0] === 'api' || c.args[0] === 'deploy'));
   assert.ok(chamadas.filter(c => c.args[0] === 'api').every(c => !c.args.some(a => /^(POST|PATCH|PUT|DELETE)$/.test(a))));
   assert.ok(envio.includes('--no-wait'));
+  assert.ok(envio.includes('--environment'));assert.equal(envio[envio.indexOf('--environment')+1],'preview');
   assert.ok(envio.includes('githubCommitMessage=' + resumo));
 }));
 
@@ -250,5 +251,6 @@ test('preview do PWA usa somente seu projeto e mantém gate remoto e promoção 
   assert.ok(chamadas.every(c => c.bin === 'git' || c.args[0] === 'api' || c.args[0] === 'deploy'));
   assert.ok(chamadas.filter(c => c.args[0] === 'api').every(c => !c.args.some(a => /^(POST|PATCH|PUT|DELETE)$/.test(a))));
   assert.ok(envio.includes('--no-wait'));
+  assert.ok(envio.includes('--environment'));assert.equal(envio[envio.indexOf('--environment')+1],'preview');
   assert.ok(envio.includes('githubCommitMessage=' + resumo));
 }));

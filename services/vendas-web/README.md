@@ -29,3 +29,5 @@ Autorização do responsável em 11/12/2026: mesmo modelo dos módulos existente
 São necessárias duas publicações controladas da Gestão: a preparatória permite essa reutilização sem exportar as chaves; a segunda, somente após validar o preview, remove a operação temporária e liga as rotas independentes.
 
 O acesso `/validacao/vendas?empresaId=...` usa a sessão existente da Gestão, exige gestor/administrador e módulo ativo, e seleciona o preview por cookie temporário de roteamento. O cookie não concede acesso a dados: as APIs próprias reconfirmam a sessão e as permissões. A rota com `modo=sair` encerra a seleção. Usuários sem esse cookie continuam no módulo vigente.
+
+O destino de preview é sempre explícito no CLI (`--environment preview`), e a identificação rejeita um retorno marcado como produção. O primeiro deploy do projeto vazio foi classificado automaticamente como produção pela Vercel, sem encaminhamento da Gestão; esse snapshot é preservado como base técnica e não constitui a transição dos usuários. A validação autenticada aponta apenas ao alias `avanta-vendas-validacao.vercel.app`, reservado a candidatos em preview, sem alterar o domínio de produção.

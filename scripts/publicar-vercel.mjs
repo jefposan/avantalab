@@ -207,6 +207,7 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
     const args = ['deploy', '--yes', '--no-wait', '--scope', scope,
       '--meta', `githubCommitMessage=${mensagem}`, '--meta', `githubCommitSha=${hash}`,
       '--meta', `avantaVersion=${versao}`, '--meta', `avantaSummary=${mensagem}`];
+    if (!producao) args.push('--environment','preview');
     if (producao) {
       args.push('--prod');
       for (const [key, value] of Object.entries(metadadosGitProducao({mensagem, hash}))) args.push('--meta', `${key}=${value}`);
@@ -216,8 +217,8 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
     if (!url) throw new Error('Vercel não devolveu URL; confira o histórico antes de repetir o envio.');
     const detalhe = JSON.parse(await vc(['api', `/v13/deployments/${new URL(url).hostname}`, '--scope', scope]));
     const recibo = { versao, resumo: mensagem, hash, url, id: detalhe.id, destino: producao ? 'production' : 'preview',
-      estado: detalhe.readyState, branch: detalhe.meta?.githubCommitRef ?? null,
-      identificacaoConferida: detalhe.projectId === destino.projeto && detalhe.meta?.githubCommitMessage === mensagem &&
+      estado: detalhe.readyState, ambienteVercel:detalhe.target??'preview', branch: detalhe.meta?.githubCommitRef ?? null,
+      identificacaoConferida: detalhe.projectId === destino.projeto && detalhe.meta?.githubCommitMessage === mensagem && (producao || detalhe.target!=='production') &&
         (!producao || conferirMetadadosGitProducao(detalhe.meta, {mensagem, hash})),
       inicio, enviadoEm: Date.now(), promocao: producao ? 'automatica-apos-build-aprovado' : 'nao-autorizada-por-este-comando' };
     await writeFile(resolve(estado, `publicacao-${hash.slice(0, 12)}.json`), JSON.stringify(recibo, null, 2) + '\n');

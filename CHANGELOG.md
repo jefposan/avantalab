@@ -2,6 +2,7 @@
 
 - Pacote próprio de Vendas e serviços, com duas telas, 30 APIs, ativos exclusivos e schemas fiscais.
 - Encaminhamento reversível da Gestão por flag, desligado por padrão; sem alteração das conexões ou permissões.
+- Preview explicitamente selecionado no CLI e conferido no retorno do provedor; alias exclusivo para validação autenticada.
 - Fluxo oficial de publicação com destino Vendas, preview e guarda de primeira produção.
 - Acesso de validação pela sessão existente da Gestão, com seleção temporária do preview e sem troca global do menu.
 - Gate completo: atualiza testes desatualizados para as funções já aprovadas (salvamento automático, acesso Vendas, dados do post salvo, formato de anúncio próprio e atributos visuais). Corrige a data do detalhe de venda para o formatador compartilhado com ano curto.
