@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {registerHooks} from 'node:module';
+let role,enabled=true,expiry=null,dbCalls=0;
+const company='baa8c115-634a-41d3-9e2a-8666dce11454';
+globalThis.__vendasPreviewAuth=async(_request,id,manage)=>{assert.equal(id,company);assert.equal(manage,true);if(!['gestor_master','administrador'].includes(role))return null;return{db:{from(table){dbCalls++;assert.equal(table,'empresa_modulos');const q={select(){return q},eq(){return q},maybeSingle:async()=>({data:{ativo:enabled,expira_em:expiry},error:null})};return q}}}};
+const hooks=registerHooks({resolve(s,c,n){if(s==='next/server')return n('next/server.js',c);if(s==='@/app/lib/cobranca-servidor')return{url:'data:text/javascript,'+encodeURIComponent('export const autenticarPerfilCobranca=(...a)=>globalThis.__vendasPreviewAuth(...a)'),shortCircuit:true};return n(s,c)}});
+const {POST}=await import('../../app/api/validacao/vendas/route.ts');hooks.deregister();
+const request=(mode='enter',id=company)=>new Request('https://avantalab.com.br/api/validacao/vendas',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({companyId:id,mode})});
+test('validação não concede cookie a anônimo ou operadores e não aceita empresa inválida',async()=>{for(role of [undefined,'operador_simples','operador_completo']){const response=await POST(request());assert.equal(response.status,403);assert.equal(response.headers.get('set-cookie'),null)}assert.equal((await POST(request('enter','invalid'))).status,400);assert.equal(dbCalls,0)});
+test('gestor e administrador com módulo ativo recebem somente cookie de roteamento temporário',async()=>{for(role of ['gestor_master','administrador']){enabled=true;expiry=null;const response=await POST(request());assert.equal(response.status,200);const cookie=response.headers.get('set-cookie');assert.match(cookie,/avanta-vendas-preview=3.4.0.112/);assert.match(cookie,/HttpOnly/i);assert.match(cookie,/Secure/i);assert.match(cookie,/Max-Age=1800/i);assert.doesNotMatch(cookie,/token|session|authorization/i);assert.equal((await POST(request('exit'))).headers.get('set-cookie').includes('Max-Age=0'),true)}});
+test('módulo desativado ou vencido não libera preview',async()=>{role='gestor_master';for(const state of [[false,null],[true,'invalid'],[true,'2020-01-01']]){[enabled,expiry]=state;assert.equal((await POST(request())).status,403)}});
+test.after(()=>delete globalThis.__vendasPreviewAuth);

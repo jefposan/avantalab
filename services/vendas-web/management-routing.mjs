@@ -12,3 +12,7 @@ export function vendasRoutes(value=vendasOrigin) {
   return [...vendasPages,vendasApi+'/:path*',vendasAssets+'/_next/:path*'].map(source=>({source,destination:url.origin+source}));
 }
 export const sharedManagementPaths=['/api/modulos/permissoes','/api/modulos','/api/perfil-cadastro','/api/cep','/api/consultas/cnpj'];
+
+// Seleção temporária de destino, nunca concessão de acesso. APIs reconfirmam sessão e perfil.
+export const vendasPreviewCookie='avanta-vendas-preview';
+export function vendasPreviewRoutes(){return vendasRoutes().map(route=>({...route,has:[{type:'cookie',key:vendasPreviewCookie,value:'3.4.0.112'}]}));}

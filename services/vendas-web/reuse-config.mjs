@@ -20,13 +20,15 @@ export async function reuseVendasConfiguration(request,{environment=process.env,
  if(environment.VERCEL_ENV!=='production'||environment.VERCEL_PROJECT_ID!==sourceProject||now>=expires)return reply(404,'Recurso indisponível.');
  const expected=environment.SUPABASE_SERVICE_ROLE_KEY||'';
  const received=(request.headers.get('authorization')||'').replace(/^Bearer /,'');
- if(expected.length<32||received.length!==expected.length||!timingSafeEqual(Buffer.from(received),Buffer.from(expected)))return reply(403,'Acesso não autorizado.');
+ if(expected.length<32||!request.headers.get('authorization')?.startsWith('Bearer ')||Buffer.byteLength(received)!==Buffer.byteLength(expected)||!timingSafeEqual(Buffer.from(received),Buffer.from(expected)))return reply(403,'Acesso não autorizado.');
  if(request.headers.get('content-type')!=='application/json'||Number(request.headers.get('content-length')||0)>4096)return reply(400,'Solicitação inválida.');
  let body;try{const raw=await request.text();if(raw.length>4096)return reply(400,'Solicitação inválida.');body=JSON.parse(raw);}catch{return reply(400,'Solicitação inválida.');}
- if(body.action!=='reuse-vendas-config'||typeof body.controlToken!=='string'||!/^[^\s]{16,512}$/.test(body.controlToken)||!Number.isSafeInteger(body.issuedAt)||Math.abs(now-body.issuedAt)>60000||Object.keys(body).some(k=>!['action','controlToken','issuedAt'].includes(k)))return reply(400,'Solicitação inválida.');
+ if(!body||typeof body!=='object'||Array.isArray(body)||body.action!=='reuse-vendas-config'||!Number.isSafeInteger(body.issuedAt)||Math.abs(now-body.issuedAt)>60000||Object.keys(body).some(k=>!['action','issuedAt'].includes(k)))return reply(400,'Solicitação inválida.');
+ const controlToken=environment.VERCEL_TOKEN||'';
+ if(!/^[^\s]{16,512}$/.test(controlToken))return reply(409,'Autorização de controle indisponível no servidor.');
  const selected=configurationKeys.filter(key=>typeof environment[key]==='string'&&environment[key].length>0);
  if(!['FISCAL_DATABASE_URL','FISCAL_CERTIFICATE_MASTER_KEY'].every(key=>selected.includes(key)))return reply(409,'As configurações fiscais obrigatórias não foram confirmadas na origem.');
- const api=async(path,options={})=>fetchImpl('https://api.vercel.com'+path,{...options,headers:{Authorization:'Bearer '+body.controlToken,...(options.body?{'Content-Type':'application/json'}:{})},redirect:'error',signal:AbortSignal.timeout(45000)});
+ const api=async(path,options={})=>fetchImpl('https://api.vercel.com'+path,{...options,headers:{Authorization:'Bearer '+controlToken,...(options.body?{'Content-Type':'application/json'}:{})},redirect:'error',signal:AbortSignal.timeout(45000)});
  try{
   const target=await api('/v9/projects/'+targetProject+'?teamId='+team);if(!target.ok)return reply(502,'Destino não confirmado.');
   const project=await target.json();if(project.id!==targetProject||project.name!=='avanta-vendas-web')return reply(409,'Destino divergente.');
