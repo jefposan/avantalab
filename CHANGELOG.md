@@ -1,3 +1,7 @@
+## 3.4.0.118 — Vendas: consulta manual imediata da NF-e
+
+- Consultar situação consulta a mesma NF-e sem aguardar o reagendamento automático. Após uma falha, o operador pode tentar novamente assim que a solicitação atual terminar. A consulta não retransmite a nota.
+
 ## 3.4.0.117 — Vendas: retomar NF-e de produção após consulta 217
 
 - Confirma a ausência da mesma chave no autorizador e permite reenviar o XML assinado por uma ação explícita, com a numeração preservada. Consultar a nota e repetir a solicitação original de envio não abre nova transmissão.

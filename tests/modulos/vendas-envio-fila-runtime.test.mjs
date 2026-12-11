@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 import {createPostgresFiscalRepository} from '../../app/vendas/lib/server/fiscal-postgres-repository.mjs';
+import {createFiscalRecoveryQueueService,createFiscalRecoveryWorker} from '../../app/vendas/lib/server/fiscal-recovery-queue.mjs';
 import {createFiscalEmissionLifecycleService} from '../../app/vendas/lib/server/fiscal-emission-lifecycle.mjs';
 import {createCommercialNfeSubmissionService} from '../../app/vendas/lib/server/commercial-nfe-submission.mjs';
 import {fiscalCheckoutCorrection,fiscalCorrectionAction} from '../../app/vendas/lib/fiscal-correction.mjs';
@@ -101,6 +102,50 @@ test('PostgreSQL: retorno 217 de produção preserva a mesma série, número e t
   assert.equal((await f.lifecycle.beginSubmission(next)).ok,true);
   assert.equal((await f.lifecycle.beginSubmission(next)).reused,true);
   assert.equal((await f.db.query('select count(*)::int as total from fiscal_private.transmission_attempts')).rows[0].total,2);
+ } finally {
+  await f.db.close();
+ }
+});
+
+
+test('PostgreSQL: consulta manual ignora o reagendamento e pode ser repetida imediatamente após falhar', async () => {
+ const f = await fixture('producao');
+ try {
+  await f.apply();
+  const soon = '2026-11-05T22:15:00.000Z';
+  await f.db.query(`insert into fiscal_private.recovery_jobs
+    (company_id,emission_id,job_type,idempotency_key,available_at,created_at,max_attempts)
+    values($1,$2,'authorization_status','older-query',$3,'2026-11-05T21:55:00Z',8),
+          ($1,$2,'receipt_status','newer-query',$3,$4,1),
+          ($1,$2,'processed_artifact','artifact-job',$3,'2026-11-05T22:01:00Z',8)`,
+    [company,emission,soon,now]);
+  const queueService = createFiscalRecoveryQueueService({repository:f.repo,clock:()=>now});
+  const scope = {companyId:company,emissionId:emission};
+  assert.equal((await queueService.claim({workerId:'without-scope',manualConsultation:true})).ok,false);
+  assert.equal((await queueService.claim({workerId:'scheduled-recovery',...scope})).jobs.length,0);
+  let queries = 0;
+  const worker = createFiscalRecoveryWorker({ queueService, handlers: {
+    async receipt_status(job) {
+      assert.equal(job.idempotencyKey,'newer-query');
+      const concurrent = await queueService.claim({workerId:'another-browser',...scope,manualConsultation:true});
+      assert.equal(concurrent.jobs.length,0);
+      queries++;
+      return queries === 1 ? {ok:false,failureCode:'AV-FISCAL-RECOVERY-RETURN',failureReason:'Conexão sintética interrompida.'} : {ok:true};
+    },
+  } });
+  const first = await worker.runOnce({workerId:'manual-first',...scope,manualConsultation:true});
+  assert.equal(first.deadLetter,1);
+  const again = await worker.runOnce({workerId:'manual-again',...scope,manualConsultation:true});
+  assert.equal(again.completed,1);
+  const done = await worker.runOnce({workerId:'manual-after-final',...scope,manualConsultation:true});
+  assert.equal(done.claimed,0);
+  assert.equal(queries,2);
+  assert.deepEqual((await f.db.query('select idempotency_key,state from fiscal_private.recovery_jobs order by idempotency_key')).rows,[
+    {idempotency_key:'artifact-job',state:'pending'},
+    {idempotency_key:'newer-query',state:'completed'},
+    {idempotency_key:'older-query',state:'pending'},
+  ]);
+  assert.equal((await f.db.query('select count(*)::int as total from fiscal_private.transmission_attempts')).rows[0].total,0);
  } finally {
   await f.db.close();
  }

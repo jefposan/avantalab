@@ -137,12 +137,15 @@ function createTransactionalMemoryRepository() {
           }
           return recovered;
         },
-        async claimRecoveryJobs({ workerId, limit, leaseSeconds, now }) {
+        async claimRecoveryJobs({ workerId, limit, leaseSeconds, now, companyId, emissionId, manualConsultation }) {
           const expiresAt = new Date(Date.parse(now) + (leaseSeconds * 1000)).toISOString();
-          const jobs = [...draft.jobs.values()]
-            .filter((job) => job.state === 'pending' && job.availableAt <= now)
-            .sort((left, right) => left.availableAt.localeCompare(right.availableAt) || left.id.localeCompare(right.id))
-            .slice(0, limit);
+          const scoped = [...draft.jobs.values()].filter(job => !companyId || (job.companyId === companyId && job.emissionId === emissionId));
+          const jobs = manualConsultation
+            ? scoped.filter(job => ['authorization_status', 'receipt_status'].includes(job.jobType)).slice(-1)
+              .filter(job => ['pending', 'dead_letter'].includes(job.state))
+            : scoped.filter(job => job.state === 'pending' && job.availableAt <= now)
+              .sort((left, right) => left.availableAt.localeCompare(right.availableAt) || left.id.localeCompare(right.id))
+              .slice(0, limit);
           for (const job of jobs) Object.assign(job, { state: 'leased', attemptCount: job.attemptCount + 1, workerId, leasedAt: now, leaseExpiresAt: expiresAt, updatedAt: now });
           return structuredClone(jobs);
         },

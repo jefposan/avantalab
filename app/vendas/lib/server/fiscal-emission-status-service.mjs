@@ -100,10 +100,11 @@ export function createFiscalEmissionStatusService({ repository, reconcile } = {}
       const saved = await service.get(input);
       if (!saved.ok || typeof reconcile !== 'function') return saved;
       const status = saved.emission;
-      if (['submitted', 'processing', 'authorized', 'artifacts_stored'].includes(status.state) && status.recoveryPending) {
+      const pendingAuthorization = ['submitted', 'processing'].includes(status.state);
+      if (pendingAuthorization || (['authorized', 'artifacts_stored'].includes(status.state) && status.recoveryPending)) {
         try {
           const access = evaluateAccessDecision({ boundary: input.boundary, effectivePermissions: input.effectivePermissions, permission: 'fiscal.view' });
-          await reconcile({ companyId: access.session.companyId, emissionId: status.id });
+          await reconcile({ companyId: access.session.companyId, emissionId: status.id, manualConsultation: pendingAuthorization });
         }
         catch { /* conserva o último resultado confirmado; nunca retransmite */ }
         return service.get(input);

@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.117 -->
+<!-- ava-version: 3.4.0.118 -->
+
+> Revisão 3.4.0.118: Em NF-e com resultado pendente, Consultar situação solicita o retorno imediatamente. Se a consulta falhar, pode tentar de novo assim que a solicitação terminar. A consulta não reenvia a nota.
 
 > Revisão 3.4.0.117: Quando a transmissão da NF-e fica sem resposta, abra a mesma nota e clique em Consultar situação. Se a SEFAZ retornar 217 para a mesma chave, use Reenviar mesma NF-e. O XML assinado, a chave, a série e o número são preservados.
 

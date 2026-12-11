@@ -335,9 +335,19 @@ function createTransaction(client, schema) {
       if (!row || text(row.emission_id).toLowerCase() !== text(job.emissionId).toLowerCase() || row.job_type !== job.jobType) throw Object.assign(new Error('A chave da fila pertence a outra operação fiscal.'), { code: 'AV-FISCAL-RECOVERY-IDEMPOTENCY' });
       return mapRecoveryJob(row);
     },
-    async claimRecoveryJobs({ workerId, limit, leaseSeconds, now, companyId, emissionId }) {
+    async claimRecoveryJobs({ workerId, limit, leaseSeconds, now, companyId, emissionId, manualConsultation }) {
       const scope = companyId && emissionId ? ' and company_id=$5 and emission_id=$6' : '';
-      const result = await client.query(`with candidates as (select id from ${jobs} where state = 'pending' and available_at <= $1${scope} order by available_at,id for update skip locked limit $2) update ${jobs} as job set state='leased',attempt_count=job.attempt_count+1,leased_at=$1,lease_expires_at=$1::timestamptz + make_interval(secs => $3),worker_id=$4,updated_at=$1 from candidates where job.id=candidates.id returning job.*`, [now, limit, leaseSeconds, workerId, ...(scope ? [companyId, emissionId] : [])]);
+      if (manualConsultation && !scope) return [];
+      // A consulta manual usa somente a tarefa de retorno mais recente da nota.
+      // Uma tarefa já em execução ou concluída não pode abrir outra consulta.
+      const criteria = manualConsultation
+        ? `state in ('pending', 'dead_letter') and id = (
+            select id from ${jobs} where company_id=$5 and emission_id=$6
+              and job_type in ('authorization_status', 'receipt_status')
+            order by created_at desc, id desc limit 1
+          )`
+        : "state = 'pending' and available_at <= $1";
+      const result = await client.query(`with candidates as (select id from ${jobs} where ${criteria}${scope} order by available_at,id for update skip locked limit $2) update ${jobs} as job set state='leased',attempt_count=job.attempt_count+1,leased_at=$1,lease_expires_at=$1::timestamptz + make_interval(secs => $3),worker_id=$4,updated_at=$1 from candidates where job.id=candidates.id returning job.*`, [now, manualConsultation ? 1 : limit, leaseSeconds, workerId, ...(scope ? [companyId, emissionId] : [])]);
       return (result.rows || []).map(mapRecoveryJob);
     },
     async completeRecoveryJob({ jobId, workerId, now }) {

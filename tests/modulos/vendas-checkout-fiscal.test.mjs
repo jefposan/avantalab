@@ -60,7 +60,7 @@ test('retoma no ponto salvo e reutiliza o número, sem criar emissão paralela',
 
 test('notas já enviadas ou autorizadas nunca são retransmitidas; cancelamento fiscal é terminal',async()=>{
  for(const state of ['authorized','artifacts_stored','danfe_ready']){const f=fixture(state);assert.equal((await f.run()).ok,true);assert.deepEqual(f.calls,[]);}
- for(const state of ['submitted','processing']){const f=fixture(state);let consulted=0;f.runtime.reconcileFiscalEmission=async scope=>{assert.equal(scope.companyId,companyId);assert.equal(scope.emissionId,emissionId);consulted++;};const response=await f.run();assert.equal(response.ok,false);assert.equal(response.code,'AV-NFE-SUBMISSION-UNCONFIRMED');assert.equal(consulted,1);assert.deepEqual(f.calls,[]);}
+ for(const state of ['submitted','processing']){const f=fixture(state);let consulted=0;f.runtime.reconcileFiscalEmission=async scope=>{assert.equal(scope.companyId,companyId);assert.equal(scope.emissionId,emissionId);assert.equal(scope.manualConsultation,true);consulted++;};const response=await f.run();assert.equal(response.ok,false);assert.equal(response.code,'AV-NFE-SUBMISSION-UNCONFIRMED');assert.equal(consulted,1);assert.deepEqual(f.calls,[]);}
  for(const state of ['canceled','rejected','failed']){const f=fixture(state);assert.equal((await f.run()).ok,false);assert.deepEqual(f.calls,[]);}
 });
 

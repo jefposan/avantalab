@@ -39,7 +39,7 @@ test('servidor recusa cancelamento vencido antes de carregar certificado ou tran
 test('consulta autentica e confere perfil antes de reconciliar somente a nota pedida; recarrega o resultado final',async()=>{
  let calls=0,record={...status,state:'submitted',artifacts:[],recoveryJobs:[{state:'pending'}]};
  const repository={configured:true,findEmissionStatus:async scope=>{assert.equal(scope.companyId,companyId);assert.equal(scope.emissionId,emissionId);return record;}};
- const service=createFiscalEmissionStatusService({repository,reconcile:async scope=>{calls++;assert.deepEqual(scope,{companyId,emissionId});record={...status,recoveryJobs:[]};}});
+ const service=createFiscalEmissionStatusService({repository,reconcile:async scope=>{calls++;assert.deepEqual(scope,{companyId,emissionId,manualConsultation:true});record={...status,recoveryJobs:[]};}});
  const input={boundary,effectivePermissions:{'fiscal.view':true},emissionId};
  const persisted=await service.get(input);assert.equal(calls,0);assert.equal(persisted.emission.state,'submitted');
  const result=await service.consult(input);assert.equal(calls,1);assert.equal(result.emission.state,'danfe_ready');assert.equal(result.emission.artifacts.length,2);

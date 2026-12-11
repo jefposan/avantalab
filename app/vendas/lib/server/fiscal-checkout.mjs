@@ -37,9 +37,9 @@ export async function runFiscalCheckout({ runtime, context, input }) {
     if (!issue) return { ok: true, draftId, message: 'Rascunho salvo. Nenhuma nota foi enviada.', ...(emission ? { emission: publicEmission(emission) } : {}) };
     if (emission?.environment && emission.environment !== execution.environment && !['authorized','artifacts_stored','danfe_ready'].includes(emission.state)) return fail('AV-FISCAL-CHECKOUT-ENVIRONMENT','A nota pertence a outro ambiente fiscal.');
     if (['submitted','processing'].includes(emission?.state)) {
-      await runtime.reconcileFiscalEmission?.({companyId:context.companyId,emissionId:emission.id});
+      await runtime.reconcileFiscalEmission?.({ companyId: context.companyId, emissionId: emission.id, manualConsultation: true });
       emission = (await load())?.emission || emission;
-      if (!['authorized','artifacts_stored','danfe_ready','rejected'].includes(emission.state) && !(emission.state === 'signed' && emission.statusCode === '217')) return {...fail('AV-NFE-SUBMISSION-UNCONFIRMED','A comunicação não confirmou o resultado da nota. A tentativa foi preservada. Tente novamente nesta mesma nota.'),draftId,emission:publicEmission(emission)};
+      if (!['authorized','artifacts_stored','danfe_ready','rejected'].includes(emission.state) && !(emission.state === 'signed' && emission.statusCode === '217')) return {...fail('AV-NFE-SUBMISSION-UNCONFIRMED','A SEFAZ ainda não confirmou o resultado. A tentativa foi preservada. Tente consultar esta nota novamente em alguns segundos.'),draftId,emission:publicEmission(emission)};
     }
     if (['authorized','artifacts_stored','danfe_ready'].includes(emission?.state)) return { ok: true, draftId, emission: publicEmission(emission), message: 'Nota já autorizada. Nenhum novo envio foi feito.' };
     const productionRetryAvailable = production && emission?.state === 'signed' && emission.statusCode === '217';

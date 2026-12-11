@@ -41,7 +41,7 @@ test('retomada bloqueia resposta incerta, outra chave/empresa/versão, autoriza�
  }finally{await lab.cleanup();}
 });
 
-test('produção reconcilia 217 sem reenviar e exige ação explícita para o mesmo XML assinado', async () => {
+test('consulta manual imediata após falha obtém 217 e exige ação explícita para reenviar o mesmo XML assinado', async () => {
  const sentXml = [];
  const lab = await createSyntheticNfeOrchestratorLab({
   environment: 'producao', startPrepared: true,
@@ -50,7 +50,10 @@ test('produção reconcilia 217 sem reenviar e exige ação explícita para o me
    if (call === 1) throw Object.assign(new Error('Conexão sintética interrompida'), { code: 'ECONNRESET' });
    return authorized(accessKey).replaceAll('<tpAmb>2</tpAmb>', '<tpAmb>1</tpAmb>');
   },
-  returnResponder: async ({ accessKey }) => absent(accessKey).replaceAll('<tpAmb>2</tpAmb>', '<tpAmb>1</tpAmb>'),
+  returnResponder: async ({ accessKey, call }) => {
+   if (call === 1) throw Object.assign(new Error('Conexão sintética interrompida na consulta'), { code: 'ECONNRESET' });
+   return absent(accessKey).replaceAll('<tpAmb>2</tpAmb>', '<tpAmb>1</tpAmb>');
+  },
  });
  try {
   const initial = await lab.checkout();
@@ -59,7 +62,12 @@ test('produção reconcilia 217 sem reenviar e exige ação explícita para o me
   const original = structuredClone([...lab.repository.state.emissions.values()][0]);
   const signed = structuredClone([...lab.repository.state.artifacts.values()].find(item => item.artifactType === 'signed_xml'));
 
+  const failedQuery = await lab.checkout();
+  assert.equal(failedQuery.code, 'AV-NFE-SUBMISSION-UNCONFIRMED');
+  assert.equal(lab.metrics.protocolQueries, 1);
+  assert.equal((await lab.runRecoveryOnce()).claimed, 0);
   const consult = await lab.checkout();
+  assert.equal(lab.metrics.protocolQueries, 2);
   assert.equal(consult.code, 'AV-NFE-NOT-RECEIVED', JSON.stringify(consult));
   assert.equal(consult.emission.state, 'signed');
   assert.equal((await lab.checkout()).code, 'AV-NFE-NOT-RECEIVED');

@@ -400,11 +400,14 @@ export async function createFiscalStatusRuntimeFromEnvironment(environment = pro
     const nfeCancellationAdapter = fiscalWorkflowEnabled ? createCancellationRuntime({ environment, databaseUrl, certificateRuntime }) : null;
     const nfeIssuanceOrchestrator = fiscalWorkflowEnabled ? createIssuanceOrchestrator({ environment, databaseUrl, pool, certificateRuntime, issuerResolver, fiscalRepository, fiscalLifecycle, artifactStorage, nfeSigningPreparationService, nfeSigningService, nfeAuthorizationAdapter, nfeReturnAdapter }) : null;
     const orchestratorToken = text(environment.FISCAL_NFE_ORCHESTRATOR_TOKEN);
-    const reconcileFiscalEmission = async ({ companyId, emissionId }) => {
+    const reconcileFiscalEmission = async ({ companyId, emissionId, manualConsultation = false }) => {
       if (!nfeIssuanceOrchestrator?.configured || !companyId || !emissionId) return;
       const workerId = `consulta:${randomUUID()}`;
       for (let step = 0; step < 3; step += 1) {
-        const recovered = await nfeIssuanceOrchestrator.runRecoveryOnceProtected({ activationToken: orchestratorToken, workerId, companyId, emissionId, limit: 4 });
+        const recovered = await nfeIssuanceOrchestrator.runRecoveryOnceProtected({
+          activationToken: orchestratorToken, workerId, companyId, emissionId, limit: 4,
+          manualConsultation: manualConsultation && step === 0,
+        });
         if (!recovered?.ok || !recovered.completed) break;
       }
     };
