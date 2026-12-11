@@ -3,6 +3,7 @@
 - Pacote próprio de Vendas e serviços, com duas telas, 30 APIs, ativos exclusivos e schemas fiscais.
 - Encaminhamento reversível da Gestão por flag, desligado por padrão; sem alteração das conexões ou permissões.
 - Fluxo oficial de publicação com destino Vendas, preview e guarda de primeira produção.
+- Operação temporária autenticada reutiliza configurações fiscais no destino fixo sem revelar valores ou alterar os originais.
 - Produção permanece na Gestão até validar credenciais fiscais e operações autenticadas no preview.
 
 ## 3.4.0.111 - 10/12/2026

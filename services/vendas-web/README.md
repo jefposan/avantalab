@@ -11,7 +11,7 @@ Gestão mantém sessão, vínculo, concessões, permissões, cadastro central e 
 ## Transição
 
 1. Conferir main oficial e diferenças do outro chat antes de integrar. Não editar as telas durante a separação.
-2. Reutilizar as configurações de Supabase e fiscal existentes. As credenciais sensíveis protegidas pela Vercel não são legíveis pela API; localizar o cofre original ou realizar transferência interna segura antes da transição. Não gerar novos certificados nem trocar senhas para contornar isso.
+2. Reutilizar as configurações de Supabase e fiscal existentes. As credenciais sensíveis protegidas pela Vercel não são legíveis pela API; realizar a reutilização servidor-servidor a partir do ambiente original da Gestão, sem retirar ou alterar nada. Não gerar novos certificados nem trocar senhas para contornar isso.
 3. Validar preview com sessão real: gestor, administrador, operador completo, operador simples e concessões negadas; dados existentes, clientes, fornecedores, pedido de teste, estoque, recebimentos e documentos. Não emitir nota ou fazer cobrança real para teste. Testes automatizados usam banco efêmero/fixtures.
 4. Somente depois habilitar `VENDAS_WEB_INDEPENDENTE=1` na Gestão, com `VENDAS_WEB_ORIGIN` no domínio independente. É necessária uma publicação da Gestão para instalar os encaminhamentos e retirar do build as entradas próprias de Vendas. A flag desligada preserva as rotas atuais.
 5. Confirmar as rotas e a navegação autenticada após a troca. Nas publicações seguintes usar somente o projeto Vendas. A remoção de entradas do build não apaga fontes compartilhadas, jobs fiscais ou consumidores pendentes.
@@ -21,3 +21,9 @@ Reversão: desligar a flag e publicar a Gestão pela fila oficial; as entradas l
 ## Estado inicial
 
 Base: main `ed956baf7d6b3a21dc5f773af2413926769fabaa`, versão 3.4.0.111. Código candidato 3.4.0.112. Flag de produção não habilitada. Configurações fiscais e validação autenticada são requisitos pendentes; preview parcial não significa separação concluída.
+
+## Reutilização temporária de configurações
+
+Autorização do responsável em 11/12/2026: mesmo modelo dos módulos existentes, reutilizando as configurações necessárias e preservando os originais. A operação temporária `/api/cron/vendas-reutilizar-configuracao` só funciona no projeto da Gestão em produção e antes de 14/12/2026, com autenticação administrativa de serviço. Recebe uma autorização de controle transitória, verifica o projeto de destino fixo e envia apenas a lista fiscal permitida diretamente à API Vercel, com valores sensíveis. Não devolve valores, não grava tokens, não altera variáveis na origem e não permite indicar outro destino. Será removida após a confirmação da cópia. Não é agendada.
+
+São necessárias duas publicações controladas da Gestão: a preparatória permite essa reutilização sem exportar as chaves; a segunda, somente após validar o preview, remove a operação temporária e liga as rotas independentes.

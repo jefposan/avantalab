@@ -48,5 +48,11 @@
     "preview autenticado",
     "troca e reversao",
     "confirmacao do isolamento dos builds"
-  ]
+  ],
+  "modeloConfirmado": "reutilizar configura\u00e7\u00f5es necess\u00e1rias, preservando originais",
+  "preview": {
+    "id": "dpl_BRoVEW1UZRckcQM15rvezsxRTzuM",
+    "estado": "READY",
+    "url": "https://avanta-vendas-il6ee6eay-jeff-projetos.vercel.app"
+  }
 }
