@@ -58,6 +58,7 @@ import type { MarketplaceSale } from '@/app/modules/marketplaces/services/mercad
 import { salesAccountAvailable } from '@/app/modules/marketplaces/magalu-sales-model';
 import { type InventoryNotice, type MarketplaceLiveFeed, type SaleAlert } from '@/app/modules/marketplaces/live-feed';
 import { inventoryNoticeTarget, type NoticeTarget } from '@/app/modules/marketplaces/notice-navigation';
+import { uuidIsValid } from '@/app/modules/marketplaces/services/listing-model';
 import InventoryNotices from './InventoryNotices';
 import { createPassiveRefresh } from './passive-refresh';
 import {createStartupAccountSync,MARKETPLACE_ACCOUNT_SYNCED} from './startup-account-sync';
@@ -313,6 +314,20 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
     }
     setNoticeNavigation({companyId,target:{...target,key:crypto.randomUUID()}});
   }
+  const handledInactivityLink = useRef(false);
+  useEffect(() => {
+    if (!acessoConfirmado || handledInactivityLink.current) return;
+    handledInactivityLink.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const listingId = params.get('avisoAnuncio');
+    const connectionId = params.get('avisoConta');
+    const provider = params.get('avisoMarketplace');
+    if (!listingId || listingId.length > 120 || !connectionId || !uuidIsValid(connectionId) ||
+        (provider !== 'mercado_livre' && provider !== 'magalu')) return;
+    void adjustNotice({ id: `inactivity:${listingId}`, source:'account', code:'listing_inactive_sales',
+      productId:null, productName:null, ean:null, listingId, accountName:null, connectionId, orderId:null, provider });
+  }, [acessoConfirmado]);
+
   function viewProductInStock(productId:string) {
     if (publicationBusy) { setConnectionNotice('Conclua ou limpe a preparação em Novo anúncio antes de abrir o estoque.'); return; }
     setNoticeNavigationError('');
@@ -803,7 +818,7 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
                 {(updatesAvailable || liveUnavailable) && <span className={styles.backgroundUpdateDot} aria-hidden="true" />}
               </button>
             </Tooltip>
-            <InventoryNotices key={companyId} companyId={companyId} canManage={canManage} feed={inventorySnapshot?.companyId===companyId ? inventorySnapshot.feed : null} unavailable={liveUnavailable} dark={effectiveDark} brand={empresa.corPrimaria} onAdjust={notice=>void adjustNotice(notice)} onDismiss={async notice=>{
+            <InventoryNotices key={companyId} companyId={companyId} requestInactivity={priceLotsRequest} canManage={canManage} feed={inventorySnapshot?.companyId===companyId ? inventorySnapshot.feed : null} unavailable={liveUnavailable} dark={effectiveDark} brand={empresa.corPrimaria} onAdjust={notice=>void adjustNotice(notice)} onDismiss={async notice=>{
               const result = await marketplaceClientRequest('avisos', {
                 empresaId: companyId, action: 'dismiss_inventory_notice', noticeId: notice.id, code: notice.code,
               }, AbortSignal.timeout(20_000));

@@ -4,12 +4,13 @@ import { MarketplaceError } from './management-access';
 import { findProductSearchIds, type ProductSearchRow } from '../local-product-search';
 import { productAllocations } from './warehouses';
 import {uuidIsValid} from './listing-model';
+import { readProductChannelPricing } from './product-channel-pricing';
 import { PUBLICATION_PROVIDERS, PUBLICATION_STATUS_QUERY } from '../local-product-publications';
 
-type CatalogRow={id:string;name:string;ean:string|null;description:string;pictures:string[];price_cents:number|null;stock_quantity:number|null;stock_confirmed_at:string|null;created_at:string;updated_at:string;publication_link?:unknown;stock_balance?:unknown};
+type CatalogRow={id:string;name:string;ean:string|null;description:string;pictures:string[];price_cents:number|null;stock_quantity:number|null;stock_confirmed_at:string|null;created_at:string;updated_at:string;clearance_price_cents?:number|null;publication_link?:unknown;stock_balance?:unknown};
 
 /** Projeção de leitura do mesmo cadastro usado por Produtos e estoque, sem criar histórico. */
-export async function readPriceCatalog(db: SupabaseClient, companyId: string, search: string, page: number, sort: string, signal?: AbortSignal, warehouseId = '') {
+export async function readPriceCatalog(db: SupabaseClient, companyId: string, search: string, page: number, sort: string, signal?: AbortSignal, warehouseId = '', availability?: string, showCost = false) {
   const term = search.trim();
   if(warehouseId&&!uuidIsValid(warehouseId))throw new MarketplaceError(400,'invalid_warehouse','Selecione um estoque válido.');
   if(warehouseId&&sort==='without_stock')throw new MarketplaceError(400,'invalid_stock_filter','Selecione Todos para visualizar produtos sem estoque.');
@@ -24,7 +25,13 @@ export async function readPriceCatalog(db: SupabaseClient, companyId: string, se
     if(w.error)throw new MarketplaceError(503,'warehouses_unavailable','Não foi possível conferir o estoque selecionado.');
     if(!w.data)throw new MarketplaceError(404,'warehouse_missing','Estoque não encontrado nesta empresa.');
   }
-  const stockFilter=Boolean(warehouseId)||sort==='with_stock'||sort==='without_stock';
+  if (availability !== undefined && !['all','with_stock','without_stock'].includes(availability)) {
+    throw new MarketplaceError(400, 'invalid_stock_filter', 'Selecione uma disponibilidade válida.');
+  }
+  const withoutStock = (availability ?? sort) === 'without_stock';
+  const stockFilter = availability === undefined
+    ? Boolean(warehouseId) || ['with_stock','without_stock'].includes(sort)
+    : availability !== 'all';
   const joins=(sort==='advertised'?',publication_link:marketplace_product_links()':'')+(stockFilter?',stock_balance:marketplace_warehouse_balances(quantity,reserved_quantity,warehouse_id,warehouse:marketplace_warehouses!inner(id))':'');
   // Aplicar filtros antes da contagem/paginação, não só nos 25 itens da tela.
   const scoped=(columns:string,count?:'exact')=>{
@@ -32,9 +39,9 @@ export async function readPriceCatalog(db: SupabaseClient, companyId: string, se
     if(sort==='advertised')query=query.eq('publication_link.empresa_id',companyId).in('publication_link.provider',PUBLICATION_PROVIDERS).neq('publication_link.provider_listing_id','').or(PUBLICATION_STATUS_QUERY,{referencedTable:'publication_link'}).not('publication_link','is',null);
     if(stockFilter){
       query=query.eq('stock_balance.empresa_id',companyId).eq('stock_balance.warehouse.empresa_id',companyId).is('stock_balance.warehouse.archived_at',null);
-      query=warehouseId?query.or('quantity.gt.0,reserved_quantity.gt.0',{referencedTable:'stock_balance'}):query.gt('stock_balance.quantity',0);
+      query=warehouseId&&availability===undefined?query.or('quantity.gt.0,reserved_quantity.gt.0',{referencedTable:'stock_balance'}):query.gt('stock_balance.quantity',0);
       if(warehouseId)query=query.eq('stock_balance.warehouse_id',warehouseId);
-      query=sort==='without_stock'?query.is('stock_balance',null):query.not('stock_balance','is',null);
+      query=withoutStock?query.is('stock_balance',null):query.not('stock_balance','is',null);
     }
     return query;
   };
@@ -49,13 +56,14 @@ export async function readPriceCatalog(db: SupabaseClient, companyId: string, se
     } catch { throw new MarketplaceError(503, 'catalog_search', 'Não foi possível concluir a pesquisa dos produtos. Tente novamente.'); }
     if (!ids.slice((page - 1) * 25, page * 25).length) return { products: [], total: ids.length, page };
   }
-  let query = scoped('id,name,ean,description,pictures,price_cents,stock_quantity,stock_confirmed_at,created_at,updated_at','exact');
+  let query = scoped('id,name,ean,description,pictures,price_cents,stock_quantity,stock_confirmed_at,created_at,updated_at'+(availability===undefined?'':',clearance_price_cents,clearance_price_changed_at'+(showCost?',unit_cost_cents':'')),'exact');
   if (ids) query = query.in('id', ids.slice((page - 1) * 25, page * 25));
   else query = query.order(orderColumn,{ascending}).order('id').range((page - 1) * 25, page * 25 - 1);
   const { data, error, count } = await query.abortSignal(deadline);
   if (error) throw new MarketplaceError(503, 'catalog_unavailable', 'Não foi possível carregar os produtos da empresa.');
   const rows=(data||[]) as unknown as CatalogRow[];
   const products = ids ? [...rows].sort((a,b) => ids!.indexOf(a.id) - ids!.indexOf(b.id)) : rows;
+  const channelPrices = availability !== undefined ? await readProductChannelPricing(db, companyId, products, deadline) : null;
   let allocations:Awaited<ReturnType<typeof productAllocations>>|null=null;
   try {allocations=await productAllocations(db,companyId,products.map(p=>p.id));}catch { /* Falha não vira distribuição vazia. */ }
   return { products:products.map(p=>{
@@ -64,6 +72,6 @@ export async function readPriceCatalog(db: SupabaseClient, companyId: string, se
     void publication_link;void stock_balance;
     const balances=Array.isArray(stock_balance)?stock_balance as Array<{warehouse_id:string;quantity:number|null}>:[];
     const selected=warehouseId?balances.find(b=>b.warehouse_id===warehouseId):undefined;
-    return {...product,...(warehouseId?{selected_stock_quantity:selected?.quantity??null}:{}),...(distribution?{allocations:distribution,total_stock_quantity:distribution.some(b=>b.quantity==null)?null:distribution.reduce((sum,b)=>sum+(b.quantity||0),0)}:{})};
+    return {...product,...channelPrices?.get(p.id),...(warehouseId?{selected_stock_quantity:selected?.quantity??null}:{}),...(distribution?{allocations:distribution,total_stock_quantity:distribution.some(b=>b.quantity==null)?null:distribution.reduce((sum,b)=>sum+(b.quantity||0),0)}:{})};
   }), total: ids?.length ?? count ?? 0, page };
 }

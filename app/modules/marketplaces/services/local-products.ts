@@ -43,8 +43,8 @@ function editableAttributes(raw: unknown, ean: string | null) {
 function productUnitCost(value: unknown) {
   if (value === undefined || value === null) return value;
   const cents = toCents(value);
-  if (cents === null || cents > 9_999_999_999) {
-    throw new MarketplaceError(400, 'invalid_unit_cost', 'Informe um custo unitário válido em reais.');
+  if (cents === null || cents > 9_900_000) {
+    throw new MarketplaceError(400, 'invalid_unit_cost', 'Informe um custo unitário de até R$ 99.000,00.');
   }
   return cents;
 }
@@ -55,7 +55,7 @@ export async function editLocalProductCost(db: SupabaseClient, empresaId: string
     throw new MarketplaceError(400, 'invalid_product', 'Reabra o produto antes de salvar o custo.');
   }
   if (raw.unitCost !== null && typeof raw.unitCost !== 'number') {
-    throw new MarketplaceError(400, 'invalid_unit_cost', 'Informe um custo unitário válido em reais.');
+    throw new MarketplaceError(400, 'invalid_unit_cost', 'Informe um custo unitário de até R$ 99.000,00.');
   }
   const unitCost = productUnitCost(raw.unitCost);
   const { data, error } = await db.from('marketplace_products')

@@ -1,3 +1,15 @@
+## 3.4.0.114 - 11/12/2026
+
+- Anúncios Marketplace: card de Produtos cadastrados com preços por canal e datas registradas, detalhes por conta e edição de custo e referência até R$ 99.000,00.
+
+## 3.4.0.113 - 11/12/2026
+
+- AvantaPreços e Anúncios Marketplace: aviso por anúncio ativo após 15 dias sem venda confirmada, com acesso ao anúncio e adiamento de 15 dias.
+
+## 3.4.0.112 - 11/12/2026
+
+- AvantaPreços: lista móvel com fotos, disponibilidade por estoque, preços por canal, datas de alteração registradas e detalhes de preço expansíveis.
+
 ## 3.4.0.114 — Vendas: pedidos bonificados e carregamento no menu lateral
 
 - Preserva os preços dos itens, zera o total a cobrar e desativa pagamento, parcelas e vencimento em pedidos bonificados.

@@ -10,14 +10,15 @@ import { Icon } from '@/app/projetos/components/Icon';
 import { corTextoSobreFundo } from '@/app/lib/cores-avanta';
 import { inventoryIssueMessage, inventoryNoticeCount, inventoryNoticeDismissAction, inventoryNoticeDismissKey, inventoryNoticeNeedsAttention, isCancellationInventoryNotice, providerName, type MarketplaceLiveFeed } from '@/app/modules/marketplaces/live-feed';
 import styles from './marketplaces.module.css';
+import { ListingInactivityCards, useListingInactivity } from './ListingInactivityNotices';
 import ImportStockChoice from './ImportStockChoice';
 
 const cancellationDateFormat = new Intl.DateTimeFormat('pt-BR', {day:'2-digit', month:'2-digit', year:'numeric', timeZone:'America/Sao_Paulo'});
 
 type DismissNotice = (notice: InventoryNotice) => Promise<void>;
 
-export function InventoryNoticeList({feed, unavailable, error = '', onAdjust, companyId, canManage=false, onDismiss, dismissing}: {
-  feed: MarketplaceLiveFeed | null; unavailable: boolean; error?: string; onAdjust?:(notice:InventoryNotice)=>void;
+export function InventoryNoticeList({feed, unavailable, error = '', hasInactivity = false, onAdjust, companyId, canManage=false, onDismiss, dismissing}: {
+  feed: MarketplaceLiveFeed | null; unavailable: boolean; error?: string; hasInactivity?: boolean; onAdjust?:(notice:InventoryNotice)=>void;
   companyId?:string; canManage?:boolean;
   onDismiss?:(notice: InventoryNotice, event: MouseEvent<HTMLButtonElement>)=>void; dismissing?:string|null;
 }) {
@@ -82,11 +83,13 @@ export function InventoryNoticeList({feed, unavailable, error = '', onAdjust, co
       })}
       {feed && !feed.notices && !feed.noticesUnavailable && <p>Os detalhes dos avisos não estão disponíveis nesta resposta. Atualize os avisos.</p>}
       {feed?.notices && !feed.noticesUnavailable && !feed.notices.length && feed.pendingStock > 0 && <p>Há atualização de estoque aguardando detalhamento. Atualize os avisos para conferir o motivo.</p>}
-      {feed?.enabled && feed.workerHealthy && feed.notices && !feed.noticesUnavailable && !feed.noticeDismissalsUnavailable && !unavailable && !error && !feed.notices.length && !feed.pendingSales && !feed.pendingStock && <small>Sem pendências na última consulta.</small>}
+      {!hasInactivity && feed?.enabled && feed.workerHealthy && feed.notices && !feed.noticesUnavailable && !feed.noticeDismissalsUnavailable && !unavailable && !error && !feed.notices.length && !feed.pendingSales && !feed.pendingStock && <small>Sem pendências na última consulta.</small>}
     </div>;
 }
 
-export default function InventoryNotices({companyId, feed, unavailable, dark = false, brand = '#003E73', onAdjust,canManage=false,onDismiss}: {companyId: string; feed: MarketplaceLiveFeed | null; unavailable: boolean; dark?: boolean; brand?: string; onAdjust?:(notice:InventoryNotice)=>void;canManage?:boolean;onDismiss?:DismissNotice}) {
+const emptyInactivity = async () => ({ notices: [] });
+
+export default function InventoryNotices({companyId, feed, unavailable, dark = false, brand = '#003E73', onAdjust,canManage=false,onDismiss, requestInactivity}: {companyId: string; feed: MarketplaceLiveFeed | null; unavailable: boolean; dark?: boolean; brand?: string; onAdjust?:(notice:InventoryNotice)=>void;canManage?:boolean;onDismiss?:DismissNotice; requestInactivity?: Parameters<typeof useListingInactivity>[2]}) {
   const [refresh, setRefresh] = useState({loading:false,error:''});
   const [open, setOpen] = useState(false);
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
@@ -96,7 +99,8 @@ export default function InventoryNotices({companyId, feed, unavailable, dark = f
   const visibleFeed = feed && visibleNotices && visibleNotices.length !== feed.notices?.length
     ? {...feed, notices:visibleNotices, pendingStock:visibleNotices.filter(notice=>notice.source==='stock').length}
     : feed;
-  const count = inventoryNoticeCount(visibleFeed);
+  const inactivity = useListingInactivity(requestInactivity ? companyId : '', '/api/modulos/marketplaces/avisos/inatividade', requestInactivity ?? emptyInactivity);
+  const count = inventoryNoticeCount(visibleFeed) + inactivity.notices.length;
   const attention = inventoryNoticeNeedsAttention(visibleFeed, unavailable || Boolean(refresh.error));
   const label = count ? `${count} aviso(s) de pendências` : 'Consultar pendências';
   const triggerLabel = attention ? `${label}. Sincronização requer atenção.` : label;
@@ -136,8 +140,16 @@ export default function InventoryNotices({companyId, feed, unavailable, dark = f
       <div className={`${styles.settingsModalScope} ${dark ? styles.dark : ''}`} style={{'--brand':brand,'--av-action-on-brand':corTextoSobreFundo(brand)} as CSSProperties}>
         <section id="inventory-notices-dialog" className={`${styles.userModal} ${styles.inventoryDialog}`} aria-busy={refresh.loading}>
           <header className={styles.userModalHeader}><h2>Pendências</h2><BotaoAcaoCompacto variante="discreto" somenteIcone aria-label="Fechar pendências" onClick={()=>setOpen(false)}><Icon name="close" /></BotaoAcaoCompacto></header>
-          <div className={styles.inventoryStatus}><div className={styles.inventoryNoticeHeading}><strong data-inventory-notice-heading tabIndex={-1}>{count ? `${count} ${count === 1 ? 'aviso' : 'avisos'}` : attention ? 'Estado da sincronização' : 'Última consulta'}</strong><BotaoAcaoCompacto disabled={refresh.loading} onClick={()=>window.dispatchEvent(new CustomEvent('avanta:marketplace-refresh-notices',{detail:{companyId}}))}>{refresh.loading?'Atualizando…':'Atualizar avisos'}</BotaoAcaoCompacto></div>
-            <InventoryNoticeList companyId={companyId} canManage={canManage} feed={visibleFeed} unavailable={unavailable} error={dismissError || refresh.error} onDismiss={onDismiss ? dismiss : undefined} dismissing={dismissing} onAdjust={onAdjust ? notice=>{setOpen(false);requestAnimationFrame(()=>onAdjust(notice));} : undefined} />
+          <div className={styles.inventoryStatus}><div className={styles.inventoryNoticeHeading}><strong data-inventory-notice-heading tabIndex={-1}>{count ? `${count} ${count === 1 ? 'aviso' : 'avisos'}` : attention ? 'Estado da sincronização' : 'Última consulta'}</strong><BotaoAcaoCompacto disabled={refresh.loading} onClick={()=>{ inactivity.refresh(); window.dispatchEvent(new CustomEvent('avanta:marketplace-refresh-notices',{detail:{companyId}})); }}>{refresh.loading?'Atualizando…':'Atualizar avisos'}</BotaoAcaoCompacto></div>
+            <ListingInactivityCards state={inactivity} onOpen={notice=>{
+              setOpen(false);
+              requestAnimationFrame(()=>onAdjust?.({
+                source:'account', code:'listing_inactive_sales', id:notice.id, productId:null, productName:notice.title,
+                ean:null, listingId:notice.listing_code, accountName:notice.account_name, connectionId:notice.connection_id,
+                orderId:null, provider:notice.provider,
+              }));
+            }} />
+            <InventoryNoticeList hasInactivity={inactivity.notices.length > 0} companyId={companyId} canManage={canManage} feed={visibleFeed} unavailable={unavailable} error={dismissError || refresh.error} onDismiss={onDismiss ? dismiss : undefined} dismissing={dismissing} onAdjust={onAdjust ? notice=>{setOpen(false);requestAnimationFrame(()=>onAdjust(notice));} : undefined} />
           </div>
         </section>
       </div>

@@ -14,7 +14,7 @@ export function ProductSalePrices({ reference, percentages, middleLabel='Médio'
 export function PreparationPriceReference({id,reference,percentages}:{id:string;reference:number|null;percentages:PricePercentages|null}){
  return <header id={id} className={styles.preparationPriceHeader} aria-label="Referências para precificar o anúncio"><div><strong>Referências para precificar</strong><small>{reference!=null&&reference>0?`Referência salva: ${formatarMoeda(reference/100)}`:'Sem referência de preço cadastrada'}</small></div><ProductSalePrices reference={reference} percentages={percentages} middleLabel="Média"/></header>;
 }
-export function ReferencePriceEditor({ product, disabled, canEdit, onSave, onResearch, researching = false, researchDisabled = false, field = 'reference' }: { field?: 'reference' | 'cost'; product: LocalProduct; disabled: boolean; canEdit: boolean; onSave: (command: { action: string; [key: string]: unknown }) => void; onResearch?: () => void; researching?: boolean; researchDisabled?: boolean }) {
+export function ReferencePriceEditor({ product, disabled, canEdit, onSave, onResearch, researching = false, researchDisabled = false, field = 'reference', compact = false }: { compact?: boolean; field?: 'reference' | 'cost'; product: LocalProduct; disabled: boolean; canEdit: boolean; onSave: (command: { action: string; [key: string]: unknown }) => void; onResearch?: () => void; researching?: boolean; researchDisabled?: boolean }) {
   const isCost = field === 'cost';
   const cents = isCost ? product.unit_cost_cents : product.price_cents;
   const title = isCost ? 'Custo unitário' : 'Referência';
@@ -35,20 +35,21 @@ export function ReferencePriceEditor({ product, disabled, canEdit, onSave, onRes
     event.preventDefault(); if (disabled || !canEdit) return;
     const price = moedaDigitadaParaNumero(value);
     if (isCost) {
-      if (value && (price == null || !Number.isFinite(price) || price < 0 || price >= 100000000)) {
-        setError('Informe um custo válido.'); inputRef.current?.focus(); return;
+      if (value && (price == null || !Number.isFinite(price) || price < 0 || price > 99000)) {
+        setError('Informe um custo de até R$ 99.000,00.'); inputRef.current?.focus(); return;
       }
       setError('');
       onSave({ action: 'edit_cost', productId: product.id, revision: product.revision, unitCost: value ? price : null });
       return;
     }
-    if (!value || price == null || !Number.isFinite(price) || price <= 0 || price >= 100000000) { setError('Informe uma referência maior que zero e menor que R$ 100.000.000,00.'); inputRef.current?.focus(); return; }
+    if (!value || price == null || !Number.isFinite(price) || price <= 0 || price > 99000) { setError('Informe uma referência maior que zero e de até R$ 99.000,00.'); inputRef.current?.focus(); return; }
     setError('');
+    if (compact) { onSave({ action:'edit_reference', productId:product.id, revision:product.revision, marketPrice:price }); return; }
     onSave({ action: 'update', productId: product.id, revision: product.revision, name: product.name, ean: product.ean || '', description: product.description, pictures: product.pictures, categoryId: product.category_id, price });
   }
-  return <div className={styles.referencePriceShell} data-price-field={field}>{editing && canEdit ? <form noValidate onSubmit={save} onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancel(); } }} className={styles.referencePriceEditor} aria-label={`Editar ${fieldName} de ${product.name}`} aria-busy={disabled}>
+  return <div className={styles.referencePriceShell} data-price-field={field} data-compact={compact || undefined}>{editing && canEdit ? <form noValidate onSubmit={save} onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancel(); } }} className={styles.referencePriceEditor} aria-label={`Editar ${fieldName} de ${product.name}`} aria-busy={disabled}>
     <label htmlFor={fieldId}>{title}</label>
-    <span className={styles.referencePriceInput}><span aria-hidden="true">R$</span><CampoMoeda inputRef={inputRef} id={fieldId} aria-label={`${title} de ${product.name}`} aria-invalid={!!error || undefined} aria-describedby={error ? errorId : undefined} autoFocus value={value} disabled={disabled} onChange={setValue} /></span>
+    <span className={styles.referencePriceInput}><span aria-hidden="true">R$</span><CampoMoeda style={compact ? {textAlign:'center'} : undefined} inputRef={inputRef} id={fieldId} aria-label={`${title} de ${product.name}`} aria-invalid={!!error || undefined} aria-describedby={error ? errorId : undefined} autoFocus value={value} disabled={disabled} onChange={setValue} /></span>
     <Tooltip texto={disabled ? 'Salvando…' : `Salvar ${fieldName} (Enter)`}><button type="submit" disabled={disabled} aria-label={`Salvar ${fieldName} de ${product.name}`}><Icon name={disabled ? 'refresh' : 'check'} size={14} aria-hidden="true" /></button></Tooltip>
     <Tooltip texto="Cancelar edição (Esc)"><button type="button" disabled={disabled} aria-label={`Cancelar edição de ${fieldName} de ${product.name}`} onClick={cancel}><Icon name="close" size={14} aria-hidden="true" /></button></Tooltip>
   </form> : <span className={`${styles.referencePrice}${canEdit && onResearch ? ` ${styles.referencePriceWithResearch}` : ''}`}><span>{title}</span><strong>{cents == null ? 'Não informado' : formatarMoeda(cents / 100)}</strong>{canEdit && <button ref={editRef} type="button" disabled={disabled} aria-label={`Editar ${fieldName} de ${product.name}`} onClick={startEditing}><Icon name="edit" size={14} aria-hidden="true" /></button>}{canEdit && onResearch && <Tooltip texto={researchDisabled ? 'Recolha os detalhes antes de pesquisar, para preservar campos em edição' : researching ? 'Pesquisando ofertas atuais…' : 'Pesquisar ofertas atuais e atualizar a referência de mercado'}><button type="button" className={styles.referencePriceResearch} disabled={disabled || researchDisabled} aria-busy={researching} aria-label={`${researching ? 'Pesquisando' : 'Pesquisar e atualizar'} referência de ${product.name}`} onClick={onResearch}><Icon name="refresh" size={14} aria-hidden="true" /></button></Tooltip>}</span>}

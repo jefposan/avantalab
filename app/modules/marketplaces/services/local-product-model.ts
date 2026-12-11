@@ -10,6 +10,7 @@ export type LocalProduct = {
   allocations?: import('../warehouses').WarehouseAllocation[]; total_stock_quantity?: number | null;
   id: string; empresa_id: string; sku: string; name: string; ean: string | null; description: string;
   pictures: string[]; category_id: string; catalog_product_id: string; attributes: Array<{ id: string; name: string; value: string; valueId?: string }>;
+  channelPricing?: import('./product-channel-pricing').ProductChannelPricing;
   publication_form: Partial<PublicationForm>; unit_cost_cents?: number | null; price_cents: number | null; stock_quantity: number | null;
   stock_confirmed_at: string | null; revision: number; created_at: string; updated_at: string;
   listing_stock_review_at?: string | null;

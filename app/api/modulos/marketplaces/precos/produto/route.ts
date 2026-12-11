@@ -11,8 +11,8 @@ export const maxDuration = 120;
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
-    const { db, empresaId } = await authorizePriceConsultation(request, url.searchParams.get('empresaId'));
-    const result = await readPriceCatalog(db, empresaId, url.searchParams.get('q') || '', Number(url.searchParams.get('page') || 1), url.searchParams.get('sort') || 'alpha', request.signal, url.searchParams.get('warehouseId') || '');
+    const { db, empresaId, perfil, pricePermission } = await authorizePriceConsultation(request, url.searchParams.get('empresaId'));
+    const result = await readPriceCatalog(db, empresaId, url.searchParams.get('q') || '', Number(url.searchParams.get('page') || 1), url.searchParams.get('sort') || 'alpha', request.signal, url.searchParams.get('warehouseId') || '', url.searchParams.get('availability') ?? undefined, canManagePriceProductCost(perfil, pricePermission));
     return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return managementFailure(error); }
 }

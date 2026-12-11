@@ -72,7 +72,7 @@ export async function consultLocalPrice(db: SupabaseClient, companyId: string, a
 
 export async function editLocalReference(db: SupabaseClient, companyId: string, actor: string, raw: unknown) {
   const body = objectValue(raw), amount = typeof body.marketPrice === 'string' ? Number(body.marketPrice.trim().replace(/\./g,'').replace(',','.')) : body.marketPrice;
-  if (!uuidIsValid(body.productId) || !Number.isSafeInteger(body.revision) || typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0 || amount >= 100000000 || Math.abs(Math.round(amount*100)-amount*100)>0.00001) throw new MarketplaceError(400, 'invalid_reference', 'Informe uma referência válida com até duas casas decimais.');
+  if (!uuidIsValid(body.productId) || !Number.isSafeInteger(body.revision) || typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0 || amount > 99000 || Math.abs(Math.round(amount*100)-amount*100)>0.00001) throw new MarketplaceError(400, 'invalid_reference', 'Informe uma referência de até R$ 99.000,00, com até duas casas decimais.');
   const product = await getLocalProduct(db, companyId, body.productId);
   if (product.revision !== body.revision) throw new MarketplaceError(409, 'product_conflict', 'O cadastro foi atualizado. Reabra o produto antes de alterar o preço.');
   if (product.price_cents === Math.round(amount*100)) return product.id;

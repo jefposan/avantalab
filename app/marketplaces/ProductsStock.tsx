@@ -31,6 +31,7 @@ import { marketplaceDateTimeLabel as date } from '@/app/modules/marketplaces/dat
 import { productSearchDelay } from '@/app/modules/marketplaces/local-product-search';
 import { productPublicationChannels, productPublicationState, type ProductPublicationFilter } from '@/app/modules/marketplaces/local-product-publications';
 import { DEFAULT_PRICE_PERCENTAGES, type PricePercentages } from '@/app/modules/marketplaces/price-settings';
+import { ProductChannelSummary, ProductAccountPrices } from './RegisteredProductChannelPrices';
 import { ProductSalePrices, ReferencePriceEditor } from './LocalProductPricing';
 import { Icon } from '@/app/projetos/components/Icon';
 import type { ProductSearchHandle } from './ProductSearchShortcut';
@@ -59,11 +60,11 @@ const stockLabel = (quantity: number | null) => `${(quantity ?? 0).toLocaleStrin
 const productCountLabel = (total: number, query: string) => `${total} ${query ? total === 1 ? 'produto encontrado' : 'produtos encontrados' : total === 1 ? 'cadastro local da empresa' : 'cadastros locais da empresa'}`;
 const visibleListingLink = (status: string) => !['deleted','excluded','unpublished','cancelled','canceled'].includes(status.toLowerCase());
 
-export function LocalProductHeader({ product, expanded, canManage, busy, dark, brand, percentages, onToggle, onCommand, onPrepareAnnouncement, preparationDisabled = false, researching = false, detailPrefix = 'local-detail', warehouse,stockRequest }: {
+export function LocalProductHeader({ product, expanded, canManage, busy, dark, brand, percentages, onToggle, onCommand, onPrepareAnnouncement, preparationDisabled = false, researching = false, detailPrefix = 'local-detail', warehouse,stockRequest, showChannelPricing = false }: {
   product: LocalProduct; expanded: boolean; canManage: boolean; busy: boolean; dark: boolean; brand: string;
   percentages: PricePercentages | null; onToggle: () => void; onCommand: (command: Command) => void; researching?: boolean;
   onPrepareAnnouncement?: () => void; preparationDisabled?: boolean;
-  detailPrefix?: string; warehouse?: Warehouse;stockRequest?:import('./usePriceLotCapture').LotsRequest;
+  detailPrefix?: string; warehouse?: Warehouse; showChannelPricing?: boolean;stockRequest?:import('./usePriceLotCapture').LotsRequest;
 }) {
   const [copyStatus, setCopyStatus] = useState('');
   useEffect(() => { if (!copyStatus) return; const timer = setTimeout(() => setCopyStatus(''), 3000); return () => clearTimeout(timer); }, [copyStatus]);
@@ -85,7 +86,7 @@ export function LocalProductHeader({ product, expanded, canManage, busy, dark, b
   const showPrepareAnnouncement = canManage && !hasListing && !!onPrepareAnnouncement;
   const syncRequest=useCallback(async(path:string,options?:RequestInit)=>marketplaceClientRequest(path.replace('/api/modulos/marketplaces/',''),options?.body?JSON.parse(String(options.body)):undefined,options?.signal??undefined,options?.method),[]);
   const displayedQuantity = warehouse ? product.allocations?.find(w => w.warehouseId === warehouse.id)?.quantity : product.allocations ? product.total_stock_quantity : product.stock_quantity;
-  return <div id={`identity-${detailPrefix}-${product.id}`} className={styles.localProductHeading}>
+  return <div id={`identity-${detailPrefix}-${product.id}`} className={styles.localProductHeading} data-channel-pricing={showChannelPricing || undefined}>
     <ProductThumbnail key={product.pictures[0]} url={product.pictures[0]} name={product.name} />
     <div className={styles.localProductSummary}>
       <div className={styles.localProductTitleRow}><button className={styles.localProductName} type="button" disabled={busy} aria-expanded={expanded} aria-controls={`${detailPrefix}-${product.id}`} onClick={onToggle}><strong>{product.name}</strong></button><BotaoAcaoCompacto variante="discreto" somenteIcone aria-label="Copiar nome e EAN do produto" title="Copiar nome e EAN" onClick={event=>{event.stopPropagation();void copyProductReference();}}><Icon name="copy" size={15}/></BotaoAcaoCompacto></div>
@@ -94,12 +95,12 @@ export function LocalProductHeader({ product, expanded, canManage, busy, dark, b
       <QualitySummary links={product.links.filter(l=>l.provider==='mercado_livre'&&!['closed','deleted','excluded','unpublished','cancelled','canceled'].includes(l.status)).map(l=>({connectionId:l.connection_id,id:l.provider_listing_id}))}/>
       <div className={styles.localProductChannels} aria-label="Marketplaces com publicação ativa">{channels.length ? channels.map(channel => <Tooltip key={channel.provider} texto={`${channel.name}: ${channel.total} anúncio(s) ativo(s).`}><span className={styles.localProductChannel} data-provider={channel.provider} aria-label={`${channel.name}, ${channel.total} anúncio(s) ativo(s)`}>{channel.name}</span></Tooltip>) : <span className={styles.localProductUnpublished}>{product.links.length ? 'Sem anúncio ativo' : 'Sem publicação'}</span>}</div>
       <div className={styles.localProductNumbers} role="group" aria-label="Estoque do produto">
-        <div className={styles.productStockBalances}>{product.allocations?.length ? product.allocations.map(w=><span key={w.warehouseId} data-selected={warehouse?.id===w.warehouseId || undefined}>{w.name}: {w.quantity ?? 0} un.{!!w.reservedQuantity&&` · ${w.reservedQuantity} reservado(s)`}</span>) : <span>{warehouse?.name || 'Online'}: {displayedQuantity ?? 0} un.</span>}</div>
+        {!showChannelPricing && <div className={styles.productStockBalances}>{product.allocations?.length ? product.allocations.map(w=><span key={w.warehouseId} data-selected={warehouse?.id===w.warehouseId || undefined}>{w.name}: {w.quantity ?? 0} un.{!!w.reservedQuantity&&` · ${w.reservedQuantity} reservado(s)`}</span>) : <span>{warehouse?.name || 'Online'}: {displayedQuantity ?? 0} un.</span>}</div>}
         {product.listing_stock_review_at && product.links.some(l=>!['closed','deleted','excluded','unpublished','cancelled','canceled'].includes(l.status.trim().toLowerCase())) ? <Tooltip texto="Use Confirmar saldo nos detalhes do produto."><span className={styles.productStockPending} role="status"><Icon name="alert" size={14} aria-hidden="true"/>Estoque a confirmar</span></Tooltip> : (displayedQuantity??product.stock_quantity)===0&&<span className={styles.productStockPending} role="status">Sem estoque</span>}
         <StockSync badge companyId={product.empresa_id} productId={product.id} dark={dark} brand={brand} request={stockRequest||syncRequest} hint={product.stock_quantity==null?'':stockDivergence(product.stock_quantity,product.links.filter(link=>!link.stock_warehouse_id))}/>
       </div>
     </div>
-    <div className={styles.localProductFinancial}>
+    {showChannelPricing ? <ProductChannelSummary product={product} /> : <div className={styles.localProductFinancial}>
       <div className={styles.localProductPricing} role="group" aria-label="Preços sugeridos do produto">
         <span className={styles.productSummaryLabel}>{canManage ? 'Referência e custo' : 'Referência'}</span>
         <div className={styles.localProductPriceInputs} data-with-cost={canManage}>
@@ -112,7 +113,7 @@ export function LocalProductHeader({ product, expanded, canManage, busy, dark, b
           <ProductSalePrices reference={product.price_cents} percentages={percentages} />
         </fieldset>
       </div>
-    </div>
+    </div>}
     <div className={styles.localProductPriceActions}>{showPrepareAnnouncement && <BotaoAcaoCompacto className={styles.localProductPrepareButton} variante="primario" disabled={busy || preparationDisabled} onClick={onPrepareAnnouncement}>Preparar anúncio</BotaoAcaoCompacto>}<BotaoExpandirCard variante="painel" destaque modo="lista" contexto={`produto ${product.name}`} controlsId={`${detailPrefix}-${product.id}`} expandido={expanded} corPrimaria={brand} darkMode={dark} desabilitado={busy} onClick={onToggle} /></div>
   </div>;
 }
@@ -408,7 +409,7 @@ export default function ProductsStock(props: ListProps) {
     const revision = ++generation.current;
     setLoading(true); setError('');
     try {
-      const result = await request(`produtos?${new URLSearchParams(noticeProduct ? {empresaId:companyId,productId:noticeProduct} : { empresaId: companyId, q: query, page: String(page), skipCount:'1', ...(warehouseId ? { warehouseId } : {}), ...(stockAccountId?{connectionId:stockAccountId}:{}), ...(publicationFilter !== 'all' ? { publication: publicationFilter } : {}) })}`, undefined, noticeProduct ? AbortSignal.any([current.signal,AbortSignal.timeout(20_000)]) : current.signal);
+      const result = await request(`produtos?${new URLSearchParams(noticeProduct ? {empresaId:companyId,productId:noticeProduct, ...(!warehouseId?{channelPricing:'1'}:{})} : { empresaId: companyId, q: query, page: String(page), skipCount:'1', ...(!warehouseId?{channelPricing:'1'}:{}), ...(warehouseId ? { warehouseId } : {}), ...(stockAccountId?{connectionId:stockAccountId}:{}), ...(publicationFilter !== 'all' ? { publication: publicationFilter } : {}) })}`, undefined, noticeProduct ? AbortSignal.any([current.signal,AbortSignal.timeout(20_000)]) : current.signal);
       if (noticeProduct && (result.product?.id !== noticeProduct || result.product?.empresa_id !== companyId)) throw new Error('Produto não encontrado neste perfil. O cadastro pode ter sido removido ou o vínculo do anúncio precisa ser conferido.');
       const data = noticeProduct ? {products:[result.product],total:1} : result;
       if (!current.signal.aborted && active.current && generation.current === revision) {
@@ -452,7 +453,7 @@ export default function ProductsStock(props: ListProps) {
     const referenceChanged = (event: Event) => {
       const detail = (event as CustomEvent<{companyId:string;product:LocalProduct}>).detail;
       if (detail?.companyId !== companyId || detail.product?.empresa_id !== companyId) return;
-      setProducts(rows => rows.map(row => row.id === detail.product.id ? detail.product : row));
+      setProducts(rows => rows.map(row => row.id === detail.product.id ? { ...row, ...detail.product, channelPricing:detail.product.channelPricing ?? row.channelPricing } : row));
     };
     window.addEventListener(PRODUCT_REFERENCE_CHANGED, referenceChanged);
     return () => window.removeEventListener(PRODUCT_REFERENCE_CHANGED, referenceChanged);
@@ -526,6 +527,15 @@ export default function ProductsStock(props: ListProps) {
         if (product) notifyProductReferenceChanged(companyId, updateCost(product));
         setMessage('Custo atualizado no cadastro.');
         return;
+      } else if (command.action === 'edit_reference') {
+        const saved = await request('produtos', { ...command, empresaId: companyId, requestKey: crypto.randomUUID() });
+        if (!active.current) return;
+        const product = saved.product as LocalProduct;
+        setProducts(rows => rows.map(row => row.id === product.id ? { ...row, ...product } : row));
+        notifyProductReferenceChanged(companyId, product);
+        setMessage('Referência atualizada no cadastro.');
+        await load();
+        return;
       } else if (command.action === 'refresh_price') {
         const result = await request('produtos/preco', { ...command, empresaId: companyId, requestKey: command.requestKey || crypto.randomUUID() }, AbortSignal.timeout(125_000));
         if (!active.current) return;
@@ -533,7 +543,7 @@ export default function ProductsStock(props: ListProps) {
         const saved = await request(`produtos?${new URLSearchParams({empresaId:companyId,productId:String(command.productId)})}`, undefined, AbortSignal.timeout(20_000));
         if (!active.current) return;
         if (saved.product?.id !== command.productId || saved.product?.empresa_id !== companyId) throw new Error('Não foi possível conferir a referência salva deste produto.');
-        setProducts(rows => rows.map(row => row.id === command.productId ? saved.product : row));
+        setProducts(rows => rows.map(row => row.id === command.productId ? { ...row, ...saved.product } : row));
         notifyProductReferenceChanged(companyId, saved.product);
         setPriceFeedback({productId:String(command.productId),message:result.message,updated:result.status==='updated'});
         if(result.status==='updated'&&saved.product.links?.length)setListingUpdate({id:crypto.randomUUID(),productId:String(command.productId),fields:['price_cents']});
@@ -593,7 +603,22 @@ export default function ProductsStock(props: ListProps) {
       {!loading && !products.length && !error && <p className={styles.help} role="status">{publicationFilter !== 'all' ? 'Nenhum produto corresponde ao filtro de publicação neste estoque.' : query.trim() ? 'Nenhum produto encontrado para esta pesquisa.' : warehouseId ? 'Nenhum produto com saldo neste estoque.' : 'Nenhum produto cadastrado nesta empresa.'}</p>}
       <div className={styles.localProducts}>{products.map(product => <article key={product.id} ref={row=>{if(row)productRows.current.set(product.id,row);else productRows.current.delete(product.id);}} data-marketplace-detail={`product:${detailPrefix}:${product.id}`} className={`${styles.localProduct} ${detailId === product.id ? styles.localProductOpen : ''} ${noticeProduct===product.id&&props.noticeTarget?.origin==='announced'?styles.localProductLocated:''}`}>
         <ProductPublicationRibbon state={productPublicationState(product.links)} reservedQuantity={product.allocations?.filter(w=>!warehouseId||warehouseId==='all'||w.warehouseId===warehouseId).reduce((sum,w)=>sum+(w.reservedQuantity||0),0)} availableQuantity={product.allocations?.filter(w=>!warehouseId||warehouseId==='all'||w.warehouseId===warehouseId).reduce((sum,w)=>sum+(w.quantity||0),0)} />
-        <LocalProductHeader warehouse={props.warehouse} detailPrefix={detailPrefix} product={product} expanded={detailId === product.id} canManage={canManage} busy={busy} researching={researchingId === product.id} dark={dark} brand={brand} percentages={props.percentages === undefined ? DEFAULT_PRICE_PERCENTAGES : props.percentages} preparationDisabled={props.preparationLocked || !publicationAccountId} onPrepareAnnouncement={() => prepareFromProduct(product.id, publicationAccountId)} onToggle={() => {if(busy)return;expansionScrollRequested.current=detailId===product.id?'':product.id;setDetailId(value => value === product.id ? '' : product.id);}} onCommand={onCommand} />
+        <LocalProductHeader showChannelPricing={!warehouseId} warehouse={props.warehouse} detailPrefix={detailPrefix} product={product} expanded={detailId === product.id} canManage={canManage} busy={busy} researching={researchingId === product.id} dark={dark} brand={brand} percentages={props.percentages === undefined ? DEFAULT_PRICE_PERCENTAGES : props.percentages} preparationDisabled={props.preparationLocked || !publicationAccountId} onPrepareAnnouncement={() => prepareFromProduct(product.id, publicationAccountId)} onToggle={() => {if(busy)return;expansionScrollRequested.current=detailId===product.id?'':product.id;setDetailId(value => value === product.id ? '' : product.id);}} onCommand={onCommand} />
+        {!warehouseId && <details className={styles.registeredPricingDetails}>
+          <summary>Detalhes de preço</summary>
+          <div className={styles.registeredPricingGrid} data-with-cost={canManage}>
+            {canManage && <ReferencePriceEditor key={`registered-cost:${product.revision}`} product={product}
+              field="cost" compact canEdit={product.unit_cost_cents !== undefined} disabled={busy} onSave={onCommand} />}
+            <ReferencePriceEditor key={`registered-reference:${product.revision}`} product={product} compact
+              canEdit={canManage} disabled={busy} onSave={onCommand} researching={researchingId === product.id}
+              onResearch={() => onCommand({ action:'refresh_price', productId:product.id, revision:product.revision })} />
+            <fieldset className={styles.localProductSuggested}>
+              <legend>Preços sugeridos</legend>
+              <ProductSalePrices reference={product.price_cents} percentages={props.percentages === undefined ? DEFAULT_PRICE_PERCENTAGES : props.percentages} />
+            </fieldset>
+          </div>
+          <ProductAccountPrices product={product} canManage={canManage} />
+        </details>}
         {researchingId === product.id && <p className={`${styles.help} ${styles.productResearchNotice}`} role="status">Pesquisando preços deste produto… A lista e os filtros serão mantidos.</p>}
         {priceFeedback?.productId === product.id && <p className={priceFeedback.error ? styles.connectionMessage : priceFeedback.updated ? styles.catalogSuccess : styles.catalogNotice} role={priceFeedback.error ? 'alert' : 'status'}>{priceFeedback.message}</p>}
         {detailId === product.id && <DetalhesRolaveis cabecalhoId={`identity-${detailPrefix}-${product.id}`} rotulo={`Detalhes de ${product.name}`}><ProductDetail key={`${product.id}:${product.revision}`} product={product} props={{...props,onPrepare:prepareFromProduct}} busy={busy} onCommand={onCommand} onStockBusy={setBusy} onStockUpdated={()=>void load()} onProductRemoved={mode=>{setDetailId('');setNoticeProduct('');setProducts(rows=>rows.filter(row=>row.id!==product.id));loadedListKey.current='';setMessage(mode==='archived'?'Produto arquivado. Histórico preservado.':'Cadastro excluído definitivamente.');void countProducts();}} /></DetalhesRolaveis>}

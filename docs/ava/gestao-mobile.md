@@ -6365,3 +6365,12 @@ Revisão 3.2.0.482: geração do DANFE não invalida o link temporário pelo tem
 
 <!-- ava-version: 3.4.0.111 -->
 - Revisão 3.4.0.111: O produto sai de Promo e do pop-up quando o destaque é desativado e salvo ou quando o saldo do Saldão chega a zero.
+
+<!-- ava-version: 3.4.0.112 -->
+- Revisão 3.4.0.112: Use Estoque, Disponibilidade e Ordenar por na lista de produtos do AvantaPreços. Cada canal com saldo mostra seu preço. Detalhes de preço mostra o custo autorizado e os valores por conta. O selo exibe somente datas de alterações efetivamente registradas.
+
+<!-- ava-version: 3.4.0.113 -->
+- Revisão 3.4.0.113: Em Pendências do Anúncios Marketplace e no botão Avisos do AvantaPreços, confira anúncios ativos que estão há 15 dias sem venda confirmada. Conferir anúncio abre o anúncio da conta e OK adia o lembrete por 15 dias para seu usuário. Venda confirmada ou alteração do anúncio reinicia a contagem.
+
+<!-- ava-version: 3.4.0.114 -->
+- Revisão 3.4.0.114: Sem impacto operacional. Card de Produtos cadastrados reorganizado no Anúncios Marketplace.

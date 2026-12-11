@@ -79,3 +79,30 @@ test('estoque selecionado filtra saldos positivos antes da contagem, pesquisa e 
  assert.equal((await get('invalid')).status,400);assert.equal((await get('00000000-0000-4000-8000-000000000003')).status,404);
  delete globalThis.catalogDb;
 });
+
+test('disponibilidade por estoque combina com a ordenação e inclui Online com Saldão zerado', async () => {
+ const saldao='00000000-0000-4000-8000-000000000002';
+ for (const [availability, operator] of [['all',undefined],['with_stock','not'],['without_stock','is']]) {
+  const calls=[];
+  globalThis.catalogDb={from(table){
+   if(table==='marketplace_warehouses'){
+    const q={select:()=>q,eq:()=>q,is:()=>q,maybeSingle:async()=>({data:{id:saldao}})};
+    return q;
+   }
+   assert.equal(table,'marketplace_products');
+   const q=new Proxy({then(done){return Promise.resolve(done({data:[],count:0,error:null}));}},{
+    get(target,key){if(key==='then')return target.then;return (...args)=>{calls.push([key,...args]);return q;};},
+   });
+   return q;
+  }};
+  const response=await GET(new Request(`http://localhost/api?empresaId=company&warehouseId=${saldao}&availability=${availability}&sort=date`,{headers:{authorization:'Bearer valid'}}));
+  assert.equal(response.status,200);
+  assert.ok(calls.some(([method,key,options])=>method==='order'&&key==='updated_at'&&!options.ascending));
+  if(operator){
+   assert.ok(calls.some(([method,key,value])=>method==='eq'&&key==='stock_balance.warehouse_id'&&value===saldao));
+   assert.ok(calls.some(([method,key,value])=>method==='gt'&&key==='stock_balance.quantity'&&value===0));
+   assert.ok(calls.findIndex(([method,key])=>method===operator&&key==='stock_balance')<calls.findIndex(([method])=>method==='range'));
+  } else assert.ok(!calls.some(([,key])=>key?.startsWith?.('stock_balance')));
+ }
+ delete globalThis.catalogDb;
+});

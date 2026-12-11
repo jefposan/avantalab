@@ -26,6 +26,8 @@ import SalesReport from '../SalesReport';
 import PriceLotsPanel from '../PriceLotsPanel';
 import usePriceSettings from '../usePriceSettings';
 import PriceProductStock, { type StockChannel } from '../PriceProductStock';
+import PriceListingNotices from './PriceListingNotices';
+import PriceCatalogCard, { type CatalogCardProduct } from './PriceCatalogCard';
 import ClearanceOfferForm from './ClearanceOfferForm';
 import type { ClearanceOffer } from '@/app/modules/marketplaces/product-post';
 import PriceResearchDetails from '../PriceResearchDetails';
@@ -77,7 +79,7 @@ type HistoryRow = {
   updated_at: string; last_researched_at: string; manually_updated_at: string | null;
 };
 type Account = { id: string; status: string; seller_name: string | null; seller_reference: string };
-type CatalogProduct = { id: string; name: string; ean: string | null; description: string; pictures: string[]; price_cents: number | null; stock_quantity: number; selected_stock_quantity?:number|null; stock_confirmed_at: string | null; updated_at: string; allocations?:import('@/app/modules/marketplaces/warehouses').WarehouseAllocation[];total_stock_quantity?:number|null };
+type CatalogProduct = CatalogCardProduct & { ean: string | null; description: string; price_cents: number | null; stock_confirmed_at: string | null; updated_at: string };
 
 const SESSION_COMPANY_KEY = 'avantalab_marketplaces_mobile_empresa_id';
 const PRICE_CONTINUATION_TIMEOUT_MS = 180_000;
@@ -255,14 +257,22 @@ export default function MarketplaceMobileApp() {
   const [catalogError, setCatalogError] = useState('');
   const [catalogRefresh, setCatalogRefresh] = useState(0);
   const [loadedCatalogKey, setLoadedCatalogKey] = useState('');
-  const [historySort, setHistorySort] = useState<'alpha' | 'date' | 'created' | 'advertised' | 'with_stock' | 'without_stock'>('alpha');
+  const [historySort, setHistorySort] = useState<'alpha' | 'date' | 'created' | 'advertised'>('alpha');
+  const [catalogAvailability,setCatalogAvailability]=useState('all');
   const [catalogWarehouseId,setCatalogWarehouseId]=useState('all');
   const [catalogWarehouses,setCatalogWarehouses]=useState<Array<{id:string;name:string;is_online:boolean}>>([]);
   const [catalogWarehouseError,setCatalogWarehouseError]=useState('');
   const [catalogWarehousesLoading,setCatalogWarehousesLoading]=useState(false);
-  const catalogKey = JSON.stringify([company?.id, historySearch, catalogPage, historySort, catalogWarehouseId, catalogRefresh]);
+  const catalogKey = JSON.stringify([company?.id, historySearch, catalogPage, historySort, catalogWarehouseId, catalogAvailability, catalogRefresh]);
   const catalogPending = catalogSearchRequested && (pricedProductsLoading || loadedCatalogKey !== catalogKey);
   const catalogCard = useRef<HTMLElement>(null), catalogPageScrollRequested = useRef(false);
+  const catalogProductToRestore = useRef<string | null>(null);
+  useEffect(() => {
+    if (catalogPending || !pricedProductsOpen || !catalogProductToRestore.current || !catalogCard.current) return;
+    const product = catalogCard.current.querySelector(`[data-catalog-product="${CSS.escape(catalogProductToRestore.current)}"]`);
+    catalogProductToRestore.current = null;
+    product?.scrollIntoView({ block: 'nearest' });
+  }, [catalogPending, pricedProductsOpen]);
   useEffect(() => {
     if (!pricedProductsOpen) { catalogPageScrollRequested.current = false; return; }
     if (catalogPending || !catalogPageScrollRequested.current) return;
@@ -542,20 +552,20 @@ export default function MarketplaceMobileApp() {
     const timer = setTimeout(() => {
       if (controller.signal.aborted) return;
       setPricedProducts([]); setCatalogTotal(0); setPricedProductsLoading(true); setCatalogError('');
-      void request(`/api/modulos/marketplaces/precos/produto?empresaId=${encodeURIComponent(company.id)}&q=${encodeURIComponent(historySearch)}&page=${catalogPage}&sort=${historySort}${catalogWarehouseId==='all'?'':`&warehouseId=${encodeURIComponent(catalogWarehouseId)}`}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(25_000)]) })
+      void request(`/api/modulos/marketplaces/precos/produto?empresaId=${encodeURIComponent(company.id)}&q=${encodeURIComponent(historySearch)}&page=${catalogPage}&sort=${historySort}&availability=${catalogAvailability}${catalogWarehouseId==='all'?'':`&warehouseId=${encodeURIComponent(catalogWarehouseId)}`}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(25_000)]) })
         .then(body => { if (active && !controller.signal.aborted) { setPricedProducts(Array.isArray(body.products) ? body.products : []); setCatalogTotal(body.total || 0); setLoadedCatalogKey(catalogKey); } })
         .catch(reason => { if (active && !controller.signal.aborted) { setCatalogError(reason instanceof Error ? reason.message : 'Não foi possível pesquisar os produtos.'); setLoadedCatalogKey(catalogKey); } })
         .finally(() => { if (active && !controller.signal.aborted) { setPricedProductsLoading(false); if (catalogAbortRef.current === controller) catalogAbortRef.current=null; } });
     }, historySearch.trim()?300:0);
     return () => { active = false; clearTimeout(timer); controller.abort(); };
-  }, [company?.id, historySort, historySearch, catalogPage, catalogRefresh, catalogWarehouseId, catalogKey, pricedProductsOpen, catalogSearchRequested, request]);
+  }, [company?.id, historySort, historySearch, catalogPage, catalogRefresh, catalogWarehouseId, catalogAvailability, catalogKey, pricedProductsOpen, catalogSearchRequested, request]);
 
   useEffect(() => {
     if (!company?.id) return;
     let ativo = true;
     const empresaId = company.id;
     const quadro = window.requestAnimationFrame(() => {
-      setConnectionId(''); setConnectionStatus(null); setHistory([]); setPricedProducts([]); setPricedProductsOpen(false); setHistorySearch(''); setCatalogWarehouseId('all'); setCatalogWarehouses([]); setCatalogWarehouseError(''); setCatalogPage(1); setCatalogError(''); setLoading(false); setResult(null); setCandidates([]); setError(''); setResultError('');
+      setConnectionId(''); setConnectionStatus(null); setHistory([]); setPricedProducts([]); setPricedProductsOpen(false); setHistorySearch(''); setCatalogWarehouseId('all'); setCatalogAvailability('all'); setCatalogWarehouses([]); setCatalogWarehouseError(''); setCatalogPage(1); setCatalogError(''); setLoading(false); setResult(null); setCandidates([]); setError(''); setResultError('');
       void (async () => {
         try {
           const body = await request(`/api/modulos/marketplaces/precos/contexto?empresaId=${encodeURIComponent(empresaId)}`);
@@ -702,7 +712,7 @@ export default function MarketplaceMobileApp() {
   const openPricedProducts = () => {
     if (!company || savingPrice || stockBusy) return;
     cancelPriceSearch(true); setResultDetailsOpen(false);
-    setError(''); setResult(null); setResultFromCatalog(false); setHistorySearch(''); setHistorySort('alpha'); setCatalogWarehouseId('all'); setCatalogPage(1); setCatalogSearchRequested(true); setCatalogRefresh(value=>value+1); setPricedProducts([]); setCatalogTotal(0); setCatalogError(''); setPricedProductsOpen(true);
+    setError(''); setResult(null); setResultFromCatalog(false); setHistorySearch(''); setHistorySort('alpha'); setCatalogWarehouseId('all'); setCatalogAvailability('all'); setCatalogPage(1); setCatalogSearchRequested(true); setCatalogRefresh(value=>value+1); setPricedProducts([]); setCatalogTotal(0); setCatalogError(''); setPricedProductsOpen(true);
   };
 
   const searchCatalog = () => {
@@ -820,6 +830,7 @@ export default function MarketplaceMobileApp() {
       corPrimaria={priceSettings.settings?.profileColor} temaEscuro={effectiveDark}
       onCancelar={loading && searchCancelable && !savingPrice ? () => cancelPriceSearch() : undefined} />
     <ColaboradorTopbar nomeDoPerfil={(company?.nome || 'Perfil da empresa').toLocaleUpperCase('pt-BR')} descricaoDaOperacao="Consulta rápida de produtos e preços">
+      {company && <PriceListingNotices key={company.id} companyId={company.id} request={request} dark={effectiveDark} />}
       <button type="button" className={`${recebimentosStyles.btn} ${recebimentosStyles.btnGhost} ${recebimentosStyles.btnSm}`} disabled={stockBusy} onClick={() => void logout()}>Sair</button>
     </ColaboradorTopbar>
 
@@ -951,8 +962,11 @@ export default function MarketplaceMobileApp() {
           <header className={`${styles.resultCard} ${styles.catalogFixedHeader}`}>
             <div className={styles.catalogHeading}><h2 id="priced-products-title" tabIndex={-1}>Resultados da pesquisa</h2><BotaoAcaoCompacto variante="discreto" onClick={clearCatalogResults}>Limpar resultados</BotaoAcaoCompacto></div>
             <div className={styles.catalogFilters}>
-              <div className={styles.catalogSort}><MobilePicker label="Estoque" value={catalogWarehouseId} disabled={catalogWarehousesLoading||loading||stockBusy} options={[{value:'all',label:'Todos'},...catalogWarehouses.map(w=>({value:w.id,label:w.name}))]} onChange={value=>{setCatalogWarehouseId(value);setCatalogPage(1);setCatalogSearchRequested(true);if(historySort==='with_stock'||historySort==='without_stock')setHistorySort('alpha');}} /></div>
-              <div className={styles.catalogSort}><MobilePicker label="Ordenar por" value={historySort} options={[{ value: 'alpha', label: 'Nome (A–Z)' }, { value: 'date', label: 'Última atualização' }, { value: 'created', label: 'Data de cadastro' }, { value: 'advertised', label: 'Anunciados' }, ...(catalogWarehouseId==='all'?[{ value: 'with_stock', label: 'Com estoque' }, { value: 'without_stock', label: 'Sem estoque' }]:[])]} onChange={value => { setHistorySort(value as typeof historySort); setCatalogPage(1);setCatalogSearchRequested(true); }} /></div>
+              <div className={styles.catalogSort}><MobilePicker label="Estoque" value={catalogWarehouseId} disabled={catalogWarehousesLoading||loading||stockBusy} options={[{value:'all',label:'Todos'},...catalogWarehouses.map(w=>({value:w.id,label:w.name}))]} onChange={value=>{setCatalogWarehouseId(value);setCatalogPage(1);setCatalogSearchRequested(true);}} /></div>
+              <div className={styles.catalogSort}><MobilePicker label="Disponibilidade" value={catalogAvailability}
+                options={[{value:'all',label:'Todos'},{value:'with_stock',label:'Com saldo'},{value:'without_stock',label:'Sem saldo'}]}
+                onChange={value=>{setCatalogAvailability(value);setCatalogPage(1);setCatalogSearchRequested(true);}} /></div>
+              <div className={styles.catalogSort}><MobilePicker label="Ordenar por" value={historySort} options={[{ value: 'alpha', label: 'Nome (A–Z)' }, { value: 'date', label: 'Última atualização' }, { value: 'created', label: 'Data de cadastro' }, { value: 'advertised', label: 'Anunciados' }]} onChange={value => { setHistorySort(value as typeof historySort); setCatalogPage(1);setCatalogSearchRequested(true); }} /></div>
             </div>
             {catalogWarehouseError&&<p className={styles.error} role="alert">{catalogWarehouseError}<BotaoAcaoCompacto onClick={()=>setCatalogRefresh(v=>v+1)}>Tentar novamente</BotaoAcaoCompacto></p>}
             <div className={styles.catalogSearch}>
@@ -966,7 +980,10 @@ export default function MarketplaceMobileApp() {
             {catalogRetry && !catalogRetry.result && <p className={styles.error} role="status">{catalogRetryMessage}</p>}
         {error && <p className={styles.error} role="alert">{error}</p>}
             {loading&&<PriceSearchProgress local onCancel={()=>{cancelPriceSearch(true);setPricedProductsOpen(true);}} brand={priceSettings.settings?.profileColor}/>}
-            {!catalogSearchRequested ? null : catalogPending ? <CarregamentoDadosModulo ativo variante="local" esqueletos titulo="Base da empresa" mensagem="Carregando produtos…" corPrimaria={priceSettings.settings?.profileColor} temaEscuro={effectiveDark} /> : pricedProducts.length ? <div className={styles.historyList}>{pricedProducts.map(item => <button type="button" key={item.id} disabled={loading || stockBusy} onClick={() => void openCatalogProduct(item)}><span className={styles.historyImage}>{item.pictures?.[0] ? <img src={item.pictures[0]} alt="" /> : <Icon name="barcode" />}</span><span className={styles.historyText}><strong>{item.name}</strong><small>{item.ean ? `EAN ${item.ean}` : 'EAN não informado'} · {catalogWarehouseId!=='all'?`${catalogWarehouses.find(w=>w.id===catalogWarehouseId)?.name||'Estoque'}: ${item.selected_stock_quantity==null?'Indisponível':`${item.selected_stock_quantity} un.`}`:item.allocations ? `Total: ${item.total_stock_quantity ?? item.allocations.reduce((total,w)=>total+(w.quantity ?? 0),0)}` : `Online: ${item.stock_quantity ?? 0}`}</small>{item.allocations&&<small>{item.allocations.map(w=>`${w.name}: ${w.quantity ?? 0}`).join(' · ')}</small>}</span><span className={styles.historyPrice}>{item.price_cents ? money.format(item.price_cents / 100) : 'Sem referência'}</span></button>)}</div> : !catalogError && <p className={styles.emptyHistory}>{catalogWarehouseId==='all'?'Nenhum produto corresponde à busca.':'Nenhum produto com saldo disponível neste estoque corresponde à busca.'}</p>}
+            {!catalogSearchRequested ? null : catalogPending ? <CarregamentoDadosModulo ativo variante="local" esqueletos titulo="Base da empresa" mensagem="Carregando produtos…" corPrimaria={priceSettings.settings?.profileColor} temaEscuro={effectiveDark} /> : pricedProducts.length ? <div className={styles.historyList}>{pricedProducts.map(item =>
+              <PriceCatalogCard key={item.id} item={item} warehouseId={catalogWarehouseId}
+                disabled={loading || stockBusy} onOpen={() => { catalogProductToRestore.current = item.id; void openCatalogProduct(item); }} />
+            )}</div> : !catalogError && <p className={styles.emptyHistory}>Nenhum produto corresponde aos filtros.</p>}
             {catalogSearchRequested&&<nav className={styles.catalogPagination} aria-label="Páginas dos produtos"><BotaoAcaoCompacto disabled={catalogPending || catalogPage <= 1} onClick={() => changeCatalogPage(catalogPage - 1)}>Anterior</BotaoAcaoCompacto><span role="status">{catalogPending ? 'Consultando…' : catalogError ? 'Consulta indisponível' : `${catalogPage} de ${Math.max(1, Math.ceil(catalogTotal / 25))}`}</span><BotaoAcaoCompacto disabled={catalogPending || !!catalogError || catalogPage * 25 >= catalogTotal} onClick={() => changeCatalogPage(catalogPage + 1)}>Próxima</BotaoAcaoCompacto></nav>}
           </DetalhesRolaveis>
         </div>}

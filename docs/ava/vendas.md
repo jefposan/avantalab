@@ -6814,3 +6814,12 @@ Revisão 3.2.0.482: geração do DANFE não invalida o link temporário pelo tem
 
 <!-- ava-version: 3.4.0.111 -->
 - Revisão 3.4.0.111: Sem impacto operacional no AvantaVendas. Ajuste apenas na vitrine pública.
+
+<!-- ava-version: 3.4.0.112 -->
+- Revisão 3.4.0.112: Sem impacto operacional no AvantaVendas. Ajuste na lista do AvantaPreços.
+
+<!-- ava-version: 3.4.0.113 -->
+- Revisão 3.4.0.113: Sem impacto operacional no AvantaVendas. Avisos de inatividade disponíveis em Anúncios Marketplace e AvantaPreços.
+
+<!-- ava-version: 3.4.0.114 -->
+- Revisão 3.4.0.114: Sem impacto operacional. Card de Produtos cadastrados reorganizado no Anúncios Marketplace.

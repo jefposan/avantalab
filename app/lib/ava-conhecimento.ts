@@ -3541,3 +3541,9 @@ GUIAS['gestao-web'] += ' Na edição do custo ou do preço de referência do Ava
 GUIAS['gestao-web'] += ' Uma nova oferta marcada como Destaque aparece na vitrine Saldão Ofertas aberta. Fechar o aviso devolve o cliente à tela em uso.';
 
 GUIAS['gestao-web'] += ' No Saldão Ofertas, o produto sai automaticamente de Promo após salvar a desativação do destaque ou quando o saldo do Saldão chega a zero.';
+
+GUIAS['gestao-web'] += ' No AvantaPreços, selecione Estoque, Disponibilidade e Ordenar por. A lista mostra os preços e as datas de alteração registradas por canal. Detalhes de preço abre valores por conta e custo quando autorizado.';
+
+GUIAS['gestao-web'] += ' Em Pendências do Anúncios Marketplace e em Avisos no AvantaPreços, Confira anúncio para revisar a conta indicada. O aviso aparece após 15 dias sem venda confirmada. OK adia por 15 dias para o usuário. Uma nova venda ou alteração do anúncio reinicia o prazo.';
+
+GUIAS['gestao-web'] += ' Em Produtos cadastrados do Anúncios Marketplace, use Detalhes de preço para editar custo e referência no lápis. Confirme em ✓ ou cancele em ×. O card mostra preço por canal e datas registradas.';
