@@ -34,6 +34,12 @@ await cp(join(root,'app/api/perfil-cadastro/route.ts'),join(output,sharedProfile
 const profileRoute=join(output,'app/api/modulos/vendas/perfil/route.ts');
 await writeFile(profileRoute,(await readFile(profileRoute,'utf8')).replace("../../../perfil-cadastro/route","../../../perfil-cadastro/implementation"));
 
+// Entre projetos Next independentes, o retorno fora do iframe usa navegação completa.
+const integratedPath=join(output,'app/vendas/VendasIntegrado.tsx');
+let integrated=await readFile(integratedPath,'utf8');
+integrated=integrated.replace('router.push(destino);','window.location.assign(destino);').replace('router.push(rota);','window.location.assign(rota);');
+await writeFile(integratedPath,integrated);
+
 const tsconfig = JSON.parse(await readFile(join(output, 'tsconfig.json'), 'utf8'));
 tsconfig.include = ['next-env.d.ts', '.next/types/**/*.ts', ...entryPoints];
 await writeFile(join(output, 'tsconfig.json'), JSON.stringify(tsconfig, null, 2) + '\n');
