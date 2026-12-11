@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.116 -->
+<!-- ava-version: 3.4.0.117 -->
+
+> Revisão 3.4.0.117: Quando a transmissão da NF-e fica sem resposta, abra a mesma nota e clique em Consultar situação. Se a SEFAZ retornar 217 para a mesma chave, use Reenviar mesma NF-e. O XML assinado, a chave, a série e o número são preservados.
 
 > Revisão 3.4.0.116: A consulta à SEFAZ repete automaticamente uma vez nas falhas temporárias de conexão. O aviso distingue demora, falha de conexão ou certificado, e resposta HTTP, com orientação para tentar novamente ou conferir o certificado. Se a consulta falhar, a nota continua sem envio. Verifique em Configurações → Certificado digital → Testar conexão em produção.
 

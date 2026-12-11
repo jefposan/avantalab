@@ -254,11 +254,12 @@ export function createFiscalEmissionLifecycleService({ repository = createDisabl
     /** Somente retorno 217 da consulta autenticada ao autorizador, nunca ausência de resposta. */
     async resumeUnreceivedSubmission(input = {}) {
       const { companyId, emissionId, operationKey, expectedVersion, query } = input;
+      const environmentCode = { homologacao: '2', producao: '1' }[environment];
       const invalid = () => ({ ok: false, errors: [error('AV-FISCAL-RESUME-PROOF', 'query', 'A retomada exige confirmação da SEFAZ de que esta mesma nota não foi recebida.')] });
       if (!companyId || !emissionId || !Number.isSafeInteger(expectedVersion) || expectedVersion < 1
         || !/^[A-Za-z0-9:_-]{8,120}$/.test(operationKey || '')
         || query?.valid !== true || query.networkAttempted !== true || query.responseReceived !== true
-        || query.kind !== 'protocol' || query.status !== '217' || query.environment !== '2' || query.stateCode !== '35'
+        || !environmentCode || query.kind !== 'protocol' || query.status !== '217' || query.environment !== environmentCode || query.stateCode !== '35'
         || !/^35[0-9]{4}[A-Z0-9]{12}[0-9]{26}$/.test(query.queriedAccessKey || '') || (query.requestedAccessKey && query.requestedAccessKey !== query.queriedAccessKey) || query.authorized || query.canceled || query.protocolStatus || query.protocolNumber) return invalid();
       if (!repository?.configured || typeof repository.runInTransaction !== 'function') return unavailable();
       const at = clock();
@@ -269,11 +270,11 @@ export function createFiscalEmissionLifecycleService({ repository = createDisabl
         if (prior) {
           if (!matchesOperation(prior, operation)) return invalid();
           const current = await tx.getEmission(emissionId);
-          return current?.companyId === companyId ? { ok: true, reused: true, emission: publicEmission(current) } : invalid();
+          return current?.companyId === companyId && current.environment === environment ? { ok: true, reused: true, emission: publicEmission(current) } : invalid();
         }
         const current = await tx.getEmission(emissionId, { forUpdate: true });
         if (!current || current.companyId !== companyId || current.version !== expectedVersion
-          || current.documentType !== 'nfe' || current.environment !== 'homologacao'
+          || current.documentType !== 'nfe' || current.environment !== environment
           || current.state !== 'submitted' || current.accessKey !== query.queriedAccessKey
           || current.protocolNumber || current.authorizedAt || current.cancellationProtocol || current.receiptNumber
           || !current.reservationId || !current.number || !current.series) return invalid();
@@ -283,7 +284,7 @@ export function createFiscalEmissionLifecycleService({ repository = createDisabl
         const next = { ...current, state: 'signed', statusCode: '217', statusReason: text(query.reason).slice(0, 1000), version: current.version + 1, updatedAt: at };
         const updated = await tx.updateEmission(next, { expectedVersion: current.version });
         if (updated === false) throw Object.assign(new Error('A emissão mudou durante a consulta.'), { code: '40001' });
-        await tx.appendEvent({ companyId, emissionId, sequence: next.version, fromState: current.state, toState: 'signed', eventType: 'emission.not_received_confirmed', actorId: null, publicPayload: { statusCode: '217', authority: 'SEFAZ/SP', environment: 'homologacao', sameNumberPreserved: true, automaticTransmission: false }, occurredAt: at });
+        await tx.appendEvent({ companyId, emissionId, sequence: next.version, fromState: current.state, toState: 'signed', eventType: 'emission.not_received_confirmed', actorId: null, publicPayload: { statusCode: '217', authority: 'SEFAZ/SP', environment, sameNumberPreserved: true, automaticTransmission: false }, occurredAt: at });
         await tx.insertOperation({ companyId, operationKey, ...operation, resultingVersion: next.version, createdAt: at });
         return { ok: true, reused: false, emission: publicEmission(next) };
       });
@@ -465,6 +466,9 @@ export function createFiscalEmissionLifecycleService({ repository = createDisabl
         if (!current || current.companyId !== companyId) return { ok: false, valid: false, persisted: false, reused: false, emission: null, attempt: null, errors: [error('AV-FISCAL-LIFECYCLE-NOT-FOUND', 'emissionId', 'A emissão fiscal não foi encontrada nesta empresa.')] };
         if (current.version !== expectedVersion) return { ok: false, valid: false, persisted: false, reused: false, emission: publicEmission(current), attempt: null, errors: [error('AV-FISCAL-LIFECYCLE-CONFLICT', 'expectedVersion', 'A emissão foi alterada por outro processo; recarregue o estado antes de continuar.')] };
         if (current.state !== 'signed' || current.accessKey !== accessKey || current.signedChecksum !== signedChecksum) return { ok: false, valid: false, persisted: false, reused: false, emission: publicEmission(current), attempt: null, errors: [error('AV-FISCAL-LIFECYCLE-SUBMISSION-STATE', 'state', 'Somente a versão assinada e íntegra da NF-e pode iniciar o envio.')] };
+        if (current.environment === 'producao' && current.statusCode === '217' && !await tx.findNotReceivedConfirmation?.(companyId, emissionId, current.version)) {
+          return { ok: false, valid: false, persisted: false, reused: false, emission: publicEmission(current), attempt: null, errors: [error('AV-FISCAL-LIFECYCLE-RESUME-PROOF', 'query', 'Confirme a situação desta mesma NF-e na SEFAZ antes de reenviar.')] };
+        }
         const signedArtifact = await tx.findArtifact(companyId, emissionId, 'signed_xml');
         if (!signedArtifact || signedArtifact.checksum !== signedChecksum) return { ok: false, valid: false, persisted: false, reused: false, emission: publicEmission(current), attempt: null, errors: [error('AV-FISCAL-LIFECYCLE-SUBMISSION-ARTIFACT', 'artifact', 'O XML assinado imutável não está registrado para esta emissão.')] };
         const validation = validateTransition(current, 'submitted', { batchId, submittedAt: at, statusCode: '', statusReason: '' });

@@ -47,6 +47,10 @@ export function nfeOpeningAction(draft, { status, canEdit = true } = {}) {
   if (state === 'failed') {
     return { label: 'Ver motivo da falha da NF', description: 'Consulta a falha registrada na emissão.' };
   }
+  if (canEdit && state === 'signed' && (status?.statusCode ?? draft?.remoteStatusCode) === '217'
+    && (status?.environment === 'producao' || draft?.environment === 'Produção')) {
+    return { label: 'Retomar envio da NF', description: 'Abra a nota para reenviar o XML assinado com a mesma chave e numeração.' };
+  }
   const submissionPending = ['submitted', 'processing'].includes(state)
     || (state === 'signed' && (status?.statusCode ?? draft?.remoteStatusCode) !== '217');
   if (submissionPending) {

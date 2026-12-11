@@ -239,7 +239,7 @@ export async function createSyntheticNfeOrchestratorLab({ authorizationResponder
       storageVersion: storedSigned.storageVersion, checksum: signedArtifact.checksum, byteLength: signedArtifact.byteLength, contentType: 'application/xml', createdAt: storedSigned.storedAt,
     });
 
-    const lifecycle = createFiscalEmissionLifecycleService({ repository: lifecycleRepository, clock });
+    const lifecycle = createFiscalEmissionLifecycleService({ repository: lifecycleRepository, clock, environment });
     const metrics = { syntheticAuthorizationCalls: 0, receiptQueries: 0, protocolQueries: 0, externalNetworkCalls: 0 };
     const certificateAdapter = { async inspectBinding() { return { valid: true, readyForMutualTls: true, readyForXmlSignature: true, errors: [] }; } };
     const authorizationAdapter = createNfeAuthorizationAdapter({
@@ -332,7 +332,7 @@ export async function createSyntheticNfeOrchestratorLab({ authorizationResponder
     const statusBoundary = { source: 'authenticated', authenticated: true, userId: ACTOR, companyId: COMPANY, moduleId: 'vendas', userActive: true, membershipActive: true, companyActive: true, moduleActive: true };
     return Object.freeze({
       get reservations() { return reservations; },
-      checkout() {
+      checkout(input = {}) {
         const runtime = {
           fiscalExecution: { environment, transmissionAllowed: true, productionTransmissionAllowed: production },
           fiscalDraftRepository: { get: async () => ({ ...draft, documentType: 'nfe', emission: repository.state.emissions.get(EMISSION) }) },
@@ -340,7 +340,7 @@ export async function createSyntheticNfeOrchestratorLab({ authorizationResponder
           nfeAutomaticIssuanceService: { continue: (input) => orchestrator.continueProtected({ ...input, activationToken: TOKEN }) },
           reconcileFiscalEmission: (input) => orchestrator.runRecoveryOnceProtected({ ...input, activationToken: TOKEN, workerId: 'checkout-lab' }),
         };
-        return runFiscalCheckout({ runtime, context, input: { action: 'issue', draftId: EMISSION, idempotencyKey: 'checkout-lab-production' } });
+        return runFiscalCheckout({ runtime, context, input: { action: 'issue', draftId: EMISSION, idempotencyKey: 'checkout-lab-production', ...input } });
       },
       accessKey: generated.accessKey,
       repository,

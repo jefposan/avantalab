@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.116 -->
+<!-- ava-version: 3.4.0.117 -->
+
+> Revisão 3.4.0.117: Sem impacto operacional no aplicativo Gestão.
 
 > Revisão 3.4.0.116: Sem impacto operacional no aplicativo Gestão.
 

@@ -3550,3 +3550,5 @@ GUIAS['gestao-web'] += ' Em Pendências do Anúncios Marketplace e em Avisos no 
 GUIAS['gestao-web'] += ' Em Produtos cadastrados do Anúncios Marketplace, use Detalhes de preço para editar custo e referência no lápis. Confirme em ✓ ou cancele em ×. O card mostra preço por canal e datas registradas.';
 
 GUIAS['vendas'] += ' Se a consulta de status falhar antes da emissão, a NF-e continua sem envio. Confira Configurações → Certificado digital → Testar conexão em produção. A consulta repete uma vez nas falhas temporárias. Use o motivo no aviso para orientar a próxima ação, como aguardar uma resposta da SEFAZ ou conferir o certificado.';
+
+GUIAS['vendas'] += ' Se uma NF-e de produção ficar sem confirmação, abra a mesma nota e clique em Consultar situação. Se a SEFAZ retornar 217 para a mesma chave, use Reenviar mesma NF-e. Oriente a retomar o documento original.';

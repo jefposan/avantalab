@@ -137,7 +137,7 @@ test('checkout de produção preserva emissão e bloqueia rascunho de outro ambi
  assert.deepEqual(legacy.calls,[]);
 });
 
-test('produção não retransmite depois de retorno incerto ou consulta 217', async () => {
+test('produção só reenvia com 217 e ação explícita na versão consultada', async () => {
  const f=fixture('submitted');
  Object.assign(f.getEmission(),{environment:'producao',series:'2',number:1});
  f.runtime.fiscalExecution={environment:'producao',transmissionAllowed:true,productionTransmissionAllowed:true};
@@ -149,9 +149,13 @@ test('produção não retransmite depois de retorno incerto ou consulta 217', as
   f.calls.push('consulta');
   Object.assign(f.getEmission(),{state:'signed',statusCode:'217',version:3});
  };
- const retried=await f.run();
- assert.equal(retried.code,'AV-NFE-SUBMISSION-UNCONFIRMED');
- assert.equal(retried.emission.number,1);
- assert.equal((await f.run()).code,'AV-NFE-SUBMISSION-UNCONFIRMED');
+ const consulted=await f.run();
+ assert.equal(consulted.code,'AV-NFE-NOT-RECEIVED');
+ assert.equal(consulted.emission.number,1);
+ assert.equal((await f.run()).code,'AV-NFE-NOT-RECEIVED');
+ assert.equal((await f.run({action:'retry',expectedVersion:2})).code,'AV-NFE-RETRY-STATUS');
  assert.deepEqual(f.calls,['consulta','consulta']);
+ assert.equal((await f.run({action:'retry',expectedVersion:3})).ok,true);
+ assert.equal((await f.run({action:'retry',expectedVersion:3})).ok,true);
+ assert.deepEqual(f.calls,['consulta','consulta','sign-send']);
 });

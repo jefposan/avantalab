@@ -11,8 +11,10 @@ const publicEmission = emission => ({ emissionId: emission.id || emission.emissi
 
 /** Uma ação do usuário; etapas internas continuam usando todos os serviços protegidos. */
 export async function runFiscalCheckout({ runtime, context, input }) {
-  const issue = input?.action === 'issue';
-  if (!['save','issue'].includes(input?.action) || !KEY.test(input?.idempotencyKey || '') || (input.draftId ? !UUID.test(input.draftId) : !UUID.test(input.originOrderId || ''))) return fail('AV-FISCAL-CHECKOUT-INPUT','Atualize a nota antes de continuar.');
+  const retry = input?.action === 'retry';
+  const issue = input?.action === 'issue' || retry;
+  if (!['save','issue','retry'].includes(input?.action) || !KEY.test(input?.idempotencyKey || '') || (input.draftId ? !UUID.test(input.draftId) : !UUID.test(input.originOrderId || ''))
+    || (retry && (!input.draftId || !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1))) return fail('AV-FISCAL-CHECKOUT-INPUT','Atualize a nota antes de continuar.');
   const permissions = context?.effectivePermissions || {};
   if (!context?.active || !context.moduleActive || context.moduleId !== 'vendas' || !UUID.test(context.companyId || '') || !UUID.test(context.actorId || '') || permissions['fiscal.prepare'] !== true || (issue && permissions['fiscal.issue'] !== true)) return fail('AV-FISCAL-CHECKOUT-PERMISSION','Seu acesso não permite esta ação na nota fiscal.');
   const execution = runtime.fiscalExecution;
@@ -40,7 +42,11 @@ export async function runFiscalCheckout({ runtime, context, input }) {
       if (!['authorized','artifacts_stored','danfe_ready','rejected'].includes(emission.state) && !(emission.state === 'signed' && emission.statusCode === '217')) return {...fail('AV-NFE-SUBMISSION-UNCONFIRMED','A comunicação não confirmou o resultado da nota. A tentativa foi preservada. Tente novamente nesta mesma nota.'),draftId,emission:publicEmission(emission)};
     }
     if (['authorized','artifacts_stored','danfe_ready'].includes(emission?.state)) return { ok: true, draftId, emission: publicEmission(emission), message: 'Nota já autorizada. Nenhum novo envio foi feito.' };
-    if (production && emission?.state === 'signed' && emission.statusCode === '217') return {...fail('AV-NFE-SUBMISSION-UNCONFIRMED','A tentativa de produção foi preservada. Consulte a situação fiscal da nota antes de qualquer reenvio.'),draftId,emission:publicEmission(emission)};
+    const productionRetryAvailable = production && emission?.state === 'signed' && emission.statusCode === '217';
+    if (productionRetryAvailable && !retry) return {...fail('AV-NFE-NOT-RECEIVED','A SEFAZ não localizou esta NF-e (217). Confira a situação e use Reenviar mesma NF-e. O número foi preservado.'),draftId,emission:publicEmission(emission)};
+    if (retry && (!productionRetryAvailable || emission.version !== input.expectedVersion)) {
+      return {...fail('AV-NFE-RETRY-STATUS','A situação da nota mudou. Consulte a mesma NF-e antes de reenviar.'),draftId,...(emission ? {emission:publicEmission(emission)} : {})};
+    }
     if (emission?.state === 'rejected' && emission.statusCode === '588') {
       const repaired = await runtime.nfeRejectionCorrectionService?.prepare({ context, emissionId: emission.id, expectedVersion: emission.version, idempotencyKey: stageKey('repair-format', input.idempotencyKey, `${draftId}:${emission.version}`), rejectedStatusCode: '588', confirmation: NFE_REJECTION_CORRECTION_CONFIRMATION });
       if (!repaired?.ok) return {...errorOf(repaired),draftId};
@@ -86,7 +92,10 @@ export async function runFiscalCheckout({ runtime, context, input }) {
           return { ...errorOf(sent), draftId, ...(updated ? {emission:publicEmission(updated)} : {}) };
         }
       }
-      if (!/^AV-NFE-(?:SUBMISSION-DUPLICATE-(?:204|539)$|AUTH-RESPONSE-)/.test(sent?.errors?.[0]?.code||'') && sent?.pendingRecovery === true && current?.state === 'signed' && current.statusCode === '217') return {...fail('AV-NFE-NOT-RECEIVED','A SEFAZ não recebeu esta nota. O mesmo número foi preservado. Tente novamente nesta mesma nota.'),draftId,emission:publicEmission(current)};
+      if (!/^AV-NFE-(?:SUBMISSION-DUPLICATE-(?:204|539)$|AUTH-RESPONSE-)/.test(sent?.errors?.[0]?.code||'') && sent?.pendingRecovery === true && current?.state === 'signed' && current.statusCode === '217') {
+        const next = production ? 'Use Reenviar mesma NF-e.' : 'Tente novamente nesta mesma nota.';
+        return {...fail('AV-NFE-NOT-RECEIVED',`A SEFAZ não localizou esta NF-e (217). O número foi preservado. ${next}`),draftId,emission:publicEmission(current)};
+      }
       if (['authorized','artifacts_stored','danfe_ready'].includes(current?.state)) return { ok: true, draftId, emission: publicEmission(current), message: authorizationMessage };
       if (current?.state === 'rejected') return {...fail('AV-FISCAL-CHECKOUT-REJECTED',current.statusReason || 'A SEFAZ rejeitou a nota. Revise o retorno fiscal.'),draftId,emission:publicEmission(current)};
       return { ...errorOf(sent), draftId, ...(current ? {emission: publicEmission(current)} : {}) };

@@ -1,3 +1,7 @@
+## 3.4.0.117 — Vendas: retomar NF-e de produção após consulta 217
+
+- Confirma a ausência da mesma chave no autorizador e permite reenviar o XML assinado por uma ação explícita, com a numeração preservada. Consultar a nota e repetir a solicitação original de envio não abre nova transmissão.
+
 ## 3.4.0.116 — Vendas: avisos claros e nova tentativa na consulta da SEFAZ
 
 - Repete uma vez a consulta de status em falhas temporárias de rede e registra somente códigos seguros de transporte para diagnóstico. A autorização ainda depende de status operacional e não é retransmitida pela consulta.

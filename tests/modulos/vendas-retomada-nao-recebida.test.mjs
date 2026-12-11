@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSyntheticNfeOrchestratorLab} from '../../app/vendas/scripts/verificar-orquestrador-nfe-local.mjs';
 import {createFiscalEmissionLifecycleService} from '../../app/vendas/lib/server/fiscal-emission-lifecycle.mjs';
-import {fiscalNoteResult} from '../../app/vendas/lib/fiscal-note-result.mjs';
+import {fiscalNoteResult,nfeOpeningAction} from '../../app/vendas/lib/fiscal-note-result.mjs';
 
 const soap=body=>`<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"><s:Body>${body}</s:Body></s:Envelope>`;
 const absent=key=>soap(`<retConsSitNFe xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00"><tpAmb>2</tpAmb><cUF>35</cUF><cStat>217</cStat><xMotivo>Rejeição: NF-e não consta na base de dados da SEFAZ</xMotivo><chNFe>${key}</chNFe></retConsSitNFe>`);
@@ -39,4 +39,56 @@ test('retomada bloqueia resposta incerta, outra chave/empresa/versão, autoriza�
   assert.equal((await service.transition({...input,toState:'signed'})).ok,false);
   assert.equal(lab.snapshot().state,'submitted');assert.equal(lab.snapshot().attempts,1);
  }finally{await lab.cleanup();}
+});
+
+test('produção reconcilia 217 sem reenviar e exige ação explícita para o mesmo XML assinado', async () => {
+ const sentXml = [];
+ const lab = await createSyntheticNfeOrchestratorLab({
+  environment: 'producao', startPrepared: true,
+  authorizationResponder: async ({ body, call, accessKey }) => {
+   sentXml.push(body.match(/<NFe\b[\s\S]*?<\/NFe>/i)?.[0]);
+   if (call === 1) throw Object.assign(new Error('Conexão sintética interrompida'), { code: 'ECONNRESET' });
+   return authorized(accessKey).replaceAll('<tpAmb>2</tpAmb>', '<tpAmb>1</tpAmb>');
+  },
+  returnResponder: async ({ accessKey }) => absent(accessKey).replaceAll('<tpAmb>2</tpAmb>', '<tpAmb>1</tpAmb>'),
+ });
+ try {
+  const initial = await lab.checkout();
+  assert.equal(initial.ok, false);
+  assert.equal(lab.snapshot().state, 'submitted');
+  const original = structuredClone([...lab.repository.state.emissions.values()][0]);
+  const signed = structuredClone([...lab.repository.state.artifacts.values()].find(item => item.artifactType === 'signed_xml'));
+
+  const consult = await lab.checkout();
+  assert.equal(consult.code, 'AV-NFE-NOT-RECEIVED', JSON.stringify(consult));
+  assert.equal(consult.emission.state, 'signed');
+  assert.equal((await lab.checkout()).code, 'AV-NFE-NOT-RECEIVED');
+  assert.equal(lab.snapshot().attempts, 1);
+  assert.equal(lab.metrics.syntheticAuthorizationCalls, 1);
+  const resumed = [...lab.repository.state.emissions.values()][0];
+  for (const field of ['accessKey','number','series','reservationId','signedChecksum']) assert.equal(resumed[field], original[field]);
+  assert.deepEqual([...lab.repository.state.artifacts.values()].find(item => item.artifactType === 'signed_xml'), signed);
+  const proof = lab.repository.state.events.find(event => event.eventType === 'emission.not_received_confirmed');
+  assert.equal(proof.publicPayload.environment, 'producao');
+  assert.equal(proof.publicPayload.automaticTransmission, false);
+  const status = (await lab.getStatus()).emission;
+  assert.equal(nfeOpeningAction(undefined, { status }).label, 'Retomar envio da NF');
+
+  const explicit = { action:'retry', expectedVersion:resumed.version, idempotencyKey:'explicit-retry-production-217' };
+  const wrongVersion = await lab.checkout({ ...explicit, expectedVersion:original.version });
+  assert.equal(wrongVersion.code, 'AV-NFE-RETRY-STATUS');
+  assert.equal(lab.metrics.syntheticAuthorizationCalls, 1);
+  assert.equal((await lab.checkout(explicit)).ok, true);
+  assert.equal((await lab.checkout(explicit)).ok, true);
+  for (let index = 0; index < 3; index++) await lab.runRecoveryOnce();
+  assert.equal(lab.snapshot().state, 'danfe_ready');
+  assert.equal(lab.reservations, 1);
+  assert.equal(lab.snapshot().attempts, 2);
+  assert.equal(lab.metrics.syntheticAuthorizationCalls, 2);
+  assert.equal(lab.metrics.externalNetworkCalls, 0);
+  assert.ok(sentXml[0]);
+  assert.equal(sentXml[1], sentXml[0]);
+ } finally {
+  await lab.cleanup();
+ }
 });

@@ -41,7 +41,7 @@ function available(repository, storageProvider) {
 }
 
 export function createFiscalArtifactRecoveryHandlers({ repository, storageProvider, returnAdapter, certificateBindingResolver, issuerDocumentResolver, internalErrorReporter, environment = 'homologacao', clock = () => new Date().toISOString() } = {}) {
-  const lifecycle = createFiscalEmissionLifecycleService({ repository, clock });
+  const lifecycle = createFiscalEmissionLifecycleService({ repository, clock, environment });
 
   async function reconcileAuthorization(job = {}) {
     if (!repository?.configured || typeof repository.runInTransaction !== 'function') return failure('AV-FISCAL-RECOVERY-REPOSITORY', 'O repositório fiscal não está disponível para a consulta.');

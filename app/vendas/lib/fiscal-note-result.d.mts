@@ -5,6 +5,6 @@ export function nfeStandardCancellationAvailability(status?: {state?: string; ac
 export function nfePublicConsultationUrl(environment?: string): string;
 
 export function nfeOpeningAction(
-  draft?: { emissionId?: string; pendingVersion?: number; remoteState?: string; remoteStatusCode?: string; status?: string },
-  options?: { status?: Partial<Pick<FiscalEmissionStatus, 'state' | 'authorized' | 'statusCode'>>; canEdit?: boolean }
+  draft?: { emissionId?: string; pendingVersion?: number; remoteState?: string; remoteStatusCode?: string; environment?: string; status?: string },
+  options?: { status?: Partial<Pick<FiscalEmissionStatus, 'state' | 'authorized' | 'statusCode' | 'environment'>>; canEdit?: boolean }
 ): { label: string; description: string };

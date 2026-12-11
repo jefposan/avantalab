@@ -112,9 +112,11 @@ export function createCommercialNfeSubmissionService({ repository, certificateBi
         const authorization = await authorizationAdapter.authorizeProtected({ signedXml, lotId: batchId, secureReference: binding.secureReference, expectedDocument: data.draft.issuerSnapshot.document, expectedMode: binding.expectedMode || 'Certificado A1', expectedAccessKey: data.emission.accessKey, beforeTransmission: async () => {
           stage = 'registration';
           begun = await lifecycle.beginSubmission({ companyId: context.companyId, emissionId: normalizedEmissionId, expectedVersion, operationKey: normalizedKey, actorId: context.actorId, accessKey: data.emission.accessKey, signedChecksum: data.emission.signedChecksum, batchId, publicPayload: { authority: 'SEFAZ/SP', environment, synchronous: true } });
+          if (begun?.reused) return { ok: false, errors: [issue('AV-NFE-SUBMISSION-IN-PROGRESS', 'authorization', 'Esta tentativa já foi registrada. Consulte a situação desta NF-e.')] };
           if (begun?.ok) { stage = 'authority'; transmissionAttempted = true; }
           return begun;
         } });
+        if (begun?.reused) return { ok: false, pendingRecovery: true, errors: authorization.errors || [] };
         if (!begun?.ok) return { ok: false, pendingRecovery: false, errors: authorization.errors?.length ? authorization.errors : [issue('AV-NFE-SUBMISSION-PREFLIGHT', 'submission', 'A conferência anterior ao envio não foi concluída. Nenhuma nota foi transmitida.')] };
         if (authorization.authorized === true && authorization.valid === true && authorization.protocolXml) {
           stage = 'protocol';
@@ -149,7 +151,14 @@ export function createCommercialNfeSubmissionService({ repository, certificateBi
         if(authorization.responseReceived===true && responseErrors.length)return {ok:false,pendingRecovery:true,state:begun.emission.state,version:begun.emission.version,errors:responseErrors};
         const diagnosticCodes = (authorization.errors || []).map(item => /^[A-Z0-9-]{1,80}$/.test(item.code || '') ? item.code : 'AV-NFE-AUTH-RETURN');
         console.error('AVANTA_FISCAL_AUTHORIZATION_UNCONFIRMED', { codes: diagnosticCodes, batchStatus: /^\d{3,4}$/.test(authorization.batchStatus || '') ? authorization.batchStatus : '', protocolStatus: /^\d{3,4}$/.test(authorization.protocolStatus || '') ? authorization.protocolStatus : '', transmissionAttempted: authorization.transmissionAttempted === true, transportErrorCode:authorization.transportErrorCode || '',httpStatus:authorization.httpStatus || 0 });
-        return { ok: false, pendingRecovery: true, state: begun.emission.state, version: begun.emission.version, errors: [issue('AV-NFE-SUBMISSION-PENDING', 'authorization', `O retorno da autorização não foi confirmado${diagnosticCodes.length ? ` (${diagnosticCodes.join(', ')})` : ''}. A situação da mesma nota precisa ser consultada antes de reenviar.`)] };
+        const reason = authorization.transportErrorCode === 'ECONNRESET'
+          ? 'A conexão caiu durante a autorização.'
+          : authorization.transportErrorCode === 'ETIMEDOUT'
+            ? 'A autorização demorou para responder.'
+            : authorization.httpStatus
+              ? `O serviço de autorização retornou HTTP ${authorization.httpStatus}.`
+              : 'O retorno da autorização não foi confirmado.';
+        return { ok: false, pendingRecovery: true, state: begun.emission.state, version: begun.emission.version, errors: [issue('AV-NFE-SUBMISSION-PENDING', 'authorization', `${reason} Consulte a situação desta NF-e antes de reenviar.`)] };
       } catch (cause) {
         const diagnosticCode = /^(?:[0-9A-Z]{5}|AV-[A-Z0-9-]{1,80})$/.test(clean(cause?.code)) ? clean(cause.code) : 'INTERNAL';
         const diagnostic = { stage, code: diagnosticCode, transmissionAttempted };
