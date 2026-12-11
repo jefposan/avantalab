@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.113 -->
+<!-- ava-version: 3.4.0.114 -->
+
+> Revisão 3.4.0.114: Sem impacto operacional no aplicativo Gestão. Pedidos bonificados do módulo Vendas não compõem as entradas automáticas de Venda Avantalab.
 
 > Revisão 3.4.0.113: Vendas e Serviços executa em projeto independente, mantendo entrada pelo menu da Gestão, sessão, perfil, permissões e dados existentes. Não solicitar novo cadastro, novo login ou reconexão devido à separação. Sem outras mudanças na orientação operacional.
 

@@ -242,7 +242,8 @@ export function createPostgresCommercialSalesOrderBillingRepository({ pool } = {
           ? order.pagamento_retrato : {};
         const consigned = clean(payment.method, 40).toLowerCase() === 'consignado';
         const totalCents = cents(order.total);
-        const withoutCharge = totalCents === 0 && items.some(item => item.tipo_item === 'produto' && Number(item.preco_unitario) === 0);
+        const bonified = payment.bonified === true;
+        const withoutCharge = totalCents === 0 && (bonified || items.some(item => item.tipo_item === 'produto' && Number(item.preco_unitario) === 0));
         const installmentCount = withoutCharge ? 0 : consigned ? 1 : Number.parseInt(payment.installments, 10);
         const firstDueDate = clean(payment.firstDueDate, 10);
         if (!withoutCharge && (!clean(payment.method, 40) || !Number.isInteger(installmentCount)
@@ -304,14 +305,15 @@ export function createPostgresCommercialSalesOrderBillingRepository({ pool } = {
             subtotalGross: Number(order.subtotal_bruto), itemDiscount: Number(order.desconto_itens),
             generalDiscount: Number(order.desconto_geral), freight: Number(order.frete),
             insurance: Number(order.seguro), otherExpenses: Number(order.outras_despesas),
-            total: Number(order.total), currency: order.moeda,
+            total: bonified ? Number(payment.referenceTotal) : Number(order.total), currency: order.moeda,
           };
           const issuerReady = issuer.ready && (requestedDocument !== 'nfse' || Boolean(issuer.municipalRegistration));
           fiscalDraftStatus = order.situacao_fiscal === 'pronto' && issuerReady
             && items.every((item) => item.fiscal_pronto) ? 'pronto' : 'pendencia_cadastral';
+          const fiscalPayment = bonified ? { method: 'Sem pagamento', installments: 0, firstDueDate: '' } : payment;
           const content = stable({
             companyId, orderId, documentType: requestedDocument, issuer,
-            customer: order.cliente_retrato || {}, items: fiscalItems, totals, payment,
+            customer: order.cliente_retrato || {}, items: fiscalItems, totals, payment: fiscalPayment,
           });
           const hash = createHash('sha256').update(JSON.stringify(content)).digest('hex');
           await client.query(`
@@ -323,7 +325,7 @@ export function createPostgresCommercialSalesOrderBillingRepository({ pool } = {
               $9::jsonb,$10::jsonb,$11,$12,$13)
           `, [fiscalDraftId, companyId, orderId, requestedDocument, fiscalDraftStatus,
             JSON.stringify(issuer), JSON.stringify(order.cliente_retrato || {}),
-            JSON.stringify(fiscalItems), JSON.stringify(totals), JSON.stringify(payment),
+            JSON.stringify(fiscalItems), JSON.stringify(totals), JSON.stringify(fiscalPayment),
             hash, `${idempotencyKey}:fiscal`, actorId]);
         }
 

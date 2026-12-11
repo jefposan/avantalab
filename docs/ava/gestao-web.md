@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.113 -->
+<!-- ava-version: 3.4.0.114 -->
+
+> Revisão 3.4.0.114: A navegação lateral de Vendas e Serviços indica qual página está carregando e mantém o menu aberto no desktop. Pedidos bonificados de Vendas e Serviços têm total a cobrar de R$ 0,00 e ficam fora das entradas automáticas de Venda Avantalab.
 
 > Revisão 3.4.0.113: Vendas e Serviços executa em projeto independente, mantendo entrada pelo menu da Gestão, sessão, perfil, permissões e dados existentes. Não solicitar novo cadastro, novo login ou reconexão devido à separação. Sem outras mudanças na orientação operacional.
 

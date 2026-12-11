@@ -3,7 +3,7 @@ export type OrderDocument = {
   customerId?: string; persistence?: {customerId?:string};
   order?: {lines:Array<{sku:string;name:string;unit:string;quantity:number;unitPrice:number;unitDiscount:number}>;
     commercialTotals:{products:number;orderDiscount:number;freight:number;insurance:number;other:number};
-    paymentMethod:string;installments:number;firstDueDate:string;notes?:string;seller?:string;fulfillment?:string;deliveryDate?:string};
+    bonified?:boolean;paymentMethod:string;installments:number;firstDueDate:string;notes?:string;seller?:string;fulfillment?:string;deliveryDate?:string};
 };
 export type OrderContact = {legalName?:string; name?:string; document?:string;email?:string;phone?:string;street?:string;number?:string;complement?:string;district?:string;city?:string;cep?:string};
 export type OrderCompany = {name:string;legalName?:string;document?:string;city?:string;logo?:{bytes:Uint8Array;format:'png'|'jpg';darkBackground?:boolean}};
@@ -13,7 +13,7 @@ export function orderMessage(record:OrderDocument, company:OrderCompany) {
   return [`${company.name} — Pedido ${record.id}`,`Cliente: ${record.client}`,`Situação: ${record.status||'Rascunho'}`,
     ...(record.order?.lines||[]).slice(0,8).map(line=>`${line.sku} · ${line.name.slice(0,100)} · ${line.quantity.toLocaleString('pt-BR')} ${line.unit} · ${money(line.quantity*(line.unitPrice-line.unitDiscount))}`),
     ...((record.order?.lines.length||0)>8?[`Mais ${(record.order?.lines.length||0)-8} itens no PDF do pedido.`]:[]),
-    `Total: ${money(record.total)}`,'Documento comercial. Não substitui nota fiscal.'].join('\n');
+    `${record.order?.bonified?'Total a cobrar (bonificado)':'Total'}: ${money(record.total)}`,'Documento comercial. Não substitui nota fiscal.'].join('\n');
 }
 
 export function orderContactLink(channel:'email'|'whatsapp', contact:OrderContact, record:OrderDocument, company:OrderCompany) {

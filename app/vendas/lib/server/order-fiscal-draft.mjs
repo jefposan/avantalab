@@ -41,7 +41,8 @@ export function createPostgresOrderFiscalDraftRepository({ pool }) {
         if (!items.length) failure('O pedido não possui produtos para a nota fiscal.');
         const document = await build(order, items);
         const totals = { ...document.totals, independentIssuance: true };
-        if (Math.round(Number(totals.total) * 100) !== Math.round(Number(order.total) * 100)) failure('Os valores fiscais não correspondem ao pedido. Revise o pedido antes de continuar.');
+        const expectedTotal = order.pagamento_retrato?.bonified === true ? order.pagamento_retrato.referenceTotal : order.total;
+        if (Math.round(Number(totals.total) * 100) !== Math.round(Number(expectedTotal) * 100)) failure('Os valores fiscais não correspondem ao pedido. Revise o pedido antes de continuar.');
         const content = { companyId, orderId, documentType: 'nfe', issuer: document.issuer, customer: document.customer, items: document.items, totals, payment: document.payment };
         const hash = createHash('sha256').update(JSON.stringify(stable(content))).digest('hex');
         const id = randomUUID();
@@ -73,7 +74,9 @@ export function createOrderFiscalDraftService({ repository, customerResolver, ca
             const prepared = await builder.create({ context, input: {
               draftId: randomUUID(), fiscalDocument: 'nfe', customerId: order.cliente_id, priceTableId: order.tabela_preco_id || '',
               generalDiscount: Number(order.desconto_geral), freight: Number(order.frete), insurance: Number(order.seguro), otherExpenses: Number(order.outras_despesas),
-              payment: order.pagamento_retrato || {},
+              payment: order.pagamento_retrato?.bonified === true
+                ? { method: 'Sem pagamento' }
+                : order.pagamento_retrato || {},
               additionalInfo: order.observacoes_cliente || '',
               items: items.map(item => ({ catalogItemId: item.produto_id, quantity: Number(item.quantidade), unitPrice: Number(item.preco_unitario), discountUnit: Number(item.desconto_unitario) })),
             } });

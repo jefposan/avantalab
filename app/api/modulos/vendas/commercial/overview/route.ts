@@ -32,7 +32,7 @@ export async function GET(request:Request){
    pages(()=>db.from('vendas_operacoes').select('id,tipo,canal,situacao,total,criado_em,entrega_retrato,pagamento_retrato').eq('empresa_id',companyId).order('id')),
    permissions['receivables.view']?pages(()=>db.from('vendas_contas_receber').select('id,operacao_id,vencimento,situacao,meio_pagamento,valor_original,valor_recebido,valor_estornado').eq('empresa_id',companyId).order('id')):[],
   ]);
-  const ids=operations.filter(row=>['faturado','concluido'].includes(row.situacao)).map(row=>row.id);
+  const ids=operations.filter(row=>row.pagamento_retrato?.bonified!==true&&['faturado','concluido'].includes(row.situacao)).map(row=>row.id);
   const batches=Array.from({length:Math.ceil(ids.length/100)},(_,i)=>ids.slice(i*100,i*100+100));
   const [items,services]=permissions['catalog.view_cost']&&ids.length?await Promise.all([
    Promise.all(batches.map(ids=>pages(()=>db.from('vendas_operacao_itens').select('id,operacao_id,quantidade,custo_unitario_retrato').eq('empresa_id',companyId).in('operacao_id',ids).order('id')))).then(rows=>rows.flat()),

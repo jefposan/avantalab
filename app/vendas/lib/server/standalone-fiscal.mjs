@@ -55,7 +55,9 @@ export function createStandaloneFiscalService({ repository, customerResolver, ca
       try {
         const key = `fiscal-avulsa:${input.draftId}`;
         const prepared = await prepareOperation({ context, customerResolver, catalogResolver:async request=>{const resolved=await catalogResolver(request);return{...resolved,items:(resolved?.items||[]).map(source=>{const override=cfopItems.find(row=>row.catalogItemId===source.id)?.noteItem;if(!override)return source;const ncm=Object.hasOwn(override,'ncm')?override.ncm:source.fiscal?.ncm;const unit=Object.hasOwn(override,'unit')?override.unit:source.unit;const taxableUnit=Object.hasOwn(override,'taxableUnit')?override.taxableUnit:source.fiscal?.taxableUnit;return{...source,unit,fiscal:{...source.fiscal,ncm,taxableUnit},fiscalReady:source.type==='servico'||Boolean(/^\d{8}$/.test(ncm||'')&&(taxableUnit||unit))};})};}, allowIncompleteDraft:saveOnly,
-          input: { ...input, type: 'pedido', channel: 'vendas', fiscalDocument: 'nfe', reserveStock: false, idempotencyKey: key } });
+          fiscalWithoutPayment: buildOrderSnapshot && input.payment?.method === 'Sem pagamento',
+          input: { ...input, type: 'pedido', channel: 'vendas', fiscalDocument: 'nfe', reserveStock: false,
+            payment: { ...input.payment, bonified: false }, idempotencyKey: key } });
         if (prepared.errors.length) return { ok: false, errors: prepared.errors, warnings: prepared.warnings };
         const op = prepared.operation;
         const issuer = normalizeIssuer(await issuerResolver({ companyId: context.companyId }) || {});

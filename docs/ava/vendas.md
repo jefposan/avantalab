@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.113 -->
+<!-- ava-version: 3.4.0.114 -->
+
+> Revisão 3.4.0.114: Ao selecionar uma página no menu lateral de Vendas e Serviços, o indicador de carregamento aparece no topo da área de conteúdo até a página estar pronta. Ative **Pedido bonificado** em **Condições comerciais** no pedido. Os preços dos itens ficam como referência, o total a cobrar fica zerado e os campos de pagamento ficam inativos. O fluxo de faturamento baixa os produtos com estoque controlado, sem criar parcelas nem enviar receita à Gestão.
 
 > Revisão 3.4.0.113: Vendas e Serviços executa em projeto independente, mantendo entrada pelo menu da Gestão, sessão, perfil, permissões e dados existentes. Não solicitar novo cadastro, novo login ou reconexão devido à separação. Sem outras mudanças na orientação operacional.
 

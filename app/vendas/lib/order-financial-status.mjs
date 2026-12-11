@@ -2,6 +2,7 @@ import {normalizeSearch,receivableBalance} from './domain.mjs';
 /** Read-only projection; never treats invoicing, a zero total or missing data as payment. */
 export function orderFinancialStatus(order,receivables=[],{ready=true,failed=false,allowed=true}={}){
  if(!allowed||!order||['Cancelado','Devolvido'].includes(order.status)||order.status!=='Faturado')return '—';
+ if(order.order?.bonified===true && Number(order.total)===0)return 'Bonificado';
  if(!ready)return failed?'Não disponível':'Consultando…';
  const nature=normalizeSearch(order.order?.operationNature||'');
  const explicitlyGifted=['bonificacao','remessa em bonificacao','bonificado'].includes(nature)||normalizeSearch(order.order?.paymentMethod||'')==='bonificado';

@@ -155,7 +155,7 @@ function repositoryError(cause) {
   return known ? error(cause.code, known[0], known[1]) : error('AV-COMMERCIAL-OPERATION-STORAGE', 'storage', 'Não foi possível concluir a operação comercial. Tente novamente.');
 }
 
-export async function prepareOperation({ input, context, customerResolver, catalogResolver, allowIncompleteDraft = false }) {
+export async function prepareOperation({ input, context, customerResolver, catalogResolver, allowIncompleteDraft = false, fiscalWithoutPayment = false }) {
   const errors = [];
   const warnings = [];
   const type = text(input?.type, 30).toLowerCase();
@@ -271,9 +271,13 @@ export async function prepareOperation({ input, context, customerResolver, catal
   if (fiscalDocument !== 'nenhum' && !itemsFiscalReady) warnings.push(error('AV-COMMERCIAL-ITEM-FISCAL-REVIEW', 'items', 'Existem itens que precisam de revisão fiscal antes da emissão da nota.'));
   const validityDate = text(input.validityDate, 10);
   if (type === 'orcamento' && validityDate && !validDate(validityDate)) return { errors: [error('AV-COMMERCIAL-VALIDITY', 'validityDate', 'Informe uma validade válida para o orçamento.')], warnings };
-  const payment = normalizePayment(input.payment);
-  if (!allowIncompleteDraft && !payment.method) return { errors: [error('AV-COMMERCIAL-PAYMENT', 'payment.method', 'Selecione a forma ou condição de pagamento.')], warnings };
-  if (!allowIncompleteDraft && !(type === 'pedido' && payment.method === 'consignado') && !payment.firstDueDate) return { errors: [error('AV-COMMERCIAL-DUE-DATE', 'payment.firstDueDate', 'Informe uma data válida para o primeiro vencimento.')], warnings };
+  const bonified = type === 'pedido' && channel === 'vendas' && input.payment?.bonified === true && !fiscalWithoutPayment;
+  const payment = bonified
+    ? { bonified: true, method: '', installments: 0, firstDueDate: '', referenceTotal: moneyFromCents(totalCents) }
+    : normalizePayment(input.payment);
+  if (fiscalWithoutPayment) payment.installments = 0;
+  if (!allowIncompleteDraft && !bonified && !payment.method) return { errors: [error('AV-COMMERCIAL-PAYMENT', 'payment.method', 'Selecione a forma ou condição de pagamento.')], warnings };
+  if (!allowIncompleteDraft && !bonified && !fiscalWithoutPayment && !(type === 'pedido' && payment.method === 'consignado') && !payment.firstDueDate) return { errors: [error('AV-COMMERCIAL-DUE-DATE', 'payment.firstDueDate', 'Informe uma data válida para o primeiro vencimento.')], warnings };
   const delivery = normalizeDelivery(input.delivery);
   if (input?.delivery?.expectedDate && !delivery.expectedDate) return { errors: [error('AV-COMMERCIAL-DELIVERY-DATE', 'delivery.expectedDate', 'Informe uma data de entrega válida.')], warnings };
   if (delivery.expectedDate && delivery.expectedDate < payment.firstDueDate && input?.delivery?.requireBeforePayment === true) return { errors: [error('AV-COMMERCIAL-DATE-SEQUENCE', 'delivery.expectedDate', 'Revise a sequência entre entrega e primeiro vencimento.')], warnings };
@@ -286,7 +290,7 @@ export async function prepareOperation({ input, context, customerResolver, catal
     subtotalGross: moneyFromCents(subtotalCents), itemDiscount: moneyFromCents(itemDiscountCents),
     generalDiscount: moneyFromCents(generalDiscountCents), freight: moneyFromCents(freightCents),
     insurance: moneyFromCents(insuranceCents), otherExpenses: moneyFromCents(otherExpensesCents),
-    total: moneyFromCents(totalCents), paymentSnapshot: payment,
+    total: bonified ? 0 : moneyFromCents(totalCents), paymentSnapshot: payment,
     deliverySnapshot: delivery, fiscalDocument,
     fiscalStatus: fiscalDocument === 'nenhum' ? 'nao_aplicavel' : customerFiscalReady && itemsFiscalReady ? 'pronto' : 'pendencia_cadastral',
     stockStatus: 'sem_movimentacao', customerNotes: text(input.customerNotes, 2000),
@@ -294,7 +298,7 @@ export async function prepareOperation({ input, context, customerResolver, catal
   };
   operation.contentHash = fingerprint(operation);
   if (!HASH.test(operation.contentHash)) throw new Error('Falha ao identificar o conteúdo comercial.');
-  Object.defineProperty(operation,'discountPolicy',{value:{gross:moneyFromCents(policyGrossCents),discount:moneyFromCents(policyGrossCents-(subtotalCents-itemDiscountCents-generalDiscountCents)),maximumItemPercent:policyMaximumItemPercent}});
+  Object.defineProperty(operation,'discountPolicy',{value:{gross:moneyFromCents(policyGrossCents),discount:moneyFromCents(bonified ? policyGrossCents : policyGrossCents-(subtotalCents-itemDiscountCents-generalDiscountCents)),maximumItemPercent:policyMaximumItemPercent}});
   return { operation, errors, warnings };
 }
 

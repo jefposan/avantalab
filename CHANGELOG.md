@@ -1,3 +1,9 @@
+## 3.4.0.114 — Vendas: pedidos bonificados e carregamento no menu lateral
+
+- Preserva os preços dos itens, zera o total a cobrar e desativa pagamento, parcelas e vencimento em pedidos bonificados.
+- Baixa o estoque de produtos controlados sem gerar recebíveis ou receita. O menu lateral indica qual página está carregando.
+- Inclui o layout que carrega os estilos de Vendas no pacote independente.
+
 ## 3.4.0.113 — Vendas: concluir execução em projeto independente
 
 - Gate de transição: fixtures de cada módulo isolam explicitamente a flag Vendas; teste de execução confirma exclusão e restauração byte a byte das 32 entradas, incluindo falha de build.

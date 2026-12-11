@@ -1,4 +1,9 @@
 {
   "baseDeploymentId": "dpl_HN15SZ5WhNN84dv8VA4jo2Apeeok",
-  "migrations": []
+  "migrations": [
+    {
+      "path": "supabase/migrations/20261211142000_vendas_pedido_bonificado.sql",
+      "sha256": "6e50a908d77125f4445f1b4d74883fcec0ec9c924c1fd545fe6ce01697301555"
+    }
+  ]
 }

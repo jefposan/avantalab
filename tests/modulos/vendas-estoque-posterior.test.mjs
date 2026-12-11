@@ -137,3 +137,79 @@ test('falha no histórico do estorno reverte saldos e reservas integralmente',()
  assert.deepEqual(await balance(),[18,0]);assert.equal((await db.query('select situacao from vendas_estoque_reservas where operacao_id=$1',[id])).rows[0].situacao,'consumida');
  await life.reverseStock(input);assert.deepEqual(await balance(),[20,0]);
 }));
+
+test('pedido bonificado com preços e frete baixa estoque sem recebíveis nem receita', () => fixture(async ({ db, life, billing, command, balance, operationService }) => {
+  await db.exec(readFileSync('supabase/migrations/20261211142000_vendas_pedido_bonificado.sql', 'utf8'));
+  await db.exec(`
+    create role avanta_vendas_runtime;
+    create function vendas_runtime_empresa_liberada(uuid) returns boolean language sql as $$select true$$;
+    create table faturamentos_entradas(id uuid primary key default gen_random_uuid(),empresa_id uuid,ano integer,mes text,dia integer,origem text,valor numeric(14,2),status text,tipo_obs text,origem_etiqueta text,criado_por uuid,updated_at timestamptz);
+    create table faturamentos(empresa_id uuid,ano integer,mes text,valor numeric(14,2),unique(empresa_id,ano,mes));
+    create table vendas_receitas_gestao(empresa_id uuid,competencia date,faturamento_entrada_id uuid,valor_sincronizado numeric(14,2),atualizado_em timestamptz,primary key(empresa_id,competencia));
+  `);
+  await db.exec(readFileSync('supabase/migrations/20261127040000_vendas_receitas_configuracao.sql', 'utf8'));
+  const allowed = { ...context, effectivePermissions: { ...context.effectivePermissions, 'sales.approve_discount': true } };
+  const input = {
+    type: 'pedido', channel: 'vendas', customerId, reserveStock: true, fiscalDocument: 'nfe',
+    idempotencyKey: 'bonus:order-01', payment: { bonified: true, method: 'pix', installments: 3, firstDueDate: '2026-12-15' },
+    delivery: { orderDate: '2026-12-11' }, freight: 10, generalDiscount: 1,
+    items: [{ catalogItemId: productId, quantity: 2, unitPrice: 99, discountUnit: 1 }],
+  };
+  const denied = await operationService.create({ context, input });
+  assert.equal(denied.errors[0].code, 'AV-COMMERCIAL-DISCOUNT-PERMISSION');
+  const created = await operationService.create({ context: allowed, input });
+  assert.equal(created.ok, true, JSON.stringify(created.errors));
+  const saved = await operationService.get({ context: allowed, operationId: created.operation.id, channel: 'vendas' });
+  assert.equal(saved.operation.total, 0);
+  assert.equal(saved.operation.items[0].unitPrice, 99);
+  assert.equal(saved.operation.items[0].quantity, 2);
+  assert.deepEqual(saved.operation.paymentSnapshot, { bonified: true, method: '', installments: 0, firstDueDate: '', referenceTotal: 205 });
+  const id = saved.operation.id;
+  await assert.rejects(() => db.query('update vendas_operacoes set total=205 where id=$1', [id]), /vendas_operacoes_composicao_check/);
+
+  await life.confirm(await command(id, 'bonus:confirm'));
+  assert.deepEqual(await balance(), [20, 2]);
+  await life.startSeparation(await command(id, 'bonus:separate'));
+  const billingInput = { ...await command(id, 'bonus:bill'), issuerSnapshot: {} };
+  const billed = await billing.invoice(billingInput);
+  assert.equal(billed.stockConsumed, 2);
+  assert.equal(billed.receivableCount, 0);
+  assert.equal(billed.receivableTotal, 0);
+  assert.equal((await billing.invoice(billingInput)).reused, true);
+  assert.deepEqual(await balance(), [18, 0]);
+  const finished = await operationService.get({ context: allowed, operationId: id, channel: 'vendas' });
+  assert.equal(finished.operation.stockStatus, 'baixado');
+  assert.equal((await db.query('select * from vendas_contas_receber')).rows.length, 0);
+  assert.equal((await db.query('select * from vendas_contas_receber_eventos')).rows.length, 0);
+  assert.equal((await db.query('select * from faturamentos_entradas')).rows.length, 0);
+  assert.equal((await db.query('select * from faturamentos')).rows.length, 0);
+  const fiscal = (await db.query('select pagamento_retrato, totais_retrato from vendas_fiscal_rascunhos')).rows[0];
+  assert.equal(fiscal.pagamento_retrato.method, 'Sem pagamento');
+  assert.equal(fiscal.totais_retrato.total, 205);
+
+  const paid = await operationService.create({ context: allowed, input: {
+    ...input, idempotencyKey: 'bonus:normal-01', fiscalDocument: 'nenhum',
+    payment: { method: 'pix', installments: 1, firstDueDate: '2026-12-15' },
+  } });
+  assert.equal(paid.ok, true, JSON.stringify(paid.errors));
+  await life.confirm(await command(paid.operation.id, 'bonus:normal-confirm'));
+  await life.startSeparation(await command(paid.operation.id, 'bonus:normal-separate'));
+  await billing.invoice({ ...await command(paid.operation.id, 'bonus:normal-bill'), issuerSnapshot: {} });
+  assert.equal((await db.query('select valor_original from vendas_contas_receber')).rows[0].valor_original, '205.00');
+  assert.deepEqual((await db.query('select origem, valor from faturamentos_entradas')).rows, [{ origem: 'Venda Avantalab', valor: '205.00' }]);
+
+  const { buildCommercialOverview } = await import('../../app/vendas/lib/server/commercial-overview.mjs');
+  const overview = buildCommercialOverview({
+    operations: (await db.query('select * from vendas_operacoes')).rows,
+    items: [{ operacao_id: id, quantidade: 2, custo_unitario_retrato: 10 }, { operacao_id: paid.operation.id, quantidade: 2, custo_unitario_retrato: 10 }],
+    start: '2026-12-01', end: '2026-12-31', today: '2026-12-11',
+    permissions: { 'sales.view': true, 'catalog.view_cost': true },
+  });
+  assert.equal(overview.revenue, 205);
+  assert.equal(overview.cost, 20);
+  assert.equal(overview.counts.orders, 2);
+
+  await life.cancelInvoiced(await command(id, 'bonus:cancel'));
+  assert.deepEqual(await balance(), [18, 0]);
+  assert.deepEqual((await db.query('select valor from faturamentos_entradas')).rows, [{ valor: '205.00' }]);
+}));

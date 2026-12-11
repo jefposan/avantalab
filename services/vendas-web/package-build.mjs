@@ -16,7 +16,7 @@ const rootFiles = new Set(['package.json', 'package-lock.json', 'tsconfig.json',
 
 const entryPoints = ['app/layout.tsx', 'proxy.ts'];
 for (const file of tracked) {
-  const includedRoute = isVendasRoute(file);
+  const includedRoute = isVendasRoute(file) || file === 'app/vendas/sistema/layout.tsx';
   const applicationFile = file.startsWith('app/') && (!routeFile.test(file) || includedRoute);
   if (!applicationFile && !rootFiles.has(file) && !file.startsWith('public/') && !file.startsWith('schemas/nfe/') && !file.startsWith('lib/')) continue;
   if (file.startsWith('app/marketplaces/validacao-') || file.startsWith('app/marketplaces/consulta/validacao-')

@@ -58,14 +58,14 @@ export function buildCommercialReport({id,filters=freshReportFilters(),operation
   const lines=o.order?.lines||o.quote?.items||o.serviceOrder?.lines||[];
   if(id==='quotes'?o.type!=='orcamento':id==='services'?o.type!=='ordem_servico':!['pedido','venda'].includes(o.type))return false;
   const billed=o.status==='Faturado'||o.type==='venda'&&o.status==='Concluído';
-  if(billedIds.includes(id)&&!billed)return false;
+  if(billedIds.includes(id)&&(!billed||o.order?.bonified))return false;
   if(id==='services'&&o.status!=='Concluído')return false;
   return matchesDate(reportDate(o,id))&&selected(filters.clients,clientKey(o))&&selected(filters.sellers,o.order?.seller||o.serviceOrder?.technician||'Não informado')&&selected(filters.statuses,o.status||'Rascunho')&&matchesPayment(o.order?.paymentMethod||o.serviceOrder?.paymentMethod)&&(!filters.products.length||lines.some(l=>filters.products.includes(productKey(l))));
  });
  let columns=[],rows=[],totals={};
  if(['orders','quotes','billing','services'].includes(id)){
   columns=[column('date',id==='billing'?'Data do faturamento':id==='services'?'Data da operação':id==='quotes'?'Data do orçamento':'Data do pedido','date'),column('order','Registro'),column('client','Cliente'),column('seller','Vendedor'),column('status','Situação'),column('method','Pagamento'),column('value','Valor total','currency')];
-  rows=source.map(o=>({date:reportDate(o,id),order:o.id,client:o.client,seller:o.order?.seller||o.serviceOrder?.technician||'Não informado',status:o.status||'Rascunho',method:paymentMethodLabel(o.order?.paymentMethod||o.serviceOrder?.paymentMethod||''),value:round(o.total)}));
+  rows=source.map(o=>({date:reportDate(o,id),order:o.id,client:o.client,seller:o.order?.seller||o.serviceOrder?.technician||'Não informado',status:o.status||'Rascunho',method:o.order?.bonified?'Sem cobrança':paymentMethodLabel(o.order?.paymentMethod||o.serviceOrder?.paymentMethod||''),value:round(o.total)}));
   totals={records:rows.length,value:round(rows.reduce((n,r)=>n+r.value,0))};
  }else if(productReports.includes(id)){
   const map=new Map();

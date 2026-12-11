@@ -169,8 +169,9 @@ export function createPostgresCommercialSalesOrderLifecycleRepository({ pool } =
         if (Number(order.versao) !== expectedVersion) throw coded('AV-SALES-ORDER-CONFLICT');
         if (order.situacao !== 'salvo' || order.situacao_estoque !== 'sem_movimentacao') throw coded('AV-SALES-ORDER-STATE');
         const total = Number(order.total);
+        const bonified = order.pagamento_retrato?.bonified === true;
         if (!Number.isFinite(total) || total < 0) throw coded('AV-SALES-ORDER-ITEMS');
-        if (!clean(order.pagamento_retrato?.method)) throw coded('AV-SALES-ORDER-PAYMENT');
+        if (!bonified && !clean(order.pagamento_retrato?.method)) throw coded('AV-SALES-ORDER-PAYMENT');
         const customer = await client.query(`
           select id from public.vendas_clientes
           where empresa_id=$1 and id=$2 and situacao<>'inativo' for update
@@ -182,7 +183,7 @@ export function createPostgresCommercialSalesOrderLifecycleRepository({ pool } =
           'select tipo_item, preco_unitario from public.vendas_operacao_itens where empresa_id=$1 and operacao_id=$2',
           [companyId, orderId],
         );
-        if (!commercialItems.rows.length || (total === 0 && !commercialItems.rows.some(item => item.tipo_item === 'produto' && Number(item.preco_unitario) === 0))) {
+        if (!commercialItems.rows.length || (total === 0 && !bonified && !commercialItems.rows.some(item => item.tipo_item === 'produto' && Number(item.preco_unitario) === 0))) {
           throw coded('AV-SALES-ORDER-ITEMS');
         }
         let targetLocalId=localId;

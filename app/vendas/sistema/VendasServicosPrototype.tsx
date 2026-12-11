@@ -47,7 +47,7 @@ import CampoSelecaoPesquisavel, { type EstadoOpcoesPesquisaveis } from '@/app/co
 import {opcoesClientePedido,clienteDoRegistro} from '../lib/customer-selection';
 
 import { RecordActionFlowContext, useActionCommit, useRecordActionFlow } from './RecordActionFlow';
-import { Fragment, createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from 'react';
 import { AdaptiveModuleLogo, ModuleHeaderNavigation } from '@/app/components/ModuloHeader';
 import Tooltip from '@/app/components/Tooltip';
 import ChaveAtivacao from '@/app/components/ChaveAtivacao';
@@ -249,6 +249,7 @@ type CreatedRecord = {
     seller: string;
     fiscalDocument: 'nenhum' | 'nfe' | 'nfce' | 'nfse';
     fiscalIssuer?: FiscalIssuerSelectionSnapshot;
+    bonified?: boolean;
     paymentMethod: string;
     paymentDetails?:{integrationType:string;institutionDocument:string;authorizationCode:string};
     installments: number;
@@ -1468,7 +1469,11 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
     if (correction || fiscalEditor || initialRecord?.persistence) return;
     setPaymentMethod(current => settings.payments.enabledMethods.includes(current) ? current : settings.payments.defaultMethod);
   }, [correction, fiscalEditor, initialRecord?.persistence, settings.payments]);
-  const consigned = !fiscalOnly && !correction && !fiscalEditor && paymentMethod === 'consignado';
+  const [giftOrder, setGiftOrder] = useState(initialOrder?.bonified === true);
+  const allowsBonification = !fiscalOnly && !correction && !fiscalEditor;
+  const bonified = allowsBonification && giftOrder;
+  const consigned = allowsBonification && paymentMethod === 'consignado';
+  const paymentScheduleDisabled = bonified || consigned;
   const [paymentDetails, setPaymentDetails] = useState(correction?.draft.paymentDetails || initialOrder?.paymentDetails || {integrationType:'',institutionDocument:'',authorizationCode:''});
   const [insurance, setInsurance] = useState(formatLineNumber(initialOrder?.commercialTotals.insurance ?? 0,true));
   const [otherExpenses, setOtherExpenses] = useState(formatLineNumber(initialOrder?.commercialTotals.other ?? 0,true));
@@ -1527,6 +1532,7 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
     requestPriceTable(id);
   },[pricing,selectedClient,initialRecord]);
   const totals = calculateOrder(lines.map((line) => ({ quantity: line.quantity, unitPrice: Math.max(0, line.unitPrice - line.unitDiscount) })), commercialNumber(globalDiscount), commercialNumber(freight) + ((correction || fiscalEditor) ? commercialNumber(insurance) + commercialNumber(otherExpenses) : 0));
+  const amountDue = bonified ? 0 : totals.total;
   const operationContext = fiscalOperationContext({id:initialRecord?.id || 'preview',client:clientName,item:'',total:totals.total,documentType:fiscalDocument==='nenhum'?'nfe':fiscalDocument,sourceLabel:'Pedido'},selectedClient,settings.company);
   const effectiveDestination=noteFields.destination==='auto'?operationContext.destination:({'1':'Dentro da UF','2':'Fora da UF','3':'Exterior'} as Record<string,string>)[noteFields.destination]||operationContext.destination;
   const officialNature=officialCfop(operationNature,noteFields.issueDate||undefined);
@@ -1556,12 +1562,13 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
   const validation = validateOrder({
     client: clientName,
     allowNegativeStock:true,
+    bonified,
     allowZeroPriceProducts: !fiscalOnly && !correction && !fiscalEditor,
     paymentMethod,
     orderDate,
     deliveryDate,
-    installments: consigned ? 0 : Number(installments),
-    firstDueDate: consigned ? '' : firstDueDate,
+    installments: paymentScheduleDisabled ? 0 : Number(installments),
+    firstDueDate: paymentScheduleDisabled ? '' : firstDueDate,
     reserveStock,
     fiscalDocument,
     items: lines.map((line) => ({ name: line.name, kind: line.kind, quantity: line.quantity, unitPrice: line.unitPrice, available: line.available, fiscalStatus: line.fiscalStatus })),
@@ -1640,7 +1647,7 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
       client: clientName || 'Cliente não definido',
       customerId: selectedClient?.id,
       priceTableId:noteFields.priceTableId,
-      total: totals.total,
+      total: amountDue,
       createdAt: initialRecord?.createdAt || now,
       status,
       order: {
@@ -1651,10 +1658,11 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
         seller,
         fiscalDocument,
         fiscalIssuer: fiscalDocument !== 'nenhum' ? issuerSelection?.snapshot : undefined,
-        paymentMethod,
+        bonified,
+        paymentMethod: bonified ? '' : paymentMethod,
         ...(fiscalEditor?{paymentDetails}:{}),
-        installments: consigned ? 0 : Number(installments),
-        firstDueDate: consigned ? '' : firstDueDate,
+        installments: paymentScheduleDisabled ? 0 : Number(installments),
+        firstDueDate: paymentScheduleDisabled ? '' : firstDueDate,
         channel,
         orderDate,
         deliveryDate,
@@ -1814,14 +1822,18 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
         <section className="order-card" aria-labelledby="order-conditions-title">
           <header><div><h2 id="order-conditions-title">{fiscalOnly ? 'Totais e pagamento' : 'Condições comerciais'}</h2><p>{fiscalOnly ? 'Valores e condições que constarão no documento fiscal.' : 'Pagamento, descontos, entrega e observações do pedido.'}</p></div></header>
           <div className="order-card-body order-form-grid">
+            {allowsBonification && <div className="field-wide order-bonification">
+              <ChaveAtivacao id="order-bonified" aria-labelledby="order-bonified-label" checked={bonified} onChange={setGiftOrder} somenteChave style={{'--av-switch-on': commercialPricing?.primaryColor || 'var(--av-blue-700)'} as CSSProperties}/>
+              <label id="order-bonified-label" htmlFor="order-bonified">Pedido bonificado</label>
+            </div>}
             {fiscalEditor&&<label className="field"><span>Condição de pagamento</span><select value={installments==='1'?'cash':'installments'} onChange={event=>setInstallments(event.target.value==='cash'?'1':'2')}><option value="cash">À vista</option><option value="installments">Parcelado</option></select></label>}
-            <label className="field"><span>Forma de pagamento *</span><select name="paymentMethod" value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}>{(correction || fiscalEditor) ? <><option value="">Selecione o meio utilizado</option>{FISCAL_NOTE_PAYMENT_METHODS.map(method=><option value={method} key={method}>{method==='PIX estático'?'PIX — chave ou QR Code fixo':method==='PIX dinâmico'?'PIX — cobrança com QR Code dinâmico':method}</option>)}</> : <>
+            <label className="field"><span>Forma de pagamento{bonified ? "" : " *"}</span><select name="paymentMethod" disabled={bonified} value={bonified ? "" : paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}>{bonified ? <option value="">Sem cobrança</option> : (correction || fiscalEditor) ? <><option value="">Selecione o meio utilizado</option>{FISCAL_NOTE_PAYMENT_METHODS.map(method=><option value={method} key={method}>{method==='PIX estático'?'PIX — chave ou QR Code fixo':method==='PIX dinâmico'?'PIX — cobrança com QR Code dinâmico':method}</option>)}</> : <>
               {initialOrder?.paymentMethod && !settings.payments.enabledMethods.includes(initialOrder.paymentMethod) && <option value={initialOrder.paymentMethod} disabled>{paymentMethodLabel(initialOrder.paymentMethod)} (histórico)</option>}
               {settings.payments.enabledMethods.filter(method => !fiscalOnly || method !== 'consignado').map(method => <option value={method} key={method}>{paymentMethodLabel(method)}</option>)}
             </>}</select></label>
             {(correction || fiscalEditor) && ['PIX dinâmico','Cartão de crédito','Cartão de débito'].includes(paymentMethod) && <><label className="field"><span>Integração do pagamento</span><select name="integrationType" value={paymentDetails.integrationType} onChange={event=>setPaymentDetails(current=>({...current,integrationType:event.target.value}))}><option value="">Selecione</option><option value="1">Integrado ao sistema da empresa</option><option value="2">Pagamento externo, sem integração</option></select></label><label className="field"><span>CNPJ da instituição de pagamento</span><input name="institutionDocument" value={formatCnpj(paymentDetails.institutionDocument)} inputMode="text" autoCapitalize="characters" maxLength={18} placeholder="00.000.000/0000-00" onChange={event=>setPaymentDetails(current=>({...current,institutionDocument:sanitizarCnpj(event.target.value).slice(0,14)}))}/></label><label className="field"><span>{paymentMethod==='PIX dinâmico'?'Identificador da transação PIX (EndToEndId)':'Código de autorização do pagamento'}</span><input name="authorizationCode" value={paymentDetails.authorizationCode} placeholder={paymentDetails.integrationType==='2'?'Opcional':undefined} maxLength={128} onChange={event=>setPaymentDetails(current=>({...current,authorizationCode:event.target.value}))}/></label></>}
-            <label className="field"><span>Parcelas</span><select name="installments" disabled={consigned} value={consigned ? '0' : installments} onChange={(event) => setInstallments(event.target.value)}>{consigned && <option value="0">Não se aplica</option>}<InstallmentOptions selected={Number(installments)}/></select></label>
-            <label className="field"><span>Primeiro vencimento</span><input type="date" name="firstDueDate" disabled={consigned} value={consigned ? '' : firstDueDate} onChange={(event) => setFirstDueDate(event.target.value)}/></label>
+            <label className="field"><span>Parcelas</span><select name="installments" disabled={paymentScheduleDisabled} value={paymentScheduleDisabled ? '0' : installments} onChange={(event) => setInstallments(event.target.value)}>{paymentScheduleDisabled ? <option value="0">{bonified ? "—" : "Não se aplica"}</option> : <InstallmentOptions selected={Number(installments)}/>}</select></label>
+            <label className="field"><span>Primeiro vencimento</span><input type="date" name="firstDueDate" disabled={paymentScheduleDisabled} value={paymentScheduleDisabled ? '' : firstDueDate} onChange={(event) => setFirstDueDate(event.target.value)}/></label>
             {!fiscalOnly && <label className="field"><span>Entrega ou retirada</span><select value={fulfillment} onChange={(event) => setFulfillment(event.target.value)}><option>Entrega</option><option>Retirada</option><option>Serviço no local</option></select></label>}
             <label className="field"><span>Frete</span>{fiscalEditor?<CampoMoeda name="freight" value={freight} onChange={setFreight} aria-label="Valor do frete"/>:<MoneyInput value={freight} onChange={setFreight} ariaLabel="Valor do frete"/>}</label>
             <label className="field"><span>Desconto geral</span>{fiscalEditor?<CampoMoeda name="generalDiscount" value={globalDiscount} onChange={setGlobalDiscount} aria-label="Desconto geral"/>:<MoneyInput value={globalDiscount} onChange={setGlobalDiscount} ariaLabel="Desconto geral"/>}</label>
@@ -1851,9 +1863,9 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
         {fiscalAttemptLocked && correction && <div className="order-validation" role="status"><strong>Nota ainda não autorizada.</strong><p>{fiscalStatusPresentation(correction.status).detail}</p></div>}
         <section>
           <header><span>{fiscalOnly ? 'Resumo da nota' : 'Resumo do pedido'}</span><Badge tone={orderReady ? 'success' : 'warning'}>{orderReady ? 'Pronto para confirmar' : fiscalOnly ? 'Revisar nota' : 'Revisar pedido'}</Badge></header>
-          <dl><div><dt>Itens</dt><dd>{money(fiscalEditor?productsTotal:totals.subtotal)}</dd></div><div><dt>Desconto</dt><dd>− {money(fiscalEditor?lineDiscountTotal+totals.discount:totals.discount)}</dd></div><div><dt>Frete</dt><dd>{money(commercialNumber(freight))}</dd></div>{fiscalEditor&&<><div><dt>Seguro</dt><dd>{money(commercialNumber(insurance))}</dd></div><div><dt>Outras despesas</dt><dd>{money(commercialNumber(otherExpenses))}</dd></div></>}<div className="order-total"><dt>Total</dt><dd>{money(totals.total)}</dd></div></dl>
-          {!fiscalOnly && <div className="order-margin"><span>Margem bruta estimada</span><strong>{percent(estimatedMargin)}</strong><small>Custo publicado: {money(totalCost)}</small></div>}
-          <div className="order-effects"><div><Icon name="stock" size={16}/><span><strong>{reserveStock ? 'Reserva prevista' : 'Sem reserva'}</strong><small>{physicalProductCount} {physicalProductCount === 1 ? 'produto físico' : 'produtos físicos'}</small></span></div><div><Icon name="money" size={16}/><span><strong>{consigned || totals.total === 0 ? 'Sem parcelas' : `${installments} ${installments === '1' ? 'parcela' : 'parcelas'}`}</strong><small>{paymentMethod.toLocaleUpperCase('pt-BR')}</small></span></div><div><Icon name="fiscal" size={16}/><span><strong>{fiscalDocument === 'nenhum' ? 'Fiscal não definido' : fiscalDocument.toLocaleUpperCase('pt-BR')}</strong><small>{fiscalDocument === 'nenhum' ? operationNature : issuerError || 'Empresa ativa aplicada automaticamente'}</small></span></div></div>
+          <dl><div><dt>Itens</dt><dd>{money(fiscalEditor?productsTotal:totals.subtotal)}</dd></div><div><dt>Desconto</dt><dd>− {money(fiscalEditor?lineDiscountTotal+totals.discount:totals.discount)}</dd></div><div><dt>Frete</dt><dd>{money(commercialNumber(freight))}</dd></div>{fiscalEditor&&<><div><dt>Seguro</dt><dd>{money(commercialNumber(insurance))}</dd></div><div><dt>Outras despesas</dt><dd>{money(commercialNumber(otherExpenses))}</dd></div></>}{bonified && <div><dt>Bonificação</dt><dd>− {money(totals.total)}</dd></div>}<div className="order-total"><dt>{bonified ? "Total a cobrar" : "Total"}</dt><dd>{money(amountDue)}</dd></div></dl>
+          {!fiscalOnly && !bonified && <div className="order-margin"><span>Margem bruta estimada</span><strong>{percent(estimatedMargin)}</strong><small>Custo publicado: {money(totalCost)}</small></div>}
+          <div className="order-effects"><div><Icon name="stock" size={16}/><span><strong>{reserveStock ? 'Reserva prevista' : 'Sem reserva'}</strong><small>{physicalProductCount} {physicalProductCount === 1 ? 'produto físico' : 'produtos físicos'}</small></span></div><div><Icon name="money" size={16}/><span><strong>{paymentScheduleDisabled || totals.total === 0 ? 'Sem parcelas' : `${installments} ${installments === '1' ? 'parcela' : 'parcelas'}`}</strong><small>{bonified ? 'Sem cobrança' : paymentMethod.toLocaleUpperCase('pt-BR')}</small></span></div><div><Icon name="fiscal" size={16}/><span><strong>{fiscalDocument === 'nenhum' ? 'Fiscal não definido' : fiscalDocument.toLocaleUpperCase('pt-BR')}</strong><small>{fiscalDocument === 'nenhum' ? operationNature : issuerError || 'Empresa ativa aplicada automaticamente'}</small></span></div></div>
         </section>
         {submitted&&!fiscalSaveError&&previewIssues.length>0&&<section role="alert" className="order-validation">{previewIssues.map(issue=><p className="error" key={issue}>{issue}</p>)}</section>}
         {((submitted&&!fiscalSaveError) || validation.warnings.length > 0) && <section className="order-validation" aria-live="polite"><h3>Validação</h3>{submitted && !fiscalSaveError && [...validation.errors, ...(issuerError ? [issuerError] : [])].map((message) => <p className="error" key={message}><Icon name="warning" size={15}/>{message}</p>)}{validation.warnings.map((message) => <p className="warning" key={message}><Icon name="warning" size={15}/>{message}</p>)}</section>}
@@ -2155,12 +2167,13 @@ function CommercialRecordActions({ stockControlEnabled = true, onRestore, onCopy
     const fiscalDraft = record.fiscalDraft;
     const fiscalType = fiscalDraft?.documentType ?? (record.nfeAfterBilling ? 'nfe' : local?.order?.fiscalDocument) ?? 'nfe';
     const localOperational = !local || ['Confirmado', 'Em separação', 'Faturado'].includes(local.status ?? '');
+    const bonified = local?.order?.bonified === true;
     const financialAvailable = !local || ['Faturado', 'Devolvido'].includes(local.status ?? '');
-    const editBlocks=[...(local?.order?.stockState==='Baixado'?['estornar a baixa de estoque']:[]),...(local?.status==='Faturado'?['estornar o faturamento em Recebimentos']:[]),...(!['Confirmado','Em separação','Faturado'].includes(local?.status||'')?['retornar o pedido a uma etapa editável']:[])];
+    const editBlocks=[...(local?.order?.stockState==='Baixado'?['estornar a baixa de estoque']:[]),...(local?.status==='Faturado'?[bonified ? 'cancelar e restaurar o pedido como rascunho' : 'estornar o faturamento em Recebimentos']:[]),...(!['Confirmado','Em separação','Faturado'].includes(local?.status||'')?['retornar o pedido a uma etapa editável']:[])];
     const lifecycleActions: RecordAction[] = local?.type === 'pedido' && local.order ? [
       ...(local.status!=='Rascunho'?[{label:'Editar pedido',description:'Abrir o formulário completo',icon:'edit' as IconName,disabled:editBlocks.length>0,disabledLabel:`Para editar, é necessário ${editBlocks.join(' e ')}.`,keepsMenu: true, onSelect:()=>onLifecycleRequest(local,'editar' as OrderLifecycleAction),permissions:['sales.edit','stock.exit']}]:[]),
       ...(['Confirmado', 'Em separação'].includes(local.status ?? '') ? [
-        { label: 'Faturar pedido', description: 'Gera as contas a receber e permite escolher a baixa de estoque', icon: 'check' as IconName, keepsMenu: true, onSelect: () => onLifecycleRequest(local, 'faturar' as OrderLifecycleAction), permissions: ['sales.invoice', 'stock.exit', ...(local.order.fiscalDocument !== 'nenhum' ? ['fiscal.prepare'] : [])] },
+        { label: 'Faturar pedido', description: bonified ? 'Conclui o pedido sem cobrança e permite escolher a baixa de estoque' : 'Gera as contas a receber e permite escolher a baixa de estoque', icon: 'check' as IconName, keepsMenu: true, onSelect: () => onLifecycleRequest(local, 'faturar' as OrderLifecycleAction), permissions: ['sales.invoice', 'stock.exit', ...(local.order.fiscalDocument !== 'nenhum' ? ['fiscal.prepare'] : [])] },
       ] : []),
       ...(local.order.stockState==='Baixado'&&['Confirmado','Em separação','Faturado'].includes(local.status??'')?[{label:'Estornar baixa de estoque',description:'Devolve os produtos ao saldo; preserva faturamento e nota fiscal',icon:'back' as IconName,keepsMenu: true, onSelect:()=>onLifecycleRequest(local,'estornar_estoque'),permissions:['sales.edit','stock.adjust']}]:[]),
       ...(['Confirmado', 'Em separação', 'Faturado'].includes(local.status ?? '') ? [{ label: 'Cancelar pedido', description: local.status === 'Faturado' ? 'Cancela a venda e estorna estoque e parcelas; a nota fiscal permanece preservada' : 'Cancela o pedido e libera eventual reserva', icon: 'close' as IconName, keepsMenu: true, onSelect: () => onLifecycleRequest(local, 'cancelar' as OrderLifecycleAction), permissions: local.status === 'Faturado' || local.order.stockState === 'Baixado' ? ['sales.cancel', 'stock.adjust'] : ['sales.cancel', 'stock.exit'] }] : []),
@@ -2170,11 +2183,11 @@ function CommercialRecordActions({ stockControlEnabled = true, onRestore, onCopy
       ...(local?.status === 'Rascunho' && local.order ? [{ label: 'Continuar pedido', description: 'Reabre este rascunho para revisar itens, condições e confirmar', icon: 'edit' as IconName, keepsMenu: true, onSelect: () => onContinueOrder(local), permission: 'sales.edit' }] : []),
       openDetails,
       ...lifecycleActions,
-      ...(local?.status === 'Faturado' ? [{ label: 'Estornar lançamentos', description: 'Abrir as parcelas do pedido para estornar faturamento ou recebimentos', icon: 'back' as IconName, onSelect: () => onReceivables(record.id), permission: 'receivables.refund' }] : []),
+      ...(local?.status === 'Faturado' && !bonified ? [{ label: 'Estornar lançamentos', description: 'Abrir as parcelas do pedido para estornar faturamento ou recebimentos', icon: 'back' as IconName, onSelect: () => onReceivables(record.id), permission: 'receivables.refund' }] : []),
       { label: 'Copiar pedido', description: 'Novo rascunho, sem copiar estoque, financeiro ou histórico', icon: 'copy', planned: !local?.order||!onCopy, onSelect:local&&onCopy?()=>onCopy(local):undefined, permission:'sales.create' },
-      financialAvailable
-        ? { label: 'Contas do pedido', description: 'Parcelas, recebimentos e possíveis estornos', icon: 'money', onSelect: () => onReceivables(record.id), permission: 'receivables.view' }
-        : { label: 'Contas a receber', description: 'As parcelas serão criadas quando o pedido for faturado', icon: 'money', disabled: true, disabledLabel: 'Disponíveis após o faturamento' },
+      ...(!bonified ? [financialAvailable
+        ? { label: 'Contas do pedido', description: 'Parcelas, recebimentos e possíveis estornos', icon: 'money' as IconName, onSelect: () => onReceivables(record.id), permission: 'receivables.view' }
+        : { label: 'Contas a receber', description: 'As parcelas serão criadas quando o pedido for faturado', icon: 'money' as IconName, disabled: true, disabledLabel: 'Disponíveis após o faturamento' }] : []),
       ...(local?.order && ['Confirmado','Em separação','Faturado'].includes(local.status||'') && local.order.stockState==='Sem movimentação' && local.order.lines.some(line=>line.kind==='produto') ? [{label:'Lançar no estoque',description:local.status==='Faturado'?'Registrar a baixa dos produtos deste pedido':'Ativar a reserva dos produtos; baixa ao faturar',icon:'stock' as IconName,keepsMenu: true, onSelect:()=>onLifecycleRequest(local,'estoque'),permissions:['sales.view','sales.edit','stock.exit']}] : []),
       fiscalType === 'nfe' && (fiscalDraft || localOperational || fiscalAuthorized)
         ? {
@@ -2366,7 +2379,7 @@ function OrderDetailsDialog({ record, onClose }: { record: CreatedRecord | null;
   return <Dialog open title={record.id} description={`Pedido de ${record.client} · criado em ${new Date(record.createdAt).toLocaleString('pt-BR')}`} onClose={onClose}>
     <div className="dialog-body order-record-details">
       <div className="order-record-head"><div><span>Situação comercial</span><Badge>{record.status ?? 'Rascunho'}</Badge></div><div><span>Estoque</span><Badge tone={record.order.stockState === 'Baixado' || record.order.stockState === 'Devolvido' ? 'success' : record.order.stockState === 'Liberado' ? 'neutral' : 'info'}>{record.order.stockState}</Badge></div><div><span>Total</span><strong>{money(record.total)}</strong></div><div><span>Produtos físicos</span><strong>{productCount}</strong></div></div>
-      <section><div className="client-section-heading"><h3>Condições e preparação fiscal</h3><p>Condições preservadas na criação do pedido.</p></div><dl className="receivable-definition-list"><div><dt>Vendedor</dt><dd>{record.order.seller}</dd></div><div><dt>Pagamento</dt><dd>{paymentMethodLabel(record.order.paymentMethod)}{record.order.paymentMethod !== 'consignado' && ` · ${record.order.installments}x`}</dd></div><div><dt>Documento previsto</dt><dd>{record.order.fiscalDocument === 'nenhum' ? 'Não definido' : documentLabel(record.order.fiscalDocument)}</dd></div><div><dt>Empresa</dt><dd>Perfil ativo aplicado automaticamente</dd></div></dl></section>
+      <section><div className="client-section-heading"><h3>Condições e preparação fiscal</h3><p>Condições preservadas na criação do pedido.</p></div><dl className="receivable-definition-list"><div><dt>Vendedor</dt><dd>{record.order.seller}</dd></div><div><dt>Pagamento</dt><dd>{record.order.bonified ? 'Sem cobrança' : paymentMethodLabel(record.order.paymentMethod)}{!record.order.bonified && record.order.paymentMethod !== 'consignado' && ` · ${record.order.installments}x`}</dd></div><div><dt>Documento previsto</dt><dd>{record.order.fiscalDocument === 'nenhum' ? 'Não definido' : documentLabel(record.order.fiscalDocument)}</dd></div><div><dt>Empresa</dt><dd>Perfil ativo aplicado automaticamente</dd></div></dl></section>
       <section><div className="client-section-heading"><h3>Itens do pedido</h3><p>Retrato de quantidade, preço e custo usado na confirmação.</p></div><Table headers={['Produto ou serviço', 'Quantidade', 'Preço', 'Subtotal']} minWidth={0} className="order-detail-table"><>{record.order.lines.map((line) => <tr key={line.sku}><td data-label="Item"><strong>{line.name}</strong><small>{line.sku}</small></td><td data-label="Quantidade" className="numeric">{line.quantity} {line.unit}</td><td data-label="Preço" className="numeric">{money(line.unitPrice)}</td><td data-label="Subtotal" className="numeric"><strong>{money(line.quantity * line.unitPrice)}</strong></td></tr>)}</></Table></section>
       <section><div className="client-section-heading"><h3>Histórico</h3><p>Transições comerciais e seus efeitos operacionais.</p></div><div className="order-event-list">{(record.events ?? []).map((event, index) => <div key={`${event.date}-${index}`}><span><Icon name="check" size={15}/></span><div><strong>{event.label}</strong><small>{new Date(event.date).toLocaleString('pt-BR')} · {event.description}</small></div></div>)}</div></section>
     </div>
@@ -2385,7 +2398,8 @@ function OrderLifecycleDialog({ request, onClose, onConfirm }: { request: { reco
   const info = {
     editar: { title: 'Voltar ao rascunho', description: 'A reserva existente será liberada para permitir revisar o pedido. Não apaga o histórico nem cancela documentos fiscais.', button: 'Voltar ao rascunho' },
     separar: { title: 'Iniciar separação', description: 'O saldo continuará reservado enquanto o pedido é preparado.', button: 'Confirmar separação' },
-    faturar: { title: 'Faturar pedido', description: `As parcelas serão geradas em Recebimentos${order.fiscalDocument !== 'nenhum' ? ` e um rascunho de ${documentLabel(order.fiscalDocument)} será preparado na Central Fiscal` : ''}. As entradas mensais serão atualizadas quando o recebimento for registrado.`, button: 'Confirmar faturamento' },
+    faturar: { title: 'Faturar pedido', description: order.bonified
+      ? 'O pedido bonificado será concluído sem parcelas ou receita.' : `As parcelas serão geradas em Recebimentos${order.fiscalDocument !== 'nenhum' ? ` e um rascunho de ${documentLabel(order.fiscalDocument)} será preparado na Central Fiscal` : ''}. As entradas mensais serão atualizadas quando o recebimento for registrado.`, button: 'Confirmar faturamento' },
     cancelar: { title: 'Cancelar pedido', description: record.status === 'Faturado' ? 'A venda sairá do faturamento comercial, as parcelas em aberto serão canceladas e a saída de estoque será estornada. A nota fiscal continuará com sua situação atual na Central Fiscal. Valores já recebidos exigem estorno em Recebimentos.' : order.stockState === 'Reservado' || order.stockState === 'Em separação' ? 'A reserva será liberada e o saldo voltará ao disponível.' : 'O pedido será cancelado sem movimentar estoque.', button: 'Cancelar pedido' },
     devolver: { title: 'Registrar devolução total', description: 'Os produtos retornarão ao saldo disponível e as parcelas e recebimentos vinculados serão estornados.', button: 'Confirmar devolução' },
   }[action];
@@ -3117,10 +3131,11 @@ function SalesView({ payments, receivables = [], financialState = 'ready', stock
       return matchesQuery && matchesStatus && matchesRecordPeriod && matchesPayment && (financialFilter==='Todos'||financialById.get(record.id)===financialFilter);
     });
   }, [connected, nfeEnabled, localOperations, fiscalDrafts, query, statusFilter, period, financialFilter, financialById, paymentFilter]);
-  const awaitingBilling = localOperations.filter((record) => ['Confirmado', 'Em separação'].includes(record.status ?? '')).reduce((sum, record) => sum + record.total, 0);
+  const billableOperations = localOperations.filter(record => !record.order?.bonified);
+  const awaitingBilling = billableOperations.filter((record) => ['Confirmado', 'Em separação'].includes(record.status ?? '')).reduce((sum, record) => sum + record.total, 0);
   return <>
     <PageHeading view="vendas" action={<div className="heading-actions commercial-period-actions"><SalesPeriodFilter period={period} onPeriodChange={setPeriod} brand={brand} dark={false} showAll={false}/><button type="button" className="button primary" onClick={() => onNew('pedido')}><Icon name="plus" size={18}/> Novo pedido</button></div>}/>
-    <div className="metric-grid sales-financial-summary"><Metric label="Total vendido" value={money(localOperations.filter(record => record.status === 'Faturado').reduce((sum, record) => sum + record.total, 0))} note="Pedidos faturados"/><Metric label="Pedidos" value={String(localOperations.length)} note="Registros do perfil"/><Metric label="Ticket médio" value={money(localOperations.length ? localOperations.reduce((sum, item) => sum + item.total, 0) / localOperations.length : 0)} note="Pedidos registrados" tone="cyan"/><Metric label="Orçamentos" value={String(localQuotes.length)} note="Propostas salvas" tone="success"/><Metric label="Aguardando faturar" value={money(awaitingBilling)} note="Pedidos confirmados" tone="warning"/></div>
+    <div className="metric-grid sales-financial-summary"><Metric label="Total vendido" value={money(billableOperations.filter(record => record.status === 'Faturado').reduce((sum, record) => sum + record.total, 0))} note="Pedidos faturados"/><Metric label="Pedidos" value={String(localOperations.length)} note="Registros do perfil"/><Metric label="Ticket médio" value={money(billableOperations.length ? billableOperations.reduce((sum, item) => sum + item.total, 0) / billableOperations.length : 0)} note="Pedidos registrados" tone="cyan"/><Metric label="Orçamentos" value={String(localQuotes.length)} note="Propostas salvas" tone="success"/><Metric label="Aguardando faturar" value={money(awaitingBilling)} note="Pedidos confirmados" tone="warning"/></div>
     <Panel>
       <div className="receivable-filters sales-payment-filters" role="group" aria-label="Filtros de pedidos"><label className="field"><span>Buscar</span><CampoBusca value={query} onChange={setQuery} placeholder="Cliente ou número do pedido"/></label><label className="field"><span>Situação</span><select aria-label="Situação" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>Todas as situações</option><option>Rascunho</option><option>Confirmado</option><option>Em separação</option><option>Faturado</option><option>Cancelado</option><option>Devolvido</option><option>Enviado</option></select></label><label className="field"><span>Financeiro</span><select value={financialFilter} onChange={event=>setFinancialFilter(event.target.value)} disabled={!canViewFinancial}><option>Todos</option><option>Em aberto</option><option>Parcialmente pago</option><option>Pago</option><option>Bonificado</option></select></label><label className="field"><span>Forma de pagamento</span><select value={paymentFilter} onChange={event => setPaymentFilter(event.target.value)}><option value="">Todas as formas</option>{orderPaymentOptions.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}</select></label></div>
       <Table headers={['Número', 'Data', 'Cliente', 'Situação', 'Total', 'Financeiro', 'Ações']} minWidth={0} className="commercial-operations-table"><>{records.map((record) => <tr key={record.id}>
@@ -6599,6 +6614,8 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
   const recordActionFlow = useRecordActionFlow();
   const moduleRouter = useRouter();
   const [view, setView] = useState<View>('painel');
+  const [menuDestination, setMenuDestination] = useState<View | null>(null);
+  const [menuTransitionPending, startMenuTransition] = useTransition();
   const commercialRootRef=useRef<HTMLDivElement>(null);
   const topbarRef=useRef<HTMLElement>(null);
   useEffect(()=>{
@@ -6781,6 +6798,16 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
   const catalogLoading = managementCatalogBridge?.catalogLoading === true;
   const viewNeedsCatalog = ['catalogo', 'estoque', 'novo_pedido', 'novo_orcamento', 'nova_ordem_servico', 'relatorios'].includes(view);
   const catalogSectionLoading = catalogLoading && viewNeedsCatalog;
+  const menuWaitingForData = menuDestination === view && (
+    catalogSectionLoading
+    || (['vendas', 'servicos', 'orcamentos'].includes(view) && operationsState === 'loading')
+    || (view === 'clientes' && customerOptionsStatus === 'loading')
+    || (view === 'recebimentos' && financialState === 'loading')
+  );
+  const menuLoading = menuDestination !== null && (menuTransitionPending || menuWaitingForData);
+  useEffect(() => {
+    if (!menuLoading && menuDestination !== null) setMenuDestination(null);
+  }, [menuLoading, menuDestination]);
   const requestOverview=useCallback((period:SalePeriod)=>{
     if(managementBridgeOrigin&&managementCatalogBridge?.companyId)window.parent.postMessage({type:'AVANTALAB_VENDAS_OVERVIEW_REQUEST_V1',companyId:managementCatalogBridge.companyId,start:period.start,end:period.end},managementBridgeOrigin);
   },[managementBridgeOrigin,managementCatalogBridge?.companyId]);
@@ -6977,6 +7004,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     } catch { return; }
     if (!isAllowedLocalManagementOrigin(parentOrigin, window.location.origin)) return;
     setManagementBridgeOrigin(parentOrigin);
+    setMenuDestination(null);
     setCreated([]);
     setOperationsState('loading');
     setClientRecords([]);
@@ -7128,7 +7156,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
               date: now,
               label: pending.target==='estornar_estoque'?'Baixa de estoque estornada; faturamento e nota fiscal preservados.':pending.target==='estornar_faturamento'?'Faturamento estornado':pending.target==='restaurar'?'Pedido restaurado como rascunho':pending.target==='estoque'?'Estoque lançado posteriormente':status === 'Faturado' ? 'Pedido faturado no repositório' : status === 'Em separação' ? 'Separação persistida' : status === 'Cancelado' ? 'Pedido cancelado' : status === 'Devolvido' ? 'Devolução registrada' : 'Pedido persistido',
               description: pending.target==='estornar_estoque'?'Baixa de estoque estornada; faturamento e nota fiscal preservados.':pending.target==='estornar_faturamento'?'Pedido pendente de faturamento; estoque, nota fiscal e histórico preservados.':pending.target==='restaurar'?'Restaurado para edição; histórico, estoque, parcelas canceladas e documentos fiscais preservados.':pending.target==='estoque'?`Estoque em ${stockState.toLocaleLowerCase('pt-BR')}; valores, cobranças e fiscal preservados.`:status === 'Faturado'
-                ? `${commercial.order.receivableCount} ${commercial.order.receivableCount === 1 ? 'conta a receber registrada' : 'contas a receber registradas'}${commercial.order.fiscalDraftId ? ' e rascunho fiscal criado.' : '.'}`
+                ? record.order?.bonified ? 'Pedido bonificado concluído sem contas a receber.' : `${commercial.order.receivableCount} ${commercial.order.receivableCount === 1 ? 'conta a receber registrada' : 'contas a receber registradas'}${commercial.order.fiscalDraftId ? ' e rascunho fiscal criado.' : '.'}`
                 : commercial.order.stockIntegrated ? `Operação vinculada ao perfil ativo com estoque em ${stockState.toLocaleLowerCase('pt-BR')}.` : 'Operação vinculada ao perfil ativo sem item controlado em estoque.',
             }],
           } : record);
@@ -7288,10 +7316,13 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
           }, quote: { number: base.id, validUntil: operation.validityDate ? String(operation.validityDate).split('-').reverse().join('/') : '', client: base.client, clientDocument: String(operation.customerSnapshot?.document || ''), clientCity: String(operation.customerSnapshot?.address?.city || ''), items: items.map((line: any) => ({ sku: line.sku, name: line.name, quantity: Number(line.quantity), unitPrice: Number(line.unitPrice) - Number(line.discountUnit || 0) })), subtotal: Number(operation.subtotalGross), discount: Number(operation.itemDiscount) + Number(operation.generalDiscount), freight: Number(operation.freight), total: Number(operation.total), notes: String(operation.customerNotes || ''), source: operation.channel === 'servicos' ? 'servicos' : 'vendas' } }];
           if (operation.type === 'pedido') return [{ ...base, status: operation.status === 'salvo' ? 'Rascunho' : base.status, order: {
             lines: items.map((line: any) => ({ catalogItemId: line.productId, sku: line.sku, name: line.name, kind: line.itemType === 'servico' ? 'servico' : 'produto', unit: line.unit, quantity: Number(line.quantity), unitPrice: Number(line.unitPrice), unitDiscount: Number(line.discountUnit), cost: Number(line.costUnitSnapshot || 0) })),
-            commercialTotals: { products: Number(operation.subtotalGross), lineDiscount: Number(operation.itemDiscount), orderDiscount: Number(operation.generalDiscount), discount: Number(operation.itemDiscount) + Number(operation.generalDiscount), freight: Number(operation.freight), insurance: Number(operation.insurance), other: Number(operation.otherExpenses), invoice: Number(operation.total) },
-            reserveStock: operation.stockStatus !== 'sem_movimentacao',
+            commercialTotals: { products: Number(operation.subtotalGross), lineDiscount: Number(operation.itemDiscount), orderDiscount: Number(operation.generalDiscount), discount: Number(operation.itemDiscount) + Number(operation.generalDiscount), freight: Number(operation.freight), insurance: Number(operation.insurance), other: Number(operation.otherExpenses), invoice: Number(operation.paymentSnapshot?.bonified === true ? operation.paymentSnapshot.referenceTotal : operation.total) },
+            reserveStock: operation.status === 'salvo' && operation.paymentSnapshot?.bonified === true
+              ? items.some((line: { controlsStock?: boolean }) => line.controlsStock === true)
+              : operation.stockStatus !== 'sem_movimentacao',
             stockState: operation.stockStatus === 'reservado' ? 'Reservado' : operation.stockStatus === 'em_separacao' ? 'Em separação' : operation.stockStatus === 'baixado' ? 'Baixado' : operation.stockStatus === 'liberado' ? 'Liberado' : operation.stockStatus === 'devolvido' ? 'Devolvido' : 'Sem movimentação',
             seller: String(operation.sellerName || ''), fiscalDocument: operation.fiscalDocument || 'nenhum',
+            bonified: operation.paymentSnapshot?.bonified === true,
             paymentMethod: String(operation.paymentSnapshot?.method || ''), installments: Number(operation.paymentSnapshot?.installments ?? 1), firstDueDate: String(operation.paymentSnapshot?.firstDueDate || ''),
             channel: String(operation.deliverySnapshot?.notes || 'Atendimento direto'), orderDate: String(operation.deliverySnapshot?.orderDate || operation.createdAt || '').slice(0, 10), deliveryDate: String(operation.deliverySnapshot?.expectedDate || ''), fulfillment: String(operation.deliverySnapshot?.mode || 'Entrega'), notes: String(operation.internalNotes || ''),
           } }];
@@ -7950,7 +7981,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
       const lineDiscount = localRecord.order.lines.reduce((sum, line) => sum + line.quantity * Math.min(line.unitPrice, Math.max(0, line.unitDiscount || 0)), 0);
       return {
         totals: localRecord.order.commercialTotals ?? { products, lineDiscount, orderDiscount: Math.max(0, products - lineDiscount - localRecord.total), discount: Math.max(0, products - localRecord.total), freight: 0, insurance: 0, other: 0, invoice: localRecord.total },
-        paymentMethod: localRecord.order.paymentMethod,
+        paymentMethod: localRecord.order.bonified ? 'Sem pagamento' : localRecord.order.paymentMethod,
       };
     }
     if (localRecord?.serviceOrder) {
@@ -8097,6 +8128,15 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
   };
 
   const navigate = (next: View, returnToActions = false) => { if (next === 'orcamentos' && !can('sales.view') && !can('services.view')) return; const required = viewPermission[next]; if (required && !authorize(required, `acessar ${viewInfo[next].title.toLocaleLowerCase('pt-BR')}`)) return; if (!returnToActions) { recordActionFlow.setMenu(null); fiscalEditorFromSalesRef.current = false; } if (next !== 'novo_pedido') setStandaloneFiscal(false); if (next !== 'fiscal') setFiscalOrigin(null); if (next === 'recebimentos') setReceivableOrigin(''); if (next === 'estoque') setStockOrigin(''); if(next==='relatorios')setReportEntry(n=>n+1);setView(next); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const navigateFromMenu = (next: View) => {
+    if (next === view && !menuTransitionPending) {
+      navigate(next);
+      return;
+    }
+    setMenuDestination(next);
+    setMobileMenu(false);
+    startMenuTransition(() => navigate(next));
+  };
   const openReceivables = (origin: string) => { if (!authorize('receivables.view', 'consultar recebimentos')) return; setFiscalOrigin(null); setReceivableOrigin(origin); setView('recebimentos'); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const openStockMovements = (origin: string) => { if (!authorize('stock.view', 'consultar movimentações de estoque')) return; setFiscalOrigin(null); setStockOrigin(origin); setView('estoque'); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const startFiscal = (origin: FiscalOrigin) => {
@@ -8851,7 +8891,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
       generalDiscount: record.order.commercialTotals.orderDiscount, freight: record.order.commercialTotals.freight,
       insurance: record.order.commercialTotals.insurance, otherExpenses: record.order.commercialTotals.other,
       fiscalDocument: record.order.fiscalDocument,
-      payment: { method: record.order.paymentMethod, installments: record.order.installments, firstDueDate: record.order.firstDueDate },
+      payment: { bonified: record.order.bonified, method: record.order.paymentMethod, installments: record.order.installments, firstDueDate: record.order.firstDueDate },
       delivery: { orderDate: record.order.orderDate || record.createdAt.slice(0,10), mode: record.order.fulfillment || '', expectedDate: record.order.deliveryDate || '', notes: record.order.channel || '' },
       internalNotes: record.order.notes || '', items,
     };
@@ -8895,7 +8935,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
       customerId: client.id, priceTableId: record.priceTableId==='standard'?'':record.priceTableId || managementCatalogBridge.priceTable?.id || '', sellerName: record.order?.seller || record.serviceOrder?.technician || record.quote?.seller || '',
       idempotencyKey: persistenceKey, validityDate: record.quote ? isoValidity : firstDueDate,
       generalDiscount: record.quoteOrder?.commercialTotals.orderDiscount ?? record.quote?.discount ?? record.order?.commercialTotals.orderDiscount ?? 0, freight: record.quote?.freight ?? record.order?.commercialTotals.freight ?? 0, insurance: record.quoteOrder?.commercialTotals.insurance ?? record.order?.commercialTotals.insurance ?? 0, otherExpenses: record.quoteOrder?.commercialTotals.other ?? record.order?.commercialTotals.other ?? 0,
-      fiscalDocument: record.order?.fiscalDocument || record.serviceOrder?.fiscalDocument || 'nenhum', payment: { method: record.order?.paymentMethod || record.serviceOrder?.paymentMethod || 'a_definir', installments: record.order?.installments || record.serviceOrder?.installments || 1, firstDueDate }, delivery: record.order ? { orderDate: record.order.orderDate || record.createdAt.slice(0,10), mode: record.order.fulfillment || '', expectedDate: record.order.deliveryDate || '', notes: record.order.channel || '' } : {},
+      fiscalDocument: record.order?.fiscalDocument || record.serviceOrder?.fiscalDocument || 'nenhum', payment: { bonified: record.order?.bonified, method: record.order?.paymentMethod || record.serviceOrder?.paymentMethod || 'a_definir', installments: record.order?.installments || record.serviceOrder?.installments || 1, firstDueDate }, delivery: record.order ? { orderDate: record.order.orderDate || record.createdAt.slice(0,10), mode: record.order.fulfillment || '', expectedDate: record.order.deliveryDate || '', notes: record.order.channel || '' } : {},
       ...(record.order ? { reserveStock: record.order.reserveStock === true } : {}),
       customerNotes: record.serviceOrder?.customerNotes || record.quote?.notes || '', internalNotes: record.order?.notes || record.serviceOrder?.internalNotes || '', items,
     };
@@ -9021,7 +9061,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     if (!authorize(reversesInvoice ? 'stock.adjust' : 'stock.exit', 'executar o efeito de estoque do pedido')) return failed;
     if (action === 'devolver' && (!authorize('receivables.refund', 'estornar as parcelas') || !authorize('fiscal.cancel', 'encerrar o vínculo fiscal'))) return failed;
     if (action === 'faturar' && record.order.fiscalDocument !== 'nenhum' && !authorize('fiscal.prepare', 'preparar o documento fiscal do faturamento')) return failed;
-    const withoutCharge = record.total === 0 && record.order.lines.some(line => line.kind === 'produto' && line.unitPrice === 0);
+    const withoutCharge = record.total === 0 && (record.order.bonified || record.order.lines.some(line => line.kind === 'produto' && line.unitPrice === 0));
     if (action === 'faturar' && !(record.total > 0) && !withoutCharge) {
       setToast('O pedido precisa ter valor total maior que zero antes do faturamento.');
       return failed;
@@ -9358,7 +9398,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
         {newMenu && <button type="button" className="new-selection-sidebar-backdrop" aria-label="Fechar opções de novo cadastro" onClick={() => setNewMenu(false)}/>} 
         <div className="sidebar-mobile-head"><strong>Menu comercial</strong><button type="button" className="icon-button" onClick={() => setMobileMenu(false)} aria-label="Fechar menu"><Icon name="close"/></button></div>
         {managementContextReady && <div className="new-wrap" ref={newMenuRef}><button type="button" className="new-button" aria-expanded={newMenu} disabled={!visibleNewOptions.length} title={!visibleNewOptions.length ? 'Usuário sem permissão para criar lançamentos' : undefined} onClick={() => setNewMenu((value) => !value)}><Icon name="plus" size={19}/> Novo <span>⌄</span></button>{newMenu && <div className="new-menu">{visibleNewOptions.map((option) => <button type="button" key={option.type} data-action-emphasis={option.icon === 'fiscal' ? 'fiscal' : undefined} onClick={() => openNew(option.type)}><span><Icon name={option.icon} size={18}/></span><div><strong>{option.title}</strong><small>{option.description}</small></div></button>)}</div>}</div>}
-        {managementContextReady && <nav aria-label="Navegação comercial">{visibleNavGroups.map((group) => <div className="nav-group" key={group.label}><span>{group.label}</span>{group.items.map(([id, label, icon]) => { const active = view === id || ((view === 'novo_pedido' || view === 'novo_orcamento') && id === commercialReturnView) || (view === 'nova_ordem_servico' && id === serviceReturnView); return <button type="button" key={id} onClick={() => navigate(id)} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined}><Icon name={icon} size={18}/><b>{label}</b></button>; })}</div>)}</nav>}
+        {managementContextReady && <nav aria-label="Navegação comercial">{visibleNavGroups.map((group) => <div className="nav-group" key={group.label}><span>{group.label}</span>{group.items.map(([id, label, icon]) => { const active = view === id || ((view === 'novo_pedido' || view === 'novo_orcamento') && id === commercialReturnView) || (view === 'nova_ordem_servico' && id === serviceReturnView); return <button type="button" key={id} onClick={() => navigateFromMenu(id)} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} aria-busy={menuLoading && menuDestination === id ? true : undefined}><Icon name={icon} size={18}/><b>{label}</b></button>; })}</div>)}</nav>}
         {sidebarFiscalStatus && <div className="sidebar-footer"><div><span><Icon name="fiscal" size={17}/></span><p><strong>{sidebarFiscalStatus.title}</strong><small>{sidebarFiscalStatus.detail}</small></p></div></div>}
       </aside>
       {managementContextReady && activeUser?.active && <BotaoProximoScroll acao="voltar-topo"/>}
@@ -9369,8 +9409,12 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
           window.parent.postMessage({ type: 'AVANTALAB_VENDAS_RETRY_ACCESS_V1' }, window.location.origin);
         }}>Tentar novamente</button>}</section>}
         {managementContextReady && !activeUser?.active && <section className="access-blocked-state"><span><Icon name="warning" size={24}/></span><h1>Acesso bloqueado</h1><p>{activeUser?.name ?? 'Este usuário'} não pode operar o sistema. Peça a reativação ao Gestor ou Administrador.</p></section>}
-        {managementContextReady && activeUser?.active && catalogSectionLoading && <CarregamentoDadosModulo ativo variante="local" esqueletos titulo="Catálogo" mensagem="Carregando produtos e serviços…" corPrimaria={profileColor} />}
-        {managementContextReady && activeUser?.active && !catalogSectionLoading && <>
+        {managementContextReady && activeUser?.active && menuLoading && menuDestination && (
+          <CarregamentoDadosModulo ativo variante="local" titulo={viewInfo[menuDestination].title}
+            mensagem={`Carregando ${viewInfo[menuDestination].title}…`} corPrimaria={profileColor} temaEscuro={profileDark} />
+        )}
+        {managementContextReady && activeUser?.active && !menuLoading && catalogSectionLoading && <CarregamentoDadosModulo ativo variante="local" esqueletos titulo="Catálogo" mensagem="Carregando produtos e serviços…" corPrimaria={profileColor} />}
+        {managementContextReady && activeUser?.active && !catalogSectionLoading && <div hidden={menuLoading} style={menuLoading ? undefined : { display: 'contents' }}>
         {view === 'painel' && <Dashboard catalogAvailable={managementCatalogBridge?.catalogAvailable !== false} summary={overviewSummary} summaryError={overviewError} onSummaryPeriod={requestOverview} stockControlEnabled={stockControls.enabled} brand={profileColor} onNew={openNew} onNavigate={navigate} connected={Boolean(managementCatalogBridge)} created={created} receivableRecords={receivableRecords} catalogRecords={catalogRecords}/>}
         {(view === 'orcamentos' || (view === 'novo_orcamento' && editingQuote)) && <div hidden={view !== 'orcamentos'}><QuotesView suspended={view !== 'orcamentos'} brand={profileColor} company={moduleSettings.company} companyLogoUrl={companyLogoUrl} created={created} state={operationsState} canView={can}
           onNew={() => openQuote('vendas')} onRetry={() => window.parent.postMessage({type: OPERATION_READY_TYPE}, managementBridgeOrigin)}
@@ -9499,7 +9543,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
             onOpenCertificate={() => setCertificateOpen(true)}
           />
         )}
-        </>}
+        </div>}
       </main>
     </div>
     <NewRecordDialog type={newType} fiscalOrigin={fiscalOrigin} fiscalConfig={currentFiscalConfig} settings={moduleSettings} onClose={() => setNewType(null)} onCreated={createRecord}/>

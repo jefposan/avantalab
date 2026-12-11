@@ -63,7 +63,7 @@ export async function buildOrderPdf(record:OrderDocument,company:OrderCompany,co
  const address=[contact.street,contact.number,contact.complement,contact.district,contact.city,contact.cep].filter(Boolean).join(' · ');
  if(address)y-=paragraph(address,m,y,w,small);
  y-=5;line(y);y-=8;
- const metadata=[['Vendedor',record.order?.seller||'-'],['Pagamento',record.order?.paymentMethod||'-'],['Vencimento',date(record.order?.firstDueDate||'')]];
+ const metadata=[['Vendedor',record.order?.seller||'-'],['Pagamento',record.order?.bonified?'Sem cobrança':record.order?.paymentMethod||'-'],['Vencimento',date(record.order?.firstDueDate||'')]];
  let metaH=0;metadata.forEach(([label,value],i)=>{const x=m+i*w/3;const h=paragraph(`${label}: ${value}`,x,y,w/3-8,small);metaH=Math.max(metaH,h);});
  y-=metaH+8;tableHeader();
  const items=record.order?.lines||[];
@@ -78,9 +78,11 @@ export async function buildOrderPdf(record:OrderDocument,company:OrderCompany,co
  summary.push([itemDiscount?'Desconto geral':'Desconto','- '+currency(totals?.orderDiscount||0)],['Frete',currency(totals?.freight||0)]);
  if(totals?.insurance)summary.push(['Seguro',currency(totals.insurance)]);
  if(totals?.other)summary.push(['Outras despesas',currency(totals.other)]);
+ if(record.order?.bonified)summary.push(['Bonificação','- '+currency(gross-itemDiscount-(totals?.orderDiscount||0)+(totals?.freight||0)+(totals?.insurance||0)+(totals?.other||0))]);
+ const totalLabel=record.order?.bonified?'TOTAL A COBRAR':'TOTAL DO PEDIDO';
  const sx=m+w*.55,sw=w*.45,totalSize=compact?11:13;
  const totalLines=wrap(currency(record.total),totalSize,sw-14,bold);
- const inline=totalLines.length===1&&bold.widthOfTextAtSize('TOTAL DO PEDIDO',small)+bold.widthOfTextAtSize(totalLines[0],totalSize)+21<sw;
+ const inline=totalLines.length===1&&bold.widthOfTextAtSize(totalLabel,small)+bold.widthOfTextAtSize(totalLines[0],totalSize)+21<sw;
  const totalBoxH=inline?24:small+14+totalLines.length*(totalSize+3);
  const delivery=[record.order?.fulfillment||'A combinar',record.order?.deliveryDate?`Previsão: ${date(record.order.deliveryDate)}`:''].filter(Boolean).join(' · ');
  const deliveryH=small+6+wrap(delivery,fs,w*.49).length*(fs+3);
@@ -119,7 +121,7 @@ export async function buildOrderPdf(record:OrderDocument,company:OrderCompany,co
  text('ENTREGA',m,top+1,small,true,muted);
  paragraph(delivery,m,top-small-5,w*.49,fs);
  page.drawRectangle({x:sx,y:top-totalBoxH,width:sw,height:totalBoxH,color:rgb(.91,.96,.95)});
- text('TOTAL DO PEDIDO',sx+7,inline?top-(totalBoxH-small)/2:top-5,small,true);
+ text(totalLabel,sx+7,inline?top-(totalBoxH-small)/2:top-5,small,true);
  totalLines.forEach((v,i)=>text(v,width-m-7-bold.widthOfTextAtSize(v,totalSize),inline?top-(totalBoxH-totalSize)/2:top-small-9-i*(totalSize+3),totalSize,true,accent));
  let sy=top-totalBoxH-5;
  summary.forEach(([label,value])=>{text(label,sx+7,sy,small);text(value,width-m-7-normal.widthOfTextAtSize(value,small),sy,small);sy-=summaryStep;});

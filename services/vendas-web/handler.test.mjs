@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync,readdirSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {readFileSync,readdirSync,rmSync} from 'node:fs';
+import {join} from 'node:path';
 import {isVendasRoute,vendasRoutes,sharedManagementPaths} from './management-routing.mjs';
 const root=new URL('../../',import.meta.url);
 function walk(path){return readdirSync(new URL(path,root),{withFileTypes:true}).flatMap(d=>d.isDirectory()?walk(path+'/'+d.name):[path+'/'+d.name]);}
@@ -9,3 +11,14 @@ test('encaminhamento mantém URLs, consultas e ativos próprios sem copiar OAuth
 test('pacote inclui schemas fiscais e mantém tipagem e build reais',()=>{const source=readFileSync(new URL('services/vendas-web/package-build.mjs',root),'utf8');assert.match(source,/schemas\/nfe/);assert.match(source,/next build --webpack/);assert.match(source,/deploymentEnabled: false/);assert.doesNotMatch(source,/ignoreBuildErrors|--prebuilt/);const management=readFileSync(new URL('scripts/compilar-gestao.mjs',root),'utf8');assert.match(management,/independentVendas && isVendasRoute/);assert.match(management,/finally/);assert.match(management,/moved\.reverse/)});
 
 test('retorno entre projetos não usa navegação suave de outro build',()=>{const source=readFileSync(new URL('services/vendas-web/package-build.mjs',root),'utf8');assert.match(source,/window.location.assign\(destino\)/);assert.match(source,/window.location.assign\(rota\)/)});
+
+test('o pacote independente carrega o CSS pela entrada de layout de Vendas', () => {
+  const packageDir = execFileSync(process.execPath, ['services/vendas-web/package-build.mjs'], { cwd: root, encoding: 'utf8' }).trim();
+  try {
+    const layout = readFileSync(join(packageDir, 'app/vendas/sistema/layout.tsx'), 'utf8');
+    assert.match(layout, /import '\.\/vendas\.css'/);
+    assert.ok(readFileSync(join(packageDir, 'app/vendas/sistema/vendas.css'), 'utf8').includes('.sidebar'));
+  } finally {
+    rmSync(packageDir, { recursive: true, force: true });
+  }
+});

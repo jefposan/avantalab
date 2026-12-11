@@ -1388,6 +1388,8 @@ td strong { color: #293c4e; font-size: 10.7px; }
 .order-card > header p { margin: 3px 0 0; color: var(--av-muted); font-size: 10px; }
 .order-card-body { padding: 18px; }
 .order-form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 13px; }
+.order-bonification { display: flex; align-items: center; gap: 8px; }
+.order-bonification > label:last-child { cursor: pointer; }
 .quote-identification { container-type: inline-size; }
 .quote-identification-fields {
   display: grid;
