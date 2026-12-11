@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.115 -->
+<!-- ava-version: 3.4.0.116 -->
+
+> Revisão 3.4.0.116: Sem impacto operacional na Gestão.
 
 > Revisão 3.4.0.115: Em Vendas e Serviços, a lista de preços do cliente pode ser alterada com os dados fiscais incompletos. O cadastro fica em revisão.
 

@@ -1,3 +1,8 @@
+## 3.4.0.116 — Vendas: avisos claros e nova tentativa na consulta da SEFAZ
+
+- Repete uma vez a consulta de status em falhas temporárias de rede e registra somente códigos seguros de transporte para diagnóstico. A autorização ainda depende de status operacional e não é retransmitida pela consulta.
+- Na emissão de NF-e e no teste de conexão, informa o motivo identificado para a falha, o próximo passo e, na emissão, confirma que a tentativa parou antes do envio.
+
 ## 3.4.0.115 — Vendas: corrigir a emissão de NF-e, salvar clientes incompletos e agilizar a navegação
 
 - Corrige o registro de auditoria que interrompia a preparação da NF-e antes da reserva de número. O registro usa somente a impressão digital da revisão, com a proteção de XML e credenciais preservada.

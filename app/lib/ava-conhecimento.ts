@@ -3548,3 +3548,5 @@ GUIAS['gestao-web'] += ' No AvantaPreços, selecione Estoque, Disponibilidade e 
 GUIAS['gestao-web'] += ' Em Pendências do Anúncios Marketplace e em Avisos no AvantaPreços, Confira anúncio para revisar a conta indicada. O aviso aparece após 15 dias sem venda confirmada. OK adia por 15 dias para o usuário. Uma nova venda ou alteração do anúncio reinicia o prazo.';
 
 GUIAS['gestao-web'] += ' Em Produtos cadastrados do Anúncios Marketplace, use Detalhes de preço para editar custo e referência no lápis. Confirme em ✓ ou cancele em ×. O card mostra preço por canal e datas registradas.';
+
+GUIAS['vendas'] += ' Se a consulta de status falhar antes da emissão, a NF-e continua sem envio. Confira Configurações → Certificado digital → Testar conexão em produção. A consulta repete uma vez nas falhas temporárias. Use o motivo no aviso para orientar a próxima ação, como aguardar uma resposta da SEFAZ ou conferir o certificado.';

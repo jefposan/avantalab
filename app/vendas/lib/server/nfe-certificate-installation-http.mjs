@@ -99,15 +99,20 @@ export async function handleNfeProductionStatusRequest({ request, runtime, compa
   }
   try {
     const result = await runtime.checkProductionStatus?.({ companyId: company });
-    if (!result) return reply(503, { ok: false, code: 'AV-NFE-STATUS-NOT-READY' });
+    if (!result) return reply(503, {
+      ok: false, code: 'AV-NFE-STATUS-NOT-READY', message: 'A consulta à SEFAZ-SP está indisponível para este perfil. Confira o certificado digital.',
+    });
     return reply(200, {
       ok: result.serviceOperational === true,
       environment: 'producao',
       responseReceived: result.responseReceived === true,
       cStat: result.cStat,
       errors: result.errors.map(({ code }) => code),
+      message: result.serviceOperational === true
+        ? 'SEFAZ-SP de produção operacional (107).'
+        : result.errors[0]?.message || 'A disponibilidade da SEFAZ-SP não pôde ser confirmada.',
     });
   } catch {
-    return reply(503, { ok: false, code: 'AV-NFE-STATUS-UNAVAILABLE' });
+    return reply(503, { ok: false, code: 'AV-NFE-STATUS-UNAVAILABLE', message: 'O AvantaLab não conseguiu concluir a consulta à SEFAZ-SP. Tente novamente em alguns instantes.' });
   }
 }

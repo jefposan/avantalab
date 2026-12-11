@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.115 -->
+<!-- ava-version: 3.4.0.116 -->
+
+> Revisão 3.4.0.116: A consulta à SEFAZ repete automaticamente uma vez nas falhas temporárias de conexão. O aviso distingue demora, falha de conexão ou certificado, e resposta HTTP, com orientação para tentar novamente ou conferir o certificado. Se a consulta falhar, a nota continua sem envio. Verifique em Configurações → Certificado digital → Testar conexão em produção.
 
 > Revisão 3.4.0.115: Salvar alterações fecha a edição do cliente após confirmação. É possível mudar a lista de preços com o endereço incompleto. O cliente fica como Revisar cadastro até completar os dados fiscais. Corrigida a falha de auditoria na preparação da NF-e, antes da reserva e do envio. A nota pode ser retomada no mesmo rascunho.
 

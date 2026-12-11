@@ -6,6 +6,7 @@ export const NFE_STATUS_SERVICE_RESPONSE_LIMIT = 256 * 1024;
 export const NFE_STATUS_SERVICE_TIMEOUT_MS = 15_000;
 
 import { isOfficialNfeEndpoint, resolveNationalNfeAuthority } from './nfe-national-authorities.mjs';
+import { nfeTransportDiagnostic } from './nfe-transport-diagnostic.mjs';
 
 const SOAP_NAMESPACE = 'http://www.w3.org/2003/05/soap-envelope';
 const NFE_NAMESPACE = 'http://www.portalfiscal.inf.br/nfe';
@@ -16,6 +17,50 @@ const SERVICE_VERSION = '4.00';
 
 function error(code, field, message) {
   return { code, field, message };
+}
+
+function statusTransportMessage({ transportErrorCode, httpStatus }) {
+  if (httpStatus === 401 || httpStatus === 403) {
+    return `A consulta à SEFAZ foi recusada (HTTP ${httpStatus}). Confira o certificado digital e, se o erro persistir, informe o código ao suporte.`;
+  }
+  if (httpStatus) {
+    return `A consulta à SEFAZ retornou HTTP ${httpStatus}. Tente novamente em alguns instantes.`;
+  }
+  switch (transportErrorCode) {
+    case 'ETIMEDOUT':
+      return 'A SEFAZ demorou para responder à consulta de status. Tente novamente em alguns instantes.';
+    case 'ENOTFOUND':
+    case 'EAI_AGAIN':
+      return 'O AvantaLab não conseguiu localizar o endereço da SEFAZ para consultar o status. Tente novamente em alguns instantes.';
+    case 'ECONNRESET':
+    case 'ECONNREFUSED':
+    case 'EHOSTUNREACH':
+    case 'ENETUNREACH':
+      return 'A conexão com a SEFAZ foi interrompida durante a consulta de status. Tente novamente em alguns instantes.';
+    case 'CLIENT_IDENTITY_UNAVAILABLE':
+    case 'CLIENT_IDENTITY_PREPARATION':
+      return 'O AvantaLab não conseguiu preparar o certificado digital para a consulta à SEFAZ. Confira o vínculo em Configurações → Certificado digital.';
+    case 'ERR_SSL_SSLV3_ALERT_BAD_CERTIFICATE':
+    case 'ERR_SSL_TLSV1_ALERT_UNKNOWN_CA':
+    case 'ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED':
+    case 'ERR_SSL_TLSV1_ALERT_CERTIFICATE_EXPIRED':
+      return 'A SEFAZ não aceitou o certificado digital na conexão. Confira a validade e o vínculo em Configurações → Certificado digital.';
+    case 'CERT_HAS_EXPIRED':
+    case 'CERT_NOT_YET_VALID':
+    case 'UNABLE_TO_VERIFY_LEAF_SIGNATURE':
+    case 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY':
+    case 'DEPTH_ZERO_SELF_SIGNED_CERT':
+    case 'SELF_SIGNED_CERT_IN_CHAIN':
+    case 'ERR_TLS_CERT_ALTNAME_INVALID':
+      return 'O AvantaLab não conseguiu validar o certificado do serviço da SEFAZ. Se o aviso persistir, informe ao suporte.';
+    case 'EPROTO':
+    case 'ERR_SSL_TLSV1_ALERT_ACCESS_DENIED':
+    case 'ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR':
+    case 'ERR_SSL_UNSAFE_LEGACY_RENEGOTIATION_DISABLED':
+      return 'A conexão segura com a SEFAZ falhou durante a consulta de status. Se o aviso persistir, informe ao suporte.';
+    default:
+      return 'Não foi possível conectar à SEFAZ para consultar o status. Tente novamente em alguns instantes.';
+  }
 }
 
 function baseDiagnostic() {
@@ -140,8 +185,7 @@ export function parseNfeStatusServiceSoapResponse(value, { issuerUf = 'SP', envi
   }
   const rootAttributes = rootOpeningTag(xml, 'retConsStatServ');
   if (!rootAttributes) {
-    const faultReason = tagValue(xml, 'Text') || tagValue(xml, 'faultstring');
-    result.errors.push(error('AV-NFE-STATUS-ROOT', 'response.retConsStatServ', faultReason || 'A resposta não contém retConsStatServ.'));
+    result.errors.push(error('AV-NFE-STATUS-ROOT', 'response.retConsStatServ', 'A SEFAZ não retornou o status do serviço no formato esperado. Tente novamente em alguns instantes.'));
     return result;
   }
   result.version = attributeValue(rootAttributes, 'versao');
@@ -238,9 +282,13 @@ export function createNfeStatusServiceAdapter({
           issuerUf: authority?.issuerUf,
           environment,
         });
-      } catch {
-        diagnostic.errors.push(error('AV-NFE-STATUS-NETWORK', 'transport', 'A conexão segura com o serviço de status não foi concluída.'));
+      } catch (cause) {
+        const transportFailure = nfeTransportDiagnostic(cause);
+        diagnostic.errors.push(error('AV-NFE-STATUS-NETWORK', 'transport', statusTransportMessage(transportFailure)));
         diagnostic.latencyMs = Math.max(0, now() - startedAt);
+        if (environment === 'producao') console.warn('AVANTA_NFE_STATUS_TRANSPORT', {
+          authority: diagnostic.authority, environment, latencyMs: diagnostic.latencyMs, ...transportFailure,
+        });
         return diagnostic;
       }
       diagnostic.latencyMs = Math.max(0, now() - startedAt);
@@ -252,7 +300,7 @@ export function createNfeStatusServiceAdapter({
       diagnostic.serviceOperational = parsed.serviceOperational;
       diagnostic.errors.push(...parsed.errors);
       if (parsed.valid && !parsed.serviceOperational) {
-        diagnostic.errors.push(error('AV-NFE-STATUS-UNAVAILABLE', 'response.cStat', `A SEFAZ respondeu ${parsed.cStat}: ${parsed.xMotivo}.`));
+        diagnostic.errors.push(error('AV-NFE-STATUS-UNAVAILABLE', 'response.cStat', `A SEFAZ retornou o status ${parsed.cStat} e não confirmou que o serviço está em operação. Tente novamente em alguns instantes.`));
       }
       diagnostic.valid = parsed.valid && parsed.serviceOperational && diagnostic.errors.length === 0;
       diagnostic.warnings = ['Esta consulta verifica somente a disponibilidade do autorizador; ela não envia, autoriza ou cancela NF-e.'];

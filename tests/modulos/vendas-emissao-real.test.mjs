@@ -81,12 +81,18 @@ test('protocolo simulado de produção gera procNFe e DANFE e recusa cruzamento 
   const { signedXml } = await createEphemeralLabSignedNfeXml(built.xml);
   const protocolXml = `<protNFe versao="4.00"><infProt><tpAmb>1</tpAmb><chNFe>${built.accessKey}</chNFe><dhRecbto>2026-11-06T12:00:01-03:00</dhRecbto><nProt>135260000000001</nProt><cStat>100</cStat></infProt></protNFe>`;
   const { createNfeAuthorizationAdapter } = await import('../../app/vendas/lib/server/nfe-authorization-service.mjs');
+  let serviceOperational = true;
+  let submissions = 0;
   let response = `<retEnviNFe xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00"><tpAmb>1</tpAmb><cUF>35</cUF><cStat>104</cStat>${protocolXml}</retEnviNFe>`;
   const adapter = createNfeAuthorizationAdapter({
     environment: 'producao',
     certificateAdapter: { inspectBinding: async () => ({ valid: true, readyForMutualTls: true, readyForXmlSignature: true }) },
-    statusAdapter: { checkAvailability: async ({ environment }) => ({ valid: environment === 'producao', serviceOperational: true }) },
+    statusAdapter: { checkAvailability: async ({ environment }) => ({
+      valid: environment === 'producao' && serviceOperational, serviceOperational,
+      errors: serviceOperational ? [] : [{ message: 'A SEFAZ demorou para responder à consulta de status.' }],
+    }) },
     transport: { configured: true, async postSoap(request) {
+      submissions++;
       assert.equal(request.environment, 'producao');
       assert.match(request.body, /<tpAmb>1<\/tpAmb>/);
       if (!response) throw new Error('simulated timeout');
@@ -94,6 +100,13 @@ test('protocolo simulado de produção gera procNFe e DANFE e recusa cruzamento 
     } },
   });
   const send = () => adapter.authorizeProtected({ signedXml, lotId: '1', expectedAccessKey: built.accessKey, beforeTransmission: async () => ({ ok: true }) });
+  serviceOperational = false;
+  const blocked = await adapter.authorizeProtected({ signedXml, lotId: '1', expectedAccessKey: built.accessKey, beforeTransmission: () => assert.fail('Consulta de status falhou antes do registro de envio.') });
+  assert.equal(blocked.errors[0].code, 'AV-NFE-AUTH-STATUS');
+  assert.equal(blocked.errors[0].message, 'A SEFAZ demorou para responder à consulta de status. Nenhuma NF-e foi enviada nesta tentativa.');
+  assert.equal(blocked.transmissionAttempted, false);
+  assert.equal(submissions, 0);
+  serviceOperational = true;
   const authorization = await send();
   assert.equal(authorization.authorized, true, JSON.stringify(authorization.errors));
   response = response.replace('<cStat>100</cStat>', '<cStat>225</cStat>');

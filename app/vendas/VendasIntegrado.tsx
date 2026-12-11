@@ -986,9 +986,10 @@ export default function VendasIntegrado({ initialContext, initialCompanyId }: { 
               const payload = await response.json().catch(() => ({}));
               const codes = [payload.cStat, ...(Array.isArray(payload.errors) ? payload.errors : []), payload.code]
                 .filter((code) => typeof code === 'string' && /^[A-Z0-9-]{1,80}$/.test(code)).join(', ');
+              const message = typeof payload.message === 'string' ? payload.message.trim() : '';
               deliver({ type: responseType, requestId, ok: response.ok && payload.ok === true,
-                message: response.ok && payload.ok === true ? 'SEFAZ-SP de produção operacional (107).'
-                  : `Falha na consulta à SEFAZ-SP de produção${codes ? ` (${codes})` : ''}.` });
+                message: message || (response.ok && payload.ok === true ? 'SEFAZ-SP de produção operacional (107).'
+                  : `Falha na consulta à SEFAZ-SP de produção${codes ? ` (${codes})` : ''}.`) });
               return;
             }
             if (event.data.type === FISCAL_CERTIFICATE_ACTIVATE_REQUEST_TYPE) {

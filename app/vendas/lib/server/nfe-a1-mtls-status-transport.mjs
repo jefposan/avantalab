@@ -17,6 +17,8 @@ export const NFE_A1_MTLS_STATUS_TRANSPORT_REFERENCE = '2026-09-04';
 const MAX_PKCS12_BYTES = 5 * 1024 * 1024;
 const MAX_PASSPHRASE_BYTES = 512;
 const MAX_REQUEST_BYTES = 16 * 1024;
+const RETRYABLE_NETWORK_CODES = new Set(['ETIMEDOUT', 'ECONNRESET', 'ECONNREFUSED', 'EAI_AGAIN']);
+const RETRYABLE_HTTP_STATUSES = new Set([502, 503, 504]);
 const FORBIDDEN_FISCAL_OPERATION = /<(?:[A-Za-z_][\w.-]*:)?(?:NFe|enviNFe|inutNFe|evento|consSitNFe|consReciNFe)\b|<(?:[A-Za-z_][\w.-]*:)?(?:CNPJ|CPF|chNFe)\b/i;
 
 function statusRequestIsSafe({ endpoint, action, contentType, body, secureCertificateReference, timeoutMs, maxResponseBytes, followRedirects, issuerUf, environment }, allowProductionSpStatus) {
@@ -53,7 +55,7 @@ function readResponse(response, maxResponseBytes) {
     const declaredLength = Number(response?.headers?.['content-length'] || 0);
     if (status !== 200) {
       response?.resume?.();
-      reject(new Error('O serviço de status devolveu um código HTTP inesperado.'));
+      reject(Object.assign(new Error('O serviço de status devolveu um código HTTP inesperado.'), { code: 'HTTP_STATUS', httpStatus: status }));
       return;
     }
     if (Number.isFinite(declaredLength) && declaredLength > maxResponseBytes) {
@@ -80,7 +82,8 @@ function readResponse(response, maxResponseBytes) {
       }
       chunks.push(bytes);
     });
-    response.on('error', () => fail(new Error('A resposta do serviço de status foi interrompida.')));
+    response.on('error', fail);
+    response.on('aborted', () => fail(Object.assign(new Error('A resposta do serviço de status foi interrompida.'), { code: 'ECONNRESET' })));
     response.on('end', () => {
       if (settled) return;
       settled = true;
@@ -121,8 +124,10 @@ function postWithMutualTls({ requestImpl, url, request, pkcs12, passphrase }) {
         .then((value) => finish(resolve, value))
         .catch((error) => finish(reject, error));
     });
-    socketRequest.setTimeout(request.timeoutMs, () => socketRequest.destroy(new Error('A consulta de status excedeu o tempo limite.')));
-    socketRequest.on('error', () => finish(reject, new Error('A conexão mTLS com o serviço de status não foi concluída.')));
+    socketRequest.setTimeout(request.timeoutMs, () => {
+      socketRequest.destroy(Object.assign(new Error('A consulta de status excedeu o tempo limite.'), { code: 'ETIMEDOUT' }));
+    });
+    socketRequest.on('error', (cause) => finish(reject, cause));
     socketRequest.end(request.body, 'utf8');
   });
 }
@@ -147,22 +152,33 @@ export function createNfeA1MtlsStatusTransport({
     configured,
     async postSoap(request = {}) {
       if (!configured || !statusRequestIsSafe(request, allowProductionSpStatus)) throw new Error('A consulta mTLS de status não atende ao contrato seguro.');
-      const secret = await secretLoader.load(request.secureCertificateReference);
+      const unavailableIdentity = () => Object.assign(new Error('O certificado ativo não pôde ser carregado para a conexão mTLS.'), { code: 'CLIENT_IDENTITY_UNAVAILABLE' });
+      const secret = await secretLoader.load(request.secureCertificateReference).catch(() => { throw unavailableIdentity(); });
       const sourcePkcs12 = normalizePkcs12(secret?.pkcs12);
       let connectionPkcs12 = null;
       let passphrase = typeof secret?.passphrase === 'string' ? secret.passphrase : '';
       if (!sourcePkcs12 || sourcePkcs12.byteLength < 1 || sourcePkcs12.byteLength > MAX_PKCS12_BYTES || Buffer.byteLength(passphrase, 'utf8') < 1 || Buffer.byteLength(passphrase, 'utf8') > MAX_PASSPHRASE_BYTES) {
         sourcePkcs12?.fill(0);
         passphrase = '';
-        throw new Error('O certificado ativo não pôde ser carregado para a conexão mTLS.');
+        throw unavailableIdentity();
       }
       try {
-        connectionPkcs12 = await identityPreparer({ pkcs12: sourcePkcs12, passphrase, chainResolver });
-        if (!Buffer.isBuffer(connectionPkcs12) || connectionPkcs12.byteLength < 1 || connectionPkcs12.byteLength > MAX_PKCS12_BYTES) {
-          throw new Error('O certificado ativo não pôde ser preparado para a conexão mTLS.');
+        const preparationError = () => Object.assign(new Error('O certificado ativo não pôde ser preparado para a conexão mTLS.'), { code: 'CLIENT_IDENTITY_PREPARATION' });
+        try {
+          connectionPkcs12 = await identityPreparer({ pkcs12: sourcePkcs12, passphrase, chainResolver });
+        } catch {
+          throw preparationError();
         }
+        if (!Buffer.isBuffer(connectionPkcs12) || connectionPkcs12.byteLength < 1 || connectionPkcs12.byteLength > MAX_PKCS12_BYTES) throw preparationError();
         if (connectionPkcs12 !== sourcePkcs12) sourcePkcs12.fill(0);
-        return await postWithMutualTls({ requestImpl, url: new URL(request.endpoint), request, pkcs12: connectionPkcs12, passphrase });
+        const postStatus = () => postWithMutualTls({ requestImpl, url: new URL(request.endpoint), request, pkcs12: connectionPkcs12, passphrase });
+        try {
+          return await postStatus();
+        } catch (cause) {
+          // Esta consulta só envia consStatServ. O transporte de autorização não é repetido.
+          if (!RETRYABLE_NETWORK_CODES.has(cause?.code) && !RETRYABLE_HTTP_STATUSES.has(cause?.httpStatus)) throw cause;
+          return await postStatus();
+        }
       } finally {
         connectionPkcs12?.fill(0);
         sourcePkcs12.fill(0);

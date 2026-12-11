@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { EventEmitter } from 'node:events';
 
 import {
   NFE_AUTHORITIES,
@@ -9,6 +10,8 @@ import {
   resolveNationalNfeAuthorityByCode,
 } from '../../app/vendas/lib/server/nfe-national-authorities.mjs';
 import { createNfeStatusServiceAdapter } from '../../app/vendas/lib/server/nfe-status-service.mjs';
+import { createNfeA1MtlsStatusTransport } from '../../app/vendas/lib/server/nfe-a1-mtls-status-transport.mjs';
+import { handleNfeProductionStatusRequest } from '../../app/vendas/lib/server/nfe-certificate-installation-http.mjs';
 import { buildNfeAuthorizationSoapRequest } from '../../app/vendas/lib/server/nfe-authorization-service.mjs';
 
 test('catálogo nacional cobre as 27 UFs para NF-e 4.00', () => {
@@ -85,4 +88,91 @@ test('autorização deriva o autorizador nacional da chave assinada', () => {
   assert.equal(request.issuerUf, 'CE');
   assert.equal(request.endpoint, resolveNationalNfeAuthority({ uf: 'CE' }).endpoints.authorization);
   assert.match(request.envelope, /NFeAutorizacao4/);
+});
+
+test('status de produção repete falha transitória e registra apenas códigos seguros se persistir', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const successBody = '<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope"><soap:Body><retConsStatServ versao="4.00"><tpAmb>1</tpAmb><cUF>35</cUF><cStat>107</cStat><xMotivo>Servico em Operacao</xMotivo><dhRecbto>2026-12-11T15:00:00-03:00</dhRecbto></retConsStatServ></soap:Body></soap:Envelope>';
+  const companyId = '10000000-0000-4000-8000-000000000001';
+  for (const { outcomes, expected, httpStatus, message } of [
+    { outcomes: ['ECONNRESET', 200] },
+    { outcomes: [503, 200] },
+    { outcomes: [503, 504], expected: 'HTTP_STATUS', httpStatus: 504, message: /retornou HTTP 504/ },
+    { outcomes: [403], expected: 'HTTP_STATUS', httpStatus: 403, message: /recusada \(HTTP 403\)/ },
+    { outcomes: ['ETIMEDOUT', 'ETIMEDOUT'], expected: 'ETIMEDOUT', httpStatus: 0, message: /demorou para responder/ },
+    { outcomes: ['ECONNRESET', 'ECONNRESET'], expected: 'ECONNRESET', httpStatus: 0, message: /conexão com a SEFAZ foi interrompida/ },
+    { outcomes: ['ERR_SSL_SSLV3_ALERT_BAD_CERTIFICATE'], expected: 'ERR_SSL_SSLV3_ALERT_BAD_CERTIFICATE', httpStatus: 0, message: /SEFAZ não aceitou o certificado digital/ },
+    { outcomes: ['PRIVATE_DEBUG_CODE'], expected: 'CONNECTION_FAILED', httpStatus: 0, message: /Não foi possível conectar à SEFAZ/ },
+  ]) {
+    let loads = 0;
+    const requests = [];
+    const original = Buffer.from('identidade-sintetica');
+    const identity = Buffer.from('identidade-mtls-sintetica');
+    const transport = createNfeA1MtlsStatusTransport({
+      allowProductionSpStatus: true,
+      secretLoader: { configured: true, async load() { loads++; return { pkcs12: original, passphrase: 'frase-sintetica' }; } },
+      chainResolver: { configured: true, resolve() {} },
+      identityPreparer: async () => identity,
+      requestImpl(options, receive) {
+        const request = new EventEmitter();
+        request.setTimeout = () => {};
+        request.end = (body) => {
+          assert.equal(options.rejectUnauthorized, true);
+          assert.match(body, /<consStatServ/);
+          assert.doesNotMatch(body, /<enviNFe|<chNFe|<CNPJ/);
+          const outcome = outcomes[requests.push(body) - 1];
+          if (typeof outcome === 'string') {
+            request.emit('error', Object.assign(new Error('dados técnicos privados'), { code: outcome }));
+            return;
+          }
+          const response = Object.assign(new EventEmitter(), { statusCode: outcome, resume() {} });
+          receive(response);
+          response.emit('data', successBody);
+          response.emit('end');
+        };
+        return request;
+      },
+    });
+    const adapter = createNfeStatusServiceAdapter({
+      allowProductionSpStatus: true, transport,
+      certificateAdapter: { async inspectBinding() { return { valid: true, readyForMutualTls: true }; } },
+    });
+    const previousLogs = warn.mock.callCount();
+    const result = await adapter.checkAvailability({
+      secureReference: 'vault://certificate/01234567-89ab-4def-8123-456789abcdef', issuerUf: 'SP', environment: 'producao',
+    });
+    assert.equal(loads, 1);
+    assert.equal(requests.length, outcomes.length);
+    assert.equal(identity.every(byte => byte === 0), true);
+    assert.equal(original.every(byte => byte === 0), true);
+    assert.equal(result.transmissionAttempted, false);
+    if (expected) {
+      assert.equal(result.valid, false);
+      assert.equal(result.errors[0].code, 'AV-NFE-STATUS-NETWORK');
+      assert.match(result.errors[0].message, message);
+      const reply = await handleNfeProductionStatusRequest({
+        companyId, request: new Request('https://example.test/fiscal/certificate', { method: 'POST' }),
+        runtime: {
+          configured: true, checkProductionStatus: async () => result,
+          accessResolver: { resolve: async () => ({
+            authenticated: true,
+            boundary: { companyId, userActive: true, membershipActive: true, companyActive: true, moduleActive: true },
+            effectivePermissions: { 'fiscal.configure': true },
+          }) },
+        },
+      });
+      assert.equal(reply.status, 200);
+      const payload = await reply.json();
+      assert.equal(payload.ok, false);
+      assert.equal(payload.message, result.errors[0].message);
+      assert.doesNotMatch(JSON.stringify(payload), /dados técnicos privados|PRIVATE_DEBUG_CODE|vault:|frase-sintetica/);
+      const [name, diagnostic] = warn.mock.calls.at(-1).arguments;
+      assert.equal(name, 'AVANTA_NFE_STATUS_TRANSPORT');
+      assert.deepEqual(diagnostic, { authority: 'SEFAZ São Paulo', environment: 'producao', latencyMs: result.latencyMs, transportErrorCode: expected, httpStatus });
+    } else {
+      assert.equal(result.valid, true);
+      assert.equal(result.cStat, '107');
+      assert.equal(warn.mock.callCount(), previousLogs);
+    }
+  }
 });

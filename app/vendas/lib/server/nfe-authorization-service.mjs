@@ -201,8 +201,13 @@ export function createNfeAuthorizationAdapter({ certificateAdapter, statusAdapte
     try {
       const status = statusAdapter && typeof statusAdapter.checkAvailability === 'function' ? await statusAdapter.checkAvailability({ secureReference, expectedDocument, expectedMode, issuerUf: request.issuerUf, environment }) : null;
       diagnostic.statusServiceOperational = status?.valid === true && status?.serviceOperational === true;
-      if (!diagnostic.statusServiceOperational) diagnostic.errors.push(error('AV-NFE-AUTH-STATUS', 'statusService', status?.errors?.[0]?.message || 'O serviço de autorização não teve disponibilidade confirmada.'));
-    } catch { diagnostic.errors.push(error('AV-NFE-AUTH-STATUS', 'statusService', 'A disponibilidade da SEFAZ não pôde ser confirmada.')); }
+      if (!diagnostic.statusServiceOperational) {
+        const message = status?.errors?.[0]?.message || 'A disponibilidade da SEFAZ não pôde ser confirmada.';
+        diagnostic.errors.push(error('AV-NFE-AUTH-STATUS', 'statusService', `${message} Nenhuma NF-e foi enviada nesta tentativa.`));
+      }
+    } catch {
+      diagnostic.errors.push(error('AV-NFE-AUTH-STATUS', 'statusService', 'A consulta à SEFAZ falhou. Nenhuma NF-e foi enviada nesta tentativa.'));
+    }
     if (!diagnostic.transportConfigured) diagnostic.errors.push(error('AV-NFE-AUTH-TRANSPORT', 'transport', 'O transporte SOAP 1.2 com mTLS ainda não está instalado.'));
     if (diagnostic.errors.length) { diagnostic.warnings = ['Nenhuma conexão de autorização foi aberta e nenhuma NF-e foi transmitida.']; return diagnostic; }
     if (typeof options.beforeTransmission === 'function') {
