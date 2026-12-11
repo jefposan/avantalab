@@ -15,7 +15,7 @@ function run({field='',action=false}={}){
  const button={focus:()=>focused.push('action'),scrollIntoView:()=>scrolled.push('action')};
  const input=field?{id:field}:null;
  const root={querySelector:selector=>selector==='#note-save-validation-message'?message:selector==='[data-validation-summary]'?summary:selector.includes('data-fiscal-correction-action')?(action?button:null):selector.includes(`[name="${field}"]`)?input:null};
- const scope={exports:{},useEffect:fn=>effect=fn,validationFocus:{field,message:'A emissão deve pertencer ao ambiente fiscal configurado.',attempt:1},savingFiscal:false,formRef:{current:root},fiscalValidationTarget,lines:[],focarCampoComErro:(...args)=>helperCalls.push(args),window:{matchMedia:()=>({matches:true})}};
+ const scope={exports:{},useEffect:fn=>effect=fn,validationFocus:{field,message:'A emissão deve pertencer ao ambiente fiscal configurado.',attempt:1},savingFiscal:false,fiscalAuthorized:false,formRef:{current:root},fiscalValidationTarget,lines:[],focarCampoComErro:(...args)=>helperCalls.push(args),window:{matchMedia:()=>({matches:true})}};
  vm.runInNewContext(ts.transpileModule(focus.getText(ast),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,scope);effect();
  return{helperCalls,focused,scrolled,message,input};
 }

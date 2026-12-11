@@ -1,3 +1,7 @@
+## 3.4.0.121 — Vendas: acompanhar a NF-e no aviso junto aos botões
+
+- O aviso da nota acompanha a gravação, a preparação, a emissão, a consulta e o resultado. Quando a SEFAZ autoriza, a confirmação substitui o aviso anterior e dá acesso ao XML e ao DANFE.
+
 ## 3.4.0.120 — Vendas: mostrar o resultado da consulta da NF-e junto às ações
 
 - O andamento da consulta da NF-e e seu retorno aparecem em um único aviso padrão junto aos botões. O resumo identifica a autorização pendente enquanto o retorno está em aberto.

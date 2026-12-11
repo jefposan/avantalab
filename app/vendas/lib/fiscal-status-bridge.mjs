@@ -556,8 +556,20 @@ export function parseFiscalValidateResponse(data) {
   });
 }
 
+export function isNfeAuthorizedState(state) {
+  return SUCCESS_STATES.has(state);
+}
+
 export function fiscalConsultationFeedback(status, requestError) {
   const failedQuery = 'Não foi possível consultar a situação';
+  if (isNfeAuthorizedState(status?.state)) return {
+    title: 'NF-e autorizada',
+    message: [
+      status.environment === 'homologacao' ? 'Autorizada em homologação, sem valor fiscal.' : 'A SEFAZ confirmou a autorização.',
+      text(status.protocolNumber) ? `Protocolo ${text(status.protocolNumber)}.` : '',
+    ].filter(Boolean).join(' '),
+    error: false,
+  };
   if (text(requestError)) return { title: failedQuery, message: text(requestError), error: true };
   if (['submitted', 'processing'].includes(status?.state)) {
     if (status.consultationErrorCode) return {
@@ -569,7 +581,7 @@ export function fiscalConsultationFeedback(status, requestError) {
   }
   if (status?.state === 'rejected') return {
     title: 'NF-e rejeitada',
-    message: text(status.statusReason) || 'Revise os dados fiscais da nota antes de uma nova tentativa.',
+    message: [text(status.statusCode), text(status.statusReason) || 'Revise os dados fiscais da nota antes de uma nova tentativa.'].filter(Boolean).join(' · '),
     error: true,
   };
   if (status?.state === 'signed') {

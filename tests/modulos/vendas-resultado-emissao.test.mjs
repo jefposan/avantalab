@@ -6,7 +6,7 @@ import ts from 'typescript';
 import {fiscalNoteResult,nfeStandardCancellationAvailability,nfePublicConsultationUrl} from '../../app/vendas/lib/fiscal-note-result.mjs';
 import {handleFiscalEmissionStatusRequest} from '../../app/vendas/lib/server/fiscal-emission-status-http.mjs';
 import {createFiscalEmissionStatusService} from '../../app/vendas/lib/server/fiscal-emission-status-service.mjs';
-import {fiscalConsultationFeedback} from '../../app/vendas/lib/fiscal-status-bridge.mjs';
+import {fiscalConsultationFeedback,isNfeAuthorizedState} from '../../app/vendas/lib/fiscal-status-bridge.mjs';
 import {createNfeAuthorizationAdapter,parseNfeAuthorizationSoapResponse} from '../../app/vendas/lib/server/nfe-authorization-service.mjs';
 import {fiscalCheckoutCorrection} from '../../app/vendas/lib/fiscal-correction.mjs';
 import {createCommercialNfeCancellationService,NFE_CANCELLATION_CONFIRMATION} from '../../app/vendas/lib/server/commercial-nfe-cancellation.mjs';
@@ -79,7 +79,12 @@ test('concluir emissão abre a nota certa; pendência de cadastro continua na co
  const source=readFileSync('app/vendas/sistema/VendasServicosPrototype.tsx','utf8'),ast=ts.createSourceFile('test.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
  const fn=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name.text==='FiscalView');
  const declaration=fn.body.statements.find(n=>ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.text==='checkoutAndShowResult'));
- let response,opened=[];const scope={exports:{},onCheckout:async()=>response,openFiscalResult:draft=>opened.push(draft),setRemoteStatuses:()=>{}};
+ let response,opened=[],reads=[];
+ let cache={[emissionId]:{...status,state:'signed',version:5,statusCode:'217',authorized:false}};
+ let sync={[emissionId]:{loading:false,message:'',feedback:{title:'NF-e não localizada'}}};
+ const scope={exports:{},isNfeAuthorizedState,onCheckout:async()=>response,openFiscalResult:draft=>opened.push(draft),
+  setRemoteStatuses:update=>{cache=update(cache);},setStatusSync:update=>{sync=update(sync);},
+  requestFiscalStatus:(draft,...flags)=>reads.push([draft.emissionId,...flags])};
  vm.runInNewContext(ts.transpileModule(declaration.getText(ast)+'\nexports.run=checkoutAndShowResult;',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,scope);
  const draft={id:'draft',number:'1',series:'1'};
  response={ok:false,code:'AV-NFE-AUTH-CERTIFICATE',emission:{emissionId,state:'signed',version:4}};await scope.exports.run(draft,'issue');assert.equal(opened.length,0);
@@ -87,6 +92,13 @@ test('concluir emissão abre a nota certa; pendência de cadastro continua na co
  opened=[];await scope.exports.run(draft,'save');assert.equal(opened.length,0);
  response={ok:false,emission:{emissionId,state:'submitted',version:5}};await scope.exports.run(draft,'issue');assert.equal(opened.length,0);
  response={ok:false,code:'AV-FISCAL-CHECKOUT-REJECTED',emission:{emissionId,state:'rejected',version:6}};await scope.exports.run(draft,'issue');assert.equal(opened.length,0);
+ response={ok:true,draftId:'saved-draft',emission:{emissionId,state:'authorized',version:7}};
+ await scope.exports.run({...draft,emissionId},'retry',false);
+ assert.equal(cache[emissionId].state,'authorized');
+ assert.equal(cache[emissionId].statusCode,'');
+ assert.equal(sync[emissionId].feedback,undefined);
+ assert.equal(opened.length,0);
+ assert.deepEqual(reads,[[emissionId]]);
 });
 
 
@@ -128,15 +140,16 @@ test('aviso junto às ações distingue falha de consulta, resultado pendente, r
   message:'A consulta ainda não confirmou o resultado da nota. Você pode consultar novamente.',
   error:false,
  });
- assert.equal(fiscalConsultationFeedback({...pending,state:'rejected',statusReason:'CFOP incompatível'}).message,'CFOP incompatível');
+ assert.equal(fiscalConsultationFeedback({...pending,state:'rejected',statusCode:'778',statusReason:'CFOP incompatível'}).message,'778 · CFOP incompatível');
  assert.match(fiscalConsultationFeedback({...pending,state:'signed',statusCode:'217'}).message,/217.*número da nota foram preservados/);
  assert.equal(fiscalConsultationFeedback(undefined,'Tempo limite da consulta').message,'Tempo limite da consulta');
- assert.equal(fiscalConsultationFeedback(status),undefined);
+ assert.equal(fiscalConsultationFeedback(status,'Falha antiga').title,'NF-e autorizada');
+ assert.match(fiscalConsultationFeedback(status).message,/Protocolo/);
 
  const source=readFileSync('app/vendas/sistema/VendasServicosPrototype.tsx','utf8');
  assert.match(source,/className=\{\x60order-actions[^>]+>[\s\S]*?idMensagem=\{fiscalSaveError \? 'note-save-validation-message' : 'note-consultation-message'\}[\s\S]*?Consultar situação/);
  assert.match(source,/pendingFiscalConsultation \? 'Aguardando autorização'/);
- assert.match(source,/pending\.consult \? fiscalConsultationFeedback\(statusResponse\.emission\)/);
+ assert.match(source,/pendingFiscalConsultation\?\.feedback \?\? fiscalConsultationFeedback\(correction.status\)/);
 });
 
 test('reabrir nota carregada conserva documentos e não dispara leitura ou consulta externa',()=>{

@@ -1,5 +1,6 @@
 .aviso {
-  --av-aviso-tinta: color-mix(in srgb, var(--av-danger, #b42318) 72%, var(--av-text-strong, #1e293b));
+  --av-aviso-cor: var(--av-danger, #b42318);
+  --av-aviso-tinta: color-mix(in srgb, var(--av-aviso-cor) 72%, var(--av-text-strong, #1e293b));
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr);
   grid-column: 1 / -1;
@@ -7,11 +8,13 @@
   min-width: 0;
   padding: 16px;
   color: var(--av-aviso-tinta);
-  background: color-mix(in srgb, var(--av-danger, #b42318) 5%, var(--av-surface, #fff));
-  border: 1px solid color-mix(in srgb, var(--av-danger, #b42318) 24%, var(--av-surface, #fff));
+  background: color-mix(in srgb, var(--av-aviso-cor) 5%, var(--av-surface, #fff));
+  border: 1px solid color-mix(in srgb, var(--av-aviso-cor) 24%, var(--av-surface, #fff));
   border-radius: 12px;
   box-shadow: none;
 }
+.aviso[data-tom="informacao"] { --av-aviso-cor: var(--av-info, #0369a1); }
+.aviso[data-tom="sucesso"] { --av-aviso-cor: var(--av-success, #147a58); }
 .aviso:focus-visible { outline: 2px solid var(--av-aviso-tinta); outline-offset: 2px; }
 .icone { display: block; width: 24px; height: 24px; margin-top: 1px; }
 .conteudo { min-width: 0; }

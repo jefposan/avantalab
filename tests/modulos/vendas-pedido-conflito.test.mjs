@@ -35,8 +35,8 @@ function editorFor(opened, onCreated) {
   const issues = [];
   let conflict;
   const env = {
-    exports: {}, savingFiscal: false, finishBusyRef: {current:false}, setFiscalSaveTitle(){},
-    setSavingFiscal(){}, setFiscalSaveError(){}, setFiscalSaveIssue(){}, fiscalOnly:false,
+    exports: {}, savingFiscal: false, fiscalAuthorized: false, finishBusyRef: {current:false}, setFiscalSaveTitle(){},
+    setSavePhase(){}, setFiscalSaveError(){}, setFiscalSaveIssue(){}, fiscalOnly:false,
     orderReady:true, fiscalAttemptLocked:false, correction:null, fiscalEditor:null,
     initialRecord: null,
     savedRecordRef:{current:{persistence:{operationId:opened.id, version:opened.version}}},

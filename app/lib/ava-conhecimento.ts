@@ -3555,5 +3555,5 @@ GUIAS['vendas'] += ' Se uma NF-e de produção ficar sem confirmação, abra a m
 
 GUIAS['vendas'] += ' Consultar situação solicita imediatamente o retorno da mesma NF-e de produção. Se a consulta falhar, pode tentar novamente assim que a solicitação terminar, sem reenviar a nota.';
 GUIAS['vendas'] += ' Se Consultar situação retornar uma rejeição, revise o motivo na mesma nota e use a ação de emissão somente após a revisão. A consulta e o reenvio são ações distintas.';
-GUIAS['vendas'] += ' O andamento e o retorno de Consultar situação aparecem no mesmo aviso junto aos botões da nota. Quando houver falha, use a referência exibida no aviso se precisar relatar o problema.';
+GUIAS['vendas'] += ' A gravação, a preparação, a emissão, a consulta e a conclusão aparecem no aviso junto aos botões da nota. A autorização substitui o aviso anterior, inclusive o retorno 217. Use Ver XML e DANFE para abrir os documentos da nota. Se houver falha, use a referência exibida no aviso ao relatar o problema.';
 GUIAS['vendas'] += ' Se a nota estiver sendo enviada em outra sessão, consulte novamente após o envio concluir. A tentativa em andamento permanece vinculada à mesma NF-e.';

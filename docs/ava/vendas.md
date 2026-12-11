@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.120 -->
+<!-- ava-version: 3.4.0.121 -->
+
+> Revisão 3.4.0.121: Acompanhe a gravação, a preparação, a emissão e o retorno da NF-e no aviso junto aos botões. Quando a SEFAZ confirmar a autorização, o aviso mostra o resultado atual. Use Ver XML e DANFE para abrir os documentos da nota.
 
 > Revisão 3.4.0.120: Acompanhe Consultar situação no aviso único junto aos botões da nota. Se a consulta falhar, o aviso preserva a referência do retorno quando disponível e permite consultar novamente. Se outra sessão estiver enviando a mesma nota, a consulta pode ser refeita assim que o envio concluir.
 

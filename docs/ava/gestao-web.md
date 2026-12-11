@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.120 -->
+<!-- ava-version: 3.4.0.121 -->
+
+> Revisão 3.4.0.121: Sem impacto operacional na Gestão.
 
 > Revisão 3.4.0.120: Sem impacto operacional na Gestão.
 
