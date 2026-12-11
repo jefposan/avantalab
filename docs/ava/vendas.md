@@ -1,6 +1,6 @@
 <!-- ava-version: 3.4.0.112 -->
 
-> Revisão 3.4.0.112: preparação da separação de Vendas e serviços, sem impacto operacional enquanto a flag estiver desligada. A entrada continua pelo menu da Gestão e preserva sessão, concessões, dados e conexões. Não orientar novo cadastro ou reconexão por causa da separação.
+> Revisão 3.4.0.112: conferida apresentação da data com ano curto no detalhe de vendas do AvantaPreços, sem mudança de operação. Preparação da separação de Vendas e serviços, sem impacto operacional enquanto a flag estiver desligada. A entrada continua pelo menu da Gestão e preserva sessão, concessões, dados e conexões. Não orientar novo cadastro ou reconexão por causa da separação.
 
 > Revisão 3.4.0.101: Sem impacto operacional.
 

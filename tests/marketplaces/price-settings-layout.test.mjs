@@ -43,14 +43,17 @@ test('configurações separam preços, aparência e faturamento',()=>{
     assert.equal(checkbox.includes('disabled=""'),financeRevenueEnabled===undefined);
   }
 });
-test('rodapé mantém um único salvar e cadastro exige abrir Novo usuário',()=>{
+test('preferências não têm salvar geral e cadastro exige abrir Novo usuário',()=>{
   const html=renderToStaticMarkup(React.createElement(Users,{companyId:'company',settings,settingsError:'',request,onClose(){},onSettingsSaved(){},onReloadSettings(){}}));
   const header=html.match(/<header[^>]*>(.*?)<\/header>/s)?.[1];assert.ok(header);assert.match(header,/>Configurações do AvantaPreços<\/h2>/);
   const settingsFormId=html.match(/<form id="([^"]+)"/)?.[1];
   const footer=html.match(/<footer[^>]*>(.*?)<\/footer>/s)?.[1];
-  assert.ok(settingsFormId && footer?.includes(`form="${settingsFormId}"`));
-  assert.equal((html.match(/Salvar alterações/g)||[]).length,1);
-  assert.match(footer,/Salvar alterações/);
+  assert.ok(settingsFormId);
+  assert.equal(footer,undefined);
+  assert.equal((html.match(/Salvar alterações/g)||[]).length,0);
+  const source=readFileSync(resolve(root,'app/marketplaces/PriceCalculationSettings.tsx'),'utf8');
+  assert.match(source,/autoSaveRef.current/);
+  assert.match(source,/Tentar novamente/);
   assert.match(html, /Novo usuário/);
   assert.doesNotMatch(html, /aria-label="Criar usuário da consulta"/);
   const css=readFileSync(resolve(root,'app/marketplaces/marketplaces.module.css'),'utf8');

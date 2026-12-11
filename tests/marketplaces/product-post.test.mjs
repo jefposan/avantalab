@@ -120,7 +120,7 @@ test('legenda básica traz nome, detalhe opcional e preços, sem rótulo vazio',
  const product={...valid,name:'Fogão Elétrico Mondial Fast Cook FE-04',description:'Fogão Elétrico Mondial Fast Cook FE-04',details:'Caixa danificada.'};
  assert.equal(productPostCaption(product).replaceAll('\u00a0',' '),'Fogão Elétrico Mondial Fast Cook FE-04\n\nVoltagem: 127 V\n\nCondição: Novo\n\nDetalhe: Caixa danificada.\n\nDe: ~R$ 465,00~\n\n💰 *POR APENAS R$ 325,50*');
  const simple=productPostCaption({...product,details:'  '});assert.doesNotMatch(simple,/Detalhe:/);assert.match(simple,/Condição: Novo\n\nDe:/);
- const component=readFileSync('app/marketplaces/ProductPost.tsx','utf8');assert.match(component,/useState\(\(\)=>postSummary\(product.name\)\)/);assert.doesNotMatch(component,/postSummary\(product.description/);
+ const component=readFileSync('app/marketplaces/ProductPost.tsx','utf8');assert.match(component,/useState\(\(\)=>clearanceOffer\?\.description \|\| postSummary\(product.name\)\)/);assert.doesNotMatch(component,/postSummary\(product.description/);
 });
 
 test('Saldão Aline compartilha dois contatos e grupo após a legenda, sem alterar outras empresas',()=>{

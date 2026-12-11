@@ -4,6 +4,7 @@
 - Encaminhamento reversível da Gestão por flag, desligado por padrão; sem alteração das conexões ou permissões.
 - Fluxo oficial de publicação com destino Vendas, preview e guarda de primeira produção.
 - Acesso de validação pela sessão existente da Gestão, com seleção temporária do preview e sem troca global do menu.
+- Gate completo: atualiza testes desatualizados para as funções já aprovadas (salvamento automático, acesso Vendas, dados do post salvo, formato de anúncio próprio e atributos visuais). Corrige a data do detalhe de venda para o formatador compartilhado com ano curto.
 - Operação temporária autenticada reutiliza configurações fiscais no destino fixo sem revelar valores ou alterar os originais.
 - Produção permanece na Gestão até validar credenciais fiscais e operações autenticadas no preview.
 

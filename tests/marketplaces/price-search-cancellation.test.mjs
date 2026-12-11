@@ -51,7 +51,7 @@ test('AvantaPreços mostra retorno sem ofertas e falha no próprio produto; nunc
 });
 test('cancelar enquanto a sessão é obtida não dispara fetch posteriormente',async()=>{
  const controller=new AbortController();let release,calls=0;const exports={};
- const script=part('  const request =','  const lotCapture =')+'\nexports.request=request;';
+ const script=part('  const request =','  const requestSalesReport =')+'\nexports.request=request;';
  vm.runInNewContext(ts.transpileModule(script,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports,useCallback:fn=>fn,boundedPriceRequest,supabase:{auth:{getSession:()=>new Promise(done=>{release=done;})}},fetch:()=>{calls++;},Error});
  const pending=exports.request('/api',{signal:controller.signal});controller.abort();release({data:{session:{access_token:'test-only'}}});
  await assert.rejects(pending,{name:'AbortError'});assert.equal(calls,0);

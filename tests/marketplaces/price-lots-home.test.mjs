@@ -8,11 +8,12 @@ const app = readFileSync('app/marketplaces/consulta/MarketplaceMobileApp.tsx', '
 const preview = readFileSync('app/marketplaces/consulta/validacao-visual/page.tsx', 'utf8');
 const css = readFileSync('app/marketplaces/price-lots.module.css', 'utf8');
 
-test('topo da consulta e prévia têm somente os dois acessos de lote solicitados', () => {
+test('topo preserva os dois acessos de lote e permite Vendas na consulta autorizada', () => {
   for (const source of [app, preview]) {
     const bar = source.match(/<section className=\{lotStyles.captureBar\}[\s\S]*?<\/section>/)?.[0];
     assert.ok(bar);
-    assert.equal((bar.match(/<button /g) || []).length, 2);
+    assert.equal((bar.match(/<button /g) || []).length, source === app ? 3 : 2);
+    if(source===app){assert.match(bar,/canViewSales && company/);assert.match(bar,/>Vendas<\/button>/);}
     assert.match(bar, />Criar Lote<\/button>/);
     assert.match(bar, />Editar Lotes<\/button>/);
     assert.ok(!source.includes('Qual é o preço?'));

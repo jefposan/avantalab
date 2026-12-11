@@ -10,9 +10,9 @@ const form = { ean, productId: product.id, categoryId: 'MLB32130', price: 160, s
 test('nome de 67 caracteres é recusado antes do envio quando a categoria retorna limite 60, sem truncar o cadastro',()=>{
  const name='Mini Processador De Alimentos Pratic Red Lenoxx Pmp435 Cor Vermelho';
  const prepared={...preparation,product:{...product,name},constraints:{maxTitleLength:60,maxDescriptionLength:50000}};
- assert.match(publicationErrors(form,prepared).title,/67 caracteres.*até 60/);assert.equal(prepared.product.name,name);
- assert.equal(publicationErrors(form,{...prepared,product:{...product,name:'Mini Processador Lenoxx PMP435 Vermelho'}}).title,undefined);
- assert.equal(publicationErrors(form,{...prepared,constraints:{...prepared.constraints,maxTitleLength:70}}).title,undefined);
+ assert.match(publicationErrors({...form,publicationFormat:'own'},prepared).title,/67 caracteres.*até 60/);assert.equal(prepared.product.name,name);
+ assert.equal(publicationErrors({...form,publicationFormat:'own'},{...prepared,product:{...product,name:'Mini Processador Lenoxx PMP435 Vermelho'}}).title,undefined);
+ assert.equal(publicationErrors({...form,publicationFormat:'own'},{...prepared,constraints:{...prepared.constraints,maxTitleLength:70}}).title,undefined);
 });
 
 test('nome oficial de catálogo não é recusado pelo limite de título comum; cadastro local continua validado',()=>{

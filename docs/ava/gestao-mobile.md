@@ -1,6 +1,6 @@
 <!-- ava-version: 3.4.0.112 -->
 
-> Revisão 3.4.0.112: preparação da separação de Vendas e serviços, sem impacto operacional enquanto a flag estiver desligada. A entrada continua pelo menu da Gestão e preserva sessão, concessões, dados e conexões. Não orientar novo cadastro ou reconexão por causa da separação.
+> Revisão 3.4.0.112: conferida apresentação da data com ano curto no detalhe de vendas do AvantaPreços, sem mudança de operação. Preparação da separação de Vendas e serviços, sem impacto operacional enquanto a flag estiver desligada. A entrada continua pelo menu da Gestão e preserva sessão, concessões, dados e conexões. Não orientar novo cadastro ou reconexão por causa da separação.
 
 > Revisão 3.4.0.101: No AvantaPreços, use Vendas ao lado de Criar Lote e Editar Lotes para abrir o resultado do mês. No celular, toque em um card para abrir o pedido e use Voltar para Vendas para retornar à lista. O relatório fica disponível para quem tem acesso de leitura a Anúncios Marketplace ou permissão Registrar vendas no login dedicado. Em Vendas, use a chave Avisos de venda para ativar ou desativar as notificações. O toque no aviso abre o pedido, após login se necessário.
 

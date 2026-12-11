@@ -100,7 +100,7 @@ test('interface mantém dados, destaca erros e oferece foco no campo ou caracter
   const source=readFileSync('app/marketplaces/NewListing.tsx','utf8');
   assert.match(source,/setErrors\(detail.fields \|\| \{\}\)/);
   assert.match(source,/Conferir campo/);assert.match(source,/data-validation-error/);
-  assert.match(source,/id="new-attributes" tabIndex=\{-1\}/);
+  assert.match(source,/id="new-attributes"[^>]*tabIndex=\{-1\}/);
   assert.match(source,/new-publication-error/);
   const failure=source.slice(source.indexOf('const detail = failure as Error'),source.indexOf('const product = prepared'));
   assert.doesNotMatch(failure,/setForm\(|setPrepared\(|void publish\(/);

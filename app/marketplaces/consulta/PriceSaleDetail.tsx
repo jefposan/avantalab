@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { formatarMoeda } from '@/app/lib/formatters';
+import {marketplaceDateTimeLabel} from '@/app/modules/marketplaces/date-format';
 import { monthlySaleStatus } from '@/app/modules/marketplaces/sales-report-list';
 import styles from './marketplaces-mobile.module.css';
 
@@ -31,7 +32,7 @@ export default function PriceSaleDetail({ companyId, saleId, request, summary }:
   return <section className={styles.salePushSettings} aria-label="Detalhe da venda">
     {error ? <p role="alert">{error}</p> : sale ? <>
       <div><h1>Pedido #{sale.orderId}</h1><p>{sale.provider === 'magalu' ? 'Magalu' : sale.provider === 'direct' ? 'Venda direta' : 'Mercado Livre'} · {sale.account} · {monthlySaleStatus(sale.status)}</p>
-      {sale.date && Number.isFinite(Date.parse(sale.date)) && <p>{new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date(sale.date.length === 10 ? `${sale.date}T12:00:00-03:00` : sale.date))}</p>}</div>
+      {sale.date && Number.isFinite(Date.parse(sale.date)) && <p>{marketplaceDateTimeLabel(sale.date.length === 10 ? `${sale.date}T12:00:00-03:00` : sale.date)}</p>}</div>
       <ul>{sale.items.map((item, index) => <li key={index}>{item.quantity}× {item.title} · {money(item.unitPrice)}</li>)}</ul>
       <dl>{([['Bruto', sale.gross], ['Taxas', sale.fees], ['Frete', sale.freight], ['Líquido', sale.net]] as const).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{money(value)}</dd></div>)}</dl>
     </> : <p role="status">Carregando venda…</p>}

@@ -24,5 +24,5 @@ test('limite de notas e publicação não incorporam texto interno em descriçã
  const product=localProductData({name:'Produto',description:'Descrição pública',internalNotes:'Privado',internal_notes:'Privado',attributes:[],publication_form:{internalNotes:'Privado'}});
  assert.doesNotMatch(JSON.stringify(product),/Privado|internalNotes|internal_notes/);
  for(const file of ['mercadolivre-publication','magalu-editor','listing-edit-adapters'])assert.doesNotMatch(readFileSync(`app/modules/marketplaces/services/${file}.ts`,'utf8'),/product-internal-notes|internal_notes|internalNotes/);
- const post=readFileSync('app/marketplaces/ProductPost.tsx','utf8');assert.match(post,/\[details,setDetails\]=useState\(\(\)=>product.internalNotes \|\| ''\)/);assert.doesNotMatch(post,/setDetails\(product\.internalNotes/);
+ const post=readFileSync('app/marketplaces/ProductPost.tsx','utf8');assert.match(post,/\[details,setDetails\]=useState\(\(\)=>clearanceOffer\?\.details \?\? product.internalNotes \?\? ''\)/);assert.doesNotMatch(post,/setDetails\(product\.internalNotes/);
 });
