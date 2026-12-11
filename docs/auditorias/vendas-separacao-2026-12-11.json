@@ -1,6 +1,6 @@
 {
   "baseMain": "ed956baf7d6b3a21dc5f773af2413926769fabaa",
-  "estado": "preview-autenticado-validado-troca-pendente",
+  "estado": "concluido-publicado-validado",
   "gestaoAlterada": true,
   "vendasProject": "prj_tZ2AIToxcY3rIjn3uEpY2zXb9AaV",
   "routes": [
@@ -43,11 +43,7 @@
     "permissoes",
     "OAuth"
   ],
-  "pendencias": [
-    "troca e reversao",
-    "confirmacao do isolamento dos builds",
-    "revogar excecao temporaria do alias"
-  ],
+  "pendencias": [],
   "modeloConfirmado": "reutilizar configurações necessárias, preservando originais",
   "preview": {
     "id": "dpl_8XjPBcjM1fW7M8WFMeGRJo8HXUPi",
@@ -70,5 +66,454 @@
     "operacoes": "formulário e bloqueio de pedido sem cliente; nenhuma cobrança, baixa ou emissão real",
     "retornoGestao": true,
     "suiteCompleta": "684 arquivos; zero falhas"
+  },
+  "versao": "3.4.0.113",
+  "sourceSha": "522898def40180fbc42bbc30669c7ba516fa9751",
+  "producaoVendas": {
+    "id": "dpl_HN15SZ5WhNN84dv8VA4jo2Apeeok",
+    "estado": "READY",
+    "dominio": "avanta-vendas-web.vercel.app"
+  },
+  "producaoGestao": {
+    "id": "dpl_FMBur5PgQuHqv8eULSmuSQAN8sJg",
+    "estado": "READY",
+    "dominio": "avantalab.com.br"
+  },
+  "excecaoPreview": "revogada; alias voltou a solicitar autenticação Vercel",
+  "apisSemSessao": [
+    {
+      "path": "/api/modulos/vendas/catalogo",
+      "method": "GET",
+      "status": 403,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/commercial/customers/import",
+      "method": "POST",
+      "status": 401,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/commercial/customers",
+      "method": "POST",
+      "status": 401,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/commercial/operations",
+      "method": "POST",
+      "status": 401,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/commercial/orders/workflow",
+      "method": "POST",
+      "status": 401,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/commercial/overview",
+      "method": "GET",
+      "status": 403,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/commercial/policy",
+      "method": "GET",
+      "status": 401,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/commercial/receivables",
+      "method": "POST",
+      "status": 401,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/commercial/revenue",
+      "method": "GET",
+      "status": 401,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/commercial/services/attachments",
+      "method": "GET",
+      "status": 400,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/commercial/services/workflow",
+      "method": "POST",
+      "status": 401,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/commercial/stock",
+      "method": "POST",
+      "status": 401,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/commercial/suppliers",
+      "method": "POST",
+      "status": 401,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/fiscal/backup-notas",
+      "method": "GET",
+      "status": 401,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/fiscal/certificate",
+      "method": "GET",
+      "status": 401,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/fiscal/checkout",
+      "method": "POST",
+      "status": 401,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/fiscal/documents/00000000-0000-4000-8000-000000000000/cancel",
+      "method": "POST",
+      "status": 400,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/fiscal/documents/00000000-0000-4000-8000-000000000000/continue",
+      "method": "POST",
+      "status": 400,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/fiscal/documents/00000000-0000-4000-8000-000000000000/correction",
+      "method": "POST",
+      "status": 400,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/fiscal/documents/00000000-0000-4000-8000-000000000000/download",
+      "method": "POST",
+      "status": 400,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/fiscal/documents/00000000-0000-4000-8000-000000000000/number",
+      "method": "POST",
+      "status": 400,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/fiscal/documents/00000000-0000-4000-8000-000000000000/prepare",
+      "method": "POST",
+      "status": 400,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/fiscal/documents/00000000-0000-4000-8000-000000000000/validate",
+      "method": "POST",
+      "status": 400,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/fiscal/documents",
+      "method": "GET",
+      "status": 401,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/fiscal/drafts/00000000-0000-4000-8000-000000000000/delete",
+      "method": "POST",
+      "status": 401,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/fiscal/editor",
+      "method": "POST",
+      "status": 401,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/fiscal/profile",
+      "method": "GET",
+      "status": 401,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/fiscal/rules",
+      "method": "GET",
+      "status": 401,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/fiscal/status/00000000-0000-4000-8000-000000000000",
+      "method": "GET",
+      "status": 401,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/api/modulos/vendas/perfil",
+      "method": "GET",
+      "status": 401,
+      "contentType": "application/json"
+    }
+  ],
+  "reversao": {
+    "gestaoAnterior": "dpl_4QLLicFimpab7sx3U7j6uKN5hYxL",
+    "vendasAnterior": "dpl_BRoVEW1UZRckcQM15rvezsxRTzuM",
+    "procedimento": "Desligar VENDAS_WEB_INDEPENDENTE e republicar Gestão pela fila oficial a partir da main atual. As 32 entradas legadas voltam ao build. Dados e configurações originais preservados."
+  },
+  "sourceShaGestao": "f8e394c394b855b3c5819ed0d60078bcd94b84fc",
+  "rotasLegadasNoBuildGestao": 0,
+  "endpointTemporarioNoBuildGestao": false,
+  "entradasRetiradas": 32,
+  "validacaoProducao": {
+    "sessao": "Gestor Master, perfil Saldão Aline; sem novo login",
+    "menu": "abertura, catálogo com dois produtos, filtro e retorno Dashboard confirmados",
+    "assets": "11 scripts do iframe com prefixo /vendas-assets; CSS HTTP 200",
+    "proxy": {
+      "routes": [
+        {
+          "path": "/api/modulos/vendas/catalogo",
+          "method": "GET",
+          "status": 403,
+          "expected": 403,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/commercial/customers/import",
+          "method": "POST",
+          "status": 401,
+          "expected": 401,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/commercial/customers",
+          "method": "POST",
+          "status": 401,
+          "expected": 401,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/commercial/operations",
+          "method": "POST",
+          "status": 401,
+          "expected": 401,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/commercial/orders/workflow",
+          "method": "POST",
+          "status": 401,
+          "expected": 401,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/commercial/overview",
+          "method": "GET",
+          "status": 403,
+          "expected": 403,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/commercial/policy",
+          "method": "GET",
+          "status": 401,
+          "expected": 401,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/commercial/receivables",
+          "method": "POST",
+          "status": 401,
+          "expected": 401,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/commercial/revenue",
+          "method": "GET",
+          "status": 401,
+          "expected": 401,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/commercial/services/attachments",
+          "method": "GET",
+          "status": 400,
+          "expected": 400,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/commercial/services/workflow",
+          "method": "POST",
+          "status": 401,
+          "expected": 401,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/commercial/stock",
+          "method": "POST",
+          "status": 401,
+          "expected": 401,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/commercial/suppliers",
+          "method": "POST",
+          "status": 401,
+          "expected": 401,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/fiscal/backup-notas",
+          "method": "GET",
+          "status": 401,
+          "expected": 401,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/fiscal/certificate",
+          "method": "GET",
+          "status": 401,
+          "expected": 401,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/fiscal/checkout",
+          "method": "POST",
+          "status": 401,
+          "expected": 401,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/fiscal/documents/00000000-0000-4000-8000-000000000000/cancel",
+          "method": "POST",
+          "status": 400,
+          "expected": 400,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/fiscal/documents/00000000-0000-4000-8000-000000000000/continue",
+          "method": "POST",
+          "status": 400,
+          "expected": 400,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/fiscal/documents/00000000-0000-4000-8000-000000000000/correction",
+          "method": "POST",
+          "status": 400,
+          "expected": 400,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/fiscal/documents/00000000-0000-4000-8000-000000000000/download",
+          "method": "POST",
+          "status": 400,
+          "expected": 400,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/fiscal/documents/00000000-0000-4000-8000-000000000000/number",
+          "method": "POST",
+          "status": 400,
+          "expected": 400,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/fiscal/documents/00000000-0000-4000-8000-000000000000/prepare",
+          "method": "POST",
+          "status": 400,
+          "expected": 400,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/fiscal/documents/00000000-0000-4000-8000-000000000000/validate",
+          "method": "POST",
+          "status": 400,
+          "expected": 400,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/fiscal/documents",
+          "method": "GET",
+          "status": 401,
+          "expected": 401,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/fiscal/drafts/00000000-0000-4000-8000-000000000000/delete",
+          "method": "POST",
+          "status": 401,
+          "expected": 401,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/fiscal/editor",
+          "method": "POST",
+          "status": 401,
+          "expected": 401,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/fiscal/profile",
+          "method": "GET",
+          "status": 401,
+          "expected": 401,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/fiscal/rules",
+          "method": "GET",
+          "status": 401,
+          "expected": 401,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/fiscal/status/00000000-0000-4000-8000-000000000000",
+          "method": "GET",
+          "status": 401,
+          "expected": 401,
+          "equal": true
+        },
+        {
+          "path": "/api/modulos/vendas/perfil",
+          "method": "GET",
+          "status": 401,
+          "expected": 401,
+          "equal": true
+        }
+      ],
+      "pageStatus": 200,
+      "version": "3.4.0.113",
+      "assetStatus": 200,
+      "assetsCount": 15
+    },
+    "dadosDeTestePersistidos": false
+  },
+  "gateFinal": {
+    "arquivos": 685,
+    "testes": 3685,
+    "aprovados": 3679,
+    "falhas": 0,
+    "ignorados": 6,
+    "duracaoMs": 159782,
+    "typescript": "aprovado",
+    "padraoAvanta": "1.25.1 aprovado",
+    "ava": "3.4.0.113 aprovado"
+  },
+  "isolamento": {
+    "anuncios": "dpl_7bNRjiLgi6Wyj2XH7s4ABK2TY9SK",
+    "precos": "dpl_J75nwzuXy8ZzwsRvBZQhF1voszRM",
+    "pwa": "dpl_Ga21VKRJcNm68ZXnBASLtExRDXDC",
+    "resultado": "deployments mantidos; publicação --vendas compilou só duas telas, 30 APIs e metadados padrão Next; Gestão publicada separadamente apenas para ativação e limpeza"
+  },
+  "tentativaSemPromocao": {
+    "id": "dpl_J3H6tsM6fJcgbwz5bSxKvtg5n1q1",
+    "motivo": "Duas fixtures herdavam flag Vendas ativa; corrigidas para isolamento explícito, mantendo todas as verificações."
   }
 }
