@@ -1,5 +1,6 @@
 import { avantaprecosRoutes, marketplaceRoutes } from './services/marketplace-web/management-routing.mjs';
 import { saldaoRoutes } from './services/saldao-aline/management-routing.mjs';
+import {vendasRoutes} from './services/vendas-web/management-routing.mjs';
 import type { NextConfig } from "next";
 
 const semCachePwa = [
@@ -68,6 +69,7 @@ const nextConfig: NextConfig = {
       // beforeFiles preserva URLs, bootstrap e SW; dev mantém fonte legível.
       beforeFiles: process.env.NODE_ENV === 'production' ? [
         { source: '/mobile-app.js', destination: '/mobile-runtime/mobile-app.js' },
+        ...(process.env.VENDAS_WEB_INDEPENDENTE === '1' ? vendasRoutes(process.env.VENDAS_WEB_ORIGIN) : []),
         ...(process.env.SALDAO_PWA_INDEPENDENTE === '1'
           ? saldaoRoutes(process.env.SALDAO_PWA_ORIGIN)
           : []),

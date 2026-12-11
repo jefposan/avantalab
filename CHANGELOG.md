@@ -1,3 +1,10 @@
+## 3.4.0.112 — Vendas: preparar execução independente em preview
+
+- Pacote próprio de Vendas e serviços, com duas telas, 30 APIs, ativos exclusivos e schemas fiscais.
+- Encaminhamento reversível da Gestão por flag, desligado por padrão; sem alteração das conexões ou permissões.
+- Fluxo oficial de publicação com destino Vendas, preview e guarda de primeira produção.
+- Produção permanece na Gestão até validar credenciais fiscais e operações autenticadas no preview.
+
 ## 3.4.0.111 - 10/12/2026
 
 - Saldão Ofertas: retira automaticamente de Promo e do pop-up o produto cujo destaque foi desativado ou cujo saldo do Saldão zerou.

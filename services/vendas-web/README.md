@@ -1,0 +1,23 @@
+# Vendas e serviços independente
+
+PADRÃO AVANTA 1.25.1. Projeto `avanta-vendas-web`, mesmo repositório e mesmos serviços de domínio.
+
+O pacote inclui `/vendas`, `/vendas/sistema` e as 30 APIs de `/api/modulos/vendas`, além de schemas NF-e, estilos, componentes e bibliotecas necessários. Não inclui páginas ou APIs de Anúncios, AvantaPreços, Saldão, AvantaVendas, autenticação ou OAuth. Arquivos compartilhados do design e recursos públicos são reutilizados; JS/CSS compilados usam `/vendas-assets`.
+
+Gestão mantém sessão, vínculo, concessões, permissões, cadastro central e conexões. APIs próprias continuam revalidando usuário, perfil, módulo ativo e permissão no servidor. Os serviços centrais usados no preview são encaminhados somente a `https://avantalab.com.br`, sem expor segredos ao navegador. A leitura do cadastro empresarial reutiliza o handler original como implementação interna, sem publicar a API central no pacote.
+
+`node services/vendas-web/package-build.mjs` prepara o pacote. `npm run publicar:vercel -- --diretorio COPIA --vendas` envia preview; `--producao` exige main oficial exata, identidade legítima, fila livre e base correta. Gatilhos Git permanecem desligados.
+
+## Transição
+
+1. Conferir main oficial e diferenças do outro chat antes de integrar. Não editar as telas durante a separação.
+2. Reutilizar as configurações de Supabase e fiscal existentes. As credenciais sensíveis protegidas pela Vercel não são legíveis pela API; localizar o cofre original ou realizar transferência interna segura antes da transição. Não gerar novos certificados nem trocar senhas para contornar isso.
+3. Validar preview com sessão real: gestor, administrador, operador completo, operador simples e concessões negadas; dados existentes, clientes, fornecedores, pedido de teste, estoque, recebimentos e documentos. Não emitir nota ou fazer cobrança real para teste. Testes automatizados usam banco efêmero/fixtures.
+4. Somente depois habilitar `VENDAS_WEB_INDEPENDENTE=1` na Gestão, com `VENDAS_WEB_ORIGIN` no domínio independente. É necessária uma publicação da Gestão para instalar os encaminhamentos e retirar do build as entradas próprias de Vendas. A flag desligada preserva as rotas atuais.
+5. Confirmar as rotas e a navegação autenticada após a troca. Nas publicações seguintes usar somente o projeto Vendas. A remoção de entradas do build não apaga fontes compartilhadas, jobs fiscais ou consumidores pendentes.
+
+Reversão: desligar a flag e publicar a Gestão pela fila oficial; as entradas legadas são restauradas no build. Manter o deployment anterior de cada projeto e preservar dados, certificados e histórico.
+
+## Estado inicial
+
+Base: main `ed956baf7d6b3a21dc5f773af2413926769fabaa`, versão 3.4.0.111. Código candidato 3.4.0.112. Flag de produção não habilitada. Configurações fiscais e validação autenticada são requisitos pendentes; preview parcial não significa separação concluída.
