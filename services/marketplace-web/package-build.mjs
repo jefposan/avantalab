@@ -14,7 +14,8 @@ const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: root, maxBuffer: 
 
 const modulePath = /^app\/(?:marketplaces(?:\/|$)|api\/(?:modulos\/marketplaces|marketplaces)(?:\/|$))/;
 const routeFile = /\/(?:page|route|default|layout|template|loading|error|not-found)\.[cm]?[jt]sx?$/;
-const rootFiles = new Set(['package.json', 'package-lock.json', 'tsconfig.json', 'postcss.config.mjs', 'proxy.ts', 'app/layout.tsx']);
+const rootFiles = new Set(['package.json', 'package-lock.json', 'tsconfig.json', 'postcss.config.mjs', 'proxy.ts', 'app/layout.tsx',
+  'services/avantavendas/preview-cookie.mjs', 'services/avantavendas/management-routing.mjs']);
 
 const entryPoints = ['app/layout.tsx', 'proxy.ts'];
 for (const file of tracked) {

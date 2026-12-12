@@ -8,6 +8,7 @@
 ## 3.4.0.124 — Anúncios Marketplace: refinar os botões de Detalhes de preço
 
 - Campos compactos com lápis padrão e atualização sem borda, agrupados à direita.
+- O pacote isolado inclui as dependências de roteamento importadas pelo proxy compartilhado.
 
 ## 3.4.0.123 — AvantaVendas: preparar projeto independente preservando sessões e dados
 
