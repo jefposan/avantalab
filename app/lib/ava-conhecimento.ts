@@ -3560,3 +3560,5 @@ GUIAS['vendas'] += ' A gravação, a preparação, a emissão, a consulta e a co
 GUIAS['vendas'] += ' Se a nota estiver sendo enviada em outra sessão, consulte novamente após o envio concluir. A tentativa em andamento permanece vinculada à mesma NF-e.';
 
 // Revisão 3.4.0.122: origem no aviso do AvantaPreços e botões de preço do Marketplace.
+
+// Revisão 3.4.0.124: refinamento visual em Detalhes de preço do Marketplace.

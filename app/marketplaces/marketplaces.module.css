@@ -2011,23 +2011,33 @@
 .registeredPriceDate { grid-column:1/-1; justify-self:start; padding:2px 6px; border-radius:10px; background:#e1f3ea; color:#17634d; font-size:10px; }
 .registeredPricingDetails { margin:0 14px 10px; padding-top:7px; border-top:1px solid color-mix(in srgb,currentColor 15%,transparent); }
 .registeredPricingDetails summary { width:fit-content; cursor:pointer; font-weight:650; }
-.registeredPricingGrid { display:grid; grid-template-columns: minmax(175px,max-content) minmax(0,1fr); gap:6px; align-items:center; margin-top:6px; }
-.registeredPricingGrid[data-with-cost="true"] { grid-template-columns: minmax(150px,max-content) minmax(184px,max-content) minmax(0,1fr); }
-.registeredPricingGrid .referencePriceShell { width:auto; min-width:0; padding:4px 7px; border-radius:9px; background:color-mix(in srgb,var(--brand) 6%,var(--surface,#fff)); }
+.registeredPricingGrid { display:grid; grid-template-columns: minmax(174px,max-content) minmax(0,1fr); gap:6px; align-items:center; margin-top:6px; }
+.registeredPricingGrid[data-with-cost="true"] { grid-template-columns: minmax(136px,max-content) minmax(174px,max-content) minmax(0,1fr); }
+.registeredPricingGrid .referencePriceShell { width:auto; min-width:0; padding:2px 7px; border-radius:9px; background:color-mix(in srgb,var(--brand) 6%,var(--surface,#fff)); }
 .dark .registeredPricingGrid .referencePriceShell { background:#233a54; }
-.registeredPricingGrid :is(.referencePrice,.referencePriceEditor) { height:auto; min-height:48px; padding:0; gap:2px 4px; border:0; border-radius:4px; background:transparent; }
-.registeredPricingGrid .referencePrice { grid-template-columns:minmax(70px,1fr) auto; }
-.registeredPricingGrid .referencePriceWithResearch { grid-template-columns:minmax(70px,1fr) 32px 32px; }
-.registeredPricingGrid .referencePriceEditor { grid-template-columns:minmax(74px,1fr) 32px 32px; }
+.registeredPricingGrid :is(.referencePrice,.referencePriceEditor) { height:auto; min-height:0; grid-template-rows:auto 32px; padding:0; gap:0 2px; border:0; border-radius:4px; background:transparent; }
+.registeredPricingGrid .referencePrice { grid-template-columns:minmax(0,1fr) 44px; }
+.registeredPricingGrid .referencePriceWithResearch { grid-template-columns:minmax(0,1fr) 44px 44px; column-gap:0; }
+.registeredPricingGrid .referencePriceEditor { grid-template-columns:minmax(0,1fr) 44px 44px; }
 .registeredPricingGrid :is(.referencePrice > span:first-child,.referencePriceEditor label) { grid-column:1/-1; }
 .registeredPricingGrid .referencePriceEditor:focus-within { outline:none; }
 .registeredPricingGrid .referencePriceInput > span { display:none; }
 .registeredPricingGrid .referencePriceInput input { border-radius:6px; border:1px solid #006c84; background:color-mix(in srgb,#006c84 10%,transparent); padding:0; }
-.registeredPricingGrid :is(.referencePrice,.referencePriceEditor) button { display:grid; place-items:center; width:32px; min-width:32px; height:32px; min-height:32px; padding:0; border:1px solid #9eb3c7; border-radius:6px; color:inherit; background:var(--surface,#fff); }
-.registeredPricingGrid .referencePrice .referencePriceResearch { width:32px; height:32px; min-height:32px; }
-.registeredPricingGrid .referencePriceResearch::after { display:none; }
-.registeredPricingGrid :is(.referencePrice,.referencePriceEditor) button svg { display:block; width:16px; height:16px; }
-.registeredPricingGrid .referencePriceEditor button[type="submit"] { background:var(--brand,#003e73); border-color:transparent; color:var(--av-action-on-brand,#fff); }
+.page .localProducts .registeredPricingGrid button[data-av-action="compact"] {
+  display:inline-flex; align-items:center; justify-content:center;
+  width:44px; min-width:44px; height:44px; min-height:44px;
+  align-self:center; padding:6px 0; border:0; background:transparent; text-decoration:none; color:var(--brand);
+}
+.registeredPricingGrid .referencePrice > :is(span,button), .registeredPricingGrid .referencePriceEditor > span { align-self:center; }
+.dark .localProducts .registeredPricingGrid button[data-av-action="compact"] { color:#bfdbfe; }
+.registeredPricingGrid :is(.registeredPriceEdit,.registeredPriceResearch) > span { border-color:transparent; }
+.registeredPricingGrid .referencePriceWithResearch .registeredPriceEdit > span { transform:translateX(9px); }
+.registeredPricingGrid .referencePrice .registeredPriceResearch > span,
+.registeredPricingGrid .referencePrice:not(.referencePriceWithResearch) .registeredPriceEdit > span { transform:translateX(4px); }
+.registeredPriceResearch[aria-busy="true"] svg { animation:priceResearchSpin 1s linear infinite; }
+@media (prefers-reduced-motion:reduce) {
+  .registeredPriceResearch[aria-busy="true"] svg { animation:none; }
+}
 .registeredPricingGrid .productSalePrices strong { font-size:clamp(12px,1.3vw,15px); white-space:nowrap; }
 .registeredPricingGrid .productSalePriceLabel { font-size:11px; }
 .registeredAccountPrices { margin-top:8px; overflow-x:auto; }
@@ -2041,9 +2051,14 @@
   .localProductHeading[data-channel-pricing] { grid-template-columns:44px minmax(0,1fr) minmax(215px,1fr); }
   .localProductHeading[data-channel-pricing] .localProductPriceActions { grid-column:1/-1; justify-self:end; flex-direction:row; }
 }
-@container (max-width:600px) {
-  .registeredPricingGrid[data-with-cost] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+@container (max-width:690px) {
+  .registeredPricingGrid[data-with-cost="true"] { grid-template-columns:minmax(136px,max-content) minmax(174px,max-content); }
+  .registeredPricingGrid[data-with-cost="false"] { grid-template-columns:minmax(0,1fr); }
   .registeredPricingGrid .localProductSuggested { grid-column:1/-1; }
   .localProductHeading[data-channel-pricing] { grid-template-columns:42px minmax(0,1fr); }
   .registeredPriceChannels { grid-column:1/-1; }
+}
+
+@container (max-width:380px) {
+  .registeredPricingGrid[data-with-cost] { grid-template-columns:minmax(0,1fr); }
 }

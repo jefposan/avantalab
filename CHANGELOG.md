@@ -1,3 +1,7 @@
+## 3.4.0.124 — Anúncios Marketplace: refinar os botões de Detalhes de preço
+
+- Campos compactos com lápis padrão e atualização sem borda, agrupados à direita.
+
 ## 3.4.0.123 — AvantaVendas: preparar projeto independente preservando sessões e dados
 
 - Empacota app/PWA, Conteúdo AvantaVendas, recursos e APIs próprias; mantém autenticação, SMS, cobrança e Gestão no núcleo compartilhado.

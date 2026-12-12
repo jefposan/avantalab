@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.123 -->
+<!-- ava-version: 3.4.0.124 -->
+
+> Revisão 3.4.0.124: sem impacto operacional neste ambiente.
 
 > Revisão 3.4.0.123: preparação da separação do AvantaVendas em projeto independente. Sem impacto operacional com a flag desligada. Manter sessão própria, endereços, identidade, vínculos e dados existentes; não pedir reconexão por causa da separação.
 
