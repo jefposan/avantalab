@@ -1,4 +1,4 @@
-<!-- ava-version: 3.4.0.121 -->
+<!-- ava-version: 3.4.0.122 -->
 
 > Revisão 3.4.0.121: Acompanhe a gravação, a preparação, a emissão e o retorno da NF-e no aviso junto aos botões. Quando a SEFAZ confirmar a autorização, o aviso mostra o resultado atual. Use Ver XML e DANFE para abrir os documentos da nota.
 
@@ -6837,3 +6837,5 @@ Revisão 3.2.0.482: geração do DANFE não invalida o link temporário pelo tem
 
 <!-- ava-version: 3.4.0.114 -->
 - Revisão 3.4.0.114: Sem impacto operacional. Card de Produtos cadastrados reorganizado no Anúncios Marketplace.
+
+> Revisão 3.4.0.122: sem impacto operacional neste ambiente.

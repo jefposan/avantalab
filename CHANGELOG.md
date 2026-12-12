@@ -1,3 +1,8 @@
+## 3.4.0.122 — AvantaPreços e Anúncios Marketplace: origem da venda no push e ações de preço
+
+- O push do AvantaPreços identifica Mercado Livre, Venda direta ou Saldão Ofertas, junto à quantidade e ao produto.
+- Em Detalhes de preço, editar e atualizar têm espaço fixo e usam ícones proporcionais do sistema.
+
 ## 3.4.0.121 — Vendas: acompanhar a NF-e no aviso junto aos botões
 
 - O aviso da nota acompanha a gravação, a preparação, a emissão, a consulta e o resultado. Quando a SEFAZ autoriza, a confirmação substitui o aviso anterior e dá acesso ao XML e ao DANFE.

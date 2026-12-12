@@ -1,4 +1,4 @@
-<!-- ava-version: 3.4.0.121 -->
+<!-- ava-version: 3.4.0.122 -->
 
 > Revisão 3.4.0.121: Sem impacto operacional no aplicativo Gestão.
 
@@ -6388,3 +6388,5 @@ Revisão 3.2.0.482: geração do DANFE não invalida o link temporário pelo tem
 
 <!-- ava-version: 3.4.0.114 -->
 - Revisão 3.4.0.114: Sem impacto operacional. Card de Produtos cadastrados reorganizado no Anúncios Marketplace.
+
+> Revisão 3.4.0.122: sem impacto operacional neste ambiente.

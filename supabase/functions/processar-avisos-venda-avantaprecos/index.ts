@@ -45,10 +45,17 @@ Deno.serve(async request => {
     if (membership.error || dedicated.error || module.error) throw new Error('access');
     if ((!membership.data?.length && !dedicated.data?.length) || !module.data?.ativo || (module.data.expira_em && Date.parse(module.data.expira_em) <= Date.now()) ||
         !(sale.status === 'paid' || sale.status === 'confirmed')) return finish();
+    let source = 'provider' in sale && sale.provider === 'mercado_livre' ? 'Mercado Livre' : 'Marketplace';
+    if (direct) {
+      const checkout = await db.from('ofertas_pix_asaas').select('id')
+        .eq('empresa_id', sale.empresa_id).eq('venda_id', sale.id).limit(1);
+      if (checkout.error) throw new Error('sale-origin');
+      source = checkout.data.length ? 'Saldão Ofertas' : 'Venda direta';
+    }
     try {
       await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify({
         type: 'avantaprecos-sale', saleId: sale.id, companyId: sale.empresa_id,
-        title: 'Nova venda confirmada',
+        title: 'Nova venda confirmada', source,
         body: saleNotificationBody('snapshot' in sale ? sale.snapshot?.items : [{ title: sale.product_name, quantity: sale.quantity }]),
       }), { TTL: 3600, topic: sale.id.replaceAll('-', ''), timeout: 8000 });
     } catch (cause) {
