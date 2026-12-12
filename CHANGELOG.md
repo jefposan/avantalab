@@ -1,3 +1,8 @@
+## 3.4.0.129 — AvantaVendas: consolidar uma receita por perfil e mês na Gestão
+
+- O financeiro mantém uma entrada mensal do AvantaVendas. O vínculo da conta usa a opção Total vendido ou Total recebido e substitui as contribuições do vínculo anterior nas competências atendidas.
+- A migração reconcilia as entradas automáticas já registradas e preserva os pedidos, pagamentos, receitas manuais e históricos desvinculados.
+
 ## 3.4.0.128 — Custos: preparar projeto independente e entrega conjunta da Gestão
 
 - Empacota Custos, editor incorporado e duas APIs próprias em projeto independente; recursos usam prefixo próprio e compartilhamentos explícitos.

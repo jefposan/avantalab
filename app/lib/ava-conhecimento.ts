@@ -3566,3 +3566,6 @@ GUIAS['vendas'] += ' Se a nota estiver sendo enviada em outra sessão, consulte 
 // Revisão 3.4.0.124: refinamento visual em Detalhes de preço do Marketplace.
 
 // Revisão 3.4.0.126: padronização do ícone de edição, sem impacto operacional.
+
+GUIAS['gestao-web'] += ' Em Receitas do mês, o AvantaVendas aparece em uma entrada sincronizada por perfil. O valor segue a base selecionada no vínculo financeiro da conta, Total vendido ou Total recebido.';
+GUIAS['gestao-mobile'] += ' Em Receitas do mês, o AvantaVendas aparece em uma entrada sincronizada por perfil. O valor segue a base selecionada no vínculo financeiro da conta, Total vendido ou Total recebido.';

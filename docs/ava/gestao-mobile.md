@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.128 -->
+<!-- ava-version: 3.4.0.129 -->
+
+> Revisão 3.4.0.129: Receitas mostra uma entrada mensal do AvantaVendas por perfil, na base escolhida no vínculo financeiro da conta.
 
 > Revisão 3.4.0.128: Custos e Precificação preparado para projeto independente, com ativação pendente da entrega conjunta dos módulos. Sem impacto operacional em produção; não orientar novo login, cadastro ou conexão. O editor incorporado em Vendas preserva o fluxo e terá ponte remota quando a separação for ativada.
 
