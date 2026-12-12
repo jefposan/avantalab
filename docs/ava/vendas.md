@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.130 -->
+<!-- ava-version: 3.4.0.131 -->
+
+> Revisão 3.4.0.131: CRM preparado em projeto independente, com quadro, recursos e API próprios. Ativação e validação autenticada aguardam o lote conjunto da Gestão. Sem impacto operacional agora; preservar perfis, documentos, revisões e regras de lixeira.
 
 > Revisão 3.4.0.130: Projetos preparado em projeto independente, aguardando ativação e validação autenticada no lote conjunto da Gestão. Sem impacto operacional agora; preservar projetos, compartilhamentos, papéis e sessão existentes.
 

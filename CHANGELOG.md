@@ -1,3 +1,10 @@
+## 3.4.0.131 — CRM: preparar tela, quadro e API em projeto independente
+
+- Separa a tela Web, API e os oito arquivos do quadro em iframe; recursos Next usam prefixo próprio. Mantém a ponte de mesma origem, sem tokens no quadro.
+- Preserva papéis, instalação, assinatura, revisão otimista, lixeira e dados existentes. Reutiliza configurações necessárias e flags públicas comerciais, mantendo originais.
+- Prepara retirada e restauração das duas entradas e oito recursos da Gestão, sem ativar flags nem publicar a Gestão.
+- Inclui as declarações oficiais do Excel no pacote, com TypeScript obrigatório.
+
 ## 3.4.0.130 — Projetos: preparar execução independente para a entrega conjunta
 
 - Empacota a tela, fronteira de erro, recursos e quatro APIs próprias em projeto Vercel independente. Mantém Icon e Modal compartilhados e o módulo exclusivo Web.

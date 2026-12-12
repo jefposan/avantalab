@@ -1,3 +1,4 @@
+// Revisão 3.4.0.131: CRM preparado e ainda desligado, aguardando o lote conjunto. Sem impacto operacional na produção atual. Mesma sessão, dados, papéis, bloqueios comerciais e lixeira.
 // Revisão 3.4.0.130: Projetos preparado para execução independente; ativação adiada para o lote conjunto. Sem impacto operacional na produção atual. Preservar sessão e acesso de editores/observadores convidados, sem reconexão.
 // Revisão 3.4.0.128: separação de Custos preparada e ainda desligada, aguardando a entrega conjunta da Gestão. Sem impacto operacional na produção atual. Preservar sessão, perfis, catálogos e fluxo do editor em Vendas.
 // Revisão 3.4.0.125: AvantaVendas e Conteúdo AvantaVendas independentes; mesmos endereços, sessão própria do app, vínculos, conteúdo e dados. Gestão conserva autenticação e permissões. Não pedir reconexão nem atualização nas lojas por esta entrega.
