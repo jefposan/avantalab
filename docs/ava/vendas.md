@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.125 -->
+<!-- ava-version: 3.4.0.126 -->
+
+> Revisão 3.4.0.126-av239: Avisos de conexão e pendências mais compactos, com acesso à lista pelo mesmo botão. Sem impacto operacional.
 
 > Revisão 3.4.0.125: AvantaVendas e Conteúdo AvantaVendas usam projeto independente pelos mesmos endereços. Gestão preserva autenticação, permissões e seleção do perfil; o app mantém sua sessão própria e seus vínculos. Não orientar novo cadastro, mudança de conexão ou atualização nas lojas por esta separação.
 
@@ -171,7 +173,7 @@
 > Revisão 3.4.0.28: Revisão das tentativas de publicação em Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.26: Ajustes na publicação de Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
-<!-- avantavendas-asset-revision: 238 -->
+<!-- avantavendas-asset-revision: 239 -->
 
 > Revisão 3.4.0.25: Recarga da lista de Produtos cadastrados na Gestão Web, sem impacto operacional neste aplicativo.
 

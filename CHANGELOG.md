@@ -1,3 +1,7 @@
+## 3.4.0.126-av239 - AvantaVendas: compactar os avisos sem aumentar o logo
+
+- Reduz a fonte e a largura dos avisos de conexão e pendências, mantendo o logo no tamanho anterior e mais espaço dos dois lados. Preserva o contador e a área de toque.
+
 ## 3.4.0.125 — AvantaVendas: ativar projeto independente preservando os aplicativos
 
 - Separa 17 entradas próprias, recursos e Conteúdo AvantaVendas. A Gestão mantém autenticação, permissões, SMS, cobrança e serviços compartilhados.

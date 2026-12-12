@@ -141,5 +141,21 @@ test('modo compacto é definido pelo espaço real do cabeçalho e preserva o con
   assert.match(estilos, /@container vendas-cabecalho \(max-width: \d+px\)/);
   assert.match(estilos, /\.connection-header-indicator[^{}]*\{[^}]*min-height: 44px/);
   assert.match(estilos, /\.connection-header-face\s*\{[^}]*font-size: 11px/);
-  assert.doesNotMatch(estilos, /\.connection-header-count[^{}]*\{[^}]*display: none/);
+  assert.doesNotMatch(estilos, /\.connection-header-count\s*\{[^}]*display: none/);
+});
+
+test('com fila a face é mais compacta e os dois rótulos cabem sem atalhos concorrentes', () => {
+  assert.match(estilos, /button\.connection-header-indicator \.connection-header-face\s*\{[^}]*gap: 3px;[^}]*padding-inline: 5px;[^}]*font-size: 10px/);
+  assert.match(estilos, /button\.connection-header-indicator \.connection-header-count\s*\{[^}]*min-width: 17px;[^}]*font-size: 10px/);
+  const faixaIntermediaria = estilos.match(/@container vendas-cabecalho \(max-width: 370px\)\s*\{([\s\S]*?)\n\}/)?.[1];
+  assert.ok(faixaIntermediaria);
+  assert.match(faixaIntermediaria, /:has\(> \.agenda-header-button, > \.birthday-header-button, > \.sync-pending-header-button\)/);
+  assert.doesNotMatch(faixaIntermediaria, /button\.connection-header-indicator/);
+});
+
+test('Sala de Botões preserva a largura da marca e distribui a folga quando só há fila e perfil', () => {
+  assert.match(estilos, /\.mobile-menu-header:has\([^{}\n]*connection-header-indicator:first-child \+ \.sales-profile-header-button:last-child\) \{\s*column-gap: 8px;/);
+  assert.match(estilos, /\.mobile-menu-header:has\([^{}\n]*\) \.mobile-menu-brand \{\s*flex: 0 1 88px;\s*margin-inline-end: 0;/);
+  assert.match(estilos, /\.mobile-menu-header > \.system-header-actions:has\([^{}\n]*\) \{\s*display: contents;/);
+  assert.match(estilos, /@container vendas-cabecalho \(max-width: 380px\)\s*\{[^}]*\.connection-header-count \+ \.connection-header-text \{ display: none;/);
 });

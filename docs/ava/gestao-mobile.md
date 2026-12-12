@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.125 -->
+<!-- ava-version: 3.4.0.126 -->
+
+> Revisão 3.4.0.126: Ajuste visual no cabeçalho do AvantaVendas independente; sem impacto operacional.
 
 > Revisão 3.4.0.125: AvantaVendas e Conteúdo AvantaVendas usam projeto independente pelos mesmos endereços. Gestão preserva autenticação, permissões e seleção do perfil; o app mantém sua sessão própria e seus vínculos. Não orientar novo cadastro, mudança de conexão ou atualização nas lojas por esta separação.
 

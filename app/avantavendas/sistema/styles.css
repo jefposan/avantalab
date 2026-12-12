@@ -1187,15 +1187,41 @@ button.connection-header-indicator:focus-visible { outline: 2px solid #1687D9; o
 .connection-header-alert { position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; outline: 1.5px solid var(--connection-surface); font-size: 9px; }
 .connection-header-count { min-width: 19px; height: 19px; padding: 0 3px; font-size: 11px; font-variant-numeric: tabular-nums; }
 .connection-header-divider { width: 1px; height: 15px; background: currentColor; opacity: .24; }
+/* A face com fila ocupa menos espaço, sem reduzir o alvo de toque do botão. */
+button.connection-header-indicator .connection-header-face {
+  gap: 3px;
+  padding-inline: 5px;
+  font-size: 10px;
+  line-height: 1.2;
+}
+button.connection-header-indicator .connection-header-icon { flex-basis: 17px; height: 17px; }
+button.connection-header-indicator .connection-header-icon .svg-icon { width: 17px; height: 17px; }
+button.connection-header-indicator .connection-header-count { min-width: 17px; height: 17px; font-size: 10px; }
+button.connection-header-indicator .connection-header-divider { height: 12px; }
 .mobile-menu-header:has(.connection-header-indicator) .mobile-menu-brand { min-width: 0; flex: 1; margin-inline-end: 6px; }
 .mobile-menu-header:has(.connection-header-indicator) .mobile-menu-brand .vendas-brand-logo { width: min(148px, 100%); }
+/* Não devolver à marca o espaço liberado pela pílula menor. */
+@media (max-width: 520px) {
+  .mobile-menu-header:has(> .system-header-actions > button.connection-header-indicator:first-child + .sales-profile-header-button:last-child) {
+    column-gap: 8px;
+  }
+  .mobile-menu-header:has(> .system-header-actions > button.connection-header-indicator:first-child + .sales-profile-header-button:last-child) .mobile-menu-brand {
+    flex: 0 1 88px;
+    margin-inline-end: 0;
+  }
+  .mobile-menu-header > .system-header-actions:has(> button.connection-header-indicator:first-child + .sales-profile-header-button:last-child) {
+    display: contents;
+  }
+}
 /* Compensar os atalhos visíveis sem esconder nenhum deles ou reduzir a área de toque. */
 @container vendas-cabecalho (max-width: 320px) {
   .system-header-actions .connection-header-text, .system-header-actions .connection-header-divider { display: none; }
 }
+@container vendas-cabecalho (max-width: 380px) {
+  .mobile-menu-header .system-header-actions:has(> button.connection-header-indicator:first-child + .sales-profile-header-button:last-child) .connection-header-count + .connection-header-text { display: none; }
+}
 @container vendas-cabecalho (max-width: 370px) {
-  .system-header-actions:has(> .agenda-header-button, > .birthday-header-button, > .sync-pending-header-button) :is(.connection-header-text, .connection-header-divider),
-  .system-header-actions button.connection-header-indicator :is(.connection-header-text, .connection-header-divider) { display: none; }
+  .system-header-actions:has(> .agenda-header-button, > .birthday-header-button, > .sync-pending-header-button) :is(.connection-header-text, .connection-header-divider) { display: none; }
 }
 @container vendas-cabecalho (max-width: 455px) {
   .system-header-actions:has(> .agenda-header-button, > .birthday-header-button) button.connection-header-indicator :is(.connection-header-text, .connection-header-divider),
