@@ -1,3 +1,6 @@
+import {isCampoRoute,isCampoAsset,campoRoutes,campoStatic} from '../services/campo-web/management-routing.mjs';
+const independentCampo=process.env.CAMPO_WEB_INDEPENDENTE==='1';
+if(independentCampo)campoRoutes(process.env.CAMPO_WEB_ORIGIN);
 import {isPontoRoute,isPontoAsset,pontoRoutes,pontoStatic} from '../services/ponto-web/management-routing.mjs';
 const independentPonto=process.env.PONTO_WEB_INDEPENDENTE==='1';
 if(independentPonto)pontoRoutes(process.env.PONTO_WEB_ORIGIN);
@@ -34,7 +37,7 @@ const independentPricing = process.env.AVANTAPRECOS_WEB_INDEPENDENTE === '1';
 if (independentPricing) avantaprecosRoutes(process.env.AVANTAPRECOS_ORIGIN);
 const independentPwa = process.env.SALDAO_PWA_INDEPENDENTE === '1';
 if (independentPwa) saldaoRoutes(process.env.SALDAO_PWA_ORIGIN);
-const temporary = independentPonto || independentMobile || independentCrm || independentProjetos || independentCustos || independentListings || independentPricing || independentPwa || independentVendas || independentAvantavendas ? resolve('.gestao-rotas-build') : null;
+const temporary = independentCampo || independentPonto || independentMobile || independentCrm || independentProjetos || independentCustos || independentListings || independentPricing || independentPwa || independentVendas || independentAvantavendas ? resolve('.gestao-rotas-build') : null;
 const moved = [];
 if (temporary) await mkdir(temporary);
 
@@ -50,7 +53,9 @@ try {
       }
     }
     if(independentPonto){const file='app/gestao/page.tsx';const original=await readFile(file,'utf8').catch(()=>null);if(original!==null){if(!original.includes("from '@/app/components/PontoAdminModal'")||!original.includes('onFechar={() => areaIntegradaRestrita ? fecharAreaRestrita() : setModalPontoAdmin(false)}'))throw Error('Contrato do hospedeiro Ponto mudou; revisar a ponte antes de compilar.');const updated=original.replace("from '@/app/components/PontoAdminModal'","from '@/app/components/PontoAdminRemoto'").replace("onFechar={() => areaIntegradaRestrita ? fecharAreaRestrita() : setModalPontoAdmin(false)}","onFechar={() => {void carregarFuncionariosPonto();void carregarPontoConfig();void carregarFuncionariosFacialPonto();void carregarDiasNaoUteisPonto();void carregarResumoPontoDashboard();areaIntegradaRestrita ? fecharAreaRestrita() : setModalPontoAdmin(false)}}");if(updated!==original){changedImports.push({file,original});await writeFile(file,updated);}}}
+    if(independentCampo&&!independentMobile){const file='app/mobile/page.tsx';const original=await readFile(file,'utf8').catch(()=>null);if(original!==null){if(!original.includes("from './OperacoesCampoNativoBridge'"))throw Error('Contrato da ponte Campo mudou; revisar antes de compilar.');const updated=original.replace("from './OperacoesCampoNativoBridge'","from './OperacoesCampoNativoRemotoBridge'");changedImports.push({file,original});await writeFile(file,updated);}}
     const candidates = [
+      ...(independentCampo?[...(await readdir('app/recebimentos',{recursive:true})).map(f=>join('app/recebimentos',f)),...(await readdir('app/api/recebimentos',{recursive:true})).map(f=>join('app/api/recebimentos',f)),...campoStatic.map(f=>'public'+f)]:[]),
       ...(independentPonto?[...(await readdir('app/ponto',{recursive:true})).map(f=>join('app/ponto',f)),...(await readdir('app/api/ponto',{recursive:true})).map(f=>join('app/api/ponto',f)),'app/recebimentos/colaborador/ponto/page.tsx',...['criar-funcionario-ponto','atualizar-funcionario-ponto','excluir-funcionario-ponto','redefinir-senha-ponto'].map(f=>'app/api/'+f+'/route.ts'),...pontoStatic.map(f=>'public'+f)]:[]),
       ...(independentMobile?[...(await readdir('app/mobile',{recursive:true})).map(f=>join('app/mobile',f)),'app/api/mobile/preparar-recorrencias/route.ts','public/mobile-app.js','public/mobile-supabase.js','public/mobile-sw.js','public/mobile-manifest.json',...(await readdir('public/mobile-runtime',{recursive:true}).catch(e=>{if(e.code==='ENOENT')return [];throw e})).map(f=>join('public/mobile-runtime',f))]:[]),
       ...(independentCrm?['app/crm/page.tsx','app/api/modulos/crm/route.ts',...(await readdir('public/crm-board',{recursive:true,withFileTypes:true})).filter(f=>f.isFile()).map(f=>join(f.parentPath,f.name))]:[]),
@@ -64,7 +69,8 @@ try {
       ...(await readdir(api, { recursive: true })).map(file => join(api, file)),
       ...(independentPricing ? (await readdir(consulta, { recursive: true })).map(file => join(consulta, file)) : []),
     ];
-    for (const file of candidates.filter(file =>
+    for (const file of [...new Set(candidates)].filter(file =>
+      (independentCampo && (isCampoRoute(file)||isCampoAsset(file))) ||
       (independentPonto && (isPontoRoute(file)||isPontoAsset(file))) ||
       (independentMobile && (isMobileRoute(file)||isMobileAsset(file))) ||
       (independentCrm && (isCrmRoute(file)||isCrmAsset(file))) ||

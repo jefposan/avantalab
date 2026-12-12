@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.133 -->
+<!-- ava-version: 3.4.0.134 -->
+
+> Revisão 3.4.0.134: Operações de Campo preparada localmente como projeto independente: administração, PWA do colaborador, voz e ponte dos apps. Sem impacto operacional em produção. Preservar sessões, operação offline, empresa e permissões; Ponto mantém sua própria fronteira. Ativação e validação autenticada aguardam o lote autorizado.
 
 > Revisão 3.4.0.133: Controle de Ponto preparado localmente para execução independente, incluindo administração, marcação e entrada de Campo. Sem impacto operacional em produção; mesmos perfis, sessões, documentos e conexões. Ativação e validação autenticada aguardam o lote autorizado.
 

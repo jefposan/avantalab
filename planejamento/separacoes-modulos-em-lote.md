@@ -21,3 +21,9 @@ Projeto `avanta-gestao-mobile`, flag `GESTAO_MOBILE_INDEPENDENTE`, origem `GESTA
 ## Controle de Ponto preparado localmente — 3.4.0.133
 
 Três entradas de tela, 17 APIs e dez recursos próprios. Administração usa o componente oficial em `/ponto/administracao`; marcação mantém `/ponto` e `/recebimentos/colaborador/ponto`. Dashboard conserva seu resumo. Flag privada `PONTO_WEB_INDEPENDENTE`, origem `PONTO_WEB_ORIGIN`, ambas sem ativação. Não criar projeto remoto, configurar chaves ou enviar preview antes da autorização expressa. Provisionamento, guarda do projeto no publicador e aceite autenticado aguardam o lote; veja `services/ponto-web/README.md`.
+
+## Operações de Campo preparada localmente — 3.4.0.134
+
+Três telas, 16 APIs e seis recursos próprios; Ponto conserva sua rota de colaborador. A ponte nativa independente exige `CAMPO_WEB_INDEPENDENTE=1` no futuro build da Gestão Mobile, além do encaminhamento na Gestão. Nenhuma flag foi ativada nem projeto criado na Vercel. Controlador de voz e credenciais originais preservados. O teste combinado de Mobile/Ponto/Campo cobre retirada sem duplicidade e restauração após falha. Ver `services/campo-web/README.md`.
+
+Antes do preview integrado: reconciliar preparações locais e os ajustes paralelos com a main oficial, provisionar os projetos ainda inexistentes pelo pipeline autorizado e gerar candidatos com as configurações atuais. Preparação da fila não autoriza upload, ativação ou promoção; `gestaoPublicacaoConjuntaLiberada` permanece falso.

@@ -12,13 +12,14 @@ const entries=['app/layout.tsx'];
 for(const file of tracked){
  if(/^app\/(?:sitemap|robots)\./.test(file)||file.startsWith('app/avantavendas/documentacao/'))continue;
  const own=isMobileRoute(file);
- if(!(file.startsWith('app/')&&(!routeFile.test(file)||own))&&!rootFiles.has(file)&&!file.startsWith('public/')&&!file.startsWith('lib/')&&!file.startsWith('types/')&&!file.startsWith('services/gestao-mobile/'))continue;
+ if(!(file.startsWith('app/')&&(!routeFile.test(file)||own))&&!rootFiles.has(file)&&!file.startsWith('public/')&&!file.startsWith('lib/')&&!file.startsWith('types/')&&!file.startsWith('services/gestao-mobile/')&&!file.startsWith('services/campo-web/'))continue;
  if(/app\/(?:marketplaces\/(?:consulta\/)?(?:validacao-|simulacao-)|api\/modulos\/marketplaces\/validacao-)/.test(file))continue;
  await mkdir(dirname(join(output,file)),{recursive:true});await cp(join(root,file),join(output,file));
  if(own)entries.push(file);
 }
 // A hospedagem mobile preserva a ponte já separada do AvantaVendas.
 for(const file of ['app/mobile/VendasMobileConteudoBridge.tsx','app/mobile/conteudo-vendas/VendasMobileConteudoClient.tsx']){const path=join(output,file);await writeFile(path,(await readFile(path,'utf8')).replace(/(from ['"][^'"]*\/)NovidadesVendasModal(['"])/g,'$1ConteudoAvantaVendasRemoto$2'));}
+if(process.env.CAMPO_WEB_INDEPENDENTE==='1'){const path=join(output,'app/mobile/page.tsx');const original=await readFile(path,'utf8');if(!original.includes("from './OperacoesCampoNativoBridge'"))throw Error('Contrato da ponte Campo mudou; revisar antes de empacotar.');await writeFile(path,original.replace("from './OperacoesCampoNativoBridge'","from './OperacoesCampoNativoRemotoBridge'"));}
 // URL relativa mantém a origem pública, inclusive atrás do encaminhamento.
 await writeFile(join(output,'app/mobile/recuperar/route.ts'),"import {recoveryResponse} from '../../../services/gestao-mobile/recovery.mjs';\nexport const dynamic='force-dynamic';\nexport async function GET(){return recoveryResponse();}\n");
 const tsconfig=JSON.parse(await readFile(join(output,'tsconfig.json'),'utf8'));tsconfig.include=['next-env.d.ts','types/**/*.d.ts','app/types/**/*.d.ts','.next/types/**/*.ts',...entries];await writeFile(join(output,'tsconfig.json'),JSON.stringify(tsconfig,null,2)+'\n');

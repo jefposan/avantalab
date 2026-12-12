@@ -1,5 +1,5 @@
 {
-  "estado": "preparando",
+  "estado": "fila_preparada_aguardando_integracao_e_autorizacao",
   "gestaoPublicacaoConjuntaLiberada": false,
   "orientacao": "Separar os módulos restantes antes de uma única publicação conjunta da Gestão. Não publicar a Gestão por módulo.",
   "modulos": [
@@ -45,7 +45,8 @@
       "versao": "3.4.0.132",
       "validacaoAutenticada": "pendente_do_preview_conjunto",
       "validacaoNativa": "pendente_ios_android_no_lote_sem_novo_binario",
-      "preview": "dpl_AR2xDQVZTDvu77rUgCUoyohikauM"
+      "preview": "dpl_AR2xDQVZTDvu77rUgCUoyohikauM",
+      "novoBuildNecessarioParaLote": "incluir_ponte_Campo_com_CAMPO_WEB_INDEPENDENTE_1_e_revalidar_sessao_nativa"
     },
     {
       "id": "ponto",
@@ -61,7 +62,16 @@
     },
     {
       "id": "recebimentos_presencial",
-      "estado": "a_separar"
+      "estado": "preparado_localmente",
+      "projetoPlanejado": "avanta-campo",
+      "flag": "CAMPO_WEB_INDEPENDENTE",
+      "ativado": false,
+      "versao": "3.4.0.134",
+      "validacaoAutenticada": "pendente_do_preview_conjunto",
+      "envioVercel": "nao_realizado_aguardando_autorizacao",
+      "validacaoLocal": "build_next_e_typescript_aprovados;_85_testes_automatizados;_30_verificacoes_http_locais",
+      "provisionamentoRemoto": "pendente_de_autorizacao_expressa",
+      "configuracaoComercial": "flags_publicas_obrigatorias_no_provisionamento_antes_do_aceite"
     }
   ],
   "conferenciaComercialDoLote": {
@@ -72,5 +82,7 @@
     "origem": "Gestão produção; originais preservados",
     "exigirBuildComConfiguracaoAtualAntesDoAceite": true
   },
-  "proximosEnviosVercel": "somente_apos_autorizacao_expressa_do_responsavel"
+  "proximosEnviosVercel": "somente_apos_autorizacao_expressa_do_responsavel",
+  "preparacaoLocalConcluida": true,
+  "proximaEtapa": "reconciliar_main_e_ajustes_paralelos_localmente;_depois_envio_integrado_somente_com_autorizacao"
 }

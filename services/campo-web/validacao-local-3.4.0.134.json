@@ -1,0 +1,260 @@
+{
+  "ambiente": "somente_local",
+  "versao": "3.4.0.134",
+  "configuracao": "ficticia_sem_acesso_a_servicos_reais",
+  "checks": [
+    {
+      "path": "/recebimentos?empresaId=10000000-0000-4000-8000-000000000001",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.134",
+      "bytes": 13463,
+      "sha256": "dc0684b95d93422f7dd7e6938aa717e3b8b3fbd8fce242797dcced60ad51e49f"
+    },
+    {
+      "path": "/recebimentos/colaborador",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.134",
+      "bytes": 16214,
+      "sha256": "3f8a853505d2b31c6b63b12aa50c66e49381bcec3f215e803a96232d9c68c7ca"
+    },
+    {
+      "path": "/recebimentos/admin-incorporado?empresaId=10000000-0000-4000-8000-000000000001",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.134",
+      "bytes": 13475,
+      "sha256": "3d064af27b807b8ae8b0b44391426b159cd2a45607111ae67c3ddd3d5b0c028a"
+    },
+    {
+      "path": "/recebimentos-manifest.json",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.134",
+      "bytes": 626,
+      "sha256": "566e1835393adb23a19c5eebef2f65c78dba88e1b12cfc2731816913bdb1f791"
+    },
+    {
+      "path": "/recebimentos-sw.js",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.134",
+      "bytes": 2476,
+      "sha256": "7e7227dfb388783e0eaacae883c24019099857993428d19bcbb9de5e1a58872e"
+    },
+    {
+      "path": "/images/recebimentos-icon-180.png",
+      "method": "GET",
+      "status": 200,
+      "version": null,
+      "bytes": 36379,
+      "sha256": "f2a3bcb7924bf7ff9587745488478ae81ae9fc1d5ae7a7cfd1cffbaecdbfdf95"
+    },
+    {
+      "path": "/images/recebimentos-icon-192.png",
+      "method": "GET",
+      "status": 200,
+      "version": null,
+      "bytes": 40587,
+      "sha256": "1193cfbfa2ac1addca27ea3a92cafc1ac894e2c105e68f0aac06a141d1abc5b9"
+    },
+    {
+      "path": "/images/recebimentos-icon-512.png",
+      "method": "GET",
+      "status": 200,
+      "version": null,
+      "bytes": 270692,
+      "sha256": "ad83a18774895aa6e19ef03b16471492b3c08576c77610cb21dee047b7287864"
+    },
+    {
+      "path": "/images/recebimentos-share-meta.jpg",
+      "method": "GET",
+      "status": 200,
+      "version": null,
+      "bytes": 170307,
+      "sha256": "e0b2144e70e1e596cace7dcaa5f246cb94ad2a3cc920f3aac0a363c25651af64"
+    },
+    {
+      "path": "/recebimentos/colaborador",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.134",
+      "bytes": 16214,
+      "sha256": "3f8a853505d2b31c6b63b12aa50c66e49381bcec3f215e803a96232d9c68c7ca"
+    },
+    {
+      "path": "/campo-assets/_next/static/css/c061793a0423d355.css",
+      "method": "GET",
+      "status": 200,
+      "version": null,
+      "bytes": 179639,
+      "sha256": "98838bc00fb221075638c588e92a5e91c09bb48335b1a5596298973e690d2c73"
+    },
+    {
+      "path": "/campo-assets/_next/static/chunks/webpack-be57ec1e3a82dca9.js",
+      "method": "GET",
+      "status": 200,
+      "version": null,
+      "bytes": 3479,
+      "sha256": "d1a18d1687cbef93c2e022cb222de41e2be8ee26e6cc5ed249faf4365713508d"
+    },
+    {
+      "path": "/api/recebimentos/agendar-servico",
+      "method": "POST",
+      "status": 401,
+      "version": "3.4.0.134",
+      "bytes": 51,
+      "sha256": "0a9a1d184b15ab17148efeb233aa472f9de0f56abc2b1a11338fdfabcdb639e8"
+    },
+    {
+      "path": "/api/recebimentos/atualizar-colaborador",
+      "method": "POST",
+      "status": 401,
+      "version": "3.4.0.134",
+      "bytes": 51,
+      "sha256": "0a9a1d184b15ab17148efeb233aa472f9de0f56abc2b1a11338fdfabcdb639e8"
+    },
+    {
+      "path": "/api/recebimentos/comprovante",
+      "method": "GET",
+      "status": 401,
+      "version": "3.4.0.134",
+      "bytes": 51,
+      "sha256": "0a9a1d184b15ab17148efeb233aa472f9de0f56abc2b1a11338fdfabcdb639e8"
+    },
+    {
+      "path": "/api/recebimentos/comprovante-servico",
+      "method": "GET",
+      "status": 401,
+      "version": "3.4.0.134",
+      "bytes": 51,
+      "sha256": "0a9a1d184b15ab17148efeb233aa472f9de0f56abc2b1a11338fdfabcdb639e8"
+    },
+    {
+      "path": "/api/recebimentos/concluir-aviso-servico",
+      "method": "POST",
+      "status": 401,
+      "version": "3.4.0.134",
+      "bytes": 51,
+      "sha256": "0a9a1d184b15ab17148efeb233aa472f9de0f56abc2b1a11338fdfabcdb639e8"
+    },
+    {
+      "path": "/api/recebimentos/criar-colaborador",
+      "method": "POST",
+      "status": 401,
+      "version": "3.4.0.134",
+      "bytes": 51,
+      "sha256": "0a9a1d184b15ab17148efeb233aa472f9de0f56abc2b1a11338fdfabcdb639e8"
+    },
+    {
+      "path": "/api/recebimentos/excluir-colaborador",
+      "method": "POST",
+      "status": 401,
+      "version": "3.4.0.134",
+      "bytes": 51,
+      "sha256": "0a9a1d184b15ab17148efeb233aa472f9de0f56abc2b1a11338fdfabcdb639e8"
+    },
+    {
+      "path": "/api/recebimentos/gerenciar-agendamento-servico",
+      "method": "POST",
+      "status": 401,
+      "version": "3.4.0.134",
+      "bytes": 51,
+      "sha256": "0a9a1d184b15ab17148efeb233aa472f9de0f56abc2b1a11338fdfabcdb639e8"
+    },
+    {
+      "path": "/api/recebimentos/reabrir-aviso-servico",
+      "method": "POST",
+      "status": 401,
+      "version": "3.4.0.134",
+      "bytes": 51,
+      "sha256": "0a9a1d184b15ab17148efeb233aa472f9de0f56abc2b1a11338fdfabcdb639e8"
+    },
+    {
+      "path": "/api/recebimentos/redefinir-senha-colaborador",
+      "method": "POST",
+      "status": 401,
+      "version": "3.4.0.134",
+      "bytes": 51,
+      "sha256": "0a9a1d184b15ab17148efeb233aa472f9de0f56abc2b1a11338fdfabcdb639e8"
+    },
+    {
+      "path": "/api/recebimentos/registrar",
+      "method": "POST",
+      "status": 401,
+      "version": "3.4.0.134",
+      "bytes": 51,
+      "sha256": "0a9a1d184b15ab17148efeb233aa472f9de0f56abc2b1a11338fdfabcdb639e8"
+    },
+    {
+      "path": "/api/recebimentos/registrar-servico",
+      "method": "POST",
+      "status": 401,
+      "version": "3.4.0.134",
+      "bytes": 51,
+      "sha256": "0a9a1d184b15ab17148efeb233aa472f9de0f56abc2b1a11338fdfabcdb639e8"
+    },
+    {
+      "path": "/api/recebimentos/resolver-email",
+      "method": "POST",
+      "status": 400,
+      "version": "3.4.0.134",
+      "bytes": 41,
+      "sha256": "4f1ca1f19b6f29cabe87256c3ce39e42474fc3f1aabcd3020e2dc599f8ac25d4"
+    },
+    {
+      "path": "/api/recebimentos/solicitacao-voz/processar",
+      "method": "POST",
+      "status": 403,
+      "version": "3.4.0.134",
+      "bytes": 81,
+      "sha256": "161e8214ce43a2726c96a3eaea3e45382fd9dc94cad4f91c2dbe112f83ff22fd"
+    },
+    {
+      "path": "/api/recebimentos/solicitacao-voz/transcrever",
+      "method": "POST",
+      "status": 403,
+      "version": "3.4.0.134",
+      "bytes": 81,
+      "sha256": "161e8214ce43a2726c96a3eaea3e45382fd9dc94cad4f91c2dbe112f83ff22fd"
+    },
+    {
+      "path": "/api/recebimentos/verificar-acesso",
+      "method": "POST",
+      "status": 401,
+      "version": "3.4.0.134",
+      "bytes": 51,
+      "sha256": "0a9a1d184b15ab17148efeb233aa472f9de0f56abc2b1a11338fdfabcdb639e8"
+    },
+    {
+      "path": "/recebimentos/colaborador",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.134",
+      "bytes": 16214,
+      "sha256": "3f8a853505d2b31c6b63b12aa50c66e49381bcec3f215e803a96232d9c68c7ca"
+    },
+    {
+      "path": "/recebimentos/colaborador",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.134",
+      "bytes": 16214,
+      "sha256": "3f8a853505d2b31c6b63b12aa50c66e49381bcec3f215e803a96232d9c68c7ca"
+    }
+  ],
+  "baseMain": "1893eb573343382a348ee946f6d439fe8aad57b0",
+  "publicacaoVercel": false,
+  "projetoRemotoCriado": false,
+  "ativado": false,
+  "buildIsolado": "aprovado_next_16.2.6_webpack",
+  "tipagemIntegrada": "aprovada_apos_next_typegen",
+  "testesAutomatizados": 85,
+  "testeLoteMobilePontoCampo": "aprovado_com_restauracao_apos_falha",
+  "padraoAvanta": "1.25.2_aprovado",
+  "ava": "3.4.0.134_aprovado",
+  "validacaoAutenticada": "pendente_do_lote_autorizado",
+  "validacaoAparelhos": "pendente_ios_android_pwa",
+  "credenciais": "nenhuma_lida_copiada_ou_alterada;_valores_ficticios_nos_testes"
+}

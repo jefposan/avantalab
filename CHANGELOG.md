@@ -1,3 +1,10 @@
+## 3.4.0.134 — Operações de Campo: preparar separação local para o lote
+
+- Empacota administração, PWA do colaborador, entrada dos apps, 16 APIs e seis recursos próprios. Ponto, aparência e controlador de voz mantêm suas fronteiras compartilhadas.
+- Prepara ponte nativa de mesma origem com reconfirmação de acesso e reaproveitamento do único cliente de sessão da Gestão Mobile; sem tokens em mensagens ou URLs.
+- Preserva sessão de colaborador, operação offline, comprovantes, registros, assinaturas e permissões de voz. Navegação para outros módulos usa carregamento completo entre zonas.
+- Nenhum projeto remoto, publicação, migração ou alteração de chaves. Ativação e testes autenticados permanecem para o lote autorizado.
+
 ## 3.4.0.133 — Controle de Ponto: preparar separação local para o lote
 
 - Prepara marcação, administração e entrada por Operações de Campo, 17 APIs próprias e recursos PWA com prefixo Next exclusivo.

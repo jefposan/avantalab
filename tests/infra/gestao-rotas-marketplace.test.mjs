@@ -46,7 +46,7 @@ if (${JSON.stringify(hidden)}.some(file => fs.existsSync(file))) process.exit(4)
 if (${JSON.stringify(visible)}.some(file => !fs.existsSync(file))) process.exit(5);
 process.exit(7);`;
       const result = spawnSync(process.execPath, [launcher, process.execPath, '-e', check], {
-        cwd: directory, env: { ...process.env,PONTO_WEB_INDEPENDENTE:'0',GESTAO_MOBILE_INDEPENDENTE:'0',CRM_WEB_INDEPENDENTE:'0',PROJETOS_WEB_INDEPENDENTE:'0',CUSTOS_WEB_INDEPENDENTE:'0', AVANTAVENDAS_APP_INDEPENDENTE:'0', VENDAS_WEB_INDEPENDENTE: '0', MARKETPLACE_TRANSFER_REQUEST: '', SALDAO_PWA_INDEPENDENTE: '0', MARKETPLACE_WEB_INDEPENDENTE: active, AVANTAPRECOS_WEB_INDEPENDENTE: pricingActive,
+        cwd: directory, env: { ...process.env,CAMPO_WEB_INDEPENDENTE:'0',PONTO_WEB_INDEPENDENTE:'0',GESTAO_MOBILE_INDEPENDENTE:'0',CRM_WEB_INDEPENDENTE:'0',PROJETOS_WEB_INDEPENDENTE:'0',CUSTOS_WEB_INDEPENDENTE:'0', AVANTAVENDAS_APP_INDEPENDENTE:'0', VENDAS_WEB_INDEPENDENTE: '0', MARKETPLACE_TRANSFER_REQUEST: '', SALDAO_PWA_INDEPENDENTE: '0', MARKETPLACE_WEB_INDEPENDENTE: active, AVANTAPRECOS_WEB_INDEPENDENTE: pricingActive,
           AVANTAPRECOS_ORIGIN: 'https://avanta-precos.vercel.app' }, encoding: 'utf8',
       });
       assert.equal(result.status, 7, result.stderr);
