@@ -439,3 +439,24 @@ test('preview Crm empacota só seu destino, mantém gate e não promove produç�
   for(const c of calls.filter(c=>c.args[0]==='api'))assert.ok(!c.args[1].includes('prj_AiYSXppfsqysQ4z0khaxb7EOFJP3'));
  }finally{await rm(source,{recursive:true,force:true});}
 });
+
+test('preview Gestão Mobile empacota só seu destino, mantém gate e não promove produção',async()=>{
+ const base=await mkdtemp(join(tmpdir(),'avanta-app-publicacao-test-'));const source=await realpath(base),output=join(source,'isolado');const calls=[];const resumo='3.4.0.122 — Gestão Mobile: preparar separação';
+ try{
+  for(const d of ['app/lib','services/gestao-mobile','isolado'])await mkdir(join(source,d),{recursive:true});
+  await writeFile(join(source,'app/lib/version.ts'),"export const APP_VERSION='3.4.0.122';");
+  await writeFile(join(source,'package.json'),JSON.stringify({scripts:{build:'npm test && next build',test:'node scripts/executar-testes.mjs'}}));
+  await writeFile(join(source,'services/gestao-mobile/avanta-entrega.json'),JSON.stringify({baseDeploymentId:null,migrations:[]}));
+  await writeFile(join(output,'vercel.json'),JSON.stringify({buildCommand:'node --test services/gestao-mobile/*.test.mjs && node scripts/gerar-mobile-otimizado.mjs && next build --webpack',git:{deploymentEnabled:false}}));
+  const executar=async(bin,args)=>{calls.push({bin,args});if(bin==='git'){const key=args.join(' ');return {stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files'?'app/lib/version.ts':resumo};}
+   if(bin===process.execPath&&args[0]==='services/gestao-mobile/package-build.mjs')return {stdout:output};
+   if(args[0]==='deploy')return {stdout:'https://fixture-gestao-mobile.vercel.app'};
+   if(args[1]?.startsWith('/v6/'))return {stdout:JSON.stringify({deployments:[]})};
+   if(args[1]?.startsWith('/v9/'))return {stdout:JSON.stringify({id:'prj_WLSQq7eNVjS4drMtx7kXPHCL6j0V',name:'avanta-gestao-mobile',resourceConfig:{buildMachineType:'basic'},buildCommand:null})};
+   return {stdout:JSON.stringify({id:'dpl_mock',target:null,projectId:'prj_WLSQq7eNVjS4drMtx7kXPHCL6j0V',readyState:'BUILDING',meta:{githubCommitMessage:resumo}})};
+  };
+  const receipt=await publicar({pasta:source,moduloMobile:true,cli:'vercel-mock',executar});assert.equal(receipt.destino,'preview');assert.equal(receipt.identificacaoConferida,true);
+  const deploy=calls.find(c=>c.args[0]==='deploy').args;assert.equal(deploy.includes('--prod'),false);assert.equal(deploy[deploy.indexOf('--environment')+1],'staging');assert.ok(calls.some(c=>c.args[0]==='services/gestao-mobile/package-build.mjs'));
+  for(const c of calls.filter(c=>c.args[0]==='api'))assert.ok(!c.args[1].includes('prj_AiYSXppfsqysQ4z0khaxb7EOFJP3'));
+ }finally{await rm(source,{recursive:true,force:true});}
+});

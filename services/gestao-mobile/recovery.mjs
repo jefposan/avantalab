@@ -1,0 +1,1 @@
+export function recoveryResponse(now=Date.now()){return new Response(null,{status:307,headers:{Location:'/mobile?recuperar='+encodeURIComponent(now),'Cache-Control':'no-store, no-cache, must-revalidate, max-age=0','CDN-Cache-Control':'no-store','Cloudflare-CDN-Cache-Control':'no-store'}});}

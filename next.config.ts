@@ -1,3 +1,4 @@
+import {mobileRoutes} from './services/gestao-mobile/management-routing.mjs';
 import {crmRoutes} from './services/crm-web/management-routing.mjs';
 import {projetosRoutes} from './services/projetos-web/management-routing.mjs';
 import {custosRoutes} from './services/custos-web/management-routing.mjs';
@@ -72,6 +73,7 @@ const nextConfig: NextConfig = {
     return {
       // beforeFiles preserva URLs, bootstrap e SW; dev mantém fonte legível.
       beforeFiles: process.env.NODE_ENV === 'production' ? [
+        ...(process.env.GESTAO_MOBILE_INDEPENDENTE==='1'?mobileRoutes(process.env.GESTAO_MOBILE_ORIGIN):[]),
         ...(process.env.CRM_WEB_INDEPENDENTE==='1'?crmRoutes(process.env.CRM_WEB_ORIGIN):[]),
         ...(process.env.PROJETOS_WEB_INDEPENDENTE==='1'?projetosRoutes(process.env.PROJETOS_WEB_ORIGIN):[]),
         ...(process.env.CUSTOS_WEB_INDEPENDENTE==='1'?custosRoutes(process.env.CUSTOS_WEB_ORIGIN):[]),

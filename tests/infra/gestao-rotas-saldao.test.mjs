@@ -25,7 +25,7 @@ test('flag desativada mantém rotas; ativada remove apenas PWA durante build e r
         if (${JSON.stringify(retained)}.some(file => !fs.existsSync(file))) process.exit(5);
         process.exit(7);`;
       const result = spawnSync(process.execPath, [resolve('scripts/compilar-gestao.mjs'), process.execPath, '-e', check], {
-        cwd: directory, encoding: 'utf8', env: {...process.env,CRM_WEB_INDEPENDENTE:'0',PROJETOS_WEB_INDEPENDENTE:'0',CUSTOS_WEB_INDEPENDENTE:'0', AVANTAVENDAS_APP_INDEPENDENTE:'0', VENDAS_WEB_INDEPENDENTE: '0', SALDAO_PWA_INDEPENDENTE: active,
+        cwd: directory, encoding: 'utf8', env: {...process.env,GESTAO_MOBILE_INDEPENDENTE:'0',CRM_WEB_INDEPENDENTE:'0',PROJETOS_WEB_INDEPENDENTE:'0',CUSTOS_WEB_INDEPENDENTE:'0', AVANTAVENDAS_APP_INDEPENDENTE:'0', VENDAS_WEB_INDEPENDENTE: '0', SALDAO_PWA_INDEPENDENTE: active,
           SALDAO_PWA_ORIGIN: 'https://avanta-saldao-aline.vercel.app',
           MARKETPLACE_WEB_INDEPENDENTE: '0', AVANTAPRECOS_WEB_INDEPENDENTE: '0'},
       });

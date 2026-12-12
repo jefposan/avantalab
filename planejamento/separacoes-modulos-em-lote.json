@@ -37,6 +37,16 @@
       "validacaoAutenticada": "pendente_do_preview_conjunto"
     },
     {
+      "id": "gestao_mobile",
+      "estado": "em_preparacao",
+      "projeto": "avanta-gestao-mobile",
+      "flag": "GESTAO_MOBILE_INDEPENDENTE",
+      "ativado": false,
+      "versao": "3.4.0.132",
+      "validacaoAutenticada": "pendente_do_preview_conjunto",
+      "validacaoNativa": "pendente_ios_android_no_lote_sem_novo_binario"
+    },
+    {
       "id": "ponto",
       "estado": "a_separar"
     },

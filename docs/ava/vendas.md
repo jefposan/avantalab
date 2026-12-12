@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.131 -->
+<!-- ava-version: 3.4.0.132 -->
+
+> Revisão 3.4.0.132: Gestão Mobile preparada em projeto próprio, ainda sem ativação. Sem impacto operacional agora; conservar /mobile, sessão, OAuth, conteúdo, permissões e contratos iOS/Android. Validação autenticada e em aparelhos pendente do lote conjunto.
 
 > Revisão 3.4.0.131: CRM preparado em projeto independente, com quadro, recursos e API próprios. Ativação e validação autenticada aguardam o lote conjunto da Gestão. Sem impacto operacional agora; preservar perfis, documentos, revisões e regras de lixeira.
 

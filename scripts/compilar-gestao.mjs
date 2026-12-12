@@ -1,3 +1,6 @@
+import {isMobileRoute,isMobileAsset,mobileRoutes} from '../services/gestao-mobile/management-routing.mjs';
+const independentMobile=process.env.GESTAO_MOBILE_INDEPENDENTE==='1';
+if(independentMobile)mobileRoutes(process.env.GESTAO_MOBILE_ORIGIN);
 import {isCrmRoute,isCrmAsset,crmRoutes} from '../services/crm-web/management-routing.mjs';
 const independentCrm=process.env.CRM_WEB_INDEPENDENTE==='1';
 if(independentCrm)crmRoutes(process.env.CRM_WEB_ORIGIN);
@@ -28,7 +31,7 @@ const independentPricing = process.env.AVANTAPRECOS_WEB_INDEPENDENTE === '1';
 if (independentPricing) avantaprecosRoutes(process.env.AVANTAPRECOS_ORIGIN);
 const independentPwa = process.env.SALDAO_PWA_INDEPENDENTE === '1';
 if (independentPwa) saldaoRoutes(process.env.SALDAO_PWA_ORIGIN);
-const temporary = independentCrm || independentProjetos || independentCustos || independentListings || independentPricing || independentPwa || independentVendas || independentAvantavendas ? resolve('.gestao-rotas-build') : null;
+const temporary = independentMobile || independentCrm || independentProjetos || independentCustos || independentListings || independentPricing || independentPwa || independentVendas || independentAvantavendas ? resolve('.gestao-rotas-build') : null;
 const moved = [];
 if (temporary) await mkdir(temporary);
 
@@ -44,6 +47,7 @@ try {
       }
     }
     const candidates = [
+      ...(independentMobile?[...(await readdir('app/mobile',{recursive:true})).map(f=>join('app/mobile',f)),'app/api/mobile/preparar-recorrencias/route.ts','public/mobile-app.js','public/mobile-supabase.js','public/mobile-sw.js','public/mobile-manifest.json',...(await readdir('public/mobile-runtime',{recursive:true}).catch(e=>{if(e.code==='ENOENT')return [];throw e})).map(f=>join('public/mobile-runtime',f))]:[]),
       ...(independentCrm?['app/crm/page.tsx','app/api/modulos/crm/route.ts',...(await readdir('public/crm-board',{recursive:true,withFileTypes:true})).filter(f=>f.isFile()).map(f=>join(f.parentPath,f.name))]:[]),
       ...(independentProjetos?[...(await readdir('app/projetos',{recursive:true})).map(f=>join('app/projetos',f)),...(await readdir('app/api/modulos/projetos',{recursive:true})).map(f=>join('app/api/modulos/projetos',f))]:[]),
       ...(independentCustos?[...(await readdir('app/custos',{recursive:true})).map(f=>join('app/custos',f)),...(await readdir('app/api/modulos/custos',{recursive:true})).map(f=>join('app/api/modulos/custos',f))]:[]),
@@ -56,6 +60,7 @@ try {
       ...(independentPricing ? (await readdir(consulta, { recursive: true })).map(file => join(consulta, file)) : []),
     ];
     for (const file of candidates.filter(file =>
+      (independentMobile && (isMobileRoute(file)||isMobileAsset(file))) ||
       (independentCrm && (isCrmRoute(file)||isCrmAsset(file))) ||
       (independentProjetos && isProjetosRoute(file)) ||
       (independentCustos && isCustosRoute(file)) ||

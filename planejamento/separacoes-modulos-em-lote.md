@@ -13,3 +13,7 @@ Custos exige atualizar também o pacote independente de Vendas e Serviços para 
 Antes da produção, consultar a main e bases atuais na rede, preservar os ajustes paralelos, conferir plano de migrações, identificação Git, recursos contratados, fila e gate completo. Nenhum aumento de máquina/plano ou dispensa de testes está autorizado.
 
 O plano JSON é o inventário de progresso; a liberação do lote exige evidências das validações e ordenação das ativações. Não marcar um módulo como ativo apenas por ter compilado ou por possuir um preview READY.
+
+## Gestão Mobile adicionada ao lote — 3.4.0.132
+
+Projeto `avanta-gestao-mobile`, flag `GESTAO_MOBILE_INDEPENDENTE`, origem `GESTAO_MOBILE_ORIGIN`. Preservar o endereço dos apps instalados, autenticação e conexões centrais. Sem ativação ou publicação da Gestão nesta preparação. Validar sessão e permissões no preview conjunto e os contratos em iOS/Android antes da troca. Operações de Campo incorporada precisa ser revista quando seu projeto for separado. Detalhes e reversão em `services/gestao-mobile/README.md`.

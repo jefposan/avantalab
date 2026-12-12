@@ -1,3 +1,9 @@
+## 3.4.0.132 — Gestão Mobile: preparar projeto próprio preservando os apps instalados
+
+- Empacota interface, API de recorrências e recursos mobile em projeto independente, com prefixo Next próprio.
+- Mantém endereços, sessão, permissões, OAuth, service worker e pontes nativas; recuperação retorna à origem pública. Conteúdo AvantaVendas mantém a ponte remota existente.
+- Prepara retirada das entradas e recursos do build central com restauração em falhas, sem ativar flags ou publicar Gestão. Testes autenticados e nativos aguardam o lote conjunto.
+
 ## 3.4.0.131 — CRM: preparar tela, quadro e API em projeto independente
 
 - Separa a tela Web, API e os oito arquivos do quadro em iframe; recursos Next usam prefixo próprio. Mantém a ponte de mesma origem, sem tokens no quadro.

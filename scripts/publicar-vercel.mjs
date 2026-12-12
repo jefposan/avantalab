@@ -26,6 +26,8 @@ const avantavendas={projeto:'prj_1oYfhD38clekjyxQl2FJex5dYn16',nome:'avanta-avan
 const avantavendasBuild='node --test services/avantavendas/*.test.mjs && node scripts/gerar-vendas-otimizado.mjs && next build --webpack';
 const custos={projeto:'prj_wKpBY8NUg35VibsOf13nkLAxq0zH',nome:'avanta-custos',dominio:'avanta-custos.vercel.app'};
 const projetos={projeto:'prj_vELdkEZKPRegu6htW6hCnYS4rR1N',nome:'avanta-projetos',dominio:'avanta-projetos.vercel.app'};
+const mobile={projeto:'prj_WLSQq7eNVjS4drMtx7kXPHCL6j0V',nome:'avanta-gestao-mobile',dominio:'avanta-gestao-mobile.vercel.app'};
+const mobileBuild='node --test services/gestao-mobile/*.test.mjs && node scripts/gerar-mobile-otimizado.mjs && next build --webpack';
 const crm={projeto:'prj_XLNc3um4WHa1AB0IFwxrOIt7d917',nome:'avanta-crm',dominio:'avanta-crm.vercel.app'};
 const crmBuild='node --test services/crm-web/*.test.mjs && next build --webpack';
 const projetosBuild='node --test services/projetos-web/*.test.mjs && next build --webpack';
@@ -105,6 +107,11 @@ export function conferirPrimeiraProducaoCrm(manifesto, projeto, fila, tentativa)
   const cancelada = !target || (tentativa?.id === target.id && tentativa.projectId === crm.projeto && tentativa.readyState === 'CANCELED' && tentativa.aliasAssigned === false && !(tentativa.alias ?? []).includes(crm.dominio));
   if (manifesto?.baseDeploymentId !== null || projeto?.id !== crm.projeto || projeto.name !== crm.nome || projeto.link || !cancelada || !Array.isArray(fila?.deployments) || fila.deployments.some(d => (d.target === 'production' && d.readyState !== 'CANCELED') || d.alias?.includes(crm.dominio))) throw Error('CRM já possui produção ou tentativa não confirmada; envio bloqueado.');
 }
+export function conferirPrimeiraProducaoMobile(manifesto, projeto, fila, tentativa) {
+  const target = projeto?.targets?.production;
+  const cancelada = !target || (tentativa?.id === target.id && tentativa.projectId === mobile.projeto && tentativa.readyState === 'CANCELED' && tentativa.aliasAssigned === false && !(tentativa.alias ?? []).includes(mobile.dominio));
+  if (manifesto?.baseDeploymentId !== null || projeto?.id !== mobile.projeto || projeto.name !== mobile.nome || projeto.link || !cancelada || !Array.isArray(fila?.deployments) || fila.deployments.some(d => (d.target === 'production' && d.readyState !== 'CANCELED') || d.alias?.includes(mobile.dominio))) throw Error('Gestão Mobile já possui produção ou tentativa não confirmada; envio bloqueado.');
+}
 
 export function conferirPublicacaoConjuntaGestao(plano) {
  if(plano && plano.gestaoPublicacaoConjuntaLiberada!==true)throw Error('Gestão aguarda a entrega conjunta das separações. Nenhum upload realizado. Consulte planejamento/separacoes-modulos-em-lote.json.');
@@ -145,7 +152,7 @@ export async function comTrava(pasta, acao) {
   finally { await rmdir(pasta); }
 }
 
-export async function publicar({ pasta, producao = false, moduloAnuncios = false, moduloPrecos = false, moduloVendas = false, moduloAvantaVendas = false, moduloCustos = false, moduloProjetos = false, moduloCrm = false, saldao = false, cli = process.env.AVANTA_VERCEL_CLI ?? 'vercel', executar = exec } = {}) {
+export async function publicar({ pasta, producao = false, moduloAnuncios = false, moduloPrecos = false, moduloVendas = false, moduloAvantaVendas = false, moduloCustos = false, moduloProjetos = false, moduloMobile = false, moduloCrm = false, saldao = false, cli = process.env.AVANTA_VERCEL_CLI ?? 'vercel', executar = exec } = {}) {
   if (!pasta) throw new Error('Informe --diretorio com um pacote isolado e snapshot Git.');
   const pacote = await realpath(resolve(pasta));
   const workspace = await realpath(raiz);
@@ -156,13 +163,13 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
   };
   const rodar = async (...args) => (await rodarBruto(...args)).trim();
   const vc = (args, cwd = pacote) => cli.endsWith('.js') ? rodar(process.execPath, [cli, ...args], cwd) : rodar(cli, args, cwd);
-  if ([saldao,moduloAnuncios,moduloPrecos,moduloVendas,moduloAvantaVendas,moduloCustos,moduloProjetos,moduloCrm].filter(Boolean).length>1)throw Error('Selecione somente um módulo por publicação.');
+  if ([saldao,moduloAnuncios,moduloPrecos,moduloVendas,moduloAvantaVendas,moduloCustos,moduloProjetos,moduloCrm,moduloMobile].filter(Boolean).length>1)throw Error('Selecione somente um módulo por publicação.');
   if (saldao && (moduloAnuncios || moduloPrecos)) throw new Error('Use --saldao-aline sem outro módulo.');
   if (moduloPrecos && (moduloAnuncios || saldao || !producao)) throw new Error('Use --avantaprecos somente com --producao e sem outro módulo.');
-  const isolado = moduloCrm || moduloProjetos || moduloCustos || moduloAnuncios || moduloPrecos || moduloVendas || moduloAvantaVendas;
-  const destino = moduloCrm ? crm : moduloProjetos ? projetos : moduloCustos ? custos : moduloAvantaVendas ? avantavendas : moduloVendas ? vendas : saldao ? pwaSaldao : moduloAnuncios ? anuncios : moduloPrecos ? avantaprecos : gestao;
+  const isolado = moduloMobile || moduloCrm || moduloProjetos || moduloCustos || moduloAnuncios || moduloPrecos || moduloVendas || moduloAvantaVendas;
+  const destino = moduloMobile ? mobile : moduloCrm ? crm : moduloProjetos ? projetos : moduloCustos ? custos : moduloAvantaVendas ? avantavendas : moduloVendas ? vendas : saldao ? pwaSaldao : moduloAnuncios ? anuncios : moduloPrecos ? avantaprecos : gestao;
   if(!isolado&&!saldao){const plano=await readFile(resolve(pacote,'planejamento/separacoes-modulos-em-lote.json'),'utf8').catch(e=>{if(e.code==='ENOENT')return null;throw e;});conferirPublicacaoConjuntaGestao(plano?JSON.parse(plano):null);}
-  const manifestoEntrega = moduloCrm ? 'services/crm-web/avanta-entrega.json' : moduloProjetos ? 'services/projetos-web/avanta-entrega.json' : moduloCustos ? 'services/custos-web/avanta-entrega.json' : moduloAvantaVendas ? 'services/avantavendas/avanta-entrega.json' : moduloVendas ? 'services/vendas-web/avanta-entrega.json' : saldao ? 'services/saldao-aline/avanta-entrega.json'
+  const manifestoEntrega = moduloMobile ? 'services/gestao-mobile/avanta-entrega.json' : moduloCrm ? 'services/crm-web/avanta-entrega.json' : moduloProjetos ? 'services/projetos-web/avanta-entrega.json' : moduloCustos ? 'services/custos-web/avanta-entrega.json' : moduloAvantaVendas ? 'services/avantavendas/avanta-entrega.json' : moduloVendas ? 'services/vendas-web/avanta-entrega.json' : saldao ? 'services/saldao-aline/avanta-entrega.json'
     : moduloAnuncios ? 'avanta-entrega-anuncios.json' : moduloPrecos ? 'avanta-entrega-avantaprecos.json' : 'avanta-entrega.json';
   if (moduloAnuncios && !producao) throw new Error('O fluxo isolado de Anúncios exige --producao.');
   if (!isolado) {
@@ -195,19 +202,20 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
     const fila = JSON.parse(await vc(['api', `/v6/deployments?projectId=${destino.projeto}&limit=100`, '--scope', scope]));
     conferirFila(fila);
     const atual = JSON.parse(await vc(['api', `/v9/projects/${destino.projeto}`, '--scope', scope]));
-    conferirBuildProjeto(atual, saldao ? 'npm test && npm run build' : 'npm run build', saldao || moduloPrecos || moduloVendas || moduloAvantaVendas || moduloCustos || moduloProjetos || moduloCrm);
+    conferirBuildProjeto(atual, saldao ? 'npm test && npm run build' : 'npm run build', saldao || moduloPrecos || moduloVendas || moduloAvantaVendas || moduloCustos || moduloProjetos || moduloCrm || moduloMobile);
     if (saldao && (atual.id !== pwaSaldao.projeto || atual.name !== pwaSaldao.nome || atual.rootDirectory !== 'services/saldao-aline' || atual.sourceFilesOutsideRootDirectory !== true)) throw new Error('Raiz remota divergente do PWA independente.');
     if (isolado && (atual.id !== destino.projeto || atual.name !== destino.nome || atual.buildCommand != null)) {
       throw new Error('O projeto independente precisa usar o comando de build incluído no pacote.');
     }
     let pastaEnvio = pacote;
-    const manifesto = producao || moduloVendas || moduloAvantaVendas || moduloCustos || moduloProjetos || moduloCrm ? JSON.parse(await readFile(resolve(pacote, manifestoEntrega), 'utf8')) : null;
+    const manifesto = producao || moduloVendas || moduloAvantaVendas || moduloCustos || moduloProjetos || moduloCrm || moduloMobile ? JSON.parse(await readFile(resolve(pacote, manifestoEntrega), 'utf8')) : null;
     if (producao) {
       await conferirOrigemProducao({ rodar: async (bin, args) => args[0] === 'show' ? rodarBruto(bin, args) : rodar(bin, args), manifesto });
       // targets.production pode apontar a última tentativa que falhou. O domínio
       // oficial e o deployment READY são a fonte da produção efetivamente servida.
-      if ((moduloPrecos || moduloVendas || moduloAvantaVendas || moduloCustos || moduloProjetos || moduloCrm) && manifesto.baseDeploymentId === null) {
-        if(moduloCrm){const tentativa=atual.targets?.production?JSON.parse(await vc(['api', `/v13/deployments/${atual.targets.production.id}`, '--scope', scope])):null;conferirPrimeiraProducaoCrm(manifesto,atual,fila,tentativa);}
+      if ((moduloPrecos || moduloVendas || moduloAvantaVendas || moduloCustos || moduloProjetos || moduloCrm || moduloMobile) && manifesto.baseDeploymentId === null) {
+        if(moduloMobile){const tentativa=atual.targets?.production?JSON.parse(await vc(['api', `/v13/deployments/${atual.targets.production.id}`, '--scope', scope])):null;conferirPrimeiraProducaoMobile(manifesto,atual,fila,tentativa);}
+        else if(moduloCrm){const tentativa=atual.targets?.production?JSON.parse(await vc(['api', `/v13/deployments/${atual.targets.production.id}`, '--scope', scope])):null;conferirPrimeiraProducaoCrm(manifesto,atual,fila,tentativa);}
         else if(moduloProjetos){const tentativa=atual.targets?.production?JSON.parse(await vc(['api', `/v13/deployments/${atual.targets.production.id}`, '--scope', scope])):null;conferirPrimeiraProducaoProjetos(manifesto,atual,fila,tentativa);}
         else if(moduloCustos){const tentativa=atual.targets?.production?JSON.parse(await vc(['api', `/v13/deployments/${atual.targets.production.id}`, '--scope', scope])):null;conferirPrimeiraProducaoCustos(manifesto,atual,fila,tentativa);}
         else if(moduloAvantaVendas){const tentativa=atual.targets?.production?JSON.parse(await vc(['api', `/v13/deployments/${atual.targets.production.id}`, '--scope', scope])):null;conferirPrimeiraProducaoAvantaVendas(manifesto,atual,fila,tentativa);}
@@ -220,11 +228,11 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
       }
     }
       if (isolado) {
-        const comandoPacote = [moduloCrm?'services/crm-web/package-build.mjs':moduloProjetos?'services/projetos-web/package-build.mjs':moduloCustos?'services/custos-web/package-build.mjs':moduloAvantaVendas?'services/avantavendas/package-build.mjs':moduloVendas?'services/vendas-web/package-build.mjs':'services/marketplace-web/package-build.mjs'];
+        const comandoPacote = [moduloMobile?'services/gestao-mobile/package-build.mjs':moduloCrm?'services/crm-web/package-build.mjs':moduloProjetos?'services/projetos-web/package-build.mjs':moduloCustos?'services/custos-web/package-build.mjs':moduloAvantaVendas?'services/avantavendas/package-build.mjs':moduloVendas?'services/vendas-web/package-build.mjs':'services/marketplace-web/package-build.mjs'];
         if (moduloPrecos) comandoPacote.push('--avantaprecos');
         pastaEnvio = await rodar(process.execPath, comandoPacote);
         const configuracao = JSON.parse(await readFile(resolve(pastaEnvio, 'vercel.json'), 'utf8'));
-        if (configuracao.buildCommand !== (moduloCrm?crmBuild:moduloProjetos?projetosBuild:moduloCustos?custosBuild:moduloAvantaVendas?avantavendasBuild:'next build --webpack') || configuracao.git?.deploymentEnabled !== false) {
+        if (configuracao.buildCommand !== (moduloMobile?mobileBuild:moduloCrm?crmBuild:moduloProjetos?projetosBuild:moduloCustos?custosBuild:moduloAvantaVendas?avantavendasBuild:'next build --webpack') || configuracao.git?.deploymentEnabled !== false) {
           throw new Error('O pacote isolado deve compilar o módulo com tipagem e gatilhos Git desativados.');
         }
         await mkdir(resolve(pastaEnvio, '.vercel'));
@@ -248,7 +256,7 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
     const args = ['deploy', '--yes', '--no-wait', '--scope', scope,
       '--meta', `githubCommitMessage=${mensagem}`, '--meta', `githubCommitSha=${hash}`,
       '--meta', `avantaVersion=${versao}`, '--meta', `avantaSummary=${mensagem}`];
-    if (!producao) args.push('--environment', (moduloCrm || moduloProjetos || moduloCustos || moduloAvantaVendas) ? 'staging' : 'preview');
+    if (!producao) args.push('--environment', (moduloMobile || moduloCrm || moduloProjetos || moduloCustos || moduloAvantaVendas) ? 'staging' : 'preview');
     if (producao) {
       args.push('--prod');
       for (const [key, value] of Object.entries(metadadosGitProducao({mensagem, hash}))) args.push('--meta', `${key}=${value}`);
@@ -264,7 +272,7 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
       inicio, enviadoEm: Date.now(), promocao: producao ? 'automatica-apos-build-aprovado' : 'nao-autorizada-por-este-comando' };
     // A Vercel pode reclassificar o primeiro envio de projeto como produção.
     // Interrompe só o deployment acabado de criar e comprovado como nosso, antes de gastar o build inteiro.
-    if(!producao&&(moduloProjetos||moduloCrm)&&detalhe.target==='production'&&detalhe.projectId===destino.projeto&&detalhe.meta?.githubCommitSha===hash&&detalhe.meta?.githubCommitMessage===mensagem&&['QUEUED','BUILDING','INITIALIZING'].includes(detalhe.readyState)){
+    if(!producao&&(moduloMobile||moduloProjetos||moduloCrm)&&detalhe.target==='production'&&detalhe.projectId===destino.projeto&&detalhe.meta?.githubCommitSha===hash&&detalhe.meta?.githubCommitMessage===mensagem&&['QUEUED','BUILDING','INITIALIZING'].includes(detalhe.readyState)){
       const cancelado=JSON.parse(await vc(['api',`/v12/deployments/${detalhe.id}/cancel`,'-X','PATCH','--scope',scope]));
       if(cancelado.id===detalhe.id&&cancelado.readyState==='CANCELED'){recibo.estado='CANCELED';recibo.canceladoPorAmbienteDivergente=true;}
     }
@@ -279,7 +287,7 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     const args = process.argv.slice(2), pos = args.indexOf('--diretorio');
-    if (args.some((arg, i) => arg !== '--diretorio' && arg !== '--producao' && arg !== '--saldao-aline' && arg !== '--anuncios-marketplace' && arg !== '--avantaprecos' && arg !== '--vendas' && arg !== '--avantavendas' && arg !== '--custos' && arg !== '--projetos' && arg !== '--crm' && !(pos >= 0 && i === pos + 1))) throw new Error('Opções: --diretorio PACOTE [--producao] [--anuncios-marketplace | --avantaprecos | --saldao-aline | --vendas | --avantavendas | --custos | --projetos | --crm].');
-    await publicar({ pasta: pos >= 0 ? args[pos + 1] : undefined, producao: args.includes('--producao'), saldao: args.includes('--saldao-aline'), moduloAnuncios: args.includes('--anuncios-marketplace'), moduloPrecos: args.includes('--avantaprecos'), moduloVendas: args.includes('--vendas'), moduloAvantaVendas: args.includes('--avantavendas'), moduloCustos: args.includes('--custos'), moduloProjetos: args.includes('--projetos'), moduloCrm: args.includes('--crm') });
+    if (args.some((arg, i) => arg !== '--diretorio' && arg !== '--producao' && arg !== '--saldao-aline' && arg !== '--anuncios-marketplace' && arg !== '--avantaprecos' && arg !== '--vendas' && arg !== '--avantavendas' && arg !== '--custos' && arg !== '--projetos' && arg !== '--gestao-mobile' && arg !== '--crm' && !(pos >= 0 && i === pos + 1))) throw new Error('Opções: --diretorio PACOTE [--producao] [--anuncios-marketplace | --avantaprecos | --saldao-aline | --vendas | --avantavendas | --custos | --projetos | --crm | --gestao-mobile].');
+    await publicar({ pasta: pos >= 0 ? args[pos + 1] : undefined, producao: args.includes('--producao'), saldao: args.includes('--saldao-aline'), moduloAnuncios: args.includes('--anuncios-marketplace'), moduloPrecos: args.includes('--avantaprecos'), moduloVendas: args.includes('--vendas'), moduloAvantaVendas: args.includes('--avantavendas'), moduloCustos: args.includes('--custos'), moduloProjetos: args.includes('--projetos'), moduloMobile: args.includes('--gestao-mobile'), moduloCrm: args.includes('--crm') });
   } catch (erro) { console.error(erro.message); process.exitCode = 1; }
 }
