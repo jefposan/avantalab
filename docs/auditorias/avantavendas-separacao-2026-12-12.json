@@ -1,7 +1,7 @@
 {
   "versao": "3.4.0.125",
   "padrao": "1.25.1",
-  "estado": "transicao_autorizada_em_publicacao",
+  "estado": "concluida",
   "preview": "dpl_AAVkMsvALqxXJo6irHAbiFFzyR5J",
   "preparacao_gestao": "dpl_66nr1otQsKbbEHrijerbY7banbLm",
   "nativos": [
@@ -109,12 +109,235 @@
     "App: sessão Google preservada no mesmo domínio e recursos com prefixo do deployment independente",
     "Dashboard existente, pesquisa de clientes, 136 produtos, 1085 pedidos disponíveis e comprovante existente",
     "Histórico de pagamentos existente; nenhuma cobrança, gravação financeira ou baixa real",
-    "13 novidades existentes e material de Divulgação carregado com largura natural de 1080px"
+    "13 novidades existentes e material de Divulgação carregado com largura natural de 1080px",
+    "Após promoção: menu da Gestão abriu host e tela independente; prontidão e retorno ao Dashboard confirmados visualmente",
+    "Após promoção e sem preview: sessão do app restaurada, navegação pelas pastas de Divulgação, foto com 1080px e scripts do deployment de produção independente"
   ],
   "testes": {
     "gate_preparacao": 3705,
     "falhas_gate": 0,
     "nativos_direcionados": 67
   },
-  "limite": "User-Agents e contratos nativos, não aparelhos físicos iOS/Android. Perfis negativos exercitados por testes; não houve login real em cada papel."
+  "limite": "User-Agents e contratos nativos, não aparelhos físicos iOS/Android. Perfis negativos exercitados por testes; não houve login real em cada papel.",
+  "modulo_producao": {
+    "id": "dpl_AJzWPSbStN6yN8nmtU8xfwGqy3Y4",
+    "sha": "425b73f4d54e8d03e14759f9fcf21440a07efe1d"
+  },
+  "gestao_producao": {
+    "id": "dpl_3eyKksv2Z2ZaNnT8emRPy31NWa7r",
+    "sha": "7123d5ce6c724938c91d38fcdb24950777858900"
+  },
+  "pos_publicacao": [
+    {
+      "plataforma": "iOS",
+      "path": "/",
+      "status": 200,
+      "versao": "3.4.0.125",
+      "bytes": 35948
+    },
+    {
+      "plataforma": "iOS",
+      "path": "/avantavendas",
+      "status": 200,
+      "versao": "3.4.0.125",
+      "bytes": 35948
+    },
+    {
+      "plataforma": "iOS",
+      "path": "/avantavendas/manifest.webmanifest",
+      "status": 200,
+      "versao": "3.4.0.125",
+      "bytes": 715
+    },
+    {
+      "plataforma": "iOS",
+      "path": "/avantavendas/sw.js",
+      "status": 200,
+      "versao": "3.4.0.125",
+      "bytes": 6016
+    },
+    {
+      "plataforma": "iOS",
+      "path": "/avantavendas/versao",
+      "status": 200,
+      "versao": "3.4.0.125",
+      "bytes": 28
+    },
+    {
+      "plataforma": "iOS",
+      "path": "/avantavendas/recursos/supabase-client.js?v=validacao-contrato",
+      "status": 200,
+      "versao": null,
+      "bytes": 63932
+    },
+    {
+      "plataforma": "Android",
+      "path": "/",
+      "status": 200,
+      "versao": "3.4.0.125",
+      "bytes": 35948
+    },
+    {
+      "plataforma": "Android",
+      "path": "/avantavendas",
+      "status": 200,
+      "versao": "3.4.0.125",
+      "bytes": 35948
+    },
+    {
+      "plataforma": "Android",
+      "path": "/avantavendas/manifest.webmanifest",
+      "status": 200,
+      "versao": "3.4.0.125",
+      "bytes": 715
+    },
+    {
+      "plataforma": "Android",
+      "path": "/avantavendas/sw.js",
+      "status": 200,
+      "versao": "3.4.0.125",
+      "bytes": 6016
+    },
+    {
+      "plataforma": "Android",
+      "path": "/avantavendas/versao",
+      "status": 200,
+      "versao": "3.4.0.125",
+      "bytes": 28
+    },
+    {
+      "plataforma": "Android",
+      "path": "/avantavendas/recursos/supabase-client.js?v=validacao-contrato",
+      "status": 200,
+      "versao": null,
+      "bytes": 63932
+    },
+    {
+      "path": "/api/vendas/backup",
+      "method": "GET",
+      "status": 403
+    },
+    {
+      "path": "/api/vendas/pontos-restauracao",
+      "method": "GET",
+      "status": 403
+    },
+    {
+      "path": "/api/vendas/conta",
+      "method": "DELETE",
+      "status": 403
+    },
+    {
+      "path": "/api/admin-conteudos-vendas",
+      "method": "GET",
+      "status": 403
+    },
+    {
+      "path": "/api/conteudo-vendas/produtos/indexar-voz",
+      "method": "POST",
+      "status": 403
+    },
+    {
+      "path": "/api/vendas/solicitacao-voz/catalogo",
+      "method": "POST",
+      "status": 403
+    },
+    {
+      "path": "/api/vendas/solicitacao-voz/conferir",
+      "method": "POST",
+      "status": 403
+    },
+    {
+      "path": "/api/vendas/solicitacao-voz/executar",
+      "method": "POST",
+      "status": 403
+    },
+    {
+      "path": "/api/vendas/solicitacao-voz/log",
+      "method": "POST",
+      "status": 403
+    },
+    {
+      "path": "/api/vendas/solicitacao-voz/processar",
+      "method": "POST",
+      "status": 403
+    },
+    {
+      "path": "/api/vendas/solicitacao-voz/transcrever",
+      "method": "POST",
+      "status": 403
+    }
+  ],
+  "apis_diretas": [
+    {
+      "path": "/api/vendas/backup",
+      "method": "GET",
+      "status": 403
+    },
+    {
+      "path": "/api/vendas/pontos-restauracao",
+      "method": "GET",
+      "status": 403
+    },
+    {
+      "path": "/api/vendas/conta",
+      "method": "DELETE",
+      "status": 401
+    },
+    {
+      "path": "/api/admin-conteudos-vendas",
+      "method": "GET",
+      "status": 401
+    },
+    {
+      "path": "/api/conteudo-vendas/produtos/indexar-voz",
+      "method": "POST",
+      "status": 401
+    },
+    {
+      "path": "/api/vendas/solicitacao-voz/catalogo",
+      "method": "POST",
+      "status": 401
+    },
+    {
+      "path": "/api/vendas/solicitacao-voz/conferir",
+      "method": "POST",
+      "status": 400
+    },
+    {
+      "path": "/api/vendas/solicitacao-voz/executar",
+      "method": "POST",
+      "status": 400
+    },
+    {
+      "path": "/api/vendas/solicitacao-voz/log",
+      "method": "POST",
+      "status": 401
+    },
+    {
+      "path": "/api/vendas/solicitacao-voz/processar",
+      "method": "POST",
+      "status": 401
+    },
+    {
+      "path": "/api/vendas/solicitacao-voz/transcrever",
+      "method": "POST",
+      "status": 401
+    }
+  ],
+  "limpeza": {
+    "automacao_temporaria_revogada": true,
+    "variaveis_temporarias_removidas": [
+      "AVANTAVENDAS_PREVIEW_BYPASS",
+      "AVANTAVENDAS_PREVIEW_ORIGIN"
+    ],
+    "rota_temporaria_retirada": true,
+    "chaves_originais_preservadas": true
+  },
+  "gate_final": {
+    "testes": 3712,
+    "aprovados": 3706,
+    "falhas": 0,
+    "ignorados_preexistentes": 6
+  }
 }
