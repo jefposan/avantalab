@@ -1,0 +1,152 @@
+{
+  "deployment": "dpl_AR2xDQVZTDvu77rUgCUoyohikauM",
+  "project": "prj_WLSQq7eNVjS4drMtx7kXPHCL6j0V",
+  "checks": [
+    {
+      "path": "/mobile/versao",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.132",
+      "location": "",
+      "sha256": "902dde2a691491c5c8de4870b8db5843dbf1c9666c1eb2b5eb80384cc106e465",
+      "bytes": 22
+    },
+    {
+      "path": "/mobile/ava",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.132",
+      "location": "",
+      "sha256": "2f61ab1c783069c7b24c704d4032276978fd49b0d39658f5dc9e62c1d70a9bf9",
+      "bytes": 21310
+    },
+    {
+      "path": "/mobile/conteudo-vendas",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.132",
+      "location": "",
+      "sha256": "2f0d278d8707206d367bdfb9cee55726ba010ba83990fe96f092fe0010d7abe2",
+      "bytes": 15687
+    },
+    {
+      "path": "/mobile",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.132",
+      "location": "",
+      "sha256": "b5efd7f23d17c1c662349a779281778b39429c78df1fda2b29f1d0b870d43225",
+      "bytes": 78097
+    },
+    {
+      "path": "/mobile/recuperar",
+      "method": "GET",
+      "status": 307,
+      "version": "3.4.0.132",
+      "location": "/mobile?recuperar=1797115316552",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "/mobile-sw.js",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.132",
+      "location": "",
+      "sha256": "4318db89fb8f4b40274c1ad12e6dca8cc90829e1d576be38c7e6d963eb1bc201",
+      "bytes": 4197
+    },
+    {
+      "path": "/mobile-supabase.js",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.132",
+      "location": "",
+      "sha256": "e8c548fa1b624f1a3efe7e49e1bd908e590e290a105a3825112ecdd6765fd17c",
+      "bytes": 200320
+    },
+    {
+      "path": "/mobile-runtime/manifest.json",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.132",
+      "location": "",
+      "sha256": "63ee0efd2f7fab8f8132a12cf8c9ce177d048043d93960e3c74a75761c0091c2",
+      "bytes": 423
+    },
+    {
+      "path": "/mobile-manifest.json",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.132",
+      "location": "",
+      "sha256": "11bb2bd6369a7c9deb022deeb37980470ff645c1f1b360b44440a577e82956c8",
+      "bytes": 585
+    },
+    {
+      "path": "/mobile-app.js",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.132",
+      "location": "",
+      "sha256": "3939a5a5adfae96b6fd70bd958eea669062dee9ec30fede2c78f9011617053e8",
+      "bytes": 883167
+    },
+    {
+      "path": "/api/mobile/preparar-recorrencias",
+      "method": "POST",
+      "status": 401,
+      "version": "3.4.0.132",
+      "location": "",
+      "sha256": "42d0282002c84dbd455f459e2f6e5d791d6dca5806ec688cc0d2daa90436d3ae",
+      "bytes": 13
+    },
+    {
+      "path": "/gestao-mobile-assets/_next/static/css/bc99280a23227020.css?dpl=dpl_AR2xDQVZTDvu77rUgCUoyohikauM",
+      "method": "GET",
+      "status": 200,
+      "version": "",
+      "location": "",
+      "sha256": "dc88ca8001bd96321eb2876283d60d4f87bb498b75689564670d24d4c6d4b713",
+      "bytes": 179576
+    },
+    {
+      "path": "/gestao-mobile-assets/_next/static/chunks/webpack-d54d60c9245b6242.js?dpl=dpl_AR2xDQVZTDvu77rUgCUoyohikauM",
+      "method": "GET",
+      "status": 200,
+      "version": "",
+      "location": "",
+      "sha256": "8e05c172a104591847032b8802404fc9dc3e1cf2d5c5b6c212d76f37fea6ba14",
+      "bytes": 5450
+    },
+    {
+      "path": "/mobile",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.132",
+      "location": "",
+      "sha256": "b5efd7f23d17c1c662349a779281778b39429c78df1fda2b29f1d0b870d43225",
+      "bytes": 78097
+    },
+    {
+      "path": "/mobile",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.132",
+      "location": "",
+      "sha256": "b5efd7f23d17c1c662349a779281778b39429c78df1fda2b29f1d0b870d43225",
+      "bytes": 78097
+    }
+  ],
+  "sdkPublicoIgualProducao": true,
+  "estado": "READY",
+  "ambiente": "staging",
+  "sourceSha": "ef5cda3f8312f32c335218019e5a2a358380181f",
+  "versao": "3.4.0.132",
+  "gestaoPublicada": false,
+  "rotasAtivadas": false,
+  "validacaoAutenticada": "pendente_do_preview_conjunto",
+  "validacaoAparelhos": "pendente_ios_android",
+  "novosEnvios": "somente_apos_autorizacao_expressa",
+  "primeiraTentativaCancelada": "dpl_8xLuFNdRSiSXEy93dGq4fUDMNNqG"
+}

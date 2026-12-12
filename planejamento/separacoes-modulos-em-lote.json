@@ -38,13 +38,14 @@
     },
     {
       "id": "gestao_mobile",
-      "estado": "em_preparacao",
+      "estado": "preview_tecnico_validado",
       "projeto": "avanta-gestao-mobile",
       "flag": "GESTAO_MOBILE_INDEPENDENTE",
       "ativado": false,
       "versao": "3.4.0.132",
       "validacaoAutenticada": "pendente_do_preview_conjunto",
-      "validacaoNativa": "pendente_ios_android_no_lote_sem_novo_binario"
+      "validacaoNativa": "pendente_ios_android_no_lote_sem_novo_binario",
+      "preview": "dpl_AR2xDQVZTDvu77rUgCUoyohikauM"
     },
     {
       "id": "ponto",
@@ -62,5 +63,6 @@
     ],
     "origem": "Gestão produção; originais preservados",
     "exigirBuildComConfiguracaoAtualAntesDoAceite": true
-  }
+  },
+  "proximosEnviosVercel": "somente_apos_autorizacao_expressa_do_responsavel"
 }
