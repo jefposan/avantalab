@@ -1,3 +1,4 @@
+// Revisão 3.4.0.123: AvantaVendas em preparação de projeto independente; mesmos endereços, sessão própria, contas e vínculos. Sem impacto operacional com a flag desligada.
 // Revisão 3.4.0.113: Vendas e Serviços independente; acessar pelo menu da Gestão, com a mesma sessão, perfil, permissões e dados. Não pedir reconexão por causa da separação.
 // Revisão 3.4.0.112: datas do detalhe de vendas do AvantaPreços seguem o formato compartilhado com ano curto; Vendas em preparação de execução independente; entrada pela Gestão e mesmo perfil, sem novo cadastro ou reconexão. Produção só muda após validação autenticada.
 // Revisado na versão 3.4.0.47: No AvantaPreços, depois de bipar, Salvar custo grava o custo unitário da ficha para o cálculo por conta em Anúncios Marketplace.

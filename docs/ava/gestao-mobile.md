@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.121 -->
+<!-- ava-version: 3.4.0.123 -->
+
+> Revisão 3.4.0.123: preparação da separação do AvantaVendas em projeto independente. Sem impacto operacional enquanto a flag estiver desligada. Preservar sessão própria do aplicativo, login e identidade existentes, Conteúdo AvantaVendas, vínculos e dados. Não pedir nova conexão por causa da separação.
 
 > Revisão 3.4.0.121: Sem impacto operacional no aplicativo Gestão.
 

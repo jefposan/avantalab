@@ -1,3 +1,11 @@
+## 3.4.0.123 — AvantaVendas: preparar projeto independente preservando sessões e dados
+
+- Empacota app/PWA, Conteúdo AvantaVendas, recursos e APIs próprias; mantém autenticação, SMS, cobrança e Gestão no núcleo compartilhado.
+- Prepara encaminhamento reversível com preview autenticado e acesso à proteção Vercel somente por header entre servidores. Nenhum segredo no navegador.
+- Reutilização temporária de configurações de voz/conteúdo para destino fixo, sem alterar ou remover originais.
+- Adaptadores dos três hosts da Gestão deixam de importar a tela de conteúdo no build independente; fontes e rollback são preservados.
+- A produção permanece no modelo atual até validar preview, sessões, contas e operações.
+
 ## 3.4.0.121 — Vendas: acompanhar a NF-e no aviso junto aos botões
 
 - O aviso da nota acompanha a gravação, a preparação, a emissão, a consulta e o resultado. Quando a SEFAZ autoriza, a confirmação substitui o aviso anterior e dá acesso ao XML e ao DANFE.

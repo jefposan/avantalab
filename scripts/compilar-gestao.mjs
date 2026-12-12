@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdir, readdir, rename, rm } from 'node:fs/promises';
+import { mkdir, readdir, rename, rm, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { avantaprecosRoutes, isAvantaprecosRoute, isForwardedRoute } from '../services/marketplace-web/management-routing.mjs';
 
@@ -9,13 +9,17 @@ import {isVendasRoute,vendasRoutes} from '../services/vendas-web/management-rout
 const independentVendas=process.env.VENDAS_WEB_INDEPENDENTE==='1';
 if(independentVendas)vendasRoutes(process.env.VENDAS_WEB_ORIGIN);
 
+import {isAvantavendasRoute,avantavendasRoutes} from '../services/avantavendas/management-routing.mjs';
+const independentAvantavendas=process.env.AVANTAVENDAS_APP_INDEPENDENTE==='1';
+if(independentAvantavendas)avantavendasRoutes(process.env.AVANTAVENDAS_APP_ORIGIN);
+const changedImports=[];
 const [command, ...args] = process.argv.slice(2);
 const independentListings = process.env.MARKETPLACE_WEB_INDEPENDENTE === '1';
 const independentPricing = process.env.AVANTAPRECOS_WEB_INDEPENDENTE === '1';
 if (independentPricing) avantaprecosRoutes(process.env.AVANTAPRECOS_ORIGIN);
 const independentPwa = process.env.SALDAO_PWA_INDEPENDENTE === '1';
 if (independentPwa) saldaoRoutes(process.env.SALDAO_PWA_ORIGIN);
-const temporary = independentListings || independentPricing || independentPwa || independentVendas ? resolve('.gestao-rotas-build') : null;
+const temporary = independentListings || independentPricing || independentPwa || independentVendas || independentAvantavendas ? resolve('.gestao-rotas-build') : null;
 const moved = [];
 if (temporary) await mkdir(temporary);
 
@@ -23,7 +27,15 @@ try {
   if (temporary) {
     const api = 'app/api/modulos/marketplaces';
     const consulta = 'app/marketplaces/consulta';
+    if(independentAvantavendas){
+      for(const file of ['app/gestao/page.tsx','app/mobile/VendasMobileConteudoBridge.tsx','app/mobile/conteudo-vendas/VendasMobileConteudoClient.tsx']){
+        const original=await readFile(file,'utf8').catch(()=>null);if(original===null)continue;
+        const updated=original.replace(/(from ['"][^'"]*\/)NovidadesVendasModal(['"])/g,'$1ConteudoAvantaVendasRemoto$2');
+        if(updated!==original){changedImports.push({file,original});await writeFile(file,updated);}
+      }
+    }
     const candidates = [
+      ...(independentAvantavendas?[...(await readdir('app/avantavendas',{recursive:true})).map(f=>join('app/avantavendas',f)),...(await readdir('app/api/vendas',{recursive:true})).map(f=>join('app/api/vendas',f)),'app/conteudo-avantavendas/page.tsx','app/api/admin-conteudos-vendas/route.ts','app/api/conteudo-vendas/produtos/indexar-voz/route.ts']:[]),
       'app/marketplaces/page.tsx',
       ...(independentVendas?['app/vendas/page.tsx','app/vendas/sistema/page.tsx',...(await readdir('app/api/modulos/vendas',{recursive:true})).map(file=>join('app/api/modulos/vendas',file))]:[]),
       ...(independentPwa ? (await readdir('app/ofertas/saldao-aline', { recursive: true })).map(file => join('app/ofertas/saldao-aline', file)) : []),
@@ -32,6 +44,7 @@ try {
       ...(independentPricing ? (await readdir(consulta, { recursive: true })).map(file => join(consulta, file)) : []),
     ];
     for (const file of candidates.filter(file =>
+      (independentAvantavendas && isAvantavendasRoute(file)) ||
       (independentVendas && isVendasRoute(file)) ||
       (independentListings && isForwardedRoute(file)) ||
       (independentPricing && isAvantaprecosRoute(file)) ||
@@ -56,6 +69,7 @@ try {
     child.once('exit', (status) => { cleanup(); resolve(status ?? 1); });
   });
 } finally {
+  for(const {file,original} of changedImports.reverse())await writeFile(file,original);
   for (const { file, backup } of moved.reverse()) await rename(backup, file);
   if (temporary) await rm(temporary, { recursive: true });
 }
