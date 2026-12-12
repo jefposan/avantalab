@@ -13,7 +13,7 @@ const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: root, maxBuffer: 
 
 const routeFile = /\/(?:page|route|default|layout|template|loading|error|not-found)\.[cm]?[jt]sx?$/;
 const rootFiles = new Set(['package.json', 'package-lock.json', 'tsconfig.json', 'postcss.config.mjs', 'proxy.ts', 'app/layout.tsx',
-  'services/avantavendas/preview-cookie.mjs', 'services/avantavendas/management-routing.mjs']);
+  'services/custos-web/product-bridge.mjs', 'services/avantavendas/preview-cookie.mjs', 'services/avantavendas/management-routing.mjs']);
 
 const entryPoints = ['app/layout.tsx', 'proxy.ts'];
 for (const file of tracked) {
@@ -40,6 +40,12 @@ const integratedPath=join(output,'app/vendas/VendasIntegrado.tsx');
 let integrated=await readFile(integratedPath,'utf8');
 integrated=integrated.replace('router.push(destino);','window.location.assign(destino);').replace('router.push(rota);','window.location.assign(rota);');
 await writeFile(integratedPath,integrated);
+
+// A ativação será incluída na entrega conjunta; até lá Vendas conserva seu editor atual.
+if(process.env.CUSTOS_WEB_INDEPENDENTE==='1'){
+ const file=join(output,'app/vendas/sistema/VendasServicosPrototype.tsx');
+ await writeFile(file,(await readFile(file,'utf8')).replace("import('../../custos/CustosClient')","import('../../components/CustosProdutoRemoto')"));
+}
 
 const tsconfig = JSON.parse(await readFile(join(output, 'tsconfig.json'), 'utf8'));
 tsconfig.include = ['next-env.d.ts', '.next/types/**/*.ts', ...entryPoints];

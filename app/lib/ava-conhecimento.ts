@@ -1,3 +1,4 @@
+// Revisão 3.4.0.128: separação de Custos preparada e ainda desligada, aguardando a entrega conjunta da Gestão. Sem impacto operacional na produção atual. Preservar sessão, perfis, catálogos e fluxo do editor em Vendas.
 // Revisão 3.4.0.125: AvantaVendas e Conteúdo AvantaVendas independentes; mesmos endereços, sessão própria do app, vínculos, conteúdo e dados. Gestão conserva autenticação e permissões. Não pedir reconexão nem atualização nas lojas por esta entrega.
 // Revisão 3.4.0.123: AvantaVendas em preparação de projeto independente; mesmos endereços, sessão própria, contas e vínculos. Sem impacto operacional com a flag desligada.
 // Revisão 3.4.0.113: Vendas e Serviços independente; acessar pelo menu da Gestão, com a mesma sessão, perfil, permissões e dados. Não pedir reconexão por causa da separação.

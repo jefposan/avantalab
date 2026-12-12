@@ -6,7 +6,7 @@ import { resolve, join } from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
 import { ambienteTeste, arquivosTeste, concorrenciaTestes } from '../../scripts/executar-testes.mjs';
-import { conferirPrimeiraProducaoAvantaVendas, comTrava, conferirBase, conferirBuildProjeto, conferirFila, conferirIdentificacao, conferirPrimeiraProducaoAvantaPrecos, conferirProducaoDoDominio, publicar } from '../../scripts/publicar-vercel.mjs';
+import { conferirPrimeiraProducaoAvantaVendas, conferirPublicacaoConjuntaGestao, conferirPrimeiraProducaoCustos, comTrava, conferirBase, conferirBuildProjeto, conferirFila, conferirIdentificacao, conferirPrimeiraProducaoAvantaPrecos, conferirProducaoDoDominio, publicar } from '../../scripts/publicar-vercel.mjs';
 
 test('Enhanced expressamente autorizada mantém limites exatos e build completo',()=>{
  const resourceConfig={buildMachineSelection:'elastic',buildMachineType:'enhanced',elasticBuildMachine:{label:'enhanced',cores:8,memory:16384}};
@@ -287,3 +287,39 @@ test('preview AvantaVendas empacota só seu destino, mantém gate e não promove
  assert.throws(()=>check({...project,link:{repo:'qualquer'}}));
  assert.throws(()=>check(project,queue,null));
  });
+
+test('preview Custos empacota só seu destino, mantém gate e não promove produção',async()=>{
+ const base=await mkdtemp(join(tmpdir(),'avanta-app-publicacao-test-'));const source=await realpath(base),output=join(source,'isolado');const calls=[];const resumo='3.4.0.122 — Custos: preparar separação';
+ try{
+  for(const d of ['app/lib','services/custos-web','isolado'])await mkdir(join(source,d),{recursive:true});
+  await writeFile(join(source,'app/lib/version.ts'),"export const APP_VERSION='3.4.0.122';");
+  await writeFile(join(source,'package.json'),JSON.stringify({scripts:{build:'npm test && next build',test:'node scripts/executar-testes.mjs'}}));
+  await writeFile(join(source,'services/custos-web/avanta-entrega.json'),JSON.stringify({baseDeploymentId:null,migrations:[]}));
+  await writeFile(join(output,'vercel.json'),JSON.stringify({buildCommand:'node --test services/custos-web/*.test.mjs && next build --webpack',git:{deploymentEnabled:false}}));
+  const executar=async(bin,args)=>{calls.push({bin,args});if(bin==='git'){const key=args.join(' ');return {stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files'?'app/lib/version.ts':resumo};}
+   if(bin===process.execPath&&args[0]==='services/custos-web/package-build.mjs')return {stdout:output};
+   if(args[0]==='deploy')return {stdout:'https://fixture-custos-web.vercel.app'};
+   if(args[1]?.startsWith('/v6/'))return {stdout:JSON.stringify({deployments:[]})};
+   if(args[1]?.startsWith('/v9/'))return {stdout:JSON.stringify({id:'prj_wKpBY8NUg35VibsOf13nkLAxq0zH',name:'avanta-custos',resourceConfig:{buildMachineType:'basic'},buildCommand:null})};
+   return {stdout:JSON.stringify({id:'dpl_mock',target:null,projectId:'prj_wKpBY8NUg35VibsOf13nkLAxq0zH',readyState:'BUILDING',meta:{githubCommitMessage:resumo}})};
+  };
+  const receipt=await publicar({pasta:source,moduloCustos:true,cli:'vercel-mock',executar});assert.equal(receipt.destino,'preview');assert.equal(receipt.identificacaoConferida,true);
+  const deploy=calls.find(c=>c.args[0]==='deploy').args;assert.equal(deploy.includes('--prod'),false);assert.equal(deploy[deploy.indexOf('--environment')+1],'staging');assert.ok(calls.some(c=>c.args[0]==='services/custos-web/package-build.mjs'));
+  for(const c of calls.filter(c=>c.args[0]==='api'))assert.ok(!c.args[1].includes('prj_AiYSXppfsqysQ4z0khaxb7EOFJP3'));
+ }finally{await rm(source,{recursive:true,force:true});}
+});
+
+test('publicação conjunta bloqueia Gestão até liberar o lote e não bloqueia pacotes sem plano',()=>{
+ assert.throws(()=>conferirPublicacaoConjuntaGestao({gestaoPublicacaoConjuntaLiberada:false}),/entrega conjunta/);
+ assert.throws(()=>conferirPublicacaoConjuntaGestao({}),/entrega conjunta/);
+ assert.doesNotThrow(()=>conferirPublicacaoConjuntaGestao({gestaoPublicacaoConjuntaLiberada:true}));
+ assert.doesNotThrow(()=>conferirPublicacaoConjuntaGestao(null));
+});
+test('primeira produção Custos exige destino correto sem produção, vínculo Git ou domínio ativo',()=>{
+ const p={id:'prj_wKpBY8NUg35VibsOf13nkLAxq0zH',name:'avanta-custos'};
+ const check=(project=p,queue={deployments:[]})=>conferirPrimeiraProducaoCustos({baseDeploymentId:null},project,queue);
+ assert.doesNotThrow(()=>check());
+ for(const patch of [{id:'outro'},{name:'outro'},{targets:{production:{id:'dpl'}}},{link:{repo:'avantalab'}}])assert.throws(()=>check({...p,...patch}));
+ assert.throws(()=>check(p,{deployments:[{target:'production'}]}));
+ assert.throws(()=>check(p,{deployments:[{alias:['avanta-custos.vercel.app']}]}));
+});

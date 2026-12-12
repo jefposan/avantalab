@@ -39,7 +39,7 @@ export default function CustosClient({ companyId, initialNewType, initialProduct
   const [error, setError] = useState('');
   const [acessoConfirmado, setAcessoConfirmado] = useState(false);
   const [dadosIniciaisProntos, setDadosIniciaisProntos] = useState(false);
-  useAvisarModuloPronto('custos', companyId, !embeddedProduct && Boolean(error));
+  useAvisarModuloPronto('custos', companyId, Boolean(error) || (embeddedProduct && acessoConfirmado && dadosIniciaisProntos));
   const [ajustesAbertos, setAjustesAbertos] = useState(false);
 
   useEffect(() => {
@@ -85,7 +85,7 @@ export default function CustosClient({ companyId, initialNewType, initialProduct
   };
 
   if (embeddedProduct) return <main className={`${styles.root} ${styles.embeddedProduct} ${access.empresa.temaEscuro ? styles.dark : ''} typography-system`} style={{'--custos-brand':access.empresa.corPrimaria} as React.CSSProperties}>
-    <CustosWorkspace companyId={companyId} access={access} initialNewType={initialNewType} initialProductId={initialProductId} embeddedProduct onProductSaved={onProductSaved} onProductCancel={onProductCancel} onProductDirtyChange={onProductDirtyChange} onProductBusyChange={onProductBusyChange}/>
+    <CustosWorkspace onAberturaConcluida={setDadosIniciaisProntos} companyId={companyId} access={access} initialNewType={initialNewType} initialProductId={initialProductId} embeddedProduct onProductSaved={onProductSaved} onProductCancel={onProductCancel} onProductDirtyChange={onProductDirtyChange} onProductBusyChange={onProductBusyChange}/>
   </main>;
 
   return <AberturaModulo key={companyId} modulo="custos" titulo="Custos e Precificação" empresaId={companyId} pronta={acessoConfirmado && dadosIniciaisProntos}>

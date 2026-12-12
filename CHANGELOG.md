@@ -1,3 +1,10 @@
+## 3.4.0.128 — Custos: preparar projeto independente e entrega conjunta da Gestão
+
+- Empacota Custos, editor incorporado e duas APIs próprias em projeto independente; recursos usam prefixo próprio e compartilhamentos explícitos.
+- Preserva sessões, permissões, RLS, catálogos e configurações originais. Ponte do editor conserva salvar, cancelar, pendência e bloqueio por operação em Vendas.
+- Prepara encaminhamentos e exclusão de quatro entradas sem ativá-los. Gestão e Vendas atuais não são publicados nesta entrega.
+- Registra a fila dos módulos restantes e bloqueia publicação isolada da Gestão enquanto o lote não estiver liberado.
+
 ## 3.4.0.127 — AvantaLab: padronizar o lápis de edição
 
 - Ações de edição e renomeação usam o lápis com traço inferior.

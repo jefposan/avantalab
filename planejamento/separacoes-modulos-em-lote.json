@@ -1,0 +1,30 @@
+{
+  "estado": "preparando",
+  "gestaoPublicacaoConjuntaLiberada": false,
+  "orientacao": "Separar os módulos restantes antes de uma única publicação conjunta da Gestão. Não publicar a Gestão por módulo.",
+  "modulos": [
+    {
+      "id": "custos",
+      "estado": "testes_locais_aprovados",
+      "projeto": "avanta-custos",
+      "flag": "CUSTOS_WEB_INDEPENDENTE",
+      "ativado": false
+    },
+    {
+      "id": "projetos",
+      "estado": "a_separar"
+    },
+    {
+      "id": "crm",
+      "estado": "a_separar"
+    },
+    {
+      "id": "ponto",
+      "estado": "a_separar"
+    },
+    {
+      "id": "recebimentos_presencial",
+      "estado": "a_separar"
+    }
+  ]
+}

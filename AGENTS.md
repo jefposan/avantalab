@@ -134,3 +134,10 @@ This version has breaking changes — APIs, conventions, and file structure may 
   da raiz exige primeiro preservar esses trabalhos com seus responsáveis.
 - Consultar `docs/auditorias/reconciliacao-2026-11-04/README.md` e
   `planejamento/pipeline-entregas.md` antes de integrar esta reconciliação.
+
+## Separações em lote — orientação de 12/12/2026
+
+- Separar os módulos restantes um por vez, começando por Custos e Precificação.
+- Acumular os encaminhamentos e exclusões de build para uma única entrega conjunta da Gestão após preparar todos. Não gerar publicação da Gestão a cada módulo.
+- Acompanhar `planejamento/separacoes-modulos-em-lote.json`; o publicador bloqueia a Gestão enquanto o lote não estiver liberado. Os projetos independentes continuam com seus destinos e guardas próprias.
+- Manter flags novas desligadas até a transição conjunta validada, preservar chaves originais e alterações paralelas. Registrar honestamente validações autenticadas que dependam da integração final.

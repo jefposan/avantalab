@@ -1,0 +1,15 @@
+# Separações em lote — orientação de 12/12/2026
+
+Preparar um módulo por vez: Custos e Precificação, Projetos, CRM, Controle de Ponto e Operações de Campo. Anúncios, AvantaPreços, Saldão, Vendas e Serviços e AvantaVendas já possuem projetos independentes.
+
+Acumular todas as mudanças centrais e fazer uma entrega conjunta da Gestão ao final, evitando repetir o build completo por módulo. O publicador bloqueia upload da Gestão enquanto `gestaoPublicacaoConjuntaLiberada` não for verdadeiro no plano JSON versionado. Não há flag de CLI para contornar a fila do lote.
+
+Cada módulo deve concluir inventário, empacotamento, testes locais e validação de seu projeto. Não ativar flags centrais durante a preparação. Não mover chaves originais, duplicar login, alterar RLS ou misturar alterações pendentes de outros chats. Uma validação sem sessão no domínio novo não equivale à validação autenticada pelo endereço da Gestão.
+
+Quando todos os módulos estiverem preparados, consolidar um preview da Gestão para o lote, validar com sessão real e perfis, dados existentes, operações e consumidores entre módulos. Só então publicar a produção conjunta. Preservar a possibilidade de reversão por módulo. São um preview conjunto e uma entrega de produção, sem repetir esse ciclo a cada separação.
+
+Custos exige atualizar também o pacote independente de Vendas e Serviços para o editor remoto. Preparar esse pacote localmente; publicar na transição conjunta, depois que `/custos/produto` estiver encaminhado. Não ativá-lo antes, pois a Gestão atual não contém essa rota.
+
+Antes da produção, consultar a main e bases atuais na rede, preservar os ajustes paralelos, conferir plano de migrações, identificação Git, recursos contratados, fila e gate completo. Nenhum aumento de máquina/plano ou dispensa de testes está autorizado.
+
+O plano JSON é o inventário de progresso; a liberação do lote exige evidências das validações e ordenação das ativações. Não marcar um módulo como ativo apenas por ter compilado ou por possuir um preview READY.

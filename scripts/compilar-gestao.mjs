@@ -1,3 +1,6 @@
+import {isCustosRoute,custosRoutes} from '../services/custos-web/management-routing.mjs';
+const independentCustos=process.env.CUSTOS_WEB_INDEPENDENTE==='1';
+if(independentCustos)custosRoutes(process.env.CUSTOS_WEB_ORIGIN);
 import { spawn } from 'node:child_process';
 import { mkdir, readdir, rename, rm, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -19,7 +22,7 @@ const independentPricing = process.env.AVANTAPRECOS_WEB_INDEPENDENTE === '1';
 if (independentPricing) avantaprecosRoutes(process.env.AVANTAPRECOS_ORIGIN);
 const independentPwa = process.env.SALDAO_PWA_INDEPENDENTE === '1';
 if (independentPwa) saldaoRoutes(process.env.SALDAO_PWA_ORIGIN);
-const temporary = independentListings || independentPricing || independentPwa || independentVendas || independentAvantavendas ? resolve('.gestao-rotas-build') : null;
+const temporary = independentCustos || independentListings || independentPricing || independentPwa || independentVendas || independentAvantavendas ? resolve('.gestao-rotas-build') : null;
 const moved = [];
 if (temporary) await mkdir(temporary);
 
@@ -35,6 +38,7 @@ try {
       }
     }
     const candidates = [
+      ...(independentCustos?[...(await readdir('app/custos',{recursive:true})).map(f=>join('app/custos',f)),...(await readdir('app/api/modulos/custos',{recursive:true})).map(f=>join('app/api/modulos/custos',f))]:[]),
       ...(independentAvantavendas?[...(await readdir('app/avantavendas',{recursive:true})).map(f=>join('app/avantavendas',f)),...(await readdir('app/api/vendas',{recursive:true})).map(f=>join('app/api/vendas',f)),'app/conteudo-avantavendas/page.tsx','app/api/admin-conteudos-vendas/route.ts','app/api/conteudo-vendas/produtos/indexar-voz/route.ts']:[]),
       'app/marketplaces/page.tsx',
       ...(independentVendas?['app/vendas/page.tsx','app/vendas/sistema/page.tsx',...(await readdir('app/api/modulos/vendas',{recursive:true})).map(file=>join('app/api/modulos/vendas',file))]:[]),
@@ -44,6 +48,7 @@ try {
       ...(independentPricing ? (await readdir(consulta, { recursive: true })).map(file => join(consulta, file)) : []),
     ];
     for (const file of candidates.filter(file =>
+      (independentCustos && isCustosRoute(file)) ||
       (independentAvantavendas && isAvantavendasRoute(file)) ||
       (independentVendas && isVendasRoute(file)) ||
       (independentListings && isForwardedRoute(file)) ||
