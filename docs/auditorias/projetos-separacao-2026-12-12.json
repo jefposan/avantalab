@@ -1,0 +1,191 @@
+{
+  "versao": "3.4.0.130",
+  "padrao": "1.25.2",
+  "estado": "preview_tecnico_validado_sem_ativacao",
+  "main_base": "8ff092c4f0520e0779d19c3a0635cfd1f166ffb4",
+  "preview": {
+    "id": "dpl_2ifMqDrWGs9Y44tLk9q3gw3C4S4b",
+    "source": "7f1db11418c8526e91b11d46844ed9235c6c0a0b",
+    "state": "READY",
+    "target": "staging"
+  },
+  "projeto": "prj_vELdkEZKPRegu6htW6hCnYS4rR1N",
+  "endpoints": [
+    "/projetos",
+    "/api/modulos/projetos/documento",
+    "/api/modulos/projetos/compartilhados",
+    "/api/modulos/projetos/compartilhamentos",
+    "/api/modulos/projetos/ajustes"
+  ],
+  "artefato_adicional": "app/projetos/error.tsx",
+  "http": [
+    {
+      "path": "/projetos?empresaId=10000000-0000-4000-8000-000000000001",
+      "method": "GET",
+      "status": 200,
+      "bytes": 14289,
+      "versao": "3.4.0.130"
+    },
+    {
+      "path": "/projetos-assets/_next/static/css/bc99280a23227020.css?dpl=dpl_2ifMqDrWGs9Y44tLk9q3gw3C4S4b",
+      "method": "GET",
+      "status": 200,
+      "bytes": 179576,
+      "versao": null
+    },
+    {
+      "path": "/projetos-assets/_next/static/css/01529f88a5e64c73.css?dpl=dpl_2ifMqDrWGs9Y44tLk9q3gw3C4S4b",
+      "method": "GET",
+      "status": 200,
+      "bytes": 6590,
+      "versao": null
+    },
+    {
+      "path": "/projetos-assets/_next/static/css/69512d7274020b24.css?dpl=dpl_2ifMqDrWGs9Y44tLk9q3gw3C4S4b",
+      "method": "GET",
+      "status": 200,
+      "bytes": 75074,
+      "versao": null
+    },
+    {
+      "path": "/projetos-assets/_next/static/css/67541aa29039e90b.css?dpl=dpl_2ifMqDrWGs9Y44tLk9q3gw3C4S4b",
+      "method": "GET",
+      "status": 200,
+      "bytes": 73118,
+      "versao": null
+    },
+    {
+      "path": "/projetos-assets/_next/static/chunks/webpack-7e7302dd9ada81fa.js?dpl=dpl_2ifMqDrWGs9Y44tLk9q3gw3C4S4b",
+      "method": "GET",
+      "status": 200,
+      "bytes": 3829,
+      "versao": null
+    },
+    {
+      "path": "/projetos-assets/_next/static/chunks/4bd1b696-215e5051988c3dde.js?dpl=dpl_2ifMqDrWGs9Y44tLk9q3gw3C4S4b",
+      "method": "GET",
+      "status": 200,
+      "bytes": 199864,
+      "versao": null
+    },
+    {
+      "path": "/projetos-assets/_next/static/chunks/794-211a5f616734c600.js?dpl=dpl_2ifMqDrWGs9Y44tLk9q3gw3C4S4b",
+      "method": "GET",
+      "status": 200,
+      "bytes": 222258,
+      "versao": null
+    },
+    {
+      "path": "/projetos-assets/_next/static/chunks/main-app-392bfc56d7e1e55e.js?dpl=dpl_2ifMqDrWGs9Y44tLk9q3gw3C4S4b",
+      "method": "GET",
+      "status": 200,
+      "bytes": 513,
+      "versao": null
+    },
+    {
+      "path": "/projetos-assets/_next/static/chunks/app/layout-98c3fd12ff9b7019.js?dpl=dpl_2ifMqDrWGs9Y44tLk9q3gw3C4S4b",
+      "method": "GET",
+      "status": 200,
+      "bytes": 3056,
+      "versao": null
+    },
+    {
+      "path": "/projetos-assets/_next/static/chunks/app/projetos/error-1783d61d4392fc58.js?dpl=dpl_2ifMqDrWGs9Y44tLk9q3gw3C4S4b",
+      "method": "GET",
+      "status": 200,
+      "bytes": 10647,
+      "versao": null
+    },
+    {
+      "path": "/projetos-assets/_next/static/chunks/44530001-8f75776a0063f094.js?dpl=dpl_2ifMqDrWGs9Y44tLk9q3gw3C4S4b",
+      "method": "GET",
+      "status": 200,
+      "bytes": 59032,
+      "versao": null
+    },
+    {
+      "path": "/projetos-assets/_next/static/chunks/180-d24da98b69925384.js?dpl=dpl_2ifMqDrWGs9Y44tLk9q3gw3C4S4b",
+      "method": "GET",
+      "status": 200,
+      "bytes": 179641,
+      "versao": null
+    },
+    {
+      "path": "/projetos-assets/_next/static/chunks/app/projetos/page-248c7693435b053a.js?dpl=dpl_2ifMqDrWGs9Y44tLk9q3gw3C4S4b",
+      "method": "GET",
+      "status": 200,
+      "bytes": 178964,
+      "versao": null
+    },
+    {
+      "path": "/projetos-assets/_next/static/chunks/polyfills-42372ed130431b0a.js?dpl=dpl_2ifMqDrWGs9Y44tLk9q3gw3C4S4b",
+      "method": "GET",
+      "status": 200,
+      "bytes": 112594,
+      "versao": null
+    },
+    {
+      "path": "/api/modulos/projetos/documento?empresaId=10000000-0000-4000-8000-000000000001&projetoId=10000000-0000-4000-8000-000000000001",
+      "method": "GET",
+      "status": 403,
+      "bytes": 50,
+      "versao": null
+    },
+    {
+      "path": "/api/modulos/projetos/compartilhados?empresaId=10000000-0000-4000-8000-000000000001&projetoId=10000000-0000-4000-8000-000000000001",
+      "method": "GET",
+      "status": 403,
+      "bytes": 50,
+      "versao": null
+    },
+    {
+      "path": "/api/modulos/projetos/compartilhamentos?empresaId=10000000-0000-4000-8000-000000000001&projetoId=10000000-0000-4000-8000-000000000001",
+      "method": "GET",
+      "status": 403,
+      "bytes": 93,
+      "versao": null
+    },
+    {
+      "path": "/api/modulos/projetos/documento",
+      "method": "PUT",
+      "status": 403,
+      "bytes": 50,
+      "versao": null
+    },
+    {
+      "path": "/api/modulos/projetos/compartilhamentos",
+      "method": "POST",
+      "status": 403,
+      "bytes": 84,
+      "versao": null
+    },
+    {
+      "path": "/api/modulos/projetos/compartilhamentos",
+      "method": "PATCH",
+      "status": 403,
+      "bytes": 78,
+      "versao": null
+    },
+    {
+      "path": "/api/modulos/projetos/ajustes",
+      "method": "PATCH",
+      "status": 403,
+      "bytes": 97,
+      "versao": null
+    }
+  ],
+  "validacoes": {
+    "testes_direcionados": 65,
+    "build_local": true,
+    "build_remoto": true,
+    "padrao_avanta": "1.25.2",
+    "ava": "3.4.0.130",
+    "permissoes": "Fixtures: papéis internos, anônimo, observador e editor convidado; conteúdo privado preservado."
+  },
+  "gestao_publicada": false,
+  "flags_ativadas": false,
+  "chaves_originais_alteradas": false,
+  "migracoes": [],
+  "validacao_autenticada": "Pendente do preview conjunto da Gestão; não houve login real em cada papel nem gravação em documentos reais.",
+  "primeiro_envio_cancelado_automaticamente": "dpl_9RK37ZpJbeECdeovxsKUrCwncjuh"
+}

@@ -16,7 +16,13 @@
     },
     {
       "id": "projetos",
-      "estado": "a_separar"
+      "estado": "preview_tecnico_validado",
+      "projeto": "avanta-projetos",
+      "flag": "PROJETOS_WEB_INDEPENDENTE",
+      "ativado": false,
+      "preview": "dpl_2ifMqDrWGs9Y44tLk9q3gw3C4S4b",
+      "versao": "3.4.0.130",
+      "validacaoAutenticada": "pendente_do_preview_conjunto"
     },
     {
       "id": "crm",
