@@ -323,3 +323,11 @@ test('primeira produção Custos exige destino correto sem produção, vínculo 
  assert.throws(()=>check(p,{deployments:[{target:'production'}]}));
  assert.throws(()=>check(p,{deployments:[{alias:['avanta-custos.vercel.app']}]}));
 });
+
+test('Custos conserva a tentativa inicial cancelada sem tratá-la como produção servida',()=>{
+ const p={id:'prj_wKpBY8NUg35VibsOf13nkLAxq0zH',name:'avanta-custos',targets:{production:{id:'cancelada'}}};
+ const q={deployments:[{target:'production',readyState:'CANCELED',alias:[]}]};
+ const attempt={id:'cancelada',projectId:p.id,readyState:'CANCELED',aliasAssigned:false,alias:[]};
+ assert.doesNotThrow(()=>conferirPrimeiraProducaoCustos({baseDeploymentId:null},p,q,attempt));
+ for(const patch of [{id:'outra'},{readyState:'READY'},{aliasAssigned:true},{alias:['avanta-custos.vercel.app']},{projectId:'outro'}])assert.throws(()=>conferirPrimeiraProducaoCustos({baseDeploymentId:null},p,q,{...attempt,...patch}));
+});

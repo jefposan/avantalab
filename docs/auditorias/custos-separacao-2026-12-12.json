@@ -1,0 +1,143 @@
+{
+  "versao": "3.4.0.128",
+  "estado": "preview_tecnico_validado_sem_ativacao",
+  "main_base": "4c5c7fc",
+  "preview": {
+    "id": "dpl_EnWkvEQsnuhmk8hJvgyMn8NYfPhz",
+    "source": "01b6d90220892f07decba834f7ca8fdac319c6e8",
+    "state": "READY",
+    "target": "staging"
+  },
+  "projeto": "prj_wKpBY8NUg35VibsOf13nkLAxq0zH",
+  "rotas": [
+    "/custos",
+    "/custos/produto",
+    "/api/modulos/custos/ajustes",
+    "/api/modulos/custos/fornecedores"
+  ],
+  "http": [
+    {
+      "path": "/custos",
+      "status": 200,
+      "bytes": 13873
+    },
+    {
+      "path": "/custos/produto",
+      "method": "GET",
+      "status": 200,
+      "bytes": 14336
+    },
+    {
+      "path": "/custos-assets/_next/static/css/bc99280a23227020.css?dpl=dpl_EnWkvEQsnuhmk8hJvgyMn8NYfPhz",
+      "method": "GET",
+      "status": 200,
+      "bytes": 179576
+    },
+    {
+      "path": "/custos-assets/_next/static/css/1a9eaf73f1a17486.css?dpl=dpl_EnWkvEQsnuhmk8hJvgyMn8NYfPhz",
+      "method": "GET",
+      "status": 200,
+      "bytes": 6576
+    },
+    {
+      "path": "/custos-assets/_next/static/css/4fcc8ae7b463c08b.css?dpl=dpl_EnWkvEQsnuhmk8hJvgyMn8NYfPhz",
+      "method": "GET",
+      "status": 200,
+      "bytes": 75074
+    },
+    {
+      "path": "/custos-assets/_next/static/css/929a6b321369b5fb.css?dpl=dpl_EnWkvEQsnuhmk8hJvgyMn8NYfPhz",
+      "method": "GET",
+      "status": 200,
+      "bytes": 74888
+    },
+    {
+      "path": "/custos-assets/_next/static/chunks/webpack-e431cb7d96eac1ea.js?dpl=dpl_EnWkvEQsnuhmk8hJvgyMn8NYfPhz",
+      "method": "GET",
+      "status": 200,
+      "bytes": 5241
+    },
+    {
+      "path": "/custos-assets/_next/static/chunks/4bd1b696-215e5051988c3dde.js?dpl=dpl_EnWkvEQsnuhmk8hJvgyMn8NYfPhz",
+      "method": "GET",
+      "status": 200,
+      "bytes": 199864
+    },
+    {
+      "path": "/custos-assets/_next/static/chunks/794-a3ef6ad16117ab3a.js?dpl=dpl_EnWkvEQsnuhmk8hJvgyMn8NYfPhz",
+      "method": "GET",
+      "status": 200,
+      "bytes": 222258
+    },
+    {
+      "path": "/custos-assets/_next/static/chunks/main-app-392bfc56d7e1e55e.js?dpl=dpl_EnWkvEQsnuhmk8hJvgyMn8NYfPhz",
+      "method": "GET",
+      "status": 200,
+      "bytes": 513
+    },
+    {
+      "path": "/custos-assets/_next/static/chunks/app/layout-ad8789ded1f574c0.js?dpl=dpl_EnWkvEQsnuhmk8hJvgyMn8NYfPhz",
+      "method": "GET",
+      "status": 200,
+      "bytes": 3056
+    },
+    {
+      "path": "/custos-assets/_next/static/chunks/44530001-8f75776a0063f094.js?dpl=dpl_EnWkvEQsnuhmk8hJvgyMn8NYfPhz",
+      "method": "GET",
+      "status": 200,
+      "bytes": 59032
+    },
+    {
+      "path": "/custos-assets/_next/static/chunks/864-54d453bb9071ca2a.js?dpl=dpl_EnWkvEQsnuhmk8hJvgyMn8NYfPhz",
+      "method": "GET",
+      "status": 200,
+      "bytes": 197451
+    },
+    {
+      "path": "/custos-assets/_next/static/chunks/650-34fcbaebe9b989ac.js?dpl=dpl_EnWkvEQsnuhmk8hJvgyMn8NYfPhz",
+      "method": "GET",
+      "status": 200,
+      "bytes": 203513
+    },
+    {
+      "path": "/custos-assets/_next/static/chunks/app/custos/page-96d25a4b4bb906e4.js?dpl=dpl_EnWkvEQsnuhmk8hJvgyMn8NYfPhz",
+      "method": "GET",
+      "status": 200,
+      "bytes": 193
+    },
+    {
+      "path": "/custos-assets/_next/static/chunks/polyfills-42372ed130431b0a.js?dpl=dpl_EnWkvEQsnuhmk8hJvgyMn8NYfPhz",
+      "method": "GET",
+      "status": 200,
+      "bytes": 112594
+    },
+    {
+      "path": "/api/modulos/custos/fornecedores?empresaId=baa8c115-634a-41d3-9e2a-8666dce11454",
+      "method": "GET",
+      "status": 403,
+      "bytes": 49
+    },
+    {
+      "path": "/api/modulos/custos/ajustes",
+      "method": "PATCH",
+      "status": 403,
+      "bytes": 97
+    }
+  ],
+  "validacoes": {
+    "testes_custos_e_infra": 103,
+    "testes_publicador_atual": 26,
+    "build_local": true,
+    "build_remoto": true,
+    "tipagem_vendas_com_editor_remoto": true,
+    "padrao_avanta": "1.25.2",
+    "ava": "3.4.0.128"
+  },
+  "gestao_publicada": false,
+  "vendas_publicado": false,
+  "flags_ativadas": false,
+  "chaves_originais_alteradas": false,
+  "migracoes": [],
+  "validacao_autenticada": "Pendente do preview conjunto pelo mesmo endereço da Gestão; teste de APIs sem sessão não substitui esta etapa.",
+  "cancelado_sem_ativacao": "dpl_BXW9VKeotwjg7pW3aq7NCUSCKPXV"
+}

@@ -5,10 +5,14 @@
   "modulos": [
     {
       "id": "custos",
-      "estado": "testes_locais_aprovados",
+      "estado": "preview_tecnico_validado",
       "projeto": "avanta-custos",
       "flag": "CUSTOS_WEB_INDEPENDENTE",
-      "ativado": false
+      "ativado": false,
+      "preview": "dpl_EnWkvEQsnuhmk8hJvgyMn8NYfPhz",
+      "versao": "3.4.0.128",
+      "validacaoAutenticada": "pendente_do_preview_conjunto",
+      "integracaoVendas": "preparada_e_tipagem_aprovada_sem_publicacao"
     },
     {
       "id": "projetos",

@@ -84,8 +84,10 @@ export function conferirPrimeiraProducaoAvantaVendas(manifesto, projeto, fila, t
   if (manifesto?.baseDeploymentId !== null || projeto?.id !== avantavendas.projeto || projeto.name !== avantavendas.nome || projeto.link || !cancelada || !Array.isArray(fila?.deployments) || fila.deployments.some(d => (d.target === 'production' && d.readyState !== 'CANCELED') || d.alias?.includes(avantavendas.dominio))) throw Error('AvantaVendas já possui produção ou tentativa não confirmada; envio bloqueado.');
 }
 
-export function conferirPrimeiraProducaoCustos(manifesto, projeto, fila) {
- if(manifesto?.baseDeploymentId!==null||projeto?.id!==custos.projeto||projeto.name!==custos.nome||projeto.targets?.production||projeto.link||!Array.isArray(fila?.deployments)||fila.deployments.some(d=>d.target==='production'||d.alias?.includes(custos.dominio)))throw Error('Custos já possui produção ou origem não confirmada; envio bloqueado.');
+export function conferirPrimeiraProducaoCustos(manifesto, projeto, fila, tentativa) {
+  const target = projeto?.targets?.production;
+  const cancelada = !target || (tentativa?.id === target.id && tentativa.projectId === custos.projeto && tentativa.readyState === 'CANCELED' && tentativa.aliasAssigned === false && !(tentativa.alias ?? []).includes(custos.dominio));
+  if (manifesto?.baseDeploymentId !== null || projeto?.id !== custos.projeto || projeto.name !== custos.nome || projeto.link || !cancelada || !Array.isArray(fila?.deployments) || fila.deployments.some(d => (d.target === 'production' && d.readyState !== 'CANCELED') || d.alias?.includes(custos.dominio))) throw Error('Custos já possui produção ou tentativa não confirmada; envio bloqueado.');
 }
 
 export function conferirPublicacaoConjuntaGestao(plano) {
@@ -189,7 +191,7 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
       // targets.production pode apontar a última tentativa que falhou. O domínio
       // oficial e o deployment READY são a fonte da produção efetivamente servida.
       if ((moduloPrecos || moduloVendas || moduloAvantaVendas || moduloCustos) && manifesto.baseDeploymentId === null) {
-        if(moduloCustos){conferirPrimeiraProducaoCustos(manifesto,atual,fila);}
+        if(moduloCustos){const tentativa=atual.targets?.production?JSON.parse(await vc(['api', `/v13/deployments/${atual.targets.production.id}`, '--scope', scope])):null;conferirPrimeiraProducaoCustos(manifesto,atual,fila,tentativa);}
         else if(moduloAvantaVendas){const tentativa=atual.targets?.production?JSON.parse(await vc(['api', `/v13/deployments/${atual.targets.production.id}`, '--scope', scope])):null;conferirPrimeiraProducaoAvantaVendas(manifesto,atual,fila,tentativa);}
         else if(moduloVendas){if(atual.targets?.production||atual.link||fila.deployments.some(d=>d.target==='production'||d.alias?.includes(destino.dominio)))throw Error('Vendas já possui produção; registre a base atual.');}
         else conferirPrimeiraProducaoAvantaPrecos(manifesto, atual, fila);
