@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
+process.env.AVANTAVENDAS_APP_INDEPENDENTE='0';
 process.env.AVANTAVENDAS_PREVIEW_BYPASS='test-only-server-secret-'.repeat(3);
 let role,enabled=true,expiry=null,dbCalls=0;
 const company='baa8c115-634a-41d3-9e2a-8666dce11454';
