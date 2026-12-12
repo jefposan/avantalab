@@ -6,7 +6,7 @@ import { resolve, join } from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
 import { ambienteTeste, arquivosTeste, concorrenciaTestes } from '../../scripts/executar-testes.mjs';
-import { comTrava, conferirBase, conferirBuildProjeto, conferirFila, conferirIdentificacao, conferirPrimeiraProducaoAvantaPrecos, conferirProducaoDoDominio, publicar } from '../../scripts/publicar-vercel.mjs';
+import { conferirPrimeiraProducaoAvantaVendas, comTrava, conferirBase, conferirBuildProjeto, conferirFila, conferirIdentificacao, conferirPrimeiraProducaoAvantaPrecos, conferirProducaoDoDominio, publicar } from '../../scripts/publicar-vercel.mjs';
 
 test('Enhanced expressamente autorizada mantém limites exatos e build completo',()=>{
  const resourceConfig={buildMachineSelection:'elastic',buildMachineType:'enhanced',elasticBuildMachine:{label:'enhanced',cores:8,memory:16384}};
@@ -275,3 +275,15 @@ test('preview AvantaVendas empacota só seu destino, mantém gate e não promove
   for(const c of calls.filter(c=>c.args[0]==='api'))assert.ok(!c.args[1].includes('prj_AiYSXppfsqysQ4z0khaxb7EOFJP3'));
  }finally{await rm(source,{recursive:true,force:true});}
 });
+
+ test('primeira produção AvantaVendas admite só tentativa cancelada comprovada e nunca produção existente',()=>{
+ const project={id:'prj_1oYfhD38clekjyxQl2FJex5dYn16',name:'avanta-avantavendas',targets:{production:{id:'cancelada'}}};
+ const attempt={id:'cancelada',projectId:project.id,readyState:'CANCELED',aliasAssigned:false,alias:[]};
+ const queue={deployments:[{target:'production',readyState:'CANCELED',alias:[]}]};
+ const check=(p=project,q=queue,a=attempt)=>conferirPrimeiraProducaoAvantaVendas({baseDeploymentId:null},p,q,a);
+ assert.doesNotThrow(()=>check());
+ for(const patch of [{readyState:'READY'},{readyState:'BUILDING'},{aliasAssigned:true},{id:'outra'},{projectId:'outro'},{alias:['avanta-avantavendas.vercel.app']}])assert.throws(()=>check(project,queue,{...attempt,...patch}));
+ assert.throws(()=>check(project,{deployments:[{target:'production',readyState:'READY'}]}));
+ assert.throws(()=>check({...project,link:{repo:'qualquer'}}));
+ assert.throws(()=>check(project,queue,null));
+ });

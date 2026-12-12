@@ -1,3 +1,10 @@
+## 3.4.0.125 — AvantaVendas: ativar projeto independente preservando os aplicativos
+
+- Separa 17 entradas próprias, recursos e Conteúdo AvantaVendas. A Gestão mantém autenticação, permissões, SMS, cobrança e serviços compartilhados.
+- Preview validado com sessões reais da Gestão e do app: conteúdos, fotos, pesquisa de clientes, produtos, pedidos e histórico de pagamentos. Mantém contratos de iOS/Android, Supabase, OAuth e armazenamento.
+- Retira a rota temporária de configuração após a reutilização segura das chaves, sem alterar originais. Encaminhamento reversível por flag e fontes restauradas após o build.
+- Guardas de staging e primeira produção distinguem tentativa cancelada de implantação efetivamente publicada.
+
 ## 3.4.0.124 — Anúncios Marketplace: refinar os botões de Detalhes de preço
 
 - Campos compactos com lápis padrão e atualização sem borda, agrupados à direita.

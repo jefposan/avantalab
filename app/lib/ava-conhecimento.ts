@@ -1,3 +1,4 @@
+// Revisão 3.4.0.125: AvantaVendas e Conteúdo AvantaVendas independentes; mesmos endereços, sessão própria do app, vínculos, conteúdo e dados. Gestão conserva autenticação e permissões. Não pedir reconexão nem atualização nas lojas por esta entrega.
 // Revisão 3.4.0.123: AvantaVendas em preparação de projeto independente; mesmos endereços, sessão própria, contas e vínculos. Sem impacto operacional com a flag desligada.
 // Revisão 3.4.0.113: Vendas e Serviços independente; acessar pelo menu da Gestão, com a mesma sessão, perfil, permissões e dados. Não pedir reconexão por causa da separação.
 // Revisão 3.4.0.112: datas do detalhe de vendas do AvantaPreços seguem o formato compartilhado com ano curto; Vendas em preparação de execução independente; entrada pela Gestão e mesmo perfil, sem novo cadastro ou reconexão. Produção só muda após validação autenticada.

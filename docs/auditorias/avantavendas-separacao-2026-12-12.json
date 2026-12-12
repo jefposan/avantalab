@@ -1,0 +1,120 @@
+{
+  "versao": "3.4.0.125",
+  "padrao": "1.25.1",
+  "estado": "transicao_autorizada_em_publicacao",
+  "preview": "dpl_AAVkMsvALqxXJo6irHAbiFFzyR5J",
+  "preparacao_gestao": "dpl_66nr1otQsKbbEHrijerbY7banbLm",
+  "nativos": [
+    {
+      "plataforma": "iOS",
+      "path": "/avantavendas",
+      "status": 200,
+      "bytes": 35983,
+      "versao": "3.4.0.123"
+    },
+    {
+      "plataforma": "iOS",
+      "path": "/avantavendas/manifest.webmanifest",
+      "status": 200,
+      "bytes": 715,
+      "versao": "3.4.0.123"
+    },
+    {
+      "plataforma": "iOS",
+      "path": "/avantavendas/sw.js",
+      "status": 200,
+      "bytes": 6016,
+      "versao": "3.4.0.123"
+    },
+    {
+      "plataforma": "iOS",
+      "path": "/avantavendas/recursos/supabase-client.js?v=validacao-contrato",
+      "status": 200,
+      "bytes": 63932,
+      "versao": null
+    },
+    {
+      "plataforma": "Android",
+      "path": "/avantavendas",
+      "status": 200,
+      "bytes": 35983,
+      "versao": "3.4.0.123"
+    },
+    {
+      "plataforma": "Android",
+      "path": "/avantavendas/manifest.webmanifest",
+      "status": 200,
+      "bytes": 715,
+      "versao": "3.4.0.123"
+    },
+    {
+      "plataforma": "Android",
+      "path": "/avantavendas/sw.js",
+      "status": 200,
+      "bytes": 6016,
+      "versao": "3.4.0.123"
+    },
+    {
+      "plataforma": "Android",
+      "path": "/avantavendas/recursos/supabase-client.js?v=validacao-contrato",
+      "status": 200,
+      "bytes": 63932,
+      "versao": null
+    }
+  ],
+  "fontes_preservadas": [
+    {
+      "file": "app/avantavendas/sistema/app.js",
+      "sha256": "262f7058a28de163cc79d86b75c1a805006771e511360329775a32c5efab987b",
+      "unchanged": true
+    },
+    {
+      "file": "app/avantavendas/sistema/supabase-client.js",
+      "sha256": "a0b7c5691e164b5d327da3a46d5f7c460107d4a84d4f2448f74d5ce2d5af649e",
+      "unchanged": true
+    },
+    {
+      "file": "app/avantavendas/sistema/config.js",
+      "sha256": "f9853508f9bf802992744539cd5b71f34e88d4bbfcad190f6c511712ba3f01f3",
+      "unchanged": true
+    },
+    {
+      "file": "app/avantavendas/sistema/styles.css",
+      "sha256": "53b1067003c23a22f82b65ad010033a9cf696b4c96abf269b858558ae0d54aa6",
+      "unchanged": true
+    },
+    {
+      "file": "app/avantavendas/NativeShareBridge.tsx",
+      "sha256": "0a8b55c68d0fda6f3b2dc3d6709edd361ae8056baf1b921e10c603fce5ccae2f",
+      "unchanged": true
+    },
+    {
+      "file": "app/avantavendas/NativePushNotificationsBridge.tsx",
+      "sha256": "4049923a71301ff90f1a80ff90dd55d00bfb083b70bbbff6385c2e1c1c0b7047",
+      "unchanged": true
+    },
+    {
+      "file": "app/avantavendas/NativeHapticsBridge.tsx",
+      "sha256": "b9c7cc297403f157b4e5e50277e74f78e28cd2ffadc643fe16f7560c7d224687",
+      "unchanged": true
+    },
+    {
+      "file": "app/avantavendas/manifesto.ts",
+      "sha256": "1fe8e4f736726c14e3435d2a704e62ff68999fbb9e9f0da751a670e0bef626a4",
+      "unchanged": true
+    }
+  ],
+  "validacao_autenticada": [
+    "Gestão: Conteúdo do perfil, Novidades, Divulgação e Produtos, sem alterar publicações",
+    "App: sessão Google preservada no mesmo domínio e recursos com prefixo do deployment independente",
+    "Dashboard existente, pesquisa de clientes, 136 produtos, 1085 pedidos disponíveis e comprovante existente",
+    "Histórico de pagamentos existente; nenhuma cobrança, gravação financeira ou baixa real",
+    "13 novidades existentes e material de Divulgação carregado com largura natural de 1080px"
+  ],
+  "testes": {
+    "gate_preparacao": 3705,
+    "falhas_gate": 0,
+    "nativos_direcionados": 67
+  },
+  "limite": "User-Agents e contratos nativos, não aparelhos físicos iOS/Android. Perfis negativos exercitados por testes; não houve login real em cada papel."
+}
