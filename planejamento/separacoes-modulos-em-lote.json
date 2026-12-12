@@ -12,7 +12,8 @@
       "preview": "dpl_EnWkvEQsnuhmk8hJvgyMn8NYfPhz",
       "versao": "3.4.0.128",
       "validacaoAutenticada": "pendente_do_preview_conjunto",
-      "integracaoVendas": "preparada_e_tipagem_aprovada_sem_publicacao"
+      "integracaoVendas": "preparada_e_tipagem_aprovada_sem_publicacao",
+      "configuracaoComercial": "flags_publicas_alinhadas_na_preparacao_CRM;_novo_build_antes_da_validacao_autenticada"
     },
     {
       "id": "projetos",
@@ -22,11 +23,18 @@
       "ativado": false,
       "preview": "dpl_2ifMqDrWGs9Y44tLk9q3gw3C4S4b",
       "versao": "3.4.0.130",
-      "validacaoAutenticada": "pendente_do_preview_conjunto"
+      "validacaoAutenticada": "pendente_do_preview_conjunto",
+      "configuracaoComercial": "flags_publicas_alinhadas_na_preparacao_CRM;_novo_build_antes_da_validacao_autenticada"
     },
     {
       "id": "crm",
-      "estado": "a_separar"
+      "estado": "preview_tecnico_validado",
+      "projeto": "avanta-crm",
+      "flag": "CRM_WEB_INDEPENDENTE",
+      "ativado": false,
+      "preview": "dpl_7AkbmKyCvQHQucc3BuBnVG833HcF",
+      "versao": "3.4.0.131",
+      "validacaoAutenticada": "pendente_do_preview_conjunto"
     },
     {
       "id": "ponto",
@@ -36,5 +44,13 @@
       "id": "recebimentos_presencial",
       "estado": "a_separar"
     }
-  ]
+  ],
+  "conferenciaComercialDoLote": {
+    "flags": [
+      "NEXT_PUBLIC_COBRANCA_ATIVA",
+      "NEXT_PUBLIC_COBRANCA_LANCAMENTO"
+    ],
+    "origem": "Gestão produção; originais preservados",
+    "exigirBuildComConfiguracaoAtualAntesDoAceite": true
+  }
 }

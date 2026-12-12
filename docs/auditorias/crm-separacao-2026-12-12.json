@@ -1,0 +1,241 @@
+{
+  "versao": "3.4.0.131",
+  "padrao": "1.25.2",
+  "estado": "preview_tecnico_validado_sem_ativacao",
+  "main_base": "e06bb50f86978e29bd7394ed756ebb597bc9be06",
+  "preview": {
+    "id": "dpl_7AkbmKyCvQHQucc3BuBnVG833HcF",
+    "source": "e33e983d9468f504583195e5b8a20f1bdcaf4129",
+    "state": "READY",
+    "target": "staging"
+  },
+  "projeto": "prj_XLNc3um4WHa1AB0IFwxrOIt7d917",
+  "endpoints": [
+    "/crm",
+    "/api/modulos/crm"
+  ],
+  "recursos": "public/crm-board: 8 arquivos byte a byte preservados",
+  "http": [
+    {
+      "path": "/crm?empresaId=10000000-0000-4000-8000-000000000001",
+      "method": "GET",
+      "status": 200,
+      "bytes": 13371,
+      "versao": "3.4.0.131"
+    },
+    {
+      "path": "/crm-assets/_next/static/css/bc99280a23227020.css?dpl=dpl_7AkbmKyCvQHQucc3BuBnVG833HcF",
+      "method": "GET",
+      "status": 200,
+      "bytes": 179576,
+      "versao": null
+    },
+    {
+      "path": "/crm-assets/_next/static/css/56f2c6d567dfb174.css?dpl=dpl_7AkbmKyCvQHQucc3BuBnVG833HcF",
+      "method": "GET",
+      "status": 200,
+      "bytes": 6555,
+      "versao": null
+    },
+    {
+      "path": "/crm-assets/_next/static/css/d8eacd337e0398e4.css?dpl=dpl_7AkbmKyCvQHQucc3BuBnVG833HcF",
+      "method": "GET",
+      "status": 200,
+      "bytes": 76453,
+      "versao": null
+    },
+    {
+      "path": "/crm-assets/_next/static/chunks/webpack-bfb1384323dca455.js?dpl=dpl_7AkbmKyCvQHQucc3BuBnVG833HcF",
+      "method": "GET",
+      "status": 200,
+      "bytes": 3914,
+      "versao": null
+    },
+    {
+      "path": "/crm-assets/_next/static/chunks/4bd1b696-215e5051988c3dde.js?dpl=dpl_7AkbmKyCvQHQucc3BuBnVG833HcF",
+      "method": "GET",
+      "status": 200,
+      "bytes": 199864,
+      "versao": null
+    },
+    {
+      "path": "/crm-assets/_next/static/chunks/794-2937e60c9ed5c71c.js?dpl=dpl_7AkbmKyCvQHQucc3BuBnVG833HcF",
+      "method": "GET",
+      "status": 200,
+      "bytes": 222258,
+      "versao": null
+    },
+    {
+      "path": "/crm-assets/_next/static/chunks/main-app-392bfc56d7e1e55e.js?dpl=dpl_7AkbmKyCvQHQucc3BuBnVG833HcF",
+      "method": "GET",
+      "status": 200,
+      "bytes": 513,
+      "versao": null
+    },
+    {
+      "path": "/crm-assets/_next/static/chunks/app/layout-9c65746ff38360f9.js?dpl=dpl_7AkbmKyCvQHQucc3BuBnVG833HcF",
+      "method": "GET",
+      "status": 200,
+      "bytes": 3056,
+      "versao": null
+    },
+    {
+      "path": "/crm-assets/_next/static/chunks/44530001-8f75776a0063f094.js?dpl=dpl_7AkbmKyCvQHQucc3BuBnVG833HcF",
+      "method": "GET",
+      "status": 200,
+      "bytes": 59032,
+      "versao": null
+    },
+    {
+      "path": "/crm-assets/_next/static/chunks/40-ef7c4cd684dc0070.js?dpl=dpl_7AkbmKyCvQHQucc3BuBnVG833HcF",
+      "method": "GET",
+      "status": 200,
+      "bytes": 244254,
+      "versao": null
+    },
+    {
+      "path": "/crm-assets/_next/static/chunks/app/crm/page-92cadbcf84f675f5.js?dpl=dpl_7AkbmKyCvQHQucc3BuBnVG833HcF",
+      "method": "GET",
+      "status": 200,
+      "bytes": 77214,
+      "versao": null
+    },
+    {
+      "path": "/crm-assets/_next/static/chunks/polyfills-42372ed130431b0a.js?dpl=dpl_7AkbmKyCvQHQucc3BuBnVG833HcF",
+      "method": "GET",
+      "status": 200,
+      "bytes": 112594,
+      "versao": null
+    },
+    {
+      "path": "/crm-board/base.js",
+      "method": "GET",
+      "status": 200,
+      "bytes": 2542,
+      "versao": "3.4.0.131"
+    },
+    {
+      "path": "/crm-board/board.css",
+      "method": "GET",
+      "status": 200,
+      "bytes": 35172,
+      "versao": "3.4.0.131"
+    },
+    {
+      "path": "/crm-board/board.js",
+      "method": "GET",
+      "status": 200,
+      "bytes": 65124,
+      "versao": "3.4.0.131"
+    },
+    {
+      "path": "/crm-board/date.css",
+      "method": "GET",
+      "status": 200,
+      "bytes": 1011,
+      "versao": "3.4.0.131"
+    },
+    {
+      "path": "/crm-board/date.js",
+      "method": "GET",
+      "status": 200,
+      "bytes": 202077,
+      "versao": "3.4.0.131"
+    },
+    {
+      "path": "/crm-board/index.html",
+      "method": "GET",
+      "status": 200,
+      "bytes": 23847,
+      "versao": "3.4.0.131"
+    },
+    {
+      "path": "/crm-board/vendor/dnd.js",
+      "method": "GET",
+      "status": 200,
+      "bytes": 2283,
+      "versao": "3.4.0.131"
+    },
+    {
+      "path": "/crm-board/vendor/xlsx.full.min.js",
+      "method": "GET",
+      "status": 200,
+      "bytes": 881727,
+      "versao": "3.4.0.131"
+    },
+    {
+      "path": "/api/modulos/crm?empresaId=10000000-0000-4000-8000-000000000001&action=bootstrap&id=10000000-0000-4000-8000-000000000001",
+      "method": "GET",
+      "status": 403,
+      "bytes": 35,
+      "versao": null
+    },
+    {
+      "path": "/api/modulos/crm?empresaId=10000000-0000-4000-8000-000000000001&action=board&id=10000000-0000-4000-8000-000000000001",
+      "method": "GET",
+      "status": 403,
+      "bytes": 35,
+      "versao": null
+    },
+    {
+      "path": "/api/modulos/crm?empresaId=10000000-0000-4000-8000-000000000001&action=trash&id=10000000-0000-4000-8000-000000000001",
+      "method": "GET",
+      "status": 403,
+      "bytes": 35,
+      "versao": null
+    },
+    {
+      "path": "/api/modulos/crm?empresaId=10000000-0000-4000-8000-000000000001&action=board",
+      "method": "POST",
+      "status": 403,
+      "bytes": 35,
+      "versao": null
+    },
+    {
+      "path": "/api/modulos/crm?empresaId=10000000-0000-4000-8000-000000000001&action=board&id=10000000-0000-4000-8000-000000000001",
+      "method": "PUT",
+      "status": 403,
+      "bytes": 35,
+      "versao": null
+    },
+    {
+      "path": "/api/modulos/crm?empresaId=10000000-0000-4000-8000-000000000001&action=archive&id=10000000-0000-4000-8000-000000000001",
+      "method": "POST",
+      "status": 403,
+      "bytes": 35,
+      "versao": null
+    },
+    {
+      "path": "/api/modulos/crm?empresaId=10000000-0000-4000-8000-000000000001&action=restore&id=10000000-0000-4000-8000-000000000001",
+      "method": "POST",
+      "status": 403,
+      "bytes": 35,
+      "versao": null
+    },
+    {
+      "path": "/api/modulos/crm?empresaId=10000000-0000-4000-8000-000000000001&action=profile",
+      "method": "PUT",
+      "status": 403,
+      "bytes": 35,
+      "versao": null
+    }
+  ],
+  "validacoes": {
+    "testes_direcionados": 51,
+    "build_local": true,
+    "build_remoto": true,
+    "padrao_avanta": "1.25.2",
+    "ava": "3.4.0.131",
+    "permissoes": "Fixtures: papéis, assinatura/instalação, lixeira, empresa e revisão concorrente."
+  },
+  "gestao_publicada": false,
+  "flags_ativadas": false,
+  "chaves_originais_alteradas": false,
+  "flags_publicas_reutilizadas": [
+    "NEXT_PUBLIC_COBRANCA_ATIVA",
+    "NEXT_PUBLIC_COBRANCA_LANCAMENTO"
+  ],
+  "migracoes": [],
+  "validacao_autenticada": "Pendente do preview conjunto da Gestão. Não houve leitura ou escrita de quadros reais.",
+  "primeiro_envio_cancelado_automaticamente": "dpl_5zP5WbMi78iYBF2RvhyKvJLAbPyr"
+}
