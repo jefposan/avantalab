@@ -10,7 +10,7 @@ export type SavedUnitCost = { unitCostCents: number | null; localProductRevision
 
 export function PriceEditIcon() {
   return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-    <path d="m16 3 5 5-12 12-6 1 1-6L16 3Z M13 6l5 5" />
+    <use href="/recursos/padrao-avanta/icones.svg#editar" />
   </svg>;
 }
 

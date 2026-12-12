@@ -1,5 +1,9 @@
 # Histórico do PADRÃO AVANTA
 
+## 1.25.2 - 2026-12-12
+
+- Adota o lápis com traço inferior como ícone compartilhado de edição e renomeação.
+
 ## 1.25.1 - 2026-12-09
 
 - Disponibiliza IndicadorPuxarAtualizar em React com o visual existente da Gestão mobile para gesto e botão, sem substituir o controlador imperativo.

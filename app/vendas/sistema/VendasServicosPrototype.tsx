@@ -1060,7 +1060,7 @@ function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
     mail: <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></>,
     whatsapp: <><path d="M20.5 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20l1.2-4.6a8.5 8.5 0 1 1 16.3-3.9Z"/><path d="M8.2 8.1c.5 3 2.3 4.8 5.4 5.7l1.4-1.4 2.2 1c-.3 1.5-1.2 2.3-2.7 2.4-4.3-.7-7.1-3.3-8.1-7.5.1-1.5.9-2.4 2.3-2.8l1.1 2.1Z"/></>,
     tag: <><path d="M20 13 11 22l-9-9V2h11z"/><circle cx="7" cy="7" r="1.5"/></>,
-    edit: <><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/></>,
+    edit: <><use href="/recursos/padrao-avanta/icones.svg#editar" /></>,
     image: <><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></>,
   };
   return <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;

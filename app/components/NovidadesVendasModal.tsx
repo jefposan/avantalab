@@ -155,7 +155,7 @@ function pastaDescendeDaSelecionada(pastaId: string, pastaSelecionadaId: string 
 function Icone({ tipo, className = 'h-5 w-5' }: { tipo: string; className?: string }) {
   const props = { className, fill: 'none', stroke: 'currentColor', viewBox: '0 0 24 24', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   if (tipo === 'folder') return <svg {...props}><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /></svg>;
-  if (tipo === 'edit') return <svg {...props}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg>;
+  if (tipo === 'edit') return <svg {...props}><use href="/recursos/padrao-avanta/icones.svg#editar" /></svg>;
   if (tipo === 'image') return <svg {...props}><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="m21 15-5-5L5 21" /></svg>;
   if (tipo === 'video') return <svg {...props}><rect x="3" y="5" width="14" height="14" rx="2" /><path d="m17 10 4-2v8l-4-2" /></svg>;
   if (tipo === 'pdf') return <svg {...props}><path d="M6 2h8l4 4v16H6z" /><path d="M14 2v5h5M8.5 15h7M8.5 18h5" /></svg>;

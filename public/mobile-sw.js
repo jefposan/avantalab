@@ -3,6 +3,7 @@ const ASSET_VERSION = new URL(self.location.href).searchParams.get('v') || 'sem-
 const CACHE_NAME = 'avantalab-mobile-v302';
 const APP_SHELL = [
   '/mobile-manifest.json',
+  '/recursos/padrao-avanta/icones.svg',
   '/images/ava-logo-principal.png',
   '/images/bg-avantalab-mobile-1080x1920-sem-logo.webp',
   '/images/bg-avantalab-sem-logo.webp',

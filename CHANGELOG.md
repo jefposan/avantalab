@@ -1,3 +1,9 @@
+## 3.4.0.127 — AvantaLab: padronizar o lápis de edição
+
+- Ações de edição e renomeação usam o lápis com traço inferior.
+
+## 3.4.0.127-av240 - AvantaVendas: lápis de edição padronizado
+
 ## 3.4.0.126-av239 - AvantaVendas: compactar os avisos sem aumentar o logo
 
 - Reduz a fonte e a largura dos avisos de conexão e pendências, mantendo o logo no tamanho anterior e mais espaço dos dois lados. Preserva o contador e a área de toque.

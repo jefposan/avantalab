@@ -52,6 +52,12 @@ divisor ou agrupamento sem identidade própria.
 - Ícones usam SVG em bloco, centrado por flex na face quadrada, sem depender da linha de base do caractere ×. Com `somenteIcone`, fornecer nome acessível. Preservar foco visível, teclado, disabled e aria-pressed; rótulo de espera continua no próprio botão.
 - Cabeçalhos coloridos de cards gerais podem usar a cor do perfil e o texto de contraste; não substitui AvantaShell nem muda todos os módulos automaticamente. Primeira aplicação: Configurações do AvantaPreços Web. Não alterar globalmente botões existentes ou reduzir campos de formulário para 32px.
 
+### Ícone de editar
+
+- Usar o lápis com traço inferior para ações de edição e renomeação. A fonte única é o símbolo `editar` em `public/recursos/padrao-avanta/icones.svg`.
+- Referenciar `/recursos/padrao-avanta/icones.svg#editar` com `use` em SVG com `viewBox="0 0 24 24"`. A cor herda `currentColor`, e os controles preservam seus rótulos acessíveis e alvos de toque.
+- Em botões somente com ícone, usar o nome da ação no botão e ocultar o SVG da árvore acessível.
+
 ### Chave de ativação
 
 - Reutilizar `app/components/ChaveAtivacao.tsx` em alternância Ativo/Inativo. O input nativo com `role="switch"` mantém teclado, `checked`, `disabled`, nome acessível e foco visível; texto acompanha o estado sem depender apenas de cor. Alvo mínimo 44 × 44px. O consumidor decide quando persistir; a chave não grava nem fecha formulários.

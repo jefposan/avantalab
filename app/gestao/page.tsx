@@ -10384,7 +10384,7 @@ if (validacaoTelefoneObrigatoria) {
                 disabled={!podeEditarCadastroDoPerfil(empresaId)}
                 aria-label="Editar cadastro do perfil ativo"
               >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6M16 3a2.12 2.12 0 0 1 3 3l-8 8-4 1 1-4Z" /></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><use href="/recursos/padrao-avanta/icones.svg#editar" /></svg>
                 Editar
               </BotaoAcaoCompacto>
             </div>
@@ -10503,7 +10503,7 @@ if (validacaoTelefoneObrigatoria) {
               >
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style={{ backgroundColor: `${corPrimaria}14`, color: corPrimaria }}>
                   <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+                    <use href="/recursos/padrao-avanta/icones.svg#editar" />
                   </svg>
                 </span>
                 <span>Editar dados básicos e acesso</span>
@@ -13131,7 +13131,7 @@ if (validacaoTelefoneObrigatoria) {
                       </button>
                       <button type="button" onClick={() => iniciarEdicaoRecorrencia(r)}
                         className={`h-7 w-7 rounded-md text-sm transition cursor-pointer ${darkMode ? 'bg-slate-600 text-slate-300 hover:bg-slate-500' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-                        title="Editar">✎</button>
+                        title="Editar" aria-label="Editar recorrência"><svg className="mx-auto h-4 w-4" viewBox="0 0 24 24" aria-hidden="true"><use href="/recursos/padrao-avanta/icones.svg#editar" /></svg></button>
                       <button type="button" onClick={() => excluirRecorrenciaHandler(r.id, r.nome)}
                         className="h-7 w-7 rounded-md bg-red-50 text-sm text-red-500 hover:bg-red-100 transition cursor-pointer"
                         title="Excluir">×</button>

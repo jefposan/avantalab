@@ -1,6 +1,6 @@
 # PADRÃO AVANTA
 
-Versão oficial: **1.25.1**
+Versão oficial: **1.25.2**
 Identificador: `PADRAO-AVANTA`
 Manifesto: `docs/padrao-avanta/manifest.json`
 

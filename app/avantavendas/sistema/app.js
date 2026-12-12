@@ -10991,7 +10991,7 @@ function abrirMapasCliente(clienteId) {
 
 function iconeAcaoCliente(tipo) {
   const base = 'class="svg-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"';
-  if (tipo === 'editar') return `<svg ${base}><path d="m4 20 4.2-1 9.7-9.7a2.1 2.1 0 0 0-3-3L5.2 16 4 20Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m13.5 7.5 3 3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+  if (tipo === 'editar') return `<svg ${base}><use href="/recursos/padrao-avanta/icones.svg#editar" /></svg>`;
   return `<svg ${base}><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2"/><path d="M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
 }
 

@@ -1,4 +1,8 @@
-<!-- ava-version: 3.4.0.126 -->
+<!-- ava-version: 3.4.0.127 -->
+
+> Revisão 3.4.0.127-av240: lápis padronizado nas ações de edição.
+
+> Revisão 3.4.0.127: ícone de edição padronizado, sem impacto operacional.
 
 > Revisão 3.4.0.126-av239: Avisos de conexão e pendências mais compactos, com acesso à lista pelo mesmo botão. Sem impacto operacional.
 
@@ -173,7 +177,7 @@
 > Revisão 3.4.0.28: Revisão das tentativas de publicação em Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.26: Ajustes na publicação de Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
-<!-- avantavendas-asset-revision: 239 -->
+<!-- avantavendas-asset-revision: 240 -->
 
 > Revisão 3.4.0.25: Recarga da lista de Produtos cadastrados na Gestão Web, sem impacto operacional neste aplicativo.
 

@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.126 -->
+<!-- ava-version: 3.4.0.127 -->
+
+> Revisão 3.4.0.127: ícone de edição padronizado, sem impacto operacional.
 
 > Revisão 3.4.0.126: Ajuste visual no cabeçalho do AvantaVendas independente; sem impacto operacional.
 
