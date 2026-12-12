@@ -27,3 +27,9 @@ Três entradas de tela, 17 APIs e dez recursos próprios. Administração usa o 
 Três telas, 16 APIs e seis recursos próprios; Ponto conserva sua rota de colaborador. A ponte nativa independente exige `CAMPO_WEB_INDEPENDENTE=1` no futuro build da Gestão Mobile, além do encaminhamento na Gestão. Nenhuma flag foi ativada nem projeto criado na Vercel. Controlador de voz e credenciais originais preservados. O teste combinado de Mobile/Ponto/Campo cobre retirada sem duplicidade e restauração após falha. Ver `services/campo-web/README.md`.
 
 Antes do preview integrado: reconciliar preparações locais e os ajustes paralelos com a main oficial, provisionar os projetos ainda inexistentes pelo pipeline autorizado e gerar candidatos com as configurações atuais. Preparação da fila não autoriza upload, ativação ou promoção; `gestaoPublicacaoConjuntaLiberada` permanece falso.
+
+## Importador e roteamento de publicação — 3.4.0.135
+
+Incluído Importador de Despesas, com tela avulsa, conferência incorporada, três APIs e modelo Excel. Flag `IMPORTADOR_WEB_INDEPENDENTE`, origem `IMPORTADOR_WEB_ORIGIN`, sem ativação ou provisionamento remoto. Documentação em `services/importador-web/README.md`.
+
+A publicação genérica passa a ser planejada pelos arquivos alterados desde a base registrada em `avanta-escopo-entrega.json`, incluindo consumidores de compartilhamentos e mudanças externas de configuração. Não há fallback Gestão. O CLI oficial incorpora a proteção após a integração deste lote; projetos sem alvo registrado bloqueiam antes de qualquer upload. Vários destinos aguardam READY em sequência e a Gestão, quando necessária, é a última. Ver `planejamento/publicacao-por-modulo.md`. A orientação permanente foi acrescentada também ao AGENTS.md canônico, preservando seu conteúdo anterior.

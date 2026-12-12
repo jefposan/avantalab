@@ -1,3 +1,10 @@
+## 3.4.0.135 — Importador: preparar separação e direcionamento de builds por módulo
+
+- Prepara tela avulsa, conferência incorporada, três APIs e modelo Excel em projeto independente, preservando sessões, revisão, rascunhos e idempotência.
+- Ponte de mesma origem mantém arquivo e contexto apenas em memória e reconfirma perfil e concessão; atualiza financeiro somente pelo callback do fluxo oficial após recibo válido.
+- Planeja destinos por todo o diff da entrega, sem exigir que o usuário nomeie o módulo; bloqueia destino divergente, arquivos sem dono e projetos ainda não provisionados. Compartilhamentos incluem consumidores e vários builds são sequenciais.
+- Mantém todas as guardas do publicador oficial, identifica cada projeto e registra a orientação permanente sem substituir os trabalhos paralelos. Nenhum upload, projeto remoto, migração ou alteração de chaves.
+
 ## 3.4.0.134 — Operações de Campo: preparar separação local para o lote
 
 - Empacota administração, PWA do colaborador, entrada dos apps, 16 APIs e seis recursos próprios. Ponto, aparência e controlador de voz mantêm suas fronteiras compartilhadas.

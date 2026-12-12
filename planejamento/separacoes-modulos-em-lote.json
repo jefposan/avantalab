@@ -1,5 +1,5 @@
 {
-  "estado": "fila_preparada_aguardando_integracao_e_autorizacao",
+  "estado": "fila_preparada_com_importador_e_roteamento",
   "gestaoPublicacaoConjuntaLiberada": false,
   "orientacao": "Separar os módulos restantes antes de uma única publicação conjunta da Gestão. Não publicar a Gestão por módulo.",
   "modulos": [
@@ -72,6 +72,18 @@
       "validacaoLocal": "build_next_e_typescript_aprovados;_85_testes_automatizados;_30_verificacoes_http_locais",
       "provisionamentoRemoto": "pendente_de_autorizacao_expressa",
       "configuracaoComercial": "flags_publicas_obrigatorias_no_provisionamento_antes_do_aceite"
+    },
+    {
+      "id": "importador",
+      "estado": "preparado_localmente",
+      "projetoPlanejado": "avanta-importador",
+      "flag": "IMPORTADOR_WEB_INDEPENDENTE",
+      "ativado": false,
+      "versao": "3.4.0.135",
+      "validacaoAutenticada": "pendente_do_preview_conjunto",
+      "envioVercel": "nao_realizado_aguardando_autorizacao",
+      "validacaoLocal": "build_next_typescript;_81_testes_automatizados;_8_verificacoes_http_locais",
+      "provisionamentoRemoto": "pendente_de_autorizacao_expressa"
     }
   ],
   "conferenciaComercialDoLote": {
@@ -84,5 +96,11 @@
   },
   "proximosEnviosVercel": "somente_apos_autorizacao_expressa_do_responsavel",
   "preparacaoLocalConcluida": true,
-  "proximaEtapa": "reconciliar_main_e_ajustes_paralelos_localmente;_depois_envio_integrado_somente_com_autorizacao"
+  "proximaEtapa": "reconciliar_main_e_ajustes_paralelos_localmente;_depois_envio_integrado_somente_com_autorizacao",
+  "roteamentoAutomatico": {
+    "preparado": true,
+    "instaladoNoPipelinePrincipal": false,
+    "instrucaoPermanenteRegistrada": true,
+    "documento": "planejamento/publicacao-por-modulo.md"
+  }
 }

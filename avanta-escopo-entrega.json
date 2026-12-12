@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "baseSha": "1893eb573343382a348ee946f6d439fe8aad57b0",
+  "ativacaoConjunta": true,
+  "configuracoesAlteradas": [],
+  "resumos": {
+    "importador": "preparar importação assistida em projeto próprio, com conferência, rascunhos e confirmação preservados",
+    "gestao": "preparar encaminhamentos e hospedeiros do lote, mantendo autenticação e conexões centrais"
+  }
+}

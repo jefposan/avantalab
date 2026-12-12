@@ -61,7 +61,8 @@ type Props = {
   onSolicitarDescarte?: (descartar: () => void) => void;
 };
 
-const CHAVE_RASCUNHO = 'avanta:importador-despesas:inline:v1';
+import {CHAVE_RASCUNHO} from '../lib/rascunho';
+export {existeRascunhoImportador} from '../lib/rascunho';
 
 type RascunhoImportador = {
   versao: 1;
@@ -78,10 +79,6 @@ type RascunhoImportador = {
   salvoEm: string;
 };
 
-export function existeRascunhoImportador() {
-  if (typeof window === 'undefined') return false;
-  return Boolean(window.localStorage.getItem(CHAVE_RASCUNHO));
-}
 
 function moeda(valor: number) {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor);

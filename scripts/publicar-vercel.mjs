@@ -152,7 +152,7 @@ export async function comTrava(pasta, acao) {
   finally { await rmdir(pasta); }
 }
 
-export async function publicar({ pasta, producao = false, moduloAnuncios = false, moduloPrecos = false, moduloVendas = false, moduloAvantaVendas = false, moduloCustos = false, moduloProjetos = false, moduloMobile = false, moduloCrm = false, saldao = false, cli = process.env.AVANTA_VERCEL_CLI ?? 'vercel', executar = exec } = {}) {
+export async function publicar({ pasta, mensagemEntrega, producao = false, moduloAnuncios = false, moduloPrecos = false, moduloVendas = false, moduloAvantaVendas = false, moduloCustos = false, moduloProjetos = false, moduloMobile = false, moduloCrm = false, saldao = false, cli = process.env.AVANTA_VERCEL_CLI ?? 'vercel', executar = exec } = {}) {
   if (!pasta) throw new Error('Informe --diretorio com um pacote isolado e snapshot Git.');
   const pacote = await realpath(resolve(pasta));
   const workspace = await realpath(raiz);
@@ -178,10 +178,13 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
   }
   if (await rodar('git', ['rev-parse', '--show-toplevel']) !== pacote) throw new Error('O snapshot Git deve pertencer somente ao pacote isolado.');
   if (await rodar('git', ['status', '--porcelain'])) throw new Error('Pacote mudou após o snapshot; refaça os testes e o snapshot antes de enviar.');
-  const mensagem = await rodar('git', ['log', '-1', '--format=%s']);
+  const mensagemOriginal = await rodar('git', ['log', '-1', '--format=%s']);
+  const mensagem=mensagemEntrega??mensagemOriginal;
   const hash = await rodar('git', ['rev-parse', 'HEAD']);
   const versao = (await readFile(resolve(pacote, 'app/lib/version.ts'), 'utf8')).match(/APP_VERSION\s*=\s*'([^']+)'/)?.[1];
-  conferirIdentificacao(versao, mensagem, (await rodar('git', ['ls-files'])).split('\n'));
+  const arquivosDoSnapshot=(await rodar('git',['ls-files'])).split('\n');
+  conferirIdentificacao(versao,mensagemOriginal,arquivosDoSnapshot);
+  conferirIdentificacao(versao,mensagem,arquivosDoSnapshot);
   // O build remoto continua obrigatório. Não há --prebuilt, --force ou salto de testes.
   const config = JSON.parse(await readFile(resolve(pacote, 'package.json'), 'utf8'));
   if (saldao) {
@@ -286,8 +289,7 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
-    const args = process.argv.slice(2), pos = args.indexOf('--diretorio');
-    if (args.some((arg, i) => arg !== '--diretorio' && arg !== '--producao' && arg !== '--saldao-aline' && arg !== '--anuncios-marketplace' && arg !== '--avantaprecos' && arg !== '--vendas' && arg !== '--avantavendas' && arg !== '--custos' && arg !== '--projetos' && arg !== '--gestao-mobile' && arg !== '--crm' && !(pos >= 0 && i === pos + 1))) throw new Error('Opções: --diretorio PACOTE [--producao] [--anuncios-marketplace | --avantaprecos | --saldao-aline | --vendas | --avantavendas | --custos | --projetos | --crm | --gestao-mobile].');
-    await publicar({ pasta: pos >= 0 ? args[pos + 1] : undefined, producao: args.includes('--producao'), saldao: args.includes('--saldao-aline'), moduloAnuncios: args.includes('--anuncios-marketplace'), moduloPrecos: args.includes('--avantaprecos'), moduloVendas: args.includes('--vendas'), moduloAvantaVendas: args.includes('--avantavendas'), moduloCustos: args.includes('--custos'), moduloProjetos: args.includes('--projetos'), moduloMobile: args.includes('--gestao-mobile'), moduloCrm: args.includes('--crm') });
+    const {publicarAutomatico}=await import('./publicar-modulos.mjs');
+    await publicarAutomatico(process.argv.slice(2),{publicar});
   } catch (erro) { console.error(erro.message); process.exitCode = 1; }
 }

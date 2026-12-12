@@ -141,3 +141,13 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - Acumular os encaminhamentos e exclusões de build para uma única entrega conjunta da Gestão após preparar todos. Não gerar publicação da Gestão a cada módulo.
 - Acompanhar `planejamento/separacoes-modulos-em-lote.json`; o publicador bloqueia a Gestão enquanto o lote não estiver liberado. Os projetos independentes continuam com seus destinos e guardas próprias.
 - Manter flags novas desligadas até a transição conjunta validada, preservar chaves originais e alterações paralelas. Registrar honestamente validações autenticadas que dependam da integração final.
+
+
+## Destino obrigatório de builds por módulo — 12/12/2026
+
+- Orientação permanente do responsável: quando solicitar publicar ajustes, identificar os projetos pelos arquivos alterados, mesmo sem ele mencionar o módulo. Não usar Gestão como destino padrão.
+- Alteração exclusiva de módulo separado exige somente o projeto desse módulo. Alteração compartilhada deve incluir os consumidores cadastrados; mudanças de encaminhamento/hospedeiro podem exigir Gestão, com motivo registrado.
+- Registrar o SHA-base oficial antes das alterações no checkout isolado em `avanta-escopo-entrega.json`; não analisar somente o último commit. Usar o planejador do pipeline e conferir renomeações, exclusões, configuração de build e dependências.
+- Publicação continua dependendo da autorização do responsável. A regra escolhe destino, não autoriza upload automático. Não contornar fila, main oficial, proteção, tipagem, testes ou identificação da entrega.
+- Se houver vários projetos afetados, concluir o build anterior antes de enviar o próximo. Descrição e recibo precisam identificar cada módulo. Arquivo sem dono conhecido ou destino incompatível bloqueia o envio; nunca cair silenciosamente na Gestão.
+- Enquanto o lote estiver pendente, manter flags desligadas e não enviar à Vercel sem autorização expressa. Integrar o roteador preparado no lote antes de considerar a proteção automática instalada no pipeline principal.

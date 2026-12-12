@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.134 -->
+<!-- ava-version: 3.4.0.135 -->
+
+> Revisão 3.4.0.135: Importador de Despesas preparado localmente em projeto próprio, preservando conferência humana, recibo, idempotência, rascunhos e centros de custo. Sem impacto operacional em produção. O destino de publicação passa a ser planejado pelos arquivos de cada módulo após integrar a proteção; nenhuma autorização de upload automático.
 
 > Revisão 3.4.0.134: Operações de Campo preparada localmente como projeto independente: administração, PWA do colaborador, voz e ponte dos apps. Sem impacto operacional em produção. Preservar sessões, operação offline, empresa e permissões; Ponto mantém sua própria fronteira. Ativação e validação autenticada aguardam o lote autorizado.
 

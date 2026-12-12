@@ -1,0 +1,81 @@
+{
+  "ambiente": "somente_local",
+  "versao": "3.4.0.135",
+  "configuracao": "ficticia_sem_documentos_ou_dados_reais",
+  "checks": [
+    {
+      "path": "/importador-despesas",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.135",
+      "bytes": 15651,
+      "sha256": "7084af22ce2a012254041409cfcf6cc23dda6b367cdc908aa90ec9cf0b743910"
+    },
+    {
+      "path": "/importador-despesas/incorporado",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.135",
+      "bytes": 12930,
+      "sha256": "e32b23db1a70432f5b51c20baf1278d5b7c3c258e9296bf0d4e49453eace4070"
+    },
+    {
+      "path": "/importador-assets/_next/static/css/c061793a0423d355.css",
+      "method": "GET",
+      "status": 200,
+      "version": null,
+      "bytes": 179639,
+      "sha256": "98838bc00fb221075638c588e92a5e91c09bb48335b1a5596298973e690d2c73"
+    },
+    {
+      "path": "/importador-assets/_next/static/chunks/webpack-521019bf88e749fa.js",
+      "method": "GET",
+      "status": 200,
+      "version": null,
+      "bytes": 3471,
+      "sha256": "8f072adbe62cad3a714b3e35fd577e52425c10fe085de20850dbceb7b10b8b7b"
+    },
+    {
+      "path": "/modelos/modelo-importacao-despesas-avantalab.xlsx",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.135",
+      "bytes": 13308,
+      "sha256": "bb041371b67fbac85e04fd01d57467addb634976950934002eff498a4cccae73"
+    },
+    {
+      "path": "/api/importador-despesas/analisar",
+      "method": "POST",
+      "status": 401,
+      "version": "3.4.0.135",
+      "bytes": 66,
+      "sha256": "310e818aa38aa32d7e6f6b583c8c89de830d83103cee4f97c199e0fcb02c8733"
+    },
+    {
+      "path": "/api/importador-despesas/sugestoes",
+      "method": "POST",
+      "status": 401,
+      "version": "3.4.0.135",
+      "bytes": 64,
+      "sha256": "dd4d05d5c91e865c6e72098daa863d9b978a84a914d6e898c678087899de0d89"
+    },
+    {
+      "path": "/api/importador-despesas/confirmar",
+      "method": "POST",
+      "status": 401,
+      "version": "3.4.0.135",
+      "bytes": 64,
+      "sha256": "dd4d05d5c91e865c6e72098daa863d9b978a84a914d6e898c678087899de0d89"
+    }
+  ],
+  "baseMain": "1893eb573343382a348ee946f6d439fe8aad57b0",
+  "publicacaoVercel": false,
+  "projetoRemotoCriado": false,
+  "ativado": false,
+  "buildIsolado": "aprovado_next_16.2.6_webpack",
+  "tipagemIntegrada": "aprovada_apos_next_typegen",
+  "testesAutomatizados": 81,
+  "roteamento": "exclusividade_por_modulo;_compartilhamentos;_historico_completo;_rename;_fila_sequencial;_bloqueios_antes_do_upload",
+  "validacaoAutenticada": "pendente_do_lote_autorizado",
+  "credenciais": "nenhuma_lida_copiada_ou_alterada;_valores_ficticios_nos_testes"
+}

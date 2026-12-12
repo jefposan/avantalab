@@ -460,3 +460,11 @@ test('preview Gestão Mobile empacota só seu destino, mantém gate e não promo
   for(const c of calls.filter(c=>c.args[0]==='api'))assert.ok(!c.args[1].includes('prj_AiYSXppfsqysQ4z0khaxb7EOFJP3'));
  }finally{await rm(source,{recursive:true,force:true});}
 });
+
+test('resumo por módulo não encobre snapshot Git sem identificação oficial',async()=>{
+ const base=await mkdtemp(join(tmpdir(),'avanta-resumo-origem-test-')),source=await realpath(base);let providerCalls=0;
+ try{await mkdir(join(source,'app/lib'),{recursive:true});await writeFile(join(source,'app/lib/version.ts'),"export const APP_VERSION='3.4.0.135';");
+  const executar=async(bin,args)=>{if(bin!=='git'){providerCalls++;return{stdout:'{}'}}const key=args.join(' ');return{stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files'?'app/lib/version.ts':'snapshot sem descrição'}};
+  await assert.rejects(()=>publicar({pasta:source,moduloCrm:true,mensagemEntrega:'3.4.0.135 — CRM: ajustar formulário',executar}),/Snapshot precisa/);assert.equal(providerCalls,0);
+ }finally{await rm(source,{recursive:true,force:true})}
+});
