@@ -46,9 +46,9 @@ test('perda de acesso após salvar nunca autoriza troca e ocupado real continua 
 });
 test('consumidor conecta gravação real de rascunho, não confirmação nem emissão',()=>{
  const file=readFileSync('app/vendas/sistema/VendasServicosPrototype.tsx','utf8');
- assert.match(file,/ocupado=\{editorSaving\} alteracoesPendentes=\{view === 'novo_pedido'\}/);
+ assert.match(file,/ocupado=\{editorSaving\} alteracoesPendentes=\{view === 'novo_pedido' && !\(standaloneFiscal && standaloneAuthorization\)\}/);
  assert.match(file,/finish\(fiscalOnly \? 'Confirmado' : 'Rascunho', false, true\)/);
- assert.match(file,/onFiscalCreated\?\.\(record, issue, keepOpen\)/);
+ assert.match(file,/onFiscalCreated\?\.\(record, issue, keepOpen, \(\) => setSavePhase\('authorizing'\)\)/);
  assert.match(file,/saveOnly:!issue/);
  assert.match(file,/if \(result.ok && !keepOpen\)/);
  assert.match(file,/syncSavedOperation\(record,previous,resolve\)/);

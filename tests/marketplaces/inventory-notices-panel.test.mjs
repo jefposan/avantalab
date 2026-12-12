@@ -16,6 +16,7 @@ test('alerta abre somente por clique, fecha durante atualização e renova conta
   runInNewContext(source,{exports,window,Error,document:{body:{}},CustomEvent,requestAnimationFrame:fn=>fn(),require(name){
     if(name==='react')return hooks;
     if(name.endsWith('/formatters'))return{formatarDataISO:value=>value};
+    if(name==='./ListingInactivityNotices')return {ListingInactivityCards:'inactivity-cards',useListingInactivity:()=>({notices:[],refresh(){}})};
     if(name==='./StockSync')return{StockSyncDialog:'sync-dialog'};
     if(name==='./ImportStockChoice')return{default:'import-stock-choice'};
     if(name==='./Anunciados')return{marketplaceClientRequest:async()=>({})};

@@ -5,6 +5,7 @@
 - Reutilização temporária de configurações de voz/conteúdo para destino fixo, sem alterar ou remover originais.
 - Adaptadores dos três hosts da Gestão deixam de importar a tela de conteúdo no build independente; fontes e rollback são preservados.
 - A produção permanece no modelo atual até validar preview, sessões, contas e operações.
+- Atualiza fixtures do gate para contratos de estoque, avisos e editor fiscal já presentes na main; mantém as verificações e não altera esses produtos.
 
 ## 3.4.0.122 — AvantaPreços e Anúncios Marketplace: origem da venda no push e ações de preço
 

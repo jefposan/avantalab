@@ -29,7 +29,7 @@ for(const target of ['faturado','cancelado','devolvido','restaurar','estornar_fa
 test('consulta anterior não sobrescreve snapshot novo nem falha apaga lista atualizada',async()=>{
   const loader=source.slice(source.indexOf('  const carregarRecebimentos = useCallback('),source.indexOf('  const carregarEstoque = useCallback('));
   const requests=[],messages=[],destination={postMessage:value=>messages.push(value)};
-  const context={exports:{},useCallback:fn=>fn,iframeRef:{current:{contentWindow:destination}},UUID_PATTERN:/^company$/,recebimentosGenerationRef:{current:0},activeCompanyRef:{current:'company'},origemPrototipo:'origin',RECEIVABLE_SNAPSHOT_TYPE:'snapshot',supabase:{auth:{getSession:async()=>({data:{session:{access_token:'session'}}})}},fetchCommercialPages:()=>{const d=deferred();requests.push(d);return d.promise;}};
+  const context={exports:{},AbortSignal,useCallback:fn=>fn,iframeRef:{current:{contentWindow:destination}},UUID_PATTERN:/^company$/,recebimentosGenerationRef:{current:0},activeCompanyRef:{current:'company'},origemPrototipo:'origin',RECEIVABLE_SNAPSHOT_TYPE:'snapshot',supabase:{auth:{getSession:async()=>({data:{session:{access_token:'session'}}})}},fetchCommercialPages:()=>{const d=deferred();requests.push(d);return d.promise;}};
   vm.runInNewContext(compile(loader+'\nexports.load=carregarRecebimentos;'),context);
   const old=context.exports.load('company');await new Promise(r=>setImmediate(r));
   const latest=context.exports.load('company');await new Promise(r=>setImmediate(r));

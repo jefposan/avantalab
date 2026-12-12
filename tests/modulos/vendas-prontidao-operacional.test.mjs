@@ -193,7 +193,8 @@ test('recarga de operações recompõe itens e toda a execução da ordem de ser
   assert.match(source, /vendas_os_checklist/);
   assert.match(source, /vendas_os_materiais/);
   assert.match(source, /vendas_os_anexos/);
-  assert.match(source, /serviceOrder:\s*mapServiceOrder/);
+  assert.match(source, /const details = mapServiceOrder/);
+  assert.match(source, /serviceOrder:\s*serviceOrders\.get\(operationId\)/);
 });
 
 test('perfil integrado mantém indicadores reais nas páginas e menu sem contadores', async () => {
