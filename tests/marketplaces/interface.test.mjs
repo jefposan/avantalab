@@ -279,7 +279,10 @@ test('listing widths keep accessible actions visible when scrolling', () => {
   assert.match(listings, /Abrir no ML/);
   assert.match(listings, /<tr id=\{reasonId\} hidden=\{!reasonOpen\}[^>]*>\s*<td colSpan=\{listingColumnCount\}>/);
   assert.match(css, /\.publicationReason p \{[^}]*white-space: pre-wrap;/);
-  assert.match(read('app/projetos/components/Icon.tsx'), /edit:.*M16.5 3.5/);
+  const iconPath = 'recursos/padrao-avanta/icones.svg';
+  assert.ok(read('app/projetos/components/Icon.tsx').includes('/' + iconPath + '#editar'));
+  const sprite = read('public/' + iconPath);
+  assert.match(sprite, /<symbol id="editar"[^>]*>[\s\S]*?M12 20h9[\s\S]*?M16\.5 3\.5/);
 });
 
 test('connected accounts stay in rounded controls at the bottom of the marketplace card', () => {
