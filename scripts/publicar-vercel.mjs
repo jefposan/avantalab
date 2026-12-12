@@ -209,7 +209,8 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
     const args = ['deploy', '--yes', '--no-wait', '--scope', scope,
       '--meta', `githubCommitMessage=${mensagem}`, '--meta', `githubCommitSha=${hash}`,
       '--meta', `avantaVersion=${versao}`, '--meta', `avantaSummary=${mensagem}`];
-    if (!producao) args.push('--environment','preview');
+    if (!producao) args.push('--environment', moduloAvantaVendas ? 'staging' : 'preview');
+    if (!producao && moduloAvantaVendas) args.push('--skip-domain');
     if (producao) {
       args.push('--prod');
       for (const [key, value] of Object.entries(metadadosGitProducao({mensagem, hash}))) args.push('--meta', `${key}=${value}`);
