@@ -17,3 +17,7 @@ O plano JSON é o inventário de progresso; a liberação do lote exige evidênc
 ## Gestão Mobile adicionada ao lote — 3.4.0.132
 
 Projeto `avanta-gestao-mobile`, flag `GESTAO_MOBILE_INDEPENDENTE`, origem `GESTAO_MOBILE_ORIGIN`. Preservar o endereço dos apps instalados, autenticação e conexões centrais. Sem ativação ou publicação da Gestão nesta preparação. Validar sessão e permissões no preview conjunto e os contratos em iOS/Android antes da troca. Operações de Campo incorporada precisa ser revista quando seu projeto for separado. Detalhes e reversão em `services/gestao-mobile/README.md`.
+
+## Controle de Ponto preparado localmente — 3.4.0.133
+
+Três entradas de tela, 17 APIs e dez recursos próprios. Administração usa o componente oficial em `/ponto/administracao`; marcação mantém `/ponto` e `/recebimentos/colaborador/ponto`. Dashboard conserva seu resumo. Flag privada `PONTO_WEB_INDEPENDENTE`, origem `PONTO_WEB_ORIGIN`, ambas sem ativação. Não criar projeto remoto, configurar chaves ou enviar preview antes da autorização expressa. Provisionamento, guarda do projeto no publicador e aceite autenticado aguardam o lote; veja `services/ponto-web/README.md`.

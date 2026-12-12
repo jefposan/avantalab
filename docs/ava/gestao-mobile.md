@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.132 -->
+<!-- ava-version: 3.4.0.133 -->
+
+> Revisão 3.4.0.133: Controle de Ponto preparado localmente para execução independente, incluindo administração, marcação e entrada de Campo. Sem impacto operacional em produção; mesmos perfis, sessões, documentos e conexões. Ativação e validação autenticada aguardam o lote autorizado.
 
 > Revisão 3.4.0.132: Gestão Mobile preparada em projeto próprio, ainda sem ativação. Sem impacto operacional agora; conservar /mobile, sessão, OAuth, conteúdo, permissões e contratos iOS/Android. Validação autenticada e em aparelhos pendente do lote conjunto.
 

@@ -1,3 +1,4 @@
+import {pontoRoutes} from './services/ponto-web/management-routing.mjs';
 import {mobileRoutes} from './services/gestao-mobile/management-routing.mjs';
 import {crmRoutes} from './services/crm-web/management-routing.mjs';
 import {projetosRoutes} from './services/projetos-web/management-routing.mjs';
@@ -73,6 +74,7 @@ const nextConfig: NextConfig = {
     return {
       // beforeFiles preserva URLs, bootstrap e SW; dev mantém fonte legível.
       beforeFiles: process.env.NODE_ENV === 'production' ? [
+        ...(process.env.PONTO_WEB_INDEPENDENTE==='1'?pontoRoutes(process.env.PONTO_WEB_ORIGIN):[]),
         ...(process.env.GESTAO_MOBILE_INDEPENDENTE==='1'?mobileRoutes(process.env.GESTAO_MOBILE_ORIGIN):[]),
         ...(process.env.CRM_WEB_INDEPENDENTE==='1'?crmRoutes(process.env.CRM_WEB_ORIGIN):[]),
         ...(process.env.PROJETOS_WEB_INDEPENDENTE==='1'?projetosRoutes(process.env.PROJETOS_WEB_ORIGIN):[]),

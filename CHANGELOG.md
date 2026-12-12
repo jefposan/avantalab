@@ -1,3 +1,10 @@
+## 3.4.0.133 — Controle de Ponto: preparar separação local para o lote
+
+- Prepara marcação, administração e entrada por Operações de Campo, 17 APIs próprias e recursos PWA com prefixo Next exclusivo.
+- Administração usa o componente oficial e reconfirma sessão, papel, instalação e perfil no servidor; ponte de mesma origem não transmite tokens, senhas ou callbacks financeiros.
+- Preserva resumo da Dashboard, sessões de funcionário e Campo, documentos REP-P, reconhecimento facial e contratos existentes. Encaminhamentos e restauração preparados, flag desligada.
+- Nenhum projeto remoto criado, upload, build na Vercel, promoção, alteração de credenciais ou migração. Configuração remota e validação autenticada ficam para o lote autorizado.
+
 ## 3.4.0.132 — Gestão Mobile: preparar projeto próprio preservando os apps instalados
 
 - Empacota interface, API de recorrências e recursos mobile em projeto independente, com prefixo Next próprio.

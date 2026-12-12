@@ -1,0 +1,301 @@
+{
+  "ambiente": "somente_local",
+  "versao": "3.4.0.133",
+  "configuracao": "ficticia_sem_acesso_a_servicos_reais",
+  "checks": [
+    {
+      "path": "/ponto",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.133",
+      "bytes": 23348,
+      "sha256": "14a17938f2604597b11cb2345f6e2d40855bb4e73b908ee97a4b25903859b2ac"
+    },
+    {
+      "path": "/ponto/administracao?empresaId=10000000-0000-4000-8000-000000000001",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.133",
+      "bytes": 12982,
+      "sha256": "f819f222d3595f92a59fe1cbebe77b9075e8858394ce7411251e453216cae6c9"
+    },
+    {
+      "path": "/recebimentos/colaborador/ponto",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.133",
+      "bytes": 23919,
+      "sha256": "acc596bfa054a644094d223dcc04cf332bc5e2ef2c3fc09634f36fc5175273ad"
+    },
+    {
+      "path": "/ponto-app.js",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.133",
+      "bytes": 99047,
+      "sha256": "99e67d92bf44635ced0e2b41d5f40090d5e03b29f8aa700b9ccb19369297dcc9"
+    },
+    {
+      "path": "/ponto-sw.js",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.133",
+      "bytes": 1831,
+      "sha256": "d1757e8a4b3287d36a2413432b72761c3333d7c50ea6d5e71d902c540d321309"
+    },
+    {
+      "path": "/ponto-manifest.json",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.133",
+      "bytes": 509,
+      "sha256": "803ac74ee477ead265d919da966738695539e79f2b23f9aef1476de1449a7ab9"
+    },
+    {
+      "path": "/images/ponto-share-meta.jpg",
+      "method": "GET",
+      "status": 200,
+      "version": null,
+      "bytes": 107195,
+      "sha256": "ce3b104983345c8513bc4b7a5f68de60deb310dcf64a270d3d6a16e3e6f143b1"
+    },
+    {
+      "path": "/images/bg-ponto-facial.webp",
+      "method": "GET",
+      "status": 200,
+      "version": null,
+      "bytes": 65970,
+      "sha256": "7bd9e8da2643df1fa9ac0a99b901a561e26f9a6a25617665c21a5155bcce9379"
+    },
+    {
+      "path": "/images/avanta-ponto-icon-180.png",
+      "method": "GET",
+      "status": 200,
+      "version": null,
+      "bytes": 44448,
+      "sha256": "9bff2bebac9099acd8bbe4e537fe933e566100c26e31fced3874e2d4a6e93ff2"
+    },
+    {
+      "path": "/images/avanta-ponto-icon-192.png",
+      "method": "GET",
+      "status": 200,
+      "version": null,
+      "bytes": 49547,
+      "sha256": "12075a42240a9961c61d89a291c9853bffd5c43a41c09f245083915e53c59cfd"
+    },
+    {
+      "path": "/images/avanta-ponto-icon-512.png",
+      "method": "GET",
+      "status": 200,
+      "version": null,
+      "bytes": 291311,
+      "sha256": "4c893a2b5c8d7dc964a81d5cb26394c5753e626928f3c2ef615f978c96375b47"
+    },
+    {
+      "path": "/images/ponto-icon-180.png",
+      "method": "GET",
+      "status": 200,
+      "version": null,
+      "bytes": 38729,
+      "sha256": "c37ed1e716ada094b29c305605f6898fadda08ae1a098d5d48cfacd5bff687d2"
+    },
+    {
+      "path": "/images/ponto-icon-192.png",
+      "method": "GET",
+      "status": 200,
+      "version": null,
+      "bytes": 43268,
+      "sha256": "db658f973d93c334db66e0462b4570ab21c164963c8c7b397fff483cdcd4111d"
+    },
+    {
+      "path": "/ponto",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.133",
+      "bytes": 23348,
+      "sha256": "14a17938f2604597b11cb2345f6e2d40855bb4e73b908ee97a4b25903859b2ac"
+    },
+    {
+      "path": "/ponto-assets/_next/static/css/c061793a0423d355.css",
+      "method": "GET",
+      "status": 200,
+      "version": null,
+      "bytes": 179639,
+      "sha256": "98838bc00fb221075638c588e92a5e91c09bb48335b1a5596298973e690d2c73"
+    },
+    {
+      "path": "/ponto-assets/_next/static/chunks/webpack-ceaced1c8bceb6ea.js",
+      "method": "GET",
+      "status": 200,
+      "version": null,
+      "bytes": 3668,
+      "sha256": "38601a4b203867cfe4023aa231709ee9f16137d10661743fd09c4f28c80c9691"
+    },
+    {
+      "path": "/api/ponto/resolver-email",
+      "method": "POST",
+      "status": 400,
+      "version": "3.4.0.133",
+      "bytes": 41,
+      "sha256": "4f1ca1f19b6f29cabe87256c3ce39e42474fc3f1aabcd3020e2dc599f8ac25d4"
+    },
+    {
+      "path": "/api/criar-funcionario-ponto",
+      "method": "POST",
+      "status": 401,
+      "version": null,
+      "bytes": 51,
+      "sha256": "0a9a1d184b15ab17148efeb233aa472f9de0f56abc2b1a11338fdfabcdb639e8"
+    },
+    {
+      "path": "/api/atualizar-funcionario-ponto",
+      "method": "POST",
+      "status": 401,
+      "version": null,
+      "bytes": 51,
+      "sha256": "0a9a1d184b15ab17148efeb233aa472f9de0f56abc2b1a11338fdfabcdb639e8"
+    },
+    {
+      "path": "/api/excluir-funcionario-ponto",
+      "method": "POST",
+      "status": 401,
+      "version": null,
+      "bytes": 51,
+      "sha256": "0a9a1d184b15ab17148efeb233aa472f9de0f56abc2b1a11338fdfabcdb639e8"
+    },
+    {
+      "path": "/api/redefinir-senha-ponto",
+      "method": "POST",
+      "status": 401,
+      "version": null,
+      "bytes": 51,
+      "sha256": "0a9a1d184b15ab17148efeb233aa472f9de0f56abc2b1a11338fdfabcdb639e8"
+    },
+    {
+      "path": "/api/ponto/assinatura",
+      "method": "GET",
+      "status": 401,
+      "version": "3.4.0.133",
+      "bytes": 51,
+      "sha256": "0a9a1d184b15ab17148efeb233aa472f9de0f56abc2b1a11338fdfabcdb639e8"
+    },
+    {
+      "path": "/api/ponto/verificar-acesso",
+      "method": "POST",
+      "status": 400,
+      "version": "3.4.0.133",
+      "bytes": 50,
+      "sha256": "5ba6250342b61194f1a75ef5f258b80b724cbc6a2ad3fc35696dfe5d8a370ecd"
+    },
+    {
+      "path": "/api/ponto/campo",
+      "method": "POST",
+      "status": 403,
+      "version": "3.4.0.133",
+      "bytes": 112,
+      "sha256": "04e056338035dc0049c629e3f0b64188051a0d08ee68f3bdbb84db502dbb1519"
+    },
+    {
+      "path": "/api/ponto/documentos-rep-p",
+      "method": "GET",
+      "status": 400,
+      "version": "3.4.0.133",
+      "bytes": 50,
+      "sha256": "5ba6250342b61194f1a75ef5f258b80b724cbc6a2ad3fc35696dfe5d8a370ecd"
+    },
+    {
+      "path": "/api/ponto/documentos-rep-p/manual?empresaId=10000000-0000-4000-8000-000000000001",
+      "method": "GET",
+      "status": 403,
+      "version": "3.4.0.133",
+      "bytes": 68,
+      "sha256": "a52b60f1f8d3d5f6bb76fcf37b4e22ef1cbd53b3eb09de65085fb4ec9c5cd17e"
+    },
+    {
+      "path": "/api/ponto/documentos-rep-p/espelho?empresaId=10000000-0000-4000-8000-000000000001&funcionarioId=20000000-0000-4000-8000-000000000002&inicio=2026-12-01&fim=2026-12-12",
+      "method": "GET",
+      "status": 403,
+      "version": "3.4.0.133",
+      "bytes": 68,
+      "sha256": "a52b60f1f8d3d5f6bb76fcf37b4e22ef1cbd53b3eb09de65085fb4ec9c5cd17e"
+    },
+    {
+      "path": "/api/ponto/reconhecimento-facial/configuracao",
+      "method": "GET",
+      "status": 403,
+      "version": "3.4.0.133",
+      "bytes": 50,
+      "sha256": "7db82a77d2a8fe6d95c5dccad6ca710e2c2f2101964a94fc47546cc3f1000420"
+    },
+    {
+      "path": "/api/ponto/reconhecimento-facial/cobranca",
+      "method": "POST",
+      "status": 403,
+      "version": "3.4.0.133",
+      "bytes": 50,
+      "sha256": "7db82a77d2a8fe6d95c5dccad6ca710e2c2f2101964a94fc47546cc3f1000420"
+    },
+    {
+      "path": "/api/ponto/reconhecimento-facial/sessao",
+      "method": "POST",
+      "status": 403,
+      "version": "3.4.0.133",
+      "bytes": 50,
+      "sha256": "7db82a77d2a8fe6d95c5dccad6ca710e2c2f2101964a94fc47546cc3f1000420"
+    },
+    {
+      "path": "/api/ponto/reconhecimento-facial/resultado",
+      "method": "POST",
+      "status": 400,
+      "version": "3.4.0.133",
+      "bytes": 52,
+      "sha256": "dad864f2d9218cc2b6e7da80b9c10aba030c8fc5126a3a069d30c388b0209b33"
+    },
+    {
+      "path": "/api/ponto/reconhecimento-facial/status",
+      "method": "GET",
+      "status": 403,
+      "version": "3.4.0.133",
+      "bytes": 50,
+      "sha256": "7db82a77d2a8fe6d95c5dccad6ca710e2c2f2101964a94fc47546cc3f1000420"
+    },
+    {
+      "path": "/api/ponto/comprovante/00000000-0000-4000-8000-000000000001",
+      "method": "GET",
+      "status": 401,
+      "version": "3.4.0.133",
+      "bytes": 51,
+      "sha256": "0a9a1d184b15ab17148efeb233aa472f9de0f56abc2b1a11338fdfabcdb639e8"
+    },
+    {
+      "path": "/ponto",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.133",
+      "bytes": 23348,
+      "sha256": "14a17938f2604597b11cb2345f6e2d40855bb4e73b908ee97a4b25903859b2ac"
+    },
+    {
+      "path": "/ponto",
+      "method": "GET",
+      "status": 200,
+      "version": "3.4.0.133",
+      "bytes": 23348,
+      "sha256": "14a17938f2604597b11cb2345f6e2d40855bb4e73b908ee97a4b25903859b2ac"
+    }
+  ],
+  "baseMain": "1893eb573343382a348ee946f6d439fe8aad57b0",
+  "publicacaoVercel": false,
+  "projetoRemotoCriado": false,
+  "ativado": false,
+  "buildLocal": "aprovado_next_16.2.6_webpack",
+  "tipagemIntegrada": "aprovada_apos_next_typegen",
+  "testesAutomatizados": {
+    "ponto_pacote_ponte_compilador_dashboard": 25,
+    "pipeline_publicacao_simulado": 32
+  },
+  "padraoAvanta": "1.25.2_aprovado",
+  "ava": "3.4.0.133_aprovado",
+  "validacaoAutenticada": "pendente_do_lote_autorizado",
+  "credenciais": "nenhuma_lida_copiada_ou_alterada;_somente_valores_ficticios_nos_testes"
+}

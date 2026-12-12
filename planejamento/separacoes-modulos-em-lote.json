@@ -49,7 +49,15 @@
     },
     {
       "id": "ponto",
-      "estado": "a_separar"
+      "estado": "preparado_localmente",
+      "projetoPlanejado": "avanta-ponto",
+      "flag": "PONTO_WEB_INDEPENDENTE",
+      "ativado": false,
+      "versao": "3.4.0.133",
+      "validacaoAutenticada": "pendente_do_preview_conjunto",
+      "envioVercel": "nao_realizado_aguardando_autorizacao",
+      "validacaoLocal": "build_next_e_typescript_aprovados;_57_testes_automatizados;_35_verificacoes_http_locais",
+      "provisionamentoRemoto": "pendente_de_autorizacao_expressa"
     },
     {
       "id": "recebimentos_presencial",
