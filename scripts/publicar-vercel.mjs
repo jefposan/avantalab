@@ -210,7 +210,6 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
       '--meta', `githubCommitMessage=${mensagem}`, '--meta', `githubCommitSha=${hash}`,
       '--meta', `avantaVersion=${versao}`, '--meta', `avantaSummary=${mensagem}`];
     if (!producao) args.push('--environment', moduloAvantaVendas ? 'staging' : 'preview');
-    if (!producao && moduloAvantaVendas) args.push('--skip-domain');
     if (producao) {
       args.push('--prod');
       for (const [key, value] of Object.entries(metadadosGitProducao({mensagem, hash}))) args.push('--meta', `${key}=${value}`);

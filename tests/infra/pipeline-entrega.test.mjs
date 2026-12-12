@@ -271,7 +271,7 @@ test('preview AvantaVendas empacota só seu destino, mantém gate e não promove
    return {stdout:JSON.stringify({id:'dpl_mock',target:null,projectId:'prj_1oYfhD38clekjyxQl2FJex5dYn16',readyState:'BUILDING',meta:{githubCommitMessage:resumo}})};
   };
   const receipt=await publicar({pasta:source,moduloAvantaVendas:true,cli:'vercel-mock',executar});assert.equal(receipt.destino,'preview');assert.equal(receipt.identificacaoConferida,true);
-  const deploy=calls.find(c=>c.args[0]==='deploy').args;assert.equal(deploy.includes('--prod'),false);assert.equal(deploy[deploy.indexOf('--environment')+1],'staging');assert.ok(deploy.includes('--skip-domain'));assert.ok(calls.some(c=>c.args[0]==='services/avantavendas/package-build.mjs'));
+  const deploy=calls.find(c=>c.args[0]==='deploy').args;assert.equal(deploy.includes('--prod'),false);assert.equal(deploy[deploy.indexOf('--environment')+1],'staging');assert.ok(calls.some(c=>c.args[0]==='services/avantavendas/package-build.mjs'));
   for(const c of calls.filter(c=>c.args[0]==='api'))assert.ok(!c.args[1].includes('prj_AiYSXppfsqysQ4z0khaxb7EOFJP3'));
  }finally{await rm(source,{recursive:true,force:true});}
 });
