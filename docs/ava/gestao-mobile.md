@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.129 -->
+<!-- ava-version: 3.4.0.130 -->
+
+> Revisão 3.4.0.130: Projetos preparado em projeto independente, aguardando ativação e validação autenticada no lote conjunto da Gestão. Sem impacto operacional agora; preservar projetos, compartilhamentos, papéis e sessão existentes.
 
 > Revisão 3.4.0.129: Receitas mostra uma entrada mensal do AvantaVendas por perfil, na base escolhida no vínculo financeiro da conta.
 

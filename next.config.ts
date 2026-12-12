@@ -1,3 +1,4 @@
+import {projetosRoutes} from './services/projetos-web/management-routing.mjs';
 import {custosRoutes} from './services/custos-web/management-routing.mjs';
 import {avantavendasRoutes} from './services/avantavendas/management-routing.mjs';
 import { avantaprecosRoutes, marketplaceRoutes } from './services/marketplace-web/management-routing.mjs';
@@ -70,6 +71,7 @@ const nextConfig: NextConfig = {
     return {
       // beforeFiles preserva URLs, bootstrap e SW; dev mantém fonte legível.
       beforeFiles: process.env.NODE_ENV === 'production' ? [
+        ...(process.env.PROJETOS_WEB_INDEPENDENTE==='1'?projetosRoutes(process.env.PROJETOS_WEB_ORIGIN):[]),
         ...(process.env.CUSTOS_WEB_INDEPENDENTE==='1'?custosRoutes(process.env.CUSTOS_WEB_ORIGIN):[]),
         ...(process.env.AVANTAVENDAS_APP_INDEPENDENTE==='1'?avantavendasRoutes(process.env.AVANTAVENDAS_APP_ORIGIN):[]),
         { source: '/mobile-app.js', destination: '/mobile-runtime/mobile-app.js' },

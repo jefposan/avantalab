@@ -1,3 +1,10 @@
+## 3.4.0.130 — Projetos: preparar execução independente para a entrega conjunta
+
+- Empacota a tela, fronteira de erro, recursos e quatro APIs próprias em projeto Vercel independente. Mantém Icon e Modal compartilhados e o módulo exclusivo Web.
+- Preserva dados, sessão, RLS, hierarquia e projetos compartilhados por editor/observador. Links de convite mantêm o domínio público original.
+- Prepara encaminhamentos e retirada de entradas do build sem ativar a flag ou publicar Gestão.
+- Guarda interrompe imediatamente somente o envio de preview recém-criado e comprovado como próprio se o provedor o classificar como produção. Não repete upload automaticamente.
+
 ## 3.4.0.129 — AvantaVendas: consolidar uma receita por perfil e mês na Gestão
 
 - O financeiro mantém uma entrada mensal do AvantaVendas. O vínculo da conta usa a opção Total vendido ou Total recebido e substitui as contribuições do vínculo anterior nas competências atendidas.

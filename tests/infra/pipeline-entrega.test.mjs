@@ -331,3 +331,90 @@ test('Custos conserva a tentativa inicial cancelada sem tratá-la como produçã
  assert.doesNotThrow(()=>conferirPrimeiraProducaoCustos({baseDeploymentId:null},p,q,attempt));
  for(const patch of [{id:'outra'},{readyState:'READY'},{aliasAssigned:true},{alias:['avanta-custos.vercel.app']},{projectId:'outro'}])assert.throws(()=>conferirPrimeiraProducaoCustos({baseDeploymentId:null},p,q,{...attempt,...patch}));
 });
+
+test('preview Projetos empacota só seu destino, mantém gate e não promove produção',async()=>{
+ const base=await mkdtemp(join(tmpdir(),'avanta-app-publicacao-test-'));const source=await realpath(base),output=join(source,'isolado');const calls=[];const resumo='3.4.0.122 — Projetos: preparar separação';
+ try{
+  for(const d of ['app/lib','services/projetos-web','isolado'])await mkdir(join(source,d),{recursive:true});
+  await writeFile(join(source,'app/lib/version.ts'),"export const APP_VERSION='3.4.0.122';");
+  await writeFile(join(source,'package.json'),JSON.stringify({scripts:{build:'npm test && next build',test:'node scripts/executar-testes.mjs'}}));
+  await writeFile(join(source,'services/projetos-web/avanta-entrega.json'),JSON.stringify({baseDeploymentId:null,migrations:[]}));
+  await writeFile(join(output,'vercel.json'),JSON.stringify({buildCommand:'node --test services/projetos-web/*.test.mjs && next build --webpack',git:{deploymentEnabled:false}}));
+  const executar=async(bin,args)=>{calls.push({bin,args});if(bin==='git'){const key=args.join(' ');return {stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files'?'app/lib/version.ts':resumo};}
+   if(bin===process.execPath&&args[0]==='services/projetos-web/package-build.mjs')return {stdout:output};
+   if(args[0]==='deploy')return {stdout:'https://fixture-projetos-web.vercel.app'};
+   if(args[1]?.startsWith('/v6/'))return {stdout:JSON.stringify({deployments:[]})};
+   if(args[1]?.startsWith('/v9/'))return {stdout:JSON.stringify({id:'prj_vELdkEZKPRegu6htW6hCnYS4rR1N',name:'avanta-projetos',resourceConfig:{buildMachineType:'basic'},buildCommand:null})};
+   return {stdout:JSON.stringify({id:'dpl_mock',target:null,projectId:'prj_vELdkEZKPRegu6htW6hCnYS4rR1N',readyState:'BUILDING',meta:{githubCommitMessage:resumo}})};
+  };
+  const receipt=await publicar({pasta:source,moduloProjetos:true,cli:'vercel-mock',executar});assert.equal(receipt.destino,'preview');assert.equal(receipt.identificacaoConferida,true);
+  const deploy=calls.find(c=>c.args[0]==='deploy').args;assert.equal(deploy.includes('--prod'),false);assert.equal(deploy[deploy.indexOf('--environment')+1],'staging');assert.ok(calls.some(c=>c.args[0]==='services/projetos-web/package-build.mjs'));
+  for(const c of calls.filter(c=>c.args[0]==='api'))assert.ok(!c.args[1].includes('prj_AiYSXppfsqysQ4z0khaxb7EOFJP3'));
+ }finally{await rm(source,{recursive:true,force:true});}
+});
+
+test('cancelamento imediato atua somente no preview Projetos criado neste envio',async()=>{
+ const base=await mkdtemp(join(tmpdir(),'avanta-app-publicacao-test-'));const source=await realpath(base),output=join(source,'isolado');const calls=[];const resumo='3.4.0.122 — Projetos: preparar separação';
+ try{
+  for(const d of ['app/lib','services/projetos-web','isolado'])await mkdir(join(source,d),{recursive:true});
+  await writeFile(join(source,'app/lib/version.ts'),"export const APP_VERSION='3.4.0.122';");
+  await writeFile(join(source,'package.json'),JSON.stringify({scripts:{build:'npm test && next build',test:'node scripts/executar-testes.mjs'}}));
+  await writeFile(join(source,'services/projetos-web/avanta-entrega.json'),JSON.stringify({baseDeploymentId:null,migrations:[]}));
+  await writeFile(join(output,'vercel.json'),JSON.stringify({buildCommand:'node --test services/projetos-web/*.test.mjs && next build --webpack',git:{deploymentEnabled:false}}));
+  const executar=async(bin,args)=>{calls.push({bin,args});if(bin==='git'){const key=args.join(' ');return {stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files'?'app/lib/version.ts':resumo};}
+   if(bin===process.execPath&&args[0]==='services/projetos-web/package-build.mjs')return {stdout:output};
+   if(args[0]==='deploy')return {stdout:'https://fixture-projetos-web.vercel.app'};
+   if(args[1]?.startsWith('/v6/'))return {stdout:JSON.stringify({deployments:[]})};
+   if(args[1]?.startsWith('/v9/'))return {stdout:JSON.stringify({id:'prj_vELdkEZKPRegu6htW6hCnYS4rR1N',name:'avanta-projetos',resourceConfig:{buildMachineType:'basic'},buildCommand:null})};
+   if(args[1]?.startsWith('/v12/'))return {stdout:JSON.stringify({id:'dpl_mock',readyState:'CANCELED'})};
+   return {stdout:JSON.stringify({id:'dpl_mock',target:'production',projectId:'prj_vELdkEZKPRegu6htW6hCnYS4rR1N',readyState:'BUILDING',meta:{githubCommitMessage:resumo,githubCommitSha:'a'.repeat(40)}})};
+  };
+  await assert.rejects(()=>publicar({pasta:source,moduloProjetos:true,cli:'vercel-mock',executar}),/identificação não confirmada/);assert.equal(calls.filter(c=>c.args[1]?.startsWith('/v12/')).length,1);
+  const deploy=calls.find(c=>c.args[0]==='deploy').args;assert.equal(deploy.includes('--prod'),false);assert.equal(deploy[deploy.indexOf('--environment')+1],'staging');assert.ok(calls.some(c=>c.args[0]==='services/projetos-web/package-build.mjs'));
+  for(const c of calls.filter(c=>c.args[0]==='api'))assert.ok(!c.args[1].includes('prj_AiYSXppfsqysQ4z0khaxb7EOFJP3'));
+ }finally{await rm(source,{recursive:true,force:true});}
+});
+
+test('preview não cancela deployment de outro projeto',async()=>{
+ const base=await mkdtemp(join(tmpdir(),'avanta-app-publicacao-test-'));const source=await realpath(base),output=join(source,'isolado');const calls=[];const resumo='3.4.0.122 — Projetos: preparar separação';
+ try{
+  for(const d of ['app/lib','services/projetos-web','isolado'])await mkdir(join(source,d),{recursive:true});
+  await writeFile(join(source,'app/lib/version.ts'),"export const APP_VERSION='3.4.0.122';");
+  await writeFile(join(source,'package.json'),JSON.stringify({scripts:{build:'npm test && next build',test:'node scripts/executar-testes.mjs'}}));
+  await writeFile(join(source,'services/projetos-web/avanta-entrega.json'),JSON.stringify({baseDeploymentId:null,migrations:[]}));
+  await writeFile(join(output,'vercel.json'),JSON.stringify({buildCommand:'node --test services/projetos-web/*.test.mjs && next build --webpack',git:{deploymentEnabled:false}}));
+  const executar=async(bin,args)=>{calls.push({bin,args});if(bin==='git'){const key=args.join(' ');return {stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files'?'app/lib/version.ts':resumo};}
+   if(bin===process.execPath&&args[0]==='services/projetos-web/package-build.mjs')return {stdout:output};
+   if(args[0]==='deploy')return {stdout:'https://fixture-projetos-web.vercel.app'};
+   if(args[1]?.startsWith('/v6/'))return {stdout:JSON.stringify({deployments:[]})};
+   if(args[1]?.startsWith('/v9/'))return {stdout:JSON.stringify({id:'prj_vELdkEZKPRegu6htW6hCnYS4rR1N',name:'avanta-projetos',resourceConfig:{buildMachineType:'basic'},buildCommand:null})};
+   if(args[1]?.startsWith('/v12/'))return {stdout:JSON.stringify({id:'dpl_mock',readyState:'CANCELED'})};
+   return {stdout:JSON.stringify({id:'dpl_mock',target:'production',projectId:'prj_outro',readyState:'BUILDING',meta:{githubCommitMessage:resumo,githubCommitSha:'a'.repeat(40)}})};
+  };
+  await assert.rejects(()=>publicar({pasta:source,moduloProjetos:true,cli:'vercel-mock',executar}),/identificação não confirmada/);assert.equal(calls.filter(c=>c.args[1]?.startsWith('/v12/')).length,0);
+  const deploy=calls.find(c=>c.args[0]==='deploy').args;assert.equal(deploy.includes('--prod'),false);assert.equal(deploy[deploy.indexOf('--environment')+1],'staging');assert.ok(calls.some(c=>c.args[0]==='services/projetos-web/package-build.mjs'));
+  for(const c of calls.filter(c=>c.args[0]==='api'))assert.ok(!c.args[1].includes('prj_AiYSXppfsqysQ4z0khaxb7EOFJP3'));
+ }finally{await rm(source,{recursive:true,force:true});}
+});
+
+test('preview não cancela deployment com SHA divergente',async()=>{
+ const base=await mkdtemp(join(tmpdir(),'avanta-app-publicacao-test-'));const source=await realpath(base),output=join(source,'isolado');const calls=[];const resumo='3.4.0.122 — Projetos: preparar separação';
+ try{
+  for(const d of ['app/lib','services/projetos-web','isolado'])await mkdir(join(source,d),{recursive:true});
+  await writeFile(join(source,'app/lib/version.ts'),"export const APP_VERSION='3.4.0.122';");
+  await writeFile(join(source,'package.json'),JSON.stringify({scripts:{build:'npm test && next build',test:'node scripts/executar-testes.mjs'}}));
+  await writeFile(join(source,'services/projetos-web/avanta-entrega.json'),JSON.stringify({baseDeploymentId:null,migrations:[]}));
+  await writeFile(join(output,'vercel.json'),JSON.stringify({buildCommand:'node --test services/projetos-web/*.test.mjs && next build --webpack',git:{deploymentEnabled:false}}));
+  const executar=async(bin,args)=>{calls.push({bin,args});if(bin==='git'){const key=args.join(' ');return {stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files'?'app/lib/version.ts':resumo};}
+   if(bin===process.execPath&&args[0]==='services/projetos-web/package-build.mjs')return {stdout:output};
+   if(args[0]==='deploy')return {stdout:'https://fixture-projetos-web.vercel.app'};
+   if(args[1]?.startsWith('/v6/'))return {stdout:JSON.stringify({deployments:[]})};
+   if(args[1]?.startsWith('/v9/'))return {stdout:JSON.stringify({id:'prj_vELdkEZKPRegu6htW6hCnYS4rR1N',name:'avanta-projetos',resourceConfig:{buildMachineType:'basic'},buildCommand:null})};
+   if(args[1]?.startsWith('/v12/'))return {stdout:JSON.stringify({id:'dpl_mock',readyState:'CANCELED'})};
+   return {stdout:JSON.stringify({id:'dpl_mock',target:'production',projectId:'prj_vELdkEZKPRegu6htW6hCnYS4rR1N',readyState:'BUILDING',meta:{githubCommitMessage:resumo,githubCommitSha:'b'.repeat(40)}})};
+  };
+  await assert.rejects(()=>publicar({pasta:source,moduloProjetos:true,cli:'vercel-mock',executar}),/identificação não confirmada/);assert.equal(calls.filter(c=>c.args[1]?.startsWith('/v12/')).length,0);
+  const deploy=calls.find(c=>c.args[0]==='deploy').args;assert.equal(deploy.includes('--prod'),false);assert.equal(deploy[deploy.indexOf('--environment')+1],'staging');assert.ok(calls.some(c=>c.args[0]==='services/projetos-web/package-build.mjs'));
+  for(const c of calls.filter(c=>c.args[0]==='api'))assert.ok(!c.args[1].includes('prj_AiYSXppfsqysQ4z0khaxb7EOFJP3'));
+ }finally{await rm(source,{recursive:true,force:true});}
+});

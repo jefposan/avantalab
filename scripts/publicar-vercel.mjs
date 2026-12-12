@@ -25,6 +25,8 @@ const vendas = {projeto:'prj_tZ2AIToxcY3rIjn3uEpY2zXb9AaV',nome:'avanta-vendas-w
 const avantavendas={projeto:'prj_1oYfhD38clekjyxQl2FJex5dYn16',nome:'avanta-avantavendas',dominio:'avanta-avantavendas.vercel.app'};
 const avantavendasBuild='node --test services/avantavendas/*.test.mjs && node scripts/gerar-vendas-otimizado.mjs && next build --webpack';
 const custos={projeto:'prj_wKpBY8NUg35VibsOf13nkLAxq0zH',nome:'avanta-custos',dominio:'avanta-custos.vercel.app'};
+const projetos={projeto:'prj_vELdkEZKPRegu6htW6hCnYS4rR1N',nome:'avanta-projetos',dominio:'avanta-projetos.vercel.app'};
+const projetosBuild='node --test services/projetos-web/*.test.mjs && next build --webpack';
 const custosBuild='node --test services/custos-web/*.test.mjs && next build --webpack';
 const gestao = { projeto, dominio: 'avantalab.com.br' };
 const pwaSaldao = { projeto: projetoSaldao, nome: 'avanta-saldao-aline', dominio: 'avanta-saldao-aline.vercel.app' };
@@ -90,6 +92,12 @@ export function conferirPrimeiraProducaoCustos(manifesto, projeto, fila, tentati
   if (manifesto?.baseDeploymentId !== null || projeto?.id !== custos.projeto || projeto.name !== custos.nome || projeto.link || !cancelada || !Array.isArray(fila?.deployments) || fila.deployments.some(d => (d.target === 'production' && d.readyState !== 'CANCELED') || d.alias?.includes(custos.dominio))) throw Error('Custos já possui produção ou tentativa não confirmada; envio bloqueado.');
 }
 
+export function conferirPrimeiraProducaoProjetos(manifesto, projeto, fila, tentativa) {
+  const target = projeto?.targets?.production;
+  const cancelada = !target || (tentativa?.id === target.id && tentativa.projectId === projetos.projeto && tentativa.readyState === 'CANCELED' && tentativa.aliasAssigned === false && !(tentativa.alias ?? []).includes(projetos.dominio));
+  if (manifesto?.baseDeploymentId !== null || projeto?.id !== projetos.projeto || projeto.name !== projetos.nome || projeto.link || !cancelada || !Array.isArray(fila?.deployments) || fila.deployments.some(d => (d.target === 'production' && d.readyState !== 'CANCELED') || d.alias?.includes(projetos.dominio))) throw Error('Projetos já possui produção ou tentativa não confirmada; envio bloqueado.');
+}
+
 export function conferirPublicacaoConjuntaGestao(plano) {
  if(plano && plano.gestaoPublicacaoConjuntaLiberada!==true)throw Error('Gestão aguarda a entrega conjunta das separações. Nenhum upload realizado. Consulte planejamento/separacoes-modulos-em-lote.json.');
 }
@@ -129,7 +137,7 @@ export async function comTrava(pasta, acao) {
   finally { await rmdir(pasta); }
 }
 
-export async function publicar({ pasta, producao = false, moduloAnuncios = false, moduloPrecos = false, moduloVendas = false, moduloAvantaVendas = false, moduloCustos = false, saldao = false, cli = process.env.AVANTA_VERCEL_CLI ?? 'vercel', executar = exec } = {}) {
+export async function publicar({ pasta, producao = false, moduloAnuncios = false, moduloPrecos = false, moduloVendas = false, moduloAvantaVendas = false, moduloCustos = false, moduloProjetos = false, saldao = false, cli = process.env.AVANTA_VERCEL_CLI ?? 'vercel', executar = exec } = {}) {
   if (!pasta) throw new Error('Informe --diretorio com um pacote isolado e snapshot Git.');
   const pacote = await realpath(resolve(pasta));
   const workspace = await realpath(raiz);
@@ -140,13 +148,13 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
   };
   const rodar = async (...args) => (await rodarBruto(...args)).trim();
   const vc = (args, cwd = pacote) => cli.endsWith('.js') ? rodar(process.execPath, [cli, ...args], cwd) : rodar(cli, args, cwd);
-  if ([saldao,moduloAnuncios,moduloPrecos,moduloVendas,moduloAvantaVendas,moduloCustos].filter(Boolean).length>1)throw Error('Selecione somente um módulo por publicação.');
+  if ([saldao,moduloAnuncios,moduloPrecos,moduloVendas,moduloAvantaVendas,moduloCustos,moduloProjetos].filter(Boolean).length>1)throw Error('Selecione somente um módulo por publicação.');
   if (saldao && (moduloAnuncios || moduloPrecos)) throw new Error('Use --saldao-aline sem outro módulo.');
   if (moduloPrecos && (moduloAnuncios || saldao || !producao)) throw new Error('Use --avantaprecos somente com --producao e sem outro módulo.');
-  const isolado = moduloCustos || moduloAnuncios || moduloPrecos || moduloVendas || moduloAvantaVendas;
-  const destino = moduloCustos ? custos : moduloAvantaVendas ? avantavendas : moduloVendas ? vendas : saldao ? pwaSaldao : moduloAnuncios ? anuncios : moduloPrecos ? avantaprecos : gestao;
+  const isolado = moduloProjetos || moduloCustos || moduloAnuncios || moduloPrecos || moduloVendas || moduloAvantaVendas;
+  const destino = moduloProjetos ? projetos : moduloCustos ? custos : moduloAvantaVendas ? avantavendas : moduloVendas ? vendas : saldao ? pwaSaldao : moduloAnuncios ? anuncios : moduloPrecos ? avantaprecos : gestao;
   if(!isolado&&!saldao){const plano=await readFile(resolve(pacote,'planejamento/separacoes-modulos-em-lote.json'),'utf8').catch(e=>{if(e.code==='ENOENT')return null;throw e;});conferirPublicacaoConjuntaGestao(plano?JSON.parse(plano):null);}
-  const manifestoEntrega = moduloCustos ? 'services/custos-web/avanta-entrega.json' : moduloAvantaVendas ? 'services/avantavendas/avanta-entrega.json' : moduloVendas ? 'services/vendas-web/avanta-entrega.json' : saldao ? 'services/saldao-aline/avanta-entrega.json'
+  const manifestoEntrega = moduloProjetos ? 'services/projetos-web/avanta-entrega.json' : moduloCustos ? 'services/custos-web/avanta-entrega.json' : moduloAvantaVendas ? 'services/avantavendas/avanta-entrega.json' : moduloVendas ? 'services/vendas-web/avanta-entrega.json' : saldao ? 'services/saldao-aline/avanta-entrega.json'
     : moduloAnuncios ? 'avanta-entrega-anuncios.json' : moduloPrecos ? 'avanta-entrega-avantaprecos.json' : 'avanta-entrega.json';
   if (moduloAnuncios && !producao) throw new Error('O fluxo isolado de Anúncios exige --producao.');
   if (!isolado) {
@@ -179,19 +187,20 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
     const fila = JSON.parse(await vc(['api', `/v6/deployments?projectId=${destino.projeto}&limit=100`, '--scope', scope]));
     conferirFila(fila);
     const atual = JSON.parse(await vc(['api', `/v9/projects/${destino.projeto}`, '--scope', scope]));
-    conferirBuildProjeto(atual, saldao ? 'npm test && npm run build' : 'npm run build', saldao || moduloPrecos || moduloVendas || moduloAvantaVendas || moduloCustos);
+    conferirBuildProjeto(atual, saldao ? 'npm test && npm run build' : 'npm run build', saldao || moduloPrecos || moduloVendas || moduloAvantaVendas || moduloCustos || moduloProjetos);
     if (saldao && (atual.id !== pwaSaldao.projeto || atual.name !== pwaSaldao.nome || atual.rootDirectory !== 'services/saldao-aline' || atual.sourceFilesOutsideRootDirectory !== true)) throw new Error('Raiz remota divergente do PWA independente.');
     if (isolado && (atual.id !== destino.projeto || atual.name !== destino.nome || atual.buildCommand != null)) {
       throw new Error('O projeto independente precisa usar o comando de build incluído no pacote.');
     }
     let pastaEnvio = pacote;
-    const manifesto = producao || moduloVendas || moduloAvantaVendas || moduloCustos ? JSON.parse(await readFile(resolve(pacote, manifestoEntrega), 'utf8')) : null;
+    const manifesto = producao || moduloVendas || moduloAvantaVendas || moduloCustos || moduloProjetos ? JSON.parse(await readFile(resolve(pacote, manifestoEntrega), 'utf8')) : null;
     if (producao) {
       await conferirOrigemProducao({ rodar: async (bin, args) => args[0] === 'show' ? rodarBruto(bin, args) : rodar(bin, args), manifesto });
       // targets.production pode apontar a última tentativa que falhou. O domínio
       // oficial e o deployment READY são a fonte da produção efetivamente servida.
-      if ((moduloPrecos || moduloVendas || moduloAvantaVendas || moduloCustos) && manifesto.baseDeploymentId === null) {
-        if(moduloCustos){const tentativa=atual.targets?.production?JSON.parse(await vc(['api', `/v13/deployments/${atual.targets.production.id}`, '--scope', scope])):null;conferirPrimeiraProducaoCustos(manifesto,atual,fila,tentativa);}
+      if ((moduloPrecos || moduloVendas || moduloAvantaVendas || moduloCustos || moduloProjetos) && manifesto.baseDeploymentId === null) {
+        if(moduloProjetos){const tentativa=atual.targets?.production?JSON.parse(await vc(['api', `/v13/deployments/${atual.targets.production.id}`, '--scope', scope])):null;conferirPrimeiraProducaoProjetos(manifesto,atual,fila,tentativa);}
+        else if(moduloCustos){const tentativa=atual.targets?.production?JSON.parse(await vc(['api', `/v13/deployments/${atual.targets.production.id}`, '--scope', scope])):null;conferirPrimeiraProducaoCustos(manifesto,atual,fila,tentativa);}
         else if(moduloAvantaVendas){const tentativa=atual.targets?.production?JSON.parse(await vc(['api', `/v13/deployments/${atual.targets.production.id}`, '--scope', scope])):null;conferirPrimeiraProducaoAvantaVendas(manifesto,atual,fila,tentativa);}
         else if(moduloVendas){if(atual.targets?.production||atual.link||fila.deployments.some(d=>d.target==='production'||d.alias?.includes(destino.dominio)))throw Error('Vendas já possui produção; registre a base atual.');}
         else conferirPrimeiraProducaoAvantaPrecos(manifesto, atual, fila);
@@ -202,11 +211,11 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
       }
     }
       if (isolado) {
-        const comandoPacote = [moduloCustos?'services/custos-web/package-build.mjs':moduloAvantaVendas?'services/avantavendas/package-build.mjs':moduloVendas?'services/vendas-web/package-build.mjs':'services/marketplace-web/package-build.mjs'];
+        const comandoPacote = [moduloProjetos?'services/projetos-web/package-build.mjs':moduloCustos?'services/custos-web/package-build.mjs':moduloAvantaVendas?'services/avantavendas/package-build.mjs':moduloVendas?'services/vendas-web/package-build.mjs':'services/marketplace-web/package-build.mjs'];
         if (moduloPrecos) comandoPacote.push('--avantaprecos');
         pastaEnvio = await rodar(process.execPath, comandoPacote);
         const configuracao = JSON.parse(await readFile(resolve(pastaEnvio, 'vercel.json'), 'utf8'));
-        if (configuracao.buildCommand !== (moduloCustos?custosBuild:moduloAvantaVendas?avantavendasBuild:'next build --webpack') || configuracao.git?.deploymentEnabled !== false) {
+        if (configuracao.buildCommand !== (moduloProjetos?projetosBuild:moduloCustos?custosBuild:moduloAvantaVendas?avantavendasBuild:'next build --webpack') || configuracao.git?.deploymentEnabled !== false) {
           throw new Error('O pacote isolado deve compilar o módulo com tipagem e gatilhos Git desativados.');
         }
         await mkdir(resolve(pastaEnvio, '.vercel'));
@@ -230,7 +239,7 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
     const args = ['deploy', '--yes', '--no-wait', '--scope', scope,
       '--meta', `githubCommitMessage=${mensagem}`, '--meta', `githubCommitSha=${hash}`,
       '--meta', `avantaVersion=${versao}`, '--meta', `avantaSummary=${mensagem}`];
-    if (!producao) args.push('--environment', (moduloCustos || moduloAvantaVendas) ? 'staging' : 'preview');
+    if (!producao) args.push('--environment', (moduloProjetos || moduloCustos || moduloAvantaVendas) ? 'staging' : 'preview');
     if (producao) {
       args.push('--prod');
       for (const [key, value] of Object.entries(metadadosGitProducao({mensagem, hash}))) args.push('--meta', `${key}=${value}`);
@@ -244,6 +253,12 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
       identificacaoConferida: detalhe.projectId === destino.projeto && detalhe.meta?.githubCommitMessage === mensagem && (producao || detalhe.target!=='production') &&
         (!producao || conferirMetadadosGitProducao(detalhe.meta, {mensagem, hash})),
       inicio, enviadoEm: Date.now(), promocao: producao ? 'automatica-apos-build-aprovado' : 'nao-autorizada-por-este-comando' };
+    // A Vercel pode reclassificar o primeiro envio de projeto como produção.
+    // Interrompe só o deployment acabado de criar e comprovado como nosso, antes de gastar o build inteiro.
+    if(!producao&&moduloProjetos&&detalhe.target==='production'&&detalhe.projectId===destino.projeto&&detalhe.meta?.githubCommitSha===hash&&detalhe.meta?.githubCommitMessage===mensagem&&['QUEUED','BUILDING','INITIALIZING'].includes(detalhe.readyState)){
+      const cancelado=JSON.parse(await vc(['api',`/v12/deployments/${detalhe.id}/cancel`,'-X','PATCH','--scope',scope]));
+      if(cancelado.id===detalhe.id&&cancelado.readyState==='CANCELED'){recibo.estado='CANCELED';recibo.canceladoPorAmbienteDivergente=true;}
+    }
     await writeFile(resolve(estado, `publicacao-${hash.slice(0, 12)}.json`), JSON.stringify(recibo, null, 2) + '\n');
     if (!recibo.identificacaoConferida) throw new Error(`Envio recebido (${url}), mas identificação não confirmada. Não repetir; confira a Vercel.`);
     console.log(JSON.stringify(recibo, null, 2));
@@ -255,7 +270,7 @@ export async function publicar({ pasta, producao = false, moduloAnuncios = false
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     const args = process.argv.slice(2), pos = args.indexOf('--diretorio');
-    if (args.some((arg, i) => arg !== '--diretorio' && arg !== '--producao' && arg !== '--saldao-aline' && arg !== '--anuncios-marketplace' && arg !== '--avantaprecos' && arg !== '--vendas' && arg !== '--avantavendas' && arg !== '--custos' && !(pos >= 0 && i === pos + 1))) throw new Error('Opções: --diretorio PACOTE [--producao] [--anuncios-marketplace | --avantaprecos | --saldao-aline | --vendas | --avantavendas | --custos].');
-    await publicar({ pasta: pos >= 0 ? args[pos + 1] : undefined, producao: args.includes('--producao'), saldao: args.includes('--saldao-aline'), moduloAnuncios: args.includes('--anuncios-marketplace'), moduloPrecos: args.includes('--avantaprecos'), moduloVendas: args.includes('--vendas'), moduloAvantaVendas: args.includes('--avantavendas'), moduloCustos: args.includes('--custos') });
+    if (args.some((arg, i) => arg !== '--diretorio' && arg !== '--producao' && arg !== '--saldao-aline' && arg !== '--anuncios-marketplace' && arg !== '--avantaprecos' && arg !== '--vendas' && arg !== '--avantavendas' && arg !== '--custos' && arg !== '--projetos' && !(pos >= 0 && i === pos + 1))) throw new Error('Opções: --diretorio PACOTE [--producao] [--anuncios-marketplace | --avantaprecos | --saldao-aline | --vendas | --avantavendas | --custos | --projetos].');
+    await publicar({ pasta: pos >= 0 ? args[pos + 1] : undefined, producao: args.includes('--producao'), saldao: args.includes('--saldao-aline'), moduloAnuncios: args.includes('--anuncios-marketplace'), moduloPrecos: args.includes('--avantaprecos'), moduloVendas: args.includes('--vendas'), moduloAvantaVendas: args.includes('--avantavendas'), moduloCustos: args.includes('--custos'), moduloProjetos: args.includes('--projetos') });
   } catch (erro) { console.error(erro.message); process.exitCode = 1; }
 }
