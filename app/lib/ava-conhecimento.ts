@@ -3558,3 +3558,5 @@ GUIAS['vendas'] += ' Consultar situação solicita imediatamente o retorno da me
 GUIAS['vendas'] += ' Se Consultar situação retornar uma rejeição, revise o motivo na mesma nota e use a ação de emissão somente após a revisão. A consulta e o reenvio são ações distintas.';
 GUIAS['vendas'] += ' A gravação, a preparação, a emissão, a consulta e a conclusão aparecem no aviso junto aos botões da nota. A autorização substitui o aviso anterior, inclusive o retorno 217. Use Ver XML e DANFE para abrir os documentos da nota. Se houver falha, use a referência exibida no aviso ao relatar o problema.';
 GUIAS['vendas'] += ' Se a nota estiver sendo enviada em outra sessão, consulte novamente após o envio concluir. A tentativa em andamento permanece vinculada à mesma NF-e.';
+
+// Revisão 3.4.0.122: origem no aviso do AvantaPreços e botões de preço do Marketplace.

@@ -2012,18 +2012,21 @@
 .registeredPricingDetails { margin:0 14px 10px; padding-top:7px; border-top:1px solid color-mix(in srgb,currentColor 15%,transparent); }
 .registeredPricingDetails summary { width:fit-content; cursor:pointer; font-weight:650; }
 .registeredPricingGrid { display:grid; grid-template-columns: minmax(175px,max-content) minmax(0,1fr); gap:6px; align-items:center; margin-top:6px; }
-.registeredPricingGrid[data-with-cost="true"] { grid-template-columns: minmax(145px,max-content) minmax(175px,max-content) minmax(0,1fr); }
-.registeredPricingGrid .referencePriceShell { min-width:0; padding:4px 7px; border-radius:9px; background:color-mix(in srgb,var(--brand) 6%,var(--surface,#fff)); }
+.registeredPricingGrid[data-with-cost="true"] { grid-template-columns: minmax(150px,max-content) minmax(184px,max-content) minmax(0,1fr); }
+.registeredPricingGrid .referencePriceShell { width:auto; min-width:0; padding:4px 7px; border-radius:9px; background:color-mix(in srgb,var(--brand) 6%,var(--surface,#fff)); }
 .dark .registeredPricingGrid .referencePriceShell { background:#233a54; }
 .registeredPricingGrid :is(.referencePrice,.referencePriceEditor) { height:auto; min-height:48px; padding:0; gap:2px 4px; border:0; border-radius:4px; background:transparent; }
 .registeredPricingGrid .referencePrice { grid-template-columns:minmax(70px,1fr) auto; }
-.registeredPricingGrid .referencePriceWithResearch { grid-template-columns:minmax(70px,1fr) auto auto; }
-.registeredPricingGrid .referencePriceEditor { grid-template-columns:minmax(74px,1fr) 28px 28px; }
+.registeredPricingGrid .referencePriceWithResearch { grid-template-columns:minmax(70px,1fr) 32px 32px; }
+.registeredPricingGrid .referencePriceEditor { grid-template-columns:minmax(74px,1fr) 32px 32px; }
 .registeredPricingGrid :is(.referencePrice > span:first-child,.referencePriceEditor label) { grid-column:1/-1; }
 .registeredPricingGrid .referencePriceEditor:focus-within { outline:none; }
 .registeredPricingGrid .referencePriceInput > span { display:none; }
 .registeredPricingGrid .referencePriceInput input { border-radius:6px; border:1px solid #006c84; background:color-mix(in srgb,#006c84 10%,transparent); padding:0; }
-.registeredPricingGrid :is(.referencePrice,.referencePriceEditor) button { display:grid; place-items:center; width:28px; min-width:28px; height:28px; padding:0; border:1px solid #9eb3c7; border-radius:6px; color:inherit; background:var(--surface,#fff); }
+.registeredPricingGrid :is(.referencePrice,.referencePriceEditor) button { display:grid; place-items:center; width:32px; min-width:32px; height:32px; min-height:32px; padding:0; border:1px solid #9eb3c7; border-radius:6px; color:inherit; background:var(--surface,#fff); }
+.registeredPricingGrid .referencePrice .referencePriceResearch { width:32px; height:32px; min-height:32px; }
+.registeredPricingGrid .referencePriceResearch::after { display:none; }
+.registeredPricingGrid :is(.referencePrice,.referencePriceEditor) button svg { display:block; width:16px; height:16px; }
 .registeredPricingGrid .referencePriceEditor button[type="submit"] { background:var(--brand,#003e73); border-color:transparent; color:var(--av-action-on-brand,#fff); }
 .registeredPricingGrid .productSalePrices strong { font-size:clamp(12px,1.3vw,15px); white-space:nowrap; }
 .registeredPricingGrid .productSalePriceLabel { font-size:11px; }

@@ -1,6 +1,6 @@
 <!-- ava-version: 3.4.0.123 -->
 
-> Revisão 3.4.0.123: preparação da separação do AvantaVendas em projeto independente. Sem impacto operacional enquanto a flag estiver desligada. Preservar sessão própria do aplicativo, login e identidade existentes, Conteúdo AvantaVendas, vínculos e dados. Não pedir nova conexão por causa da separação.
+> Revisão 3.4.0.123: preparação da separação do AvantaVendas em projeto independente. Sem impacto operacional com a flag desligada. Manter sessão própria, endereços, identidade, vínculos e dados existentes; não pedir reconexão por causa da separação.
 
 > Revisão 3.4.0.121: Sem impacto operacional na Gestão.
 
@@ -7188,3 +7188,5 @@ Revisão 3.2.0.482: geração do DANFE não invalida o link temporário pelo tem
 
 <!-- ava-version: 3.4.0.114 -->
 - Revisão 3.4.0.114: Em Produtos cadastrados, confira preços e datas por canal e abra Detalhes de preço para editar custo ou referência e conferir estimativas por conta.
+
+> Revisão 3.4.0.122: sem impacto operacional neste ambiente.

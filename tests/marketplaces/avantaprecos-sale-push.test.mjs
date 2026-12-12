@@ -25,7 +25,8 @@ test('push do AvantaPreços abre o pedido certo com o PWA fechado', async () => 
   }
   const body = saleNotificationBody([{ title: 'Fone JBL Wave Buds 2 Preto', quantity: 2 }, { title: 'Fritadeira Oven Fryer 12 L Oster', quantity: 1 }]);
   assert.equal(body, '2 un. · Fone JBL Wave Buds 2 Preto\n1 un. · Fritadeira Oven Fryer 12 L Oster');
-  await run('push', { data: { json: () => ({ type: 'avantaprecos-sale', saleId, companyId, body }) } });
+  await run('push', { data: { json: () => ({ type: 'avantaprecos-sale', saleId, companyId, body, source: 'Mercado Livre' }) } });
+  assert.equal(notifications[0].title, 'Venda confirmada · Mercado Livre');
   assert.equal(notifications[0].body, body);
   assert.equal(notifications[0].tag, `avantaprecos-sale-${saleId}`);
   let closed = false;
