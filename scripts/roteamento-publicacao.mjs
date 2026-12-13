@@ -32,6 +32,8 @@ export function donosDoArquivo(file){
   return null;
  }
  if(file==='next.config.ts'||file==='vercel.json')return ['gestao'];
+ // Páginas institucionais são servidas pelo projeto Gestão.
+ if(file==='app/sitemap.ts'||/^app\/components\/(?:AvantaLandingPage\.tsx|AvaPlansPreview\.tsx|LandingAppsSection\.tsx|PublicSeoPage\.(?:tsx|module\.css))$/.test(file))return ['gestao'];
  if(file==='proxy.ts')return todos.filter(id=>!['saldao','gestao_mobile'].includes(id));
  if(/^public\/avanta-aparencia\.css$/.test(file))return todos;
  if(/^public\/(?:manifest\.json|sw\.js)$/.test(file))return ['gestao'];
