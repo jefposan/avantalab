@@ -2,6 +2,7 @@
 
 - Incorpora a correção de rolagem da Gestão Mobile e a edição de descrição por canal preparada no AvantaPreços, preservando os checkouts de origem.
 - Cadastra os projetos independentes de Ponto, Campo e Importador no publicador, com guardas contra primeira produção divergente e associação explícita a seus pacotes.
+- Prepara o destino Ponto no transporte criptografado já existente, com whitelist própria, expiração de trinta minutos e preservação dos bytes originais; nenhuma transferência executada.
 - Corrige a propriedade dos serviços compartilhados entre Anúncios e AvantaPreços para compilar ambos, sem fallback para a Gestão.
 - Corrige a fronteira `/avantavendas/gestao`: a página segue o pacote Mobile que ela reutiliza, sem quebrar a troca de aplicativo.
 - Mantém ativação pública bloqueada durante validação conjunta; nenhuma mudança nas chaves originais ou nos endereços dos apps.

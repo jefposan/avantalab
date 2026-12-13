@@ -5,7 +5,7 @@
 > Revisão 3.4.0.132: edição da descrição do cadastro no AvantaPreços, sem impacto operacional neste ambiente.
 
 
-> Revisão 3.4.0.136: Lote de separações em validação, sem ativação na produção. Reconciliados rolagem da Gestão Mobile e edição de descrição por canal no AvantaPreços; contas, credenciais e permissões originais preservadas. A descrição de catálogo permanece bloqueada no canal Online. Projetos Ponto, Campo e Importador cadastrados no publicador oficial; rotas públicas só mudam após validação autenticada.
+> Revisão 3.4.0.136: Preparação do transporte privado da configuração do Ponto, sem impacto operacional na produção.  Lote de separações em validação, sem ativação na produção. Reconciliados rolagem da Gestão Mobile e edição de descrição por canal no AvantaPreços; contas, credenciais e permissões originais preservadas. A descrição de catálogo permanece bloqueada no canal Online. Projetos Ponto, Campo e Importador cadastrados no publicador oficial; rotas públicas só mudam após validação autenticada.
 
 > Revisão 3.4.0.135: Importador de Despesas preparado localmente em projeto próprio, preservando conferência humana, recibo, idempotência, rascunhos e centros de custo. Sem impacto operacional em produção. O destino de publicação passa a ser planejado pelos arquivos de cada módulo após integrar a proteção; nenhuma autorização de upload automático.
 

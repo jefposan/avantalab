@@ -10,6 +10,8 @@ test('recursos compartilhados incluem consumidores; encaminhamento exige Gestão
  assert.deepEqual(planejarArquivos(['services/campo-web/native-session.mjs']).afetados,['campo','gestao_mobile']);
  assert.deepEqual(planejarArquivos(['services/importador-web/management-routing.mjs']).afetados,['importador','gestao']);
  assert.deepEqual(planejarArquivos(['next.config.ts']).afetados,['gestao']);
+ assert.deepEqual(planejarArquivos(['services/marketplace-web/connection-credentials.mjs']).afetados,['gestao']);
+ assert.deepEqual(planejarArquivos(['services/marketplace-web/connection-credentials.test.mjs']).afetados,[]);
  assert.deepEqual(planejarArquivos(['services/custos-web/product-bridge.mjs']).afetados,['custos','vendas']);
  assert.ok(planejarArquivos(['app/projetos/components/Icon.tsx']).afetados.includes('custos'));
  assert.deepEqual(planejarArquivos(['services/campo-web/validacao-local-3.4.0.134.json']).afetados,[]);

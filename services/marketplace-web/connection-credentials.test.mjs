@@ -41,3 +41,34 @@ test('envelope do AvantaPreços só pode ser aberto pelo fluxo desse destino', (
   assert.deepEqual(openConnectionCredentials(bundle, recipient.privateKey, id, 'avantaprecos'), fake);
   assert.throws(() => openConnectionCredentials(bundle, recipient.privateKey, id, 'anuncios'));
 });
+
+const pontoFake = {
+  NEXT_PUBLIC_SUPABASE_URL: 'https://ficticio.supabase.co',
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon-ficticio',
+  SUPABASE_SERVICE_ROLE_KEY: 'servidor-ficticio',
+  REP_P_COFRE_CHAVE_BASE64: randomBytes(32).toString('base64'),
+  AWS_ACCESS_KEY_ID: 'aws-ficticio', AWS_SECRET_ACCESS_KEY: 'segredo-aws-ficticio',
+  AWS_REGION: 'sa-east-1', AWS_FACIAL_EVIDENCE_BUCKET: 'bucket-ficticio',
+};
+test('Ponto reaproveita bytes originais somente das configurações necessárias, sem billing ou OAuth',()=>{
+ const original={...pontoFake,AWS_BILLING_SECRET_ACCESS_KEY:'nao-transferir',OPENAI_ADMIN_KEY:'nao-transferir',MERCADOLIVRE_CLIENT_SECRET:'nao-transferir',ASAAS_WEBHOOK_TOKEN:'nao-transferir'};
+ const before={...original},bundle=sealConnectionCredentials(original,recipient.publicKey,id,'ponto');
+ assert.deepEqual(openConnectionCredentials(bundle,recipient.privateKey,id,'ponto'),pontoFake);
+ assert.deepEqual(original,before);
+ for(const value of Object.values(pontoFake))assert.equal(JSON.stringify(bundle).includes(value),false);
+ assert.throws(()=>openConnectionCredentials(bundle,recipient.privateKey,id,'anuncios'));
+ assert.throws(()=>openConnectionCredentials(bundle,recipient.privateKey,id,'avantaprecos'));
+ assert.throws(()=>openConnectionCredentials(bundle,recipient.privateKey,randomBytes(16).toString('hex'),'ponto'));
+});
+test('Ponto não transfere configuração incompleta nem troca silenciosamente a chave do cofre',()=>{
+ for(const name of ['SUPABASE_SERVICE_ROLE_KEY','REP_P_COFRE_CHAVE_BASE64','AWS_SECRET_ACCESS_KEY'])assert.throws(()=>sealConnectionCredentials({...pontoFake,[name]:''},recipient.publicKey,id,'ponto'));
+ assert.throws(()=>sealConnectionCredentials({...pontoFake,REP_P_COFRE_CHAVE_BASE64:'invalida'},recipient.publicKey,id,'ponto'));
+ assert.throws(()=>sealConnectionCredentials(pontoFake,recipient.publicKey,id,'outro-projeto'));
+});
+test('envelope do Ponto expira em trinta minutos, mesmo sem alteração no armazenamento',t=>{
+ t.mock.timers.enable({apis:['Date'],now:1900000000000});
+ const bundle=sealConnectionCredentials(pontoFake,recipient.publicKey,id,'ponto');
+ assert.deepEqual(openConnectionCredentials(bundle,recipient.privateKey,id,'ponto'),pontoFake);
+ t.mock.timers.tick(30*60_000);
+ assert.throws(()=>openConnectionCredentials(bundle,recipient.privateKey,id,'ponto'),/expirada/);
+});

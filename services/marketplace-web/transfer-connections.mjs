@@ -8,6 +8,7 @@ const bucket = 'marketplace-credential-transfer';
 const projects = new Map([
   ['anuncios', 'prj_KqnLQ89YN1xLvQUxce38egTKwlNk'],
   ['avantaprecos', 'prj_jMbhQZ4EBNPHw6ijXhEDISIn1qFW'],
+  ['ponto', 'prj_xM0KqQC9mlGTN7phBK3MhbNWZw8Q'],
 ]);
 
 async function run() {
@@ -24,6 +25,7 @@ async function run() {
   const transferId = request?.id ?? importId;
   if (!/^[a-f0-9]{32}$/.test(transferId ?? '')) throw new Error('Transferência com identificador inválido.');
   if (request && (!Number.isFinite(request.expiresAt) || request.expiresAt <= Date.now())) return;
+  if (target === 'ponto' && request && request.expiresAt > Date.now() + 30 * 60_000) throw new Error('Transferência do Ponto exige prazo de até trinta minutos.');
   const key = request?.publicKey ?? await readFile(keyFile, 'utf8');
   const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },

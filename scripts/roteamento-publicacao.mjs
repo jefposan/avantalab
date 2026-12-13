@@ -19,8 +19,10 @@ const serviceIds={'marketplace-web':['anuncios','avantaprecos'],'saldao-aline':[
 export function donosDoArquivo(file){
  if(typeof file!=='string'||file.startsWith('/')||file.split('/').some(p=>p==='..')||file.includes('\\'))throw Error('Caminho de alteração inválido.');
  if(/(^|\/)\.env(?:\.|$)|\.(?:p12|pfx|pem|key|p8|jks|keystore)$/.test(file))throw Error('Configuração sensível não pode entrar no escopo Git.');
+ if(/\.test\.[cm]?[jt]sx?$/.test(file))return [];
  if(/^(?:docs\/|tests\/|planejamento\/|output\/|\.github\/)/.test(file)||/^(?:AGENTS\.md|CHANGELOG\.md|avanta-(?:escopo-entrega|entrega).*\.json|app\/lib\/(?:version|ava-conhecimento)\.ts)$/.test(file)||/\.md$/.test(file))return [];
  if(file==='scripts/compilar-gestao.mjs')return ['gestao'];
+ if(['services/marketplace-web/transfer-connections.mjs','services/marketplace-web/connection-credentials.mjs'].includes(file))return ['gestao'];
  if(/^scripts\//.test(file)){
   if(/^(?:scripts\/gerar-mobile-otimizado\.mjs)$/.test(file))return ['gestao_mobile','avantavendas'];
   if(file==='scripts/gerar-vendas-otimizado.mjs')return ['avantavendas'];
