@@ -1,10 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "e468c51502128c9330a6a47198b1d13061f9919f",
-  "ativacaoConjunta": false,
+  "baseSha": "47ddfad210ba8778d48e53cbc5f5f12770a228b6",
   "configuracoesAlteradas": [],
   "resumos": {
-    "importador": "preparar importação assistida em projeto próprio, com conferência, rascunhos e confirmação preservados",
-    "gestao": "preparar encaminhamentos e hospedeiros do lote, mantendo autenticação e conexões centrais"
+    "gestao": "recuperar consulta do CDI após resposta inválida, preservar cache validado e registrar falhas com segurança"
   }
 }

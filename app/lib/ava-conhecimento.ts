@@ -1,3 +1,4 @@
+// Revisão 3.4.0.140: recuperação do CDI na calculadora do site público; taxa manual continua disponível se a origem falhar. Sem impacto operacional nos módulos e sem reconexões.
 // Revisão da ativação 3.4.0.139: mesmos endereços, sessão e permissões; sem impacto operacional adicional, sem reconexão.
 // Revisão 3.4.0.139: validação autenticada e controle de transição revisados; sem impacto operacional adicional.
 // Revisão 3.4.0.139: Candidatos dos módulos e da Gestão serão validados sem promoção, com sessão, permissões e dados preservados. O encaminhamento de teste só atende o endereço de validação e o deployment candidato; domínios dos clientes permanecem fora dele. Sem impacto operacional na produção enquanto a ativação não for validada.

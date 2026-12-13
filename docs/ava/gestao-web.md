@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.139 -->
+<!-- ava-version: 3.4.0.140 -->
+
+> Revisão 3.4.0.140: A calculadora pública de investimento com CDI volta a consultar a origem após resposta inválida; se o Banco Central estiver indisponível, permite taxa manual. Sem impacto operacional nos módulos ou necessidade de reconexão.
 
 > Revisão da ativação 3.4.0.139: separação mantém os mesmos endereços, sessão, permissões e conexões; sem impacto operacional nos procedimentos da Ava. Publicação futura deve atingir somente os projetos afetados. Não solicitar novas chaves ou reconexões.
 

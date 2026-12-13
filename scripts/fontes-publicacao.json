@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "3.4.0.139",
+  "version": "3.4.0.140",
   "files": [
     ".gitignore",
     ".vercelignore",
@@ -2888,6 +2888,7 @@
     "tests/financeiro/saldo-centro-custo.test.mjs",
     "tests/financeiro/seletor-centro-custo-global.test.mjs",
     "tests/financeiro/seletor-mes-dashboard.test.mjs",
+    "tests/financeiro/taxa-cdi.test.mjs",
     "tests/financeiro/venda-avantalab-protegida.test.mjs",
     "tests/financeiro/vendas-receitas-integracao-local.test.mjs",
     "tests/fixtures/fiscal/README.md",

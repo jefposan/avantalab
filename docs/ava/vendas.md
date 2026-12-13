@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.139 -->
+<!-- ava-version: 3.4.0.140 -->
+
+> Revisão 3.4.0.140: sem impacto operacional neste ambiente; correção exclusiva da consulta CDI da calculadora do site público, hospedada na Gestão.
 
 > Revisão da ativação 3.4.0.139: separação mantém os mesmos endereços, sessão, permissões e conexões; sem impacto operacional nos procedimentos da Ava. Publicação futura deve atingir somente os projetos afetados. Não solicitar novas chaves ou reconexões.
 

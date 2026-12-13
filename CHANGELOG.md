@@ -1,3 +1,9 @@
+## 3.4.0.140 — Gestão: recuperar consulta do CDI após falha externa
+
+- Retira cache bruto do Banco Central e preserva cache público de 12 horas somente para o resultado validado, evitando manter resposta inválida quando a origem já se recuperou.
+- Limita a consulta a oito segundos, valida o formato dos registros e registra etapa/status/código de erro sem expor conteúdo externo ou credenciais.
+- Publicação restrita à Gestão, onde `/api/taxa-cdi` continua hospedada; módulos separados, chaves e conexões preservados.
+
 ## 3.4.0.139 — Lote: validação conjunta e ativação guardada dos módulos
 
 - Validação autenticada dos sete módulos concluída com Master/Administrador; Importador leu e retomou CSV fictício, descartado sem despesas. Retorno Google temporário removido, mantendo 11 originais.
