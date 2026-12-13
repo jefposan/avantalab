@@ -1,6 +1,6 @@
 ## 3.4.0.141 — Gestão: executar consulta CDI em São Paulo
 
-## 3.4.0.142.01
+## 3.4.0.143
 
 - Site público: carrosséis de capturas e descrições nas páginas de Vendas e Serviços e AvantaVendas.
 

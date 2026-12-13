@@ -1,6 +1,6 @@
-<!-- ava-version: 3.4.0.142.01 -->
+<!-- ava-version: 3.4.0.143 -->
 
-> Revisão 3.4.0.142.01: carrosséis nas páginas públicas de Vendas e AvantaVendas. Sem impacto operacional.
+> Revisão 3.4.0.143: carrosséis nas páginas públicas de Vendas e AvantaVendas. Sem impacto operacional.
 
 > Revisão 3.4.0.142: atualização das páginas públicas de módulos e AvantaVendas. Sem impacto operacional.
 
