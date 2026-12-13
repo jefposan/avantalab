@@ -30,3 +30,5 @@ test('configurações públicas alteradas também exigem build do consumidor e l
 });
 
 test('serviços compartilhados de preços compilam Anúncios e AvantaPreços sem Gestão',()=>{for(const service of ['local-products','local-price-consultation','mercadolivre-price-consultation'])assert.deepEqual(planejarArquivos(['app/modules/marketplaces/services/'+service+'.ts']).afetados,['anuncios','avantaprecos']);});
+
+test('candidato do lote não libera promoção nem destinos fora da preparação',()=>{const plan=planejarArquivos(['app/ponto/PontoTela.tsx']);const fila={validacaoConjuntaAutorizada:true,gestaoPublicacaoConjuntaLiberada:false};assert.doesNotThrow(()=>validarPlanoPublicacao(plan,{candidatoLote:true,fila}));assert.throws(()=>validarPlanoPublicacao(plan,{candidatoLote:true,producao:true,fila}));assert.throws(()=>validarPlanoPublicacao(planejarArquivos(['app/marketplaces/page.tsx']),{candidatoLote:true,fila}));});

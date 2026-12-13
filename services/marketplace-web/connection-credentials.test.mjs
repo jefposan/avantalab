@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import test from 'node:test';
-import { openConnectionCredentials, sealConnectionCredentials } from './connection-credentials.mjs';
+import { connectionEnvironmentOption, openConnectionCredentials, sealConnectionCredentials } from './connection-credentials.mjs';
 
 const recipient = generateKeyPairSync('rsa', {
   modulusLength: 3072,
@@ -71,4 +71,10 @@ test('envelope do Ponto expira em trinta minutos, mesmo sem alteração no armaz
  assert.deepEqual(openConnectionCredentials(bundle,recipient.privateKey,id,'ponto'),pontoFake);
  t.mock.timers.tick(30*60_000);
  assert.throws(()=>openConnectionCredentials(bundle,recipient.privateKey,id,'ponto'),/expirada/);
+});
+
+test('somente o SDK declarado público usa Config; todas as credenciais de servidor continuam Secret',()=>{
+ for(const name of ['NEXT_PUBLIC_SUPABASE_URL','NEXT_PUBLIC_SUPABASE_ANON_KEY','NEXT_PUBLIC_AWS_COGNITO_IDENTITY_POOL_ID'])assert.equal(connectionEnvironmentOption(name),'--no-sensitive');
+ for(const name of ['SUPABASE_SERVICE_ROLE_KEY','REP_P_COFRE_CHAVE_BASE64','AWS_SECRET_ACCESS_KEY','ASAAS_API_KEY','MERCADOLIVRE_CLIENT_SECRET'])assert.equal(connectionEnvironmentOption(name),'--sensitive');
+ assert.throws(()=>connectionEnvironmentOption('NEXT_PUBLIC_CHAVE_PRIVADA_INVENTADA'));
 });

@@ -14,6 +14,11 @@ const optional = [...magalu, 'MAGALU_OAUTH_ENABLED', 'MAGALU_CATALOG_OAUTH_ENABL
 const pontoRequired = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'REP_P_COFRE_CHAVE_BASE64'];
 const pontoOptional = ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN', 'AWS_REGION', 'AWS_FACIAL_EVIDENCE_BUCKET', 'NEXT_PUBLIC_AWS_COGNITO_IDENTITY_POOL_ID', 'ASAAS_API_KEY', 'ASAAS_BASE_URL', 'REP_P_ASSINATURA_MODO', 'REP_P_CERTIFICADO_A1_BASE64', 'REP_P_CERTIFICADO_A1_SENHA'];
 
+export function connectionEnvironmentOption(name) {
+ if (![...required, ...optional, ...pontoRequired, ...pontoOptional].includes(name)) throw new Error('Configuração de transferência desconhecida.');
+ return name.startsWith('NEXT_PUBLIC_') ? '--no-sensitive' : '--sensitive';
+}
+
 function credentials(values, target) {
   if (target === 'ponto') {
     for (const name of pontoRequired) if (typeof values[name] !== 'string' || !values[name].trim()) throw new Error(`Credencial obrigatória ausente: ${name}`);

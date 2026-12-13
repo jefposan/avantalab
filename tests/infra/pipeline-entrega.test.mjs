@@ -171,7 +171,7 @@ test('upload simulado conserva build remoto, identificação visível e preview 
     chamadas.push({ bin, args });
     if (bin === 'git') {
       const chave = args.join(' ');
-      return { stdout: chave === 'rev-parse --show-toplevel' ? pasta : chave === 'status --porcelain' ? '' : chave === 'rev-parse HEAD' ? 'pipeline-fixture-unico' : chave === 'ls-files' ? 'app/lib/version.ts' : resumo };
+      return { stdout: chave === 'rev-parse --show-toplevel' ? pasta : chave === 'status --porcelain' ? '' : chave === 'rev-parse HEAD' ? 'pipeline-fixture-unico' : chave === 'ls-files -z' ? 'app/lib/version.ts' : resumo };
     }
     if (args[0] === 'deploy') return { stdout: 'https://fixture-pipeline.vercel.app' };
     if (args[1].startsWith('/v6/')) return { stdout: JSON.stringify({ deployments: [] }) };
@@ -236,7 +236,7 @@ test('preview do PWA usa somente seu projeto e mantém gate remoto e promoção 
     chamadas.push({ bin, args });
     if (bin === 'git') {
       const chave = args.join(' ');
-      return { stdout: chave === 'rev-parse --show-toplevel' ? pasta : chave === 'status --porcelain' ? '' : chave === 'rev-parse HEAD' ? 'pipeline-fixture-unico' : chave === 'ls-files' ? 'app/lib/version.ts' : resumo };
+      return { stdout: chave === 'rev-parse --show-toplevel' ? pasta : chave === 'status --porcelain' ? '' : chave === 'rev-parse HEAD' ? 'pipeline-fixture-unico' : chave === 'ls-files -z' ? 'app/lib/version.ts' : resumo };
     }
     if (args[0] === 'deploy') return { stdout: 'https://fixture-pipeline.vercel.app' };
     if (args[1].startsWith('/v6/')) return { stdout: JSON.stringify({ deployments: [] }) };
@@ -264,7 +264,7 @@ test('preview AvantaVendas empacota só seu destino, mantém gate e não promove
   await writeFile(join(source,'package.json'),JSON.stringify({scripts:{build:'npm test && next build',test:'node scripts/executar-testes.mjs'}}));
   await writeFile(join(source,'services/avantavendas/avanta-entrega.json'),JSON.stringify({baseDeploymentId:null,migrations:[]}));
   await writeFile(join(output,'vercel.json'),JSON.stringify({buildCommand:'node --test services/avantavendas/*.test.mjs && node scripts/gerar-vendas-otimizado.mjs && next build --webpack',git:{deploymentEnabled:false}}));
-  const executar=async(bin,args)=>{calls.push({bin,args});if(bin==='git'){const key=args.join(' ');return {stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files'?'app/lib/version.ts':resumo};}
+  const executar=async(bin,args)=>{calls.push({bin,args});if(bin==='git'){const key=args.join(' ');return {stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files -z'?'app/lib/version.ts':resumo};}
    if(bin===process.execPath&&args[0]==='services/avantavendas/package-build.mjs')return {stdout:output};
    if(args[0]==='deploy')return {stdout:'https://fixture-avantavendas.vercel.app'};
    if(args[1]?.startsWith('/v6/'))return {stdout:JSON.stringify({deployments:[]})};
@@ -297,7 +297,7 @@ test('preview Custos empacota só seu destino, mantém gate e não promove produ
   await writeFile(join(source,'package.json'),JSON.stringify({scripts:{build:'npm test && next build',test:'node scripts/executar-testes.mjs'}}));
   await writeFile(join(source,'services/custos-web/avanta-entrega.json'),JSON.stringify({baseDeploymentId:null,migrations:[]}));
   await writeFile(join(output,'vercel.json'),JSON.stringify({buildCommand:'node --test services/custos-web/*.test.mjs && next build --webpack',git:{deploymentEnabled:false}}));
-  const executar=async(bin,args)=>{calls.push({bin,args});if(bin==='git'){const key=args.join(' ');return {stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files'?'app/lib/version.ts':resumo};}
+  const executar=async(bin,args)=>{calls.push({bin,args});if(bin==='git'){const key=args.join(' ');return {stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files -z'?'app/lib/version.ts':resumo};}
    if(bin===process.execPath&&args[0]==='services/custos-web/package-build.mjs')return {stdout:output};
    if(args[0]==='deploy')return {stdout:'https://fixture-custos-web.vercel.app'};
    if(args[1]?.startsWith('/v6/'))return {stdout:JSON.stringify({deployments:[]})};
@@ -341,7 +341,7 @@ test('preview Projetos empacota só seu destino, mantém gate e não promove pro
   await writeFile(join(source,'package.json'),JSON.stringify({scripts:{build:'npm test && next build',test:'node scripts/executar-testes.mjs'}}));
   await writeFile(join(source,'services/projetos-web/avanta-entrega.json'),JSON.stringify({baseDeploymentId:null,migrations:[]}));
   await writeFile(join(output,'vercel.json'),JSON.stringify({buildCommand:'node --test services/projetos-web/*.test.mjs && next build --webpack',git:{deploymentEnabled:false}}));
-  const executar=async(bin,args)=>{calls.push({bin,args});if(bin==='git'){const key=args.join(' ');return {stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files'?'app/lib/version.ts':resumo};}
+  const executar=async(bin,args)=>{calls.push({bin,args});if(bin==='git'){const key=args.join(' ');return {stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files -z'?'app/lib/version.ts':resumo};}
    if(bin===process.execPath&&args[0]==='services/projetos-web/package-build.mjs')return {stdout:output};
    if(args[0]==='deploy')return {stdout:'https://fixture-projetos-web.vercel.app'};
    if(args[1]?.startsWith('/v6/'))return {stdout:JSON.stringify({deployments:[]})};
@@ -362,7 +362,7 @@ test('cancelamento imediato atua somente no preview Projetos criado neste envio'
   await writeFile(join(source,'package.json'),JSON.stringify({scripts:{build:'npm test && next build',test:'node scripts/executar-testes.mjs'}}));
   await writeFile(join(source,'services/projetos-web/avanta-entrega.json'),JSON.stringify({baseDeploymentId:null,migrations:[]}));
   await writeFile(join(output,'vercel.json'),JSON.stringify({buildCommand:'node --test services/projetos-web/*.test.mjs && next build --webpack',git:{deploymentEnabled:false}}));
-  const executar=async(bin,args)=>{calls.push({bin,args});if(bin==='git'){const key=args.join(' ');return {stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files'?'app/lib/version.ts':resumo};}
+  const executar=async(bin,args)=>{calls.push({bin,args});if(bin==='git'){const key=args.join(' ');return {stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files -z'?'app/lib/version.ts':resumo};}
    if(bin===process.execPath&&args[0]==='services/projetos-web/package-build.mjs')return {stdout:output};
    if(args[0]==='deploy')return {stdout:'https://fixture-projetos-web.vercel.app'};
    if(args[1]?.startsWith('/v6/'))return {stdout:JSON.stringify({deployments:[]})};
@@ -384,7 +384,7 @@ test('preview não cancela deployment de outro projeto',async()=>{
   await writeFile(join(source,'package.json'),JSON.stringify({scripts:{build:'npm test && next build',test:'node scripts/executar-testes.mjs'}}));
   await writeFile(join(source,'services/projetos-web/avanta-entrega.json'),JSON.stringify({baseDeploymentId:null,migrations:[]}));
   await writeFile(join(output,'vercel.json'),JSON.stringify({buildCommand:'node --test services/projetos-web/*.test.mjs && next build --webpack',git:{deploymentEnabled:false}}));
-  const executar=async(bin,args)=>{calls.push({bin,args});if(bin==='git'){const key=args.join(' ');return {stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files'?'app/lib/version.ts':resumo};}
+  const executar=async(bin,args)=>{calls.push({bin,args});if(bin==='git'){const key=args.join(' ');return {stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files -z'?'app/lib/version.ts':resumo};}
    if(bin===process.execPath&&args[0]==='services/projetos-web/package-build.mjs')return {stdout:output};
    if(args[0]==='deploy')return {stdout:'https://fixture-projetos-web.vercel.app'};
    if(args[1]?.startsWith('/v6/'))return {stdout:JSON.stringify({deployments:[]})};
@@ -406,7 +406,7 @@ test('preview não cancela deployment com SHA divergente',async()=>{
   await writeFile(join(source,'package.json'),JSON.stringify({scripts:{build:'npm test && next build',test:'node scripts/executar-testes.mjs'}}));
   await writeFile(join(source,'services/projetos-web/avanta-entrega.json'),JSON.stringify({baseDeploymentId:null,migrations:[]}));
   await writeFile(join(output,'vercel.json'),JSON.stringify({buildCommand:'node --test services/projetos-web/*.test.mjs && next build --webpack',git:{deploymentEnabled:false}}));
-  const executar=async(bin,args)=>{calls.push({bin,args});if(bin==='git'){const key=args.join(' ');return {stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files'?'app/lib/version.ts':resumo};}
+  const executar=async(bin,args)=>{calls.push({bin,args});if(bin==='git'){const key=args.join(' ');return {stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files -z'?'app/lib/version.ts':resumo};}
    if(bin===process.execPath&&args[0]==='services/projetos-web/package-build.mjs')return {stdout:output};
    if(args[0]==='deploy')return {stdout:'https://fixture-projetos-web.vercel.app'};
    if(args[1]?.startsWith('/v6/'))return {stdout:JSON.stringify({deployments:[]})};
@@ -428,7 +428,7 @@ test('preview Crm empacota só seu destino, mantém gate e não promove produç�
   await writeFile(join(source,'package.json'),JSON.stringify({scripts:{build:'npm test && next build',test:'node scripts/executar-testes.mjs'}}));
   await writeFile(join(source,'services/crm-web/avanta-entrega.json'),JSON.stringify({baseDeploymentId:null,migrations:[]}));
   await writeFile(join(output,'vercel.json'),JSON.stringify({buildCommand:'node --test services/crm-web/*.test.mjs && next build --webpack',git:{deploymentEnabled:false}}));
-  const executar=async(bin,args)=>{calls.push({bin,args});if(bin==='git'){const key=args.join(' ');return {stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files'?'app/lib/version.ts':resumo};}
+  const executar=async(bin,args)=>{calls.push({bin,args});if(bin==='git'){const key=args.join(' ');return {stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files -z'?'app/lib/version.ts':resumo};}
    if(bin===process.execPath&&args[0]==='services/crm-web/package-build.mjs')return {stdout:output};
    if(args[0]==='deploy')return {stdout:'https://fixture-crm-web.vercel.app'};
    if(args[1]?.startsWith('/v6/'))return {stdout:JSON.stringify({deployments:[]})};
@@ -449,7 +449,7 @@ test('preview Gestão Mobile empacota só seu destino, mantém gate e não promo
   await writeFile(join(source,'package.json'),JSON.stringify({scripts:{build:'npm test && next build',test:'node scripts/executar-testes.mjs'}}));
   await writeFile(join(source,'services/gestao-mobile/avanta-entrega.json'),JSON.stringify({baseDeploymentId:null,migrations:[]}));
   await writeFile(join(output,'vercel.json'),JSON.stringify({buildCommand:'node --test services/gestao-mobile/*.test.mjs && node scripts/gerar-mobile-otimizado.mjs && next build --webpack',git:{deploymentEnabled:false}}));
-  const executar=async(bin,args)=>{calls.push({bin,args});if(bin==='git'){const key=args.join(' ');return {stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files'?'app/lib/version.ts':resumo};}
+  const executar=async(bin,args)=>{calls.push({bin,args});if(bin==='git'){const key=args.join(' ');return {stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files -z'?'app/lib/version.ts':resumo};}
    if(bin===process.execPath&&args[0]==='services/gestao-mobile/package-build.mjs')return {stdout:output};
    if(args[0]==='deploy')return {stdout:'https://fixture-gestao-mobile.vercel.app'};
    if(args[1]?.startsWith('/v6/'))return {stdout:JSON.stringify({deployments:[]})};
@@ -465,7 +465,7 @@ test('preview Gestão Mobile empacota só seu destino, mantém gate e não promo
 test('resumo por módulo não encobre snapshot Git sem identificação oficial',async()=>{
  const base=await mkdtemp(join(tmpdir(),'avanta-resumo-origem-test-')),source=await realpath(base);let providerCalls=0;
  try{await mkdir(join(source,'app/lib'),{recursive:true});await writeFile(join(source,'app/lib/version.ts'),"export const APP_VERSION='3.4.0.135';");
-  const executar=async(bin,args)=>{if(bin!=='git'){providerCalls++;return{stdout:'{}'}}const key=args.join(' ');return{stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files'?'app/lib/version.ts':'snapshot sem descrição'}};
+  const executar=async(bin,args)=>{if(bin!=='git'){providerCalls++;return{stdout:'{}'}}const key=args.join(' ');return{stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files -z'?'app/lib/version.ts':'snapshot sem descrição'}};
   await assert.rejects(()=>publicar({pasta:source,moduloCrm:true,mensagemEntrega:'3.4.0.135 — CRM: ajustar formulário',executar}),/Snapshot precisa/);assert.equal(providerCalls,0);
  }finally{await rm(source,{recursive:true,force:true})}
 });
@@ -485,10 +485,10 @@ test('build técnico autorizado usa produção sem domínio, mantém guardas e i
   calls.push({bin,args});
   if(bin==='git'){
    const k=args.join(' '),values={
-    'rev-parse --show-toplevel':source,'status --porcelain':'','log -1 --format=%s':summary,'rev-parse HEAD':hash,'ls-files':'app/lib/version.ts',
+    'rev-parse --show-toplevel':source,'status --porcelain':'','log -1 --format=%s':summary,'rev-parse HEAD':hash,'ls-files -z':'app/lib/version.ts',
     'remote get-url origin':'https://github.com/jefposan/avantalab.git',
     'log -1 --format=%an <%ae>%n%cn <%ce>':'Jeff <jefposan@hotmail.com>\nJeff <jefposan@hotmail.com>',
-    'branch --show-current':'main','ls-remote --exit-code origin refs/heads/main':hash+'\trefs/heads/main',
+    'branch --show-current':'main','ls-remote --exit-code origin refs/heads/main':hash+'	refs/heads/main',
    };if(!(k in values))throw Error('Git inesperado: '+k);return {stdout:values[k]};
   }
   if(args[0]==='deploy')return {stdout:'https://tecnico-fixture.vercel.app'};
@@ -520,4 +520,32 @@ test('build técnico autorizado usa produção sem domínio, mantém guardas e i
   assert.equal(calls.filter(c=>c.args[0]==='deploy').length,1);
   assert.ok(calls.filter(c=>c.bin==='git'&&c.args[0]==='ls-remote').length>=2);
  }finally{await rm(source,{recursive:true,force:true});await rm(resolve(root,'output/pipeline/tecnico-ponto-'+id+'.json'),{force:true});}
+});
+
+
+test('candidato Ponto usa só o projeto próprio, exige main e não atribui domínio',async()=>{
+ const source=await realpath(await mkdtemp(join(tmpdir(),'avanta-candidato-ponto-'))),out=join(source,'isolado'),calls=[];
+ const hash='c'.repeat(40),summary='3.4.0.139 — Controle de Ponto: validar módulo separado',projectId='prj_xM0KqQC9mlGTN7phBK3MhbNWZw8Q';
+ const executar=async(bin,args)=>{
+  calls.push({bin,args});
+  if(bin==='git'){const k=args.join(' ');return{stdout:k==='rev-parse --show-toplevel'?source:k==='status --porcelain'?'':k==='rev-parse HEAD'?hash:k==='ls-files -z'?'app/lib/version.ts\0':k==='remote get-url origin'?'https://github.com/jefposan/avantalab.git':k==='log -1 --format=%an <%ae>%n%cn <%ce>'?'Jeff <jefposan@hotmail.com>\nJeff <jefposan@hotmail.com>':k==='branch --show-current'?'main':k.startsWith('ls-remote ')?hash+'	refs/heads/main':summary};}
+  if(bin===process.execPath)return{stdout:out};
+  if(args[0]==='deploy')return{stdout:'https://avanta-ponto-ficticio-jeff-projetos.vercel.app'};
+  const path=args[1];if(path.startsWith('/v6/'))return{stdout:JSON.stringify({deployments:[]})};if(path.startsWith('/v9/'))return{stdout:JSON.stringify({id:projectId,name:'avanta-ponto',buildCommand:null,resourceConfig:{buildMachineType:'basic'}})};
+  if(path.startsWith('/v4/'))return{stdout:JSON.stringify({aliases:[],pagination:{next:null}})};
+  return{stdout:JSON.stringify({id:'dpl_candidato',projectId,target:'production',readyState:'BUILDING',alias:[],meta:{...metadadosGitProducao({mensagem:summary,hash}),avantaCandidate:'lote-sem-promocao'}})};
+ };
+ try{
+  for(const d of ['app/lib','services/ponto-web','planejamento','isolado'])await mkdir(join(source,d),{recursive:true});
+  await writeFile(join(source,'app/lib/version.ts'),"export const APP_VERSION='3.4.0.139';");
+  await writeFile(join(source,'package.json'),JSON.stringify({scripts:{build:'npm test && next build',test:'node scripts/executar-testes.mjs'}}));
+  await writeFile(join(source,'services/ponto-web/avanta-entrega.json'),JSON.stringify({baseDeploymentId:null,migrations:[]}));
+  await writeFile(join(source,'planejamento/separacoes-modulos-em-lote.json'),JSON.stringify({validacaoConjuntaAutorizada:true,gestaoPublicacaoConjuntaLiberada:false,modulos:[{id:'ponto',ativado:false}]}));
+  await writeFile(join(out,'vercel.json'),JSON.stringify({buildCommand:'node --test services/ponto-web/*.test.mjs && next build --webpack',git:{deploymentEnabled:false}}));
+  const receipt=await publicar({pasta:source,candidatoLote:true,moduloPonto:true,mensagemEntrega:summary,cli:'vercel-mock',executar});assert.equal(receipt.destino,'candidato-sem-promocao');assert.equal(receipt.promocao,'aguardando-validacao-autenticada');
+  const args=calls.find(c=>c.args[0]==='deploy').args;assert.ok(args.includes('--prod'));assert.ok(args.includes('--skip-domain'));assert.ok(args.includes('avantaCandidate=lote-sem-promocao'));
+  for(const c of calls.filter(c=>c.args[0]==='api'))assert.equal(c.args[1].includes('prj_AiYSXppfsqysQ4z0khaxb7EOFJP3'),false);
+  assert.ok(calls.filter(c=>c.bin==='git'&&c.args[0]==='ls-remote').length>=2);
+  await assert.rejects(()=>publicar({pasta:source,candidatoLote:true,producao:true,moduloPonto:true,cli:'vercel-mock',executar}),/não pode promover/);
+ }finally{await rm(source,{recursive:true,force:true})}
 });

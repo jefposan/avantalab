@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { createClient } from '@supabase/supabase-js';
-import { openConnectionCredentials, sealConnectionCredentials } from './connection-credentials.mjs';
+import { connectionEnvironmentOption, openConnectionCredentials, sealConnectionCredentials } from './connection-credentials.mjs';
 
 
 const bucket = 'marketplace-credential-transfer';
@@ -63,7 +63,7 @@ async function run() {
   for (const [name, value] of Object.entries(values)) {
     const added = spawnSync(process.execPath, [
       vercelCli, 'env', 'add', name, '--project', project, '--environment', 'production',
-      '--scope', 'jeff-projetos', '--sensitive', '--yes',
+      '--scope', 'jeff-projetos', connectionEnvironmentOption(name), '--yes',
     ], { input: value, stdio: ['pipe', 'ignore', 'ignore'], timeout: 30_000 });
     if (added.status !== 0) throw new Error(`Não foi possível configurar ${name} no projeto de destino.`);
     console.log(`Configuração adicionada: ${name}.`);

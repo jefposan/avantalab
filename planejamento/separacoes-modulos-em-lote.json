@@ -1,5 +1,5 @@
 {
-  "estado": "finalizacao_e_testes_autorizados_em_andamento",
+  "estado": "configuracao_concluida_preparando_candidatos",
   "gestaoPublicacaoConjuntaLiberada": false,
   "orientacao": "Separar os módulos restantes antes de uma única publicação conjunta da Gestão. Não publicar a Gestão por módulo.",
   "modulos": [
@@ -55,11 +55,12 @@
       "ativado": false,
       "versao": "3.4.0.133",
       "validacaoAutenticada": "pendente_do_preview_conjunto",
-      "envioVercel": "pendente_configuracao_e_candidato_conjunto",
+      "envioVercel": "candidato_pendente",
       "validacaoLocal": "build_next_e_typescript_aprovados;_57_testes_automatizados;_35_verificacoes_http_locais",
-      "provisionamentoRemoto": "projeto_criado_sem_deployment",
+      "provisionamentoRemoto": "projeto_e_configuracao_prontos",
       "projetoId": "prj_xM0KqQC9mlGTN7phBK3MhbNWZw8Q",
-      "projeto": "avanta-ponto"
+      "projeto": "avanta-ponto",
+      "configuracaoRemota": "concluida_sem_alterar_originais"
     },
     {
       "id": "recebimentos_presencial",
@@ -68,12 +69,13 @@
       "ativado": false,
       "versao": "3.4.0.134",
       "validacaoAutenticada": "pendente_do_preview_conjunto",
-      "envioVercel": "pendente_configuracao_e_candidato_conjunto",
+      "envioVercel": "candidato_pendente",
       "validacaoLocal": "build_next_e_typescript_aprovados;_85_testes_automatizados;_30_verificacoes_http_locais",
-      "provisionamentoRemoto": "projeto_criado_sem_deployment",
+      "provisionamentoRemoto": "projeto_e_configuracao_prontos",
       "configuracaoComercial": "flags_publicas_obrigatorias_no_provisionamento_antes_do_aceite",
       "projetoId": "prj_iW4P5avASE0vPRpysdBQg886engO",
-      "projeto": "avanta-campo"
+      "projeto": "avanta-campo",
+      "configuracaoRemota": "concluida_sem_alterar_originais"
     },
     {
       "id": "importador",
@@ -82,11 +84,12 @@
       "ativado": false,
       "versao": "3.4.0.135",
       "validacaoAutenticada": "pendente_do_preview_conjunto",
-      "envioVercel": "pendente_configuracao_e_candidato_conjunto",
+      "envioVercel": "candidato_pendente",
       "validacaoLocal": "build_next_typescript;_81_testes_automatizados;_8_verificacoes_http_locais",
-      "provisionamentoRemoto": "projeto_criado_sem_deployment",
+      "provisionamentoRemoto": "projeto_e_configuracao_prontos",
       "projetoId": "prj_ZN4RMEKzJCh2FBcvduSXQrzKGCy8",
-      "projeto": "avanta-importador"
+      "projeto": "avanta-importador",
+      "configuracaoRemota": "concluida_sem_alterar_originais"
     }
   ],
   "conferenciaComercialDoLote": {
@@ -123,7 +126,7 @@
   ],
   "mainReconciliada": "2a16fb91e5e00307243832c0a00f0e247a7ea45e",
   "tecnicoPontoAutorizado": {
-    "autorizado": true,
+    "autorizado": false,
     "semPromocao": true,
     "projeto": "prj_xM0KqQC9mlGTN7phBK3MhbNWZw8Q",
     "id": "c08d4a6bd67a8620a952ff3ad3e6f675",
@@ -150,5 +153,18 @@
     ],
     "originaisPreservados": true,
     "valoresExibidosOuSalvosLocalmente": false
-  }
+  },
+  "validacaoConjuntaAutorizada": true,
+  "tecnicoPontoConcluido": {
+    "deployment": "dpl_6i6nvrZBz6wkXmtwCWfwTLkLBiXU",
+    "versao": "3.4.0.138",
+    "estado": "READY",
+    "promovido": false,
+    "originaisPreservados": true,
+    "oitoDominiosOriginaisPreservados": true,
+    "envelopeRemovido": true,
+    "chaveEfemeraRemovida": true,
+    "configuracoesPonto": 10
+  },
+  "previewsPrecisamDeValidacaoAutenticada": true
 }

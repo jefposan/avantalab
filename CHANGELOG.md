@@ -1,3 +1,10 @@
+## 3.4.0.139 — Lote: preparar validação conjunta sem promover produção
+
+- Prepara candidatos de sete módulos, todos sem atribuir domínios, seguidos de um único candidato da Gestão; verifica recursos e recusa de APIs anônimas antes de enviar a Gestão.
+- Encaminhamento de teste exclusivo do hostname de validação/deployment, com projeto, SHA, prazo e destinos fixos; mantém sessão, corpo e permissões da rota original e não expõe acesso de automação.
+- Preserva os encaminhamentos canônicos no mesmo build para a transição após validação; não publica Anúncios, AvantaPreços, Vendas, AvantaVendas ou Saldão nesta fila.
+- Diferencia SDK público de chaves de servidor na importação do Ponto; chaves originais e conexões preservadas. Corrige leitura Git de nomes UTF-8 e prepara automaticamente a ponte Campo no pacote Mobile.
+
 ## 3.4.0.138 — Gestão: preservar testes de empacotamento no build da Vercel
 
 - Corrige os cinco testes de pacotes que falharam porque o upload CLI não inclui `.git`.

@@ -1,3 +1,4 @@
+import {lotePreviewRewrites} from './app/lib/lote-preview-routing.mjs';
 import {importadorRoutes} from './services/importador-web/management-routing.mjs';
 import {campoRoutes} from './services/campo-web/management-routing.mjs';
 import {pontoRoutes} from './services/ponto-web/management-routing.mjs';
@@ -76,6 +77,7 @@ const nextConfig: NextConfig = {
     return {
       // beforeFiles preserva URLs, bootstrap e SW; dev mantém fonte legível.
       beforeFiles: process.env.NODE_ENV === 'production' ? [
+        ...lotePreviewRewrites(process.env.AVANTA_LOTE_PREVIEW_CONFIG,process.env.VERCEL_URL),
         ...(process.env.IMPORTADOR_WEB_INDEPENDENTE==='1'?importadorRoutes(process.env.IMPORTADOR_WEB_ORIGIN):[]),
         ...(process.env.CAMPO_WEB_INDEPENDENTE==='1'?campoRoutes(process.env.CAMPO_WEB_ORIGIN):[]),
         ...(process.env.PONTO_WEB_INDEPENDENTE==='1'?pontoRoutes(process.env.PONTO_WEB_ORIGIN):[]),

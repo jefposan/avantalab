@@ -140,3 +140,32 @@ expira; as variáveis de origem permanecem intactas. Importar em memória para o
 projeto exato, conferir configuração sem exibir valores e remover envelope/chave
 efêmera. Não copiar credenciais de billing, administração OpenAI ou webhooks
 centrais. O preview conjunto e seu aceite permanecem etapas separadas.
+
+## Candidatos do lote — 3.4.0.139
+
+`npm run publicar:vercel -- --diretorio PACOTE_MAIN --candidato-lote`
+
+Autorização de finalizar e testar não abre o gate público. O modo exige
+`validacaoConjuntaAutorizada`, só aceita os sete módulos pendentes e a Gestão,
+usa o SHA exato da main e `--prod --skip-domain`, com promoção pendente de
+validação autenticada. Mantém fila, base, identificação, tipagem e testes.
+Os projetos dos módulos precisam continuar sem seu domínio canônico ativo.
+
+Módulos vêm primeiro e cada build precisa estar READY antes do próximo. A
+preparação confere HTML, versões, assets próprios e API sem sessão, reutiliza
+ou cria acesso de automação da Vercel para o hop privado e instala cópia
+temporária somente na Gestão. Tokens não entram no Git, arquivos, URLs,
+argumentos de processo ou respostas. O registro contém apenas fingerprints e
+nomes das variáveis criadas, para remoção posterior sem tocar nos originais.
+
+O único build conjunto mantém as rotas canônicas e adiciona encaminhamentos
+restritos ao deployment e a `avanta-gestao-validacao.vercel.app`; os domínios
+usuais não passam pelo relé de teste. O relé preserva corpo, token de sessão e
+permissões do caminho original, não segue redirects externos e não repassa
+credenciais de automação ao cliente. Após o aceite, os mesmos artefatos podem
+ser promovidos, sem recompilar a Gestão apenas para trocar origens.
+
+A fila mantém checkpoint por SHA para retomar sem repetir candidatos já
+enviados; divergência de SHA exige revisão antes de gastar novos builds.
+A ponte Campo é preparada automaticamente no pacote Mobile no candidato e
+quando Campo estiver marcado como ativado na entrega oficial.
