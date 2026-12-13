@@ -805,9 +805,9 @@ export default function MarketplaceMobileApp() {
   </main>;
 
   const stockChannel = result?.localProductId === offerScope.productId ? offerScope.channel : 'all';
-  const canEditDescription = Boolean(result?.localProductId && result.localProductRevision &&
-    result.editableDescriptionChannels?.includes(stockChannel) &&
-    ['gestor_master', 'administrador', 'operador_completo'].includes(company?.perfil || ''));
+  const canEditPrices = company?.canEditPrices ?? ['gestor_master', 'administrador', 'operador_completo'].includes(company?.perfil || '');
+  const canEditDescription = Boolean(canEditPrices && result?.localProductId && result.localProductRevision &&
+    result.editableDescriptionChannels?.includes(stockChannel));
 
   async function saveDescription(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -835,7 +835,6 @@ export default function MarketplaceMobileApp() {
     } finally { setSavingPrice(false); }
   }
 
-  const canEditPrices = company?.canEditPrices ?? ['gestor_master', 'administrador', 'operador_completo'].includes(company?.perfil || '');
   const productActions = result?.status === 'found' ? <div className={styles.productResultActions}>
     <BotaoAcaoCompacto variante="primario" disabled={loading||savingPrice||stockBusy||!priceSettings.settings||Boolean(result.localProductId||result.historyId)&&resultNotes===undefined} onClick={()=>setPostOpen(true)}>Criar post</BotaoAcaoCompacto>
     {canEditPrices && (result.localProductId || result.historyId) && <BotaoAcaoCompacto ref={searchTriggerRef} disabled={loading || savingPrice || stockBusy || (Boolean(result.localProductId) && !result.localProductRevision)} onClick={() => result.localProductId ? void refreshProductPrice() : void consult({ historyId: result.historyId })} aria-label={loading ? 'Calculando, aguarde' : 'Atualizar preço'}>{loading ? <><span className={styles.refreshingIcon} aria-hidden="true"><Icon name="refresh" /></span><span role="status" aria-live="polite">Calculando, aguarde…</span></> : <><Icon name="refresh" />Atualizar preço</>}</BotaoAcaoCompacto>}

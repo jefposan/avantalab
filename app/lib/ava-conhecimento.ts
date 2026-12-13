@@ -3573,3 +3573,5 @@ GUIAS['gestao-web'] += ' Em Receitas do mês, o AvantaVendas aparece em uma entr
 GUIAS['gestao-mobile'] += ' Em Receitas do mês, o AvantaVendas aparece em uma entrada sincronizada por perfil. O valor segue a base selecionada no vínculo financeiro da conta, Total vendido ou Total recebido.';
 
 // Revisão 3.4.0.132: no AvantaPreços, o lápis em Características abre a edição da descrição local. Produtos do catálogo ficam protegidos no Online.
+
+// Revisão 3.4.0.133: no AvantaPreços, a permissão Editar preços também libera a descrição do cadastro, respeitando o canal e a proteção do catálogo.

@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.132 -->
+<!-- ava-version: 3.4.0.133 -->
+
+> Revisão 3.4.0.133: sem impacto operacional neste ambiente.
 
 > Revisão 3.4.0.132: edição da descrição do cadastro no AvantaPreços, sem impacto operacional neste ambiente.
 

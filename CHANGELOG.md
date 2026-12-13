@@ -1,3 +1,7 @@
+## 3.4.0.133 — AvantaPreços: liberar o lápis para usuários autorizados
+
+- A descrição do cadastro respeita a permissão Editar preços e a proteção de catálogo no Online.
+
 ## 3.4.0.132 — AvantaPreços: editar descrição pela ficha do produto
 
 - O lápis em Características abre a descrição para edição quando o perfil e o estoque permitem.
