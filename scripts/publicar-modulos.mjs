@@ -1,3 +1,4 @@
+import {verificarReusoCandidato} from './verificar-reuso-candidatos.mjs';
 import {prepararValidacaoLote} from './preparar-validacao-lote.mjs';
 import {loteModules} from '../app/lib/lote-preview-routing.mjs';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';import {resolve} from 'node:path';import {execFile} from 'node:child_process';import {promisify} from 'node:util';
@@ -42,7 +43,7 @@ export async function publicarAutomatico(args,{publicar,executar=exec,esperar=ag
  const fila=JSON.parse(await readFile(resolve(pasta,'planejamento/separacoes-modulos-em-lote.json'),'utf8').catch(e=>{if(e.code==='ENOENT')return 'null';throw e}));validarPlanoPublicacao(plan,{selecionado,producao,candidatoLote,fila});
  const checkpoint=resolve(pasta,'output/pipeline/candidatos-lote.json');
  const previous=candidatoLote?JSON.parse(await readFile(checkpoint,'utf8').catch(e=>{if(e.code==='ENOENT')return 'null';throw e;})):null;
- if(previous&&previous.plan.hash!==plan.hash)throw Error('Checkpoint pertence a outra main; revisar reaproveitamento antes de novos builds.');
+ if(previous&&previous.plan.hash!==plan.hash){previous.receipts=previous.receipts.filter(r=>r.modulo!=='gestao');for(const r of previous.receipts){r.reuseProof=await verificarReusoCandidato({pasta,sourceHash:r.hash,hash:plan.hash,executar});}log('Reuso conferido: apenas testes/controlador mudaram; a Gestão será reconstruída na main atual.');}
  const receipts=[];const cli=process.env.AVANTA_VERCEL_CLI||'vercel';const output=resolve(pasta,'output/pipeline');
  const label=(await readFile(resolve(pasta,'app/lib/version.ts'),'utf8')).match(/APP_VERSION\s*=\s*'([^']+)'/)?.[1];
  const envios=plan.afetados.map(id=>{const d=destinos[id],descricao=plan.resumos[id]||('atualizar '+plan.motivos[id].slice(0,3).join(', '));if(typeof descricao!=='string'||!descricao.trim()||/[\r\n]/.test(descricao))throw Error('Resumo descritivo inválido para '+id);return {id,d,resumo:label+' — '+d.nome+': '+descricao}});

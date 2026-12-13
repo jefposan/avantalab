@@ -1,5 +1,7 @@
 ## 3.4.0.139 — Lote: preparar validação conjunta sem promover produção
 
+- Complemento da preparação 3.4.0.139: teste de entrega Mobile isola as flags de roteamento; reuso de candidatos exige ancestralidade e diff restrito a testes/controlador. Sem alteração funcional, de versão ou configuração dos módulos já compilados.
+
 - Prepara candidatos de sete módulos, todos sem atribuir domínios, seguidos de um único candidato da Gestão; verifica recursos e recusa de APIs anônimas antes de enviar a Gestão.
 - Encaminhamento de teste exclusivo do hostname de validação/deployment, com projeto, SHA, prazo e destinos fixos; mantém sessão, corpo e permissões da rota original e não expõe acesso de automação.
 - Preserva os encaminhamentos canônicos no mesmo build para a transição após validação; não publica Anúncios, AvantaPreços, Vendas, AvantaVendas ou Saldão nesta fila.
@@ -16979,4 +16981,3 @@ Publicação confirmada das revisões 3.2.0.110–112: READY/PROMOTED nos domín
 - Rankings do dashboard/cliente/PDF e estoque consignado com distribuição por cliente agrupam por SKU OU nome igual normalizado. União transitiva considera cadastro atual e retratos históricos, inclusive IDs excluídos. Contas continuam separadas; sem aproximação por trecho nem alteração dos itens originais.
 - Nenhuma exclusão, remapeamento ou atualização de vendas/comprovantes. Valores, descontos, datas e bonificações por lançamento preservados. Migração 20261116220000 aplicada isoladamente e registrada em produção, índice válido confirmado; pré-verificação encontrou zero grupos de SKU preenchido repetido.
 - Testes executam agrupamento, isolamento, preservação de dados e índice SQL real (cadastro, edição, lote atômico, vazios, zeros, inativos e conflito legado). Validação no navegador mantém relatório/PDF/rolagem; build completo obrigatório na Vercel.
-

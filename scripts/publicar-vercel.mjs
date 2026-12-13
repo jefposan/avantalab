@@ -1,3 +1,4 @@
+import {verificarReusoCandidato} from './verificar-reuso-candidatos.mjs';
 import {loteModules,validateLoteConfig} from '../app/lib/lote-preview-routing.mjs';
 import { createHash, createPublicKey } from 'node:crypto';
 import { conferirInventarioFontes } from './fontes-publicacao.mjs';
@@ -314,7 +315,8 @@ export async function publicar({ pasta, mensagemEntrega, tecnicoPonto = false, s
       const config=validateLoteConfig(JSON.parse(await readFile(resolve(configuracaoValidacao),'utf8')),hash);
       for(const [id,origin]of Object.entries(config.origins)){
         const d=JSON.parse(await vc(['api','/v13/deployments/'+new URL(origin).hostname,'--scope',scope]));
-        if(d.projectId!==loteModules[id].project||d.readyState!=='READY'||d.meta?.githubCommitSha!==hash||d.meta?.avantaCandidate!=='lote-sem-promocao')throw Error('Candidato do módulo não está READY na mesma main.');
+        if(d.projectId!==loteModules[id].project||d.readyState!=='READY'||d.meta?.avantaCandidate!=='lote-sem-promocao')throw Error('Candidato do módulo não está READY no projeto esperado.');
+        await verificarReusoCandidato({pasta:pacote,sourceHash:d.meta?.githubCommitSha,hash});
       }
       args.push('--build-env','AVANTA_LOTE_PREVIEW_CONFIG='+JSON.stringify(config),'--env','AVANTA_LOTE_PREVIEW_CONFIG='+JSON.stringify(config),'--env','AVANTA_LOTE_SHA='+hash);
       for(const m of Object.values(loteModules))args.push('--build-env',m.flag+'=1','--env',m.flag+'=1');

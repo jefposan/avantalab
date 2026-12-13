@@ -32,15 +32,18 @@ test('símbolos, strings, callbacks e licenças preservados', async () => {
 });
 test('mesmas URLs e cache protegido; desenvolvimento com fonte legível', async () => {
   const { default: config } = await import('../../next.config.ts');
-  const modo = process.env.NODE_ENV;
+  const chaves = ['NODE_ENV','GESTAO_MOBILE_INDEPENDENTE','AVANTA_LOTE_PREVIEW_CONFIG'];
+  const anteriores = Object.fromEntries(chaves.map(k => [k, process.env[k]]));
+  delete process.env.AVANTA_LOTE_PREVIEW_CONFIG;
+  process.env.GESTAO_MOBILE_INDEPENDENTE = '0';
   try {
     process.env.NODE_ENV = 'production';
     const mobileRoute = (await config.rewrites()).beforeFiles.filter(route => route.source === '/mobile-app.js');
     assert.deepEqual(mobileRoute, [{ source: '/mobile-app.js', destination: '/mobile-runtime/mobile-app.js' }]);
     process.env.NODE_ENV = 'development';
-    assert.deepEqual((await config.rewrites()).beforeFiles, []);
+    assert.deepEqual((await config.rewrites()).beforeFiles.filter(route => route.source === '/mobile-app.js'), []);
   } finally {
-    if (modo === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = modo;
+    for (const k of chaves) {if (anteriores[k] === undefined) delete process.env[k]; else process.env[k] = anteriores[k];}
   }
   const headers = await config.headers();
   for (const path of ['/mobile-app.js', '/mobile-runtime/:path*']) {

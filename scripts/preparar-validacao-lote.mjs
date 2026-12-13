@@ -1,3 +1,4 @@
+import {verificarReusoCandidato} from './verificar-reuso-candidatos.mjs';
 import {spawn}from'node:child_process';import {mkdir,writeFile}from'node:fs/promises';import {resolve}from'node:path';import {randomBytes,randomUUID,createHash}from'node:crypto';
 import {loteModules,validateLoteConfig,gestaoProject}from'../app/lib/lote-preview-routing.mjs';
 const team='team_4AGRJbnDI1pfFrCMbqZM0U6U';
@@ -22,7 +23,8 @@ export async function prepararValidacaoLote({receipts,pasta,hash,cli,version}){
  for(const [id,m]of Object.entries(loteModules)){
   const receipt=receipts.find(r=>r.modulo===id);if(!receipt)throw Error('Candidato de módulo ausente.');
   const deploy=await api('/v13/deployments/'+receipt.id+'?teamId='+team);
-  if(deploy.projectId!==m.project||deploy.readyState!=='READY'||deploy.meta?.githubCommitSha!==hash||deploy.meta?.avantaCandidate!=='lote-sem-promocao')throw Error('Candidato não corresponde ao projeto e main esperados.');
+  if(deploy.projectId!==m.project||deploy.readyState!=='READY'||deploy.meta?.githubCommitSha!==receipt.hash||deploy.meta?.avantaCandidate!=='lote-sem-promocao')throw Error('Candidato não corresponde ao projeto e main esperados.');
+  await verificarReusoCandidato({pasta,sourceHash:receipt.hash,hash});
   const project=await api('/v9/projects/'+m.project+'?teamId='+team);let protection=project.protectionBypass??{};
   let token=Object.keys(protection).find(t=>protection[t]?.scope==='automation-bypass'),created=false;
   if(!token){protection=(await api('/v1/projects/'+m.project+'/protection-bypass?teamId='+team,{})).protectionBypass??{};token=Object.keys(protection).find(t=>protection[t]?.scope==='automation-bypass');created=true;}
