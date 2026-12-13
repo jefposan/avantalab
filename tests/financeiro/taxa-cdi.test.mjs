@@ -16,7 +16,7 @@ function handler(fetch) {
       return {NextResponse: {json: (data, init) => new Response(JSON.stringify(data), init)}};
     },
   });
-  return {GET: exports.GET, logs};
+  return {GET: exports.GET, runtime: exports.runtime, preferredRegion: exports.preferredRegion, logs};
 }
 const valid=()=>new Response(JSON.stringify([{data:'09/12/2026',valor:'0.050700'},{data:'10/12/2026',valor:'0,050788'}]),{headers:{'content-type':'application/json'}});
 
@@ -33,3 +33,5 @@ test('CDI recusa corpo inesperado, valor vazio/zero e anual não finito sem cach
 test('CDI distingue falha HTTP, rede e timeout apenas no log seguro do servidor',async()=>{
  for(const [fetch,expected] of [[async()=>new Response('SEGREDO_NAO_LOGAR',{status:503,headers:{'content-type':'text/html'}}),{statusOrigem:503,codigo:'FALHA_CONSULTA'}],[async()=>{throw Object.assign(Error('SEGREDO_NAO_LOGAR'),{cause:{code:'ECONNRESET'}})},{statusOrigem:null,codigo:'ECONNRESET'}],[async()=>{throw new DOMException('SEGREDO_NAO_LOGAR','TimeoutError')},{statusOrigem:null,codigo:'TIMEOUT'}]]){const h=handler(fetch),response=await h.GET();assert.equal(response.status,503);assert.equal(h.logs[0][1].etapa,'consulta');for(const [key,value]of Object.entries(expected))assert.equal(h.logs[0][1][key],value);assert.ok(!JSON.stringify(h.logs).includes('SEGREDO_NAO_LOGAR'));assert.ok(!(await response.text()).includes(expected.codigo));}
 });
+
+test('consulta pública CDI fixa execução compatível em São Paulo sem alterar outras rotas',()=>{const h=handler(async()=>valid());assert.equal(h.runtime,'edge');assert.equal(h.preferredRegion,'gru1');});

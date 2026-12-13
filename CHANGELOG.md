@@ -1,3 +1,8 @@
+## 3.4.0.141 — Gestão: executar consulta CDI em São Paulo
+
+- A validação da 3.4.0.140 confirmou timeout antes de qualquer resposta HTTP no ambiente iad1 da Vercel; a correção do cache permanece, mas não resolveu a conexão com a origem.
+- Direciona somente `/api/taxa-cdi` ao runtime Edge em São Paulo (`gru1`), mantendo validação, limite de oito segundos, log seguro e cache público apenas do resultado válido. Demais rotas e módulos conservam sua configuração.
+
 ## 3.4.0.140 — Gestão: recuperar consulta do CDI após falha externa
 
 - Retira cache bruto do Banco Central e preserva cache público de 12 horas somente para o resultado validado, evitando manter resposta inválida quando a origem já se recuperou.

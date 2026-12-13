@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
 
+// Consulta pública simples, próxima à origem brasileira; não depende de APIs Node.js.
+export const runtime = 'edge';
+export const preferredRegion = 'gru1';
+
 type RegistroSgs = { data?: string; valor?: string };
 
 const URL_CDI_DIARIO = 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.12/dados/ultimos/10?formato=json';

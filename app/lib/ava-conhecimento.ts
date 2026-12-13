@@ -1,3 +1,4 @@
+// Revisão 3.4.0.141: consulta CDI pública passa a executar em São Paulo após timeout; sem impacto operacional nos módulos e sem reconexões.
 // Revisão 3.4.0.140: recuperação do CDI na calculadora do site público; taxa manual continua disponível se a origem falhar. Sem impacto operacional nos módulos e sem reconexões.
 // Revisão da ativação 3.4.0.139: mesmos endereços, sessão e permissões; sem impacto operacional adicional, sem reconexão.
 // Revisão 3.4.0.139: validação autenticada e controle de transição revisados; sem impacto operacional adicional.

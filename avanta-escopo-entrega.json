@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "47ddfad210ba8778d48e53cbc5f5f12770a228b6",
+  "baseSha": "9b99fe72d0d62eb3394fb283baa639f5f56b326c",
   "configuracoesAlteradas": [],
   "resumos": {
-    "gestao": "recuperar consulta do CDI após resposta inválida, preservar cache validado e registrar falhas com segurança"
+    "gestao": "executar consulta CDI em São Paulo após timeout na origem, preservando cache validado e diagnóstico seguro"
   }
 }

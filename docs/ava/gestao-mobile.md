@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.140 -->
+<!-- ava-version: 3.4.0.141 -->
+
+> Revisão 3.4.0.141: ajuste de execução da consulta CDI do site público em São Paulo após timeout na Vercel. Sem impacto operacional nos módulos ou necessidade de reconexão; taxa manual permanece disponível.
 
 > Revisão 3.4.0.140: sem impacto operacional neste ambiente; correção exclusiva da consulta CDI da calculadora do site público, hospedada na Gestão.
 
