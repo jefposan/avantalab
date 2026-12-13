@@ -1,3 +1,9 @@
+## 3.4.0.138 — Gestão: preservar testes de empacotamento no build da Vercel
+
+- Corrige os cinco testes de pacotes que falharam porque o upload CLI não inclui `.git`.
+- Usa na Vercel o mesmo inventário de arquivos versionados, conferido contra o snapshot Git antes do envio; fora da Vercel, Git continua obrigatório.
+- Não remove testes nem tipagem e não amplia o conteúdo empacotado por cada módulo. Nenhuma promoção, troca de chave ou alteração de dados.
+
 ## 3.4.0.137 — Gestão: build técnico do Ponto sem promover produção
 
 - Acrescenta modo específico no publicador oficial para reutilizar a configuração protegida do Ponto em envelope privado.

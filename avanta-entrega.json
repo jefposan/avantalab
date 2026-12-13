@@ -1,4 +1,5 @@
 {
   "baseDeploymentId": "dpl_WwKY7H8DYWmr8ABd39ZUXyPeg8o7",
-  "migrations": []
+  "migrations": [],
+  "sourceInventory": "scripts/fontes-publicacao.json"
 }

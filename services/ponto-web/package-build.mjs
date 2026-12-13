@@ -1,13 +1,13 @@
-import {execFileSync} from 'node:child_process';
+import {listarFontesPublicacao} from '../../scripts/fontes-publicacao.mjs';
 import {cp,mkdir,mkdtemp,readFile,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {dirname,join,resolve} from 'node:path';
 import {isPontoRoute,pontoAssets,sharedManagementPaths} from './management-routing.mjs';
 if(process.argv.length!==2)throw Error('Opção de pacote desconhecida.');
 const root=resolve(import.meta.dirname,'../..'),output=await mkdtemp(join(tmpdir(),'avanta-ponto-'));
-const tracked=execFileSync('git',['ls-files','-z'],{cwd:root,maxBuffer:8_000_000}).toString().split('\0').filter(Boolean);
+const tracked=listarFontesPublicacao(root);
 const routeFile=/\/(?:page|route|default|layout|template|loading|error|not-found)\.[cm]?[jt]sx?$/;
-const rootFiles=new Set(['package.json','package-lock.json','tsconfig.json','postcss.config.mjs','proxy.ts','app/layout.tsx','services/avantavendas/preview-cookie.mjs','services/avantavendas/management-routing.mjs']);
+const rootFiles=new Set(['scripts/fontes-publicacao.mjs','package.json','package-lock.json','tsconfig.json','postcss.config.mjs','proxy.ts','app/layout.tsx','services/avantavendas/preview-cookie.mjs','services/avantavendas/management-routing.mjs']);
 const entries=['app/layout.tsx','proxy.ts'];
 for(const file of tracked){
  if(/^app\/(?:sitemap|robots)\./.test(file)||file.startsWith('app/avantavendas/documentacao/'))continue;

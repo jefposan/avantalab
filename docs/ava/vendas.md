@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.137 -->
+<!-- ava-version: 3.4.0.138 -->
+
+> Revisão 3.4.0.138: Corrigido o empacotamento nos testes da Vercel sem pasta Git, usando inventário versionado e validado antes do envio. Sem impacto operacional na produção; build técnico anterior falhou antes da transferência, sem promoção. Chaves e endereços originais preservados.
 
 > Revisão 3.4.0.137: Build técnico privado autorizado para reutilizar a configuração do Ponto, sem promoção ou mudança de domínio. Sem impacto operacional; não solicitar novas chaves nem reconexões. Ativação conjunta e validação autenticada continuam pendentes.
 

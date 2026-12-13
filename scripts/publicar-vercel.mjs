@@ -1,4 +1,5 @@
 import { createHash, createPublicKey } from 'node:crypto';
+import { conferirInventarioFontes } from './fontes-publicacao.mjs';
 import { conferirOrigemProducao } from './conferir-origem-producao.mjs';
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, realpath, rmdir, writeFile } from 'node:fs/promises';
@@ -241,6 +242,7 @@ export async function publicar({ pasta, mensagemEntrega, tecnicoPonto = false, s
     }
     let pastaEnvio = pacote;
     const manifesto = tecnicoPonto || novo || producao || moduloVendas || moduloAvantaVendas || moduloCustos || moduloProjetos || moduloCrm || moduloMobile ? JSON.parse(await readFile(resolve(pacote, manifestoEntrega), 'utf8')) : null;
+    if(!isolado&&!saldao&&manifesto?.sourceInventory){if(manifesto.sourceInventory!=='scripts/fontes-publicacao.json')throw Error('Caminho do inventário divergente.');conferirInventarioFontes(JSON.parse(await readFile(resolve(pacote,manifesto.sourceInventory),'utf8')),versao,arquivosDoSnapshot);}
     if (producao || tecnicoPonto) {
       await conferirOrigemProducao({ rodar: async (bin, args) => args[0] === 'show' ? rodarBruto(bin, args) : rodar(bin, args), manifesto });
       // targets.production pode apontar a última tentativa que falhou. O domínio
