@@ -117,8 +117,9 @@
       "descricao": "rolagem de perfil na Gestão Mobile"
     },
     {
-      "origem": "checkout /private/tmp/avanta-marketplace-34124.o1YwWf/avantalab sobre 4c5c7fc",
-      "descricao": "seis arquivos de edição da descrição por canal no AvantaPreços; checkout preservado"
+      "origem": "origin/main 2a16fb9 (commits c00bfe0 e 2a16fb9)",
+      "descricao": "edição de descrição e permissão Editar preços; prevalece sobre o rascunho inicial do outro checkout"
     }
-  ]
+  ],
+  "mainReconciliada": "2a16fb91e5e00307243832c0a00f0e247a7ea45e"
 }

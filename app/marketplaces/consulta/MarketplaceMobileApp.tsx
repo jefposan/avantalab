@@ -805,9 +805,9 @@ export default function MarketplaceMobileApp() {
   </main>;
 
   const stockChannel = result?.localProductId === offerScope.productId ? offerScope.channel : 'all';
-  const canEditDescription = Boolean(result?.localProductId && result.localProductRevision &&
-    result.editableDescriptionChannels?.includes(stockChannel) &&
-    ['gestor_master', 'administrador', 'operador_completo'].includes(company?.perfil || ''));
+  const canEditPrices = company?.canEditPrices ?? ['gestor_master', 'administrador', 'operador_completo'].includes(company?.perfil || '');
+  const canEditDescription = Boolean(canEditPrices && result?.localProductId && result.localProductRevision &&
+    result.editableDescriptionChannels?.includes(stockChannel));
 
   async function saveDescription(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -835,7 +835,6 @@ export default function MarketplaceMobileApp() {
     } finally { setSavingPrice(false); }
   }
 
-  const canEditPrices = company?.canEditPrices ?? ['gestor_master', 'administrador', 'operador_completo'].includes(company?.perfil || '');
   const productActions = result?.status === 'found' ? <div className={styles.productResultActions}>
     <BotaoAcaoCompacto variante="primario" disabled={loading||savingPrice||stockBusy||!priceSettings.settings||Boolean(result.localProductId||result.historyId)&&resultNotes===undefined} onClick={()=>setPostOpen(true)}>Criar post</BotaoAcaoCompacto>
     {canEditPrices && (result.localProductId || result.historyId) && <BotaoAcaoCompacto ref={searchTriggerRef} disabled={loading || savingPrice || stockBusy || (Boolean(result.localProductId) && !result.localProductRevision)} onClick={() => result.localProductId ? void refreshProductPrice() : void consult({ historyId: result.historyId })} aria-label={loading ? 'Calculando, aguarde' : 'Atualizar preço'}>{loading ? <><span className={styles.refreshingIcon} aria-hidden="true"><Icon name="refresh" /></span><span role="status" aria-live="polite">Calculando, aguarde…</span></> : <><Icon name="refresh" />Atualizar preço</>}</BotaoAcaoCompacto>}
@@ -922,7 +921,16 @@ export default function MarketplaceMobileApp() {
           <div className={styles.productImage}>{result.product.image ? <img src={result.product.image} alt={`Imagem de ${result.product.name}`} /> : <Icon name="barcode" size={44} />}</div>
           <div><p className={styles.eyebrow}>Produto localizado</p><h1 id="result-title">{result.product.name}</h1>{result.ean && <p className={styles.ean}>EAN {result.ean}</p>}</div>
         </div>
-        {(canEditDescription || result.product.description || result.product.attributes?.some(attribute=>attribute.id!=='GTIN')) && <section className={styles.productFacts} aria-labelledby="product-facts-title"><div className={styles.productFactsHeading}><h2 id="product-facts-title">Características</h2><BotaoExpandirCard variante="painel" somenteIcone modo="lista" contexto="características do produto" controlsId="product-facts-content" expandido={productFactsExpanded} onClick={()=>setProductFactsExpanded(value=>!value)} darkMode={effectiveDark} corPrimaria={priceSettings.settings?.profileColor}/></div><div id="product-facts-content" hidden={!productFactsExpanded}>{descriptionDraft && canEditDescription ? <form className={styles.productDescriptionForm} onSubmit={saveDescription}>
+        {(canEditDescription || result.product.description || result.product.attributes?.some(attribute=>attribute.id!=='GTIN')) && <section className={styles.productFacts} aria-labelledby="product-facts-title"><div className={styles.productFactsHeading}><h2 id="product-facts-title">Características</h2>
+          {canEditDescription && <BotaoAcaoCompacto somenteIcone variante="discreto" className={styles.editProductDescription}
+            aria-label="Editar descrição do cadastro" aria-controls="product-facts-content"
+            disabled={savingPrice || stockBusy || loading || Boolean(descriptionDraft)}
+            onClick={()=>{
+              if (!result.product || !result.localProductRevision) return;
+              setProductFactsExpanded(true);
+              setDescriptionDraft({ value:result.product.description, revision:result.localProductRevision });
+            }}><PriceEditIcon /></BotaoAcaoCompacto>}
+          <BotaoExpandirCard variante="painel" somenteIcone modo="lista" contexto="características do produto" controlsId="product-facts-content" expandido={productFactsExpanded} onClick={()=>setProductFactsExpanded(value=>!value)} darkMode={effectiveDark} corPrimaria={priceSettings.settings?.profileColor}/></div><div id="product-facts-content" hidden={!productFactsExpanded}>{descriptionDraft && canEditDescription ? <form className={styles.productDescriptionForm} onSubmit={saveDescription}>
           <label htmlFor="product-description">Descrição do cadastro</label>
           <textarea id="product-description" rows={6} maxLength={50000} autoFocus disabled={savingPrice} value={descriptionDraft.value}
             onChange={event=>setDescriptionDraft({ ...descriptionDraft, value:event.target.value })} />
@@ -931,7 +939,6 @@ export default function MarketplaceMobileApp() {
           <BotaoAcaoCompacto type="submit" variante="primario" disabled={savingPrice || stockBusy || loading || descriptionDraft.value.trim() === result.product.description}>{savingPrice ? 'Salvando…' : 'Salvar descrição'}</BotaoAcaoCompacto></div>
         </form> : <>
           {result.product.description && <p className={styles.description}>{result.product.description}</p>}
-          {canEditDescription && <BotaoAcaoCompacto disabled={savingPrice || stockBusy || loading} onClick={()=>setDescriptionDraft({ value:result.product!.description, revision:result.localProductRevision! })}><PriceEditIcon />Editar descrição</BotaoAcaoCompacto>}
         </>}<dl>{result.product.attributes?.filter(attribute=>attribute.id!=='GTIN').map(attribute=><div key={attribute.id}><dt>{attribute.name}</dt><dd>{attribute.value}</dd></div>)}</dl></div></section>}
         {!!result.product.sources?.length && <div className={styles.productFactSources}><span>Fontes da ficha:</span>{result.product.sources.map((url,index)=><a key={url} href={url} target="_blank" rel="noreferrer">Fonte {index+1}</a>)}</div>}
         <section className={styles.productPrices} aria-label="Preços do produto">

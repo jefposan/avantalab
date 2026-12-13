@@ -28,7 +28,7 @@ export async function PATCH(request: Request) {
     const body = await request.json(), { db, empresaId, usuario, perfil, pricePermission } = await authorizePriceConsultation(request, body.empresaId);
     const canManageCost = canManagePriceProductCost(perfil, pricePermission);
     if (body.action === 'edit_description') {
-      if (!canManagePriceProductCost(perfil)) throw new MarketplaceError(403, 'forbidden', 'Seu perfil não permite editar a descrição do cadastro.');
+      if (!canManageCost) throw new MarketplaceError(403, 'forbidden', 'Seu perfil não permite editar a descrição do cadastro.');
       const description = await editLocalProductDescription(db, empresaId, body);
       return NextResponse.json({ description }, { headers: { 'Cache-Control': 'no-store' } });
     }

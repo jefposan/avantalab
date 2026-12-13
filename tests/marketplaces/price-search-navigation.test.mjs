@@ -176,3 +176,20 @@ test('Vendas aparece com os lotes e abre o relatório do mês para o perfil auto
  dedicated.state.company.canViewSales=true;
  assert.match(dedicated.render().html,/Resultado de vendas/);
 });
+
+
+test('editar descrição respeita a permissão Editar preços e a proteção por canal', () => {
+  const api = readFileSync(new URL('../../app/api/modulos/marketplaces/precos/produto/route.ts', import.meta.url), 'utf8');
+  const result = {
+    status:'found', localProductId:'product', localProductRevision:2, ean:'7899831313051',
+    product:{id:'product', name:'Fritadeira WAP', description:'127 V'},
+  };
+  const render = (canEditPrices, editableDescriptionChannels) => createSearchRenderFixture({
+    resultDetailsOpen:true, result:{...result,editableDescriptionChannels},
+    company:{id:'fictitious',nome:'Perfil demonstração',perfil:'consulta_precos',canEditPrices},
+  }).render().html;
+  assert.match(render(true, ['all', 'online', 'clearance']), /aria-label="Editar descrição do cadastro"/);
+  assert.doesNotMatch(render(false, ['all', 'online', 'clearance']), /Editar descrição do cadastro/);
+  assert.doesNotMatch(render(true, ['clearance']), /Editar descrição do cadastro/);
+  assert.match(api, /canManageCost = canManagePriceProductCost\(perfil, pricePermission\);\s*if .*edit_description.*\{\s*if \(!canManageCost\)/);
+});

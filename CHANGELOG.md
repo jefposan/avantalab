@@ -6,6 +6,15 @@
 - Corrige a fronteira `/avantavendas/gestao`: a página segue o pacote Mobile que ela reutiliza, sem quebrar a troca de aplicativo.
 - Mantém ativação pública bloqueada durante validação conjunta; nenhuma mudança nas chaves originais ou nos endereços dos apps.
 
+## 3.4.0.133 — AvantaPreços: liberar o lápis para usuários autorizados
+
+- A descrição do cadastro respeita a permissão Editar preços e a proteção de catálogo no Online.
+
+## 3.4.0.132 — AvantaPreços: editar descrição pela ficha do produto
+
+- O lápis em Características abre a descrição para edição quando o perfil e o estoque permitem.
+- Produtos de catálogo no Online têm a edição bloqueada também na API.
+
 ## 3.4.0.135 — Importador: preparar separação e direcionamento de builds por módulo
 
 - Prepara tela avulsa, conferência incorporada, três APIs e modelo Excel em projeto independente, preservando sessões, revisão, rascunhos e idempotência.

@@ -5,7 +5,9 @@ Estado: testes em andamento; nenhum encaminhamento público alterado.
 ## Escopo preservado
 
 Fonte isolada: branch `codex/finalizar-lote-20261212`, sobre a main oficial
-`1893eb573343382a348ee946f6d439fe8aad57b0` e as preparações 132 a 135.
+`1893eb573343382a348ee946f6d439fe8aad57b0` e as preparações 132 a 135. Reconciliada em seguida com a main
+`2a16fb91e5e00307243832c0a00f0e247a7ea45e`, incluindo os dois commits
+de AvantaPreços publicados pelo outro chat.
 O checkout canônico e os dois checkouts de ajustes paralelos foram preservados.
 Nenhuma migração, alteração de chave original, reconexão OAuth ou envio nativo.
 
