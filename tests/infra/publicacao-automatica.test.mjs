@@ -9,8 +9,8 @@ test('pedido genérico escolhe Custos sem flag e considera commits anteriores ao
 test('vários módulos aguardam o build anterior antes do próximo envio',()=>fixture(['app/custos/CustosClient.tsx','app/crm/CrmClient.tsx'],async({dir})=>{
  const events=[];await publicarAutomatico(['--diretorio',dir],{log(){},publicar:async(o)=>{const id=o.moduloCrm?'crm':'custos';events.push('send '+id);return{id:'dpl_'+id}},esperar:async(r)=>{events.push('ready '+r.id)}});assert.deepEqual(events,['send crm','ready dpl_crm','send custos']);
 }));
-test('destino incorreto, escopo ausente ou um projeto pendente não envia nenhum pacote',()=>fixture(['app/custos/CustosClient.tsx'],async({dir,put,git})=>{
- let calls=0;const deps={log(){},publicar:async()=>{calls++}};await assert.rejects(()=>publicarAutomatico(['--diretorio',dir,'--gestao'],deps),/diverge/);await put('app/ponto/PontoTela.tsx','nova mudança');git(['add','.']);git(['commit','-qm','ponto']);await assert.rejects(()=>publicarAutomatico(['--diretorio',dir],deps),/provisionamento/);await rm(join(dir,'avanta-escopo-entrega.json'));await assert.rejects(()=>publicarAutomatico(['--diretorio',dir],deps),/ausente/);assert.equal(calls,0);
+test('destino incorreto, escopo ausente ou arquivo sem dono não envia nenhum pacote',()=>fixture(['app/custos/CustosClient.tsx'],async({dir,put,git})=>{
+ let calls=0;const deps={log(){},publicar:async()=>{calls++}};await assert.rejects(()=>publicarAutomatico(['--diretorio',dir,'--gestao'],deps),/diverge/);await put('nova-funcionalidade/sem-dono.tsx','nova mudança');git(['add','.']);git(['commit','-qm','ponto']);await assert.rejects(()=>publicarAutomatico(['--diretorio',dir],deps),/sem projeto/);await rm(join(dir,'avanta-escopo-entrega.json'));await assert.rejects(()=>publicarAutomatico(['--diretorio',dir],deps),/ausente/);assert.equal(calls,0);
 }));
 test('renomeação conserva dono antigo e novo; não usa apenas o nome final',()=>fixture(['app/crm/CrmClient.tsx'],async({dir,put,git})=>{
  await mkdir(join(dir,'app/custos'),{recursive:true});await rename(join(dir,'app/crm/CrmClient.tsx'),join(dir,'app/custos/CustosClient.tsx'));git(['add','-A']);git(['commit','-qm','mover']);const p=await planejarPublicacao({pasta:dir});assert.deepEqual(p.afetados,['crm','custos']);
@@ -18,3 +18,7 @@ test('renomeação conserva dono antigo e novo; não usa apenas o nome final',()
 test('resumo inválido de um envio posterior bloqueia toda a sequência',()=>fixture(['app/custos/CustosClient.tsx','app/crm/CrmClient.tsx'],async({dir,put,git,base})=>{
  await put('avanta-escopo-entrega.json',JSON.stringify({schemaVersion:1,baseSha:base,resumos:{custos:'inválido\nlinha'}}));git(['add','.']);git(['commit','-qm','resumos']);let calls=0;await assert.rejects(()=>publicarAutomatico(['--diretorio',dir],{log(){},publicar:async()=>{calls++}}),/Resumo/);assert.equal(calls,0);
 }));
+
+test('novos projetos despacham para os próprios módulos e nunca para Gestão',async()=>{
+ for(const [file,option]of [['app/ponto/PontoTela.tsx','moduloPonto'],['app/recebimentos/ColaboradorApp.tsx','moduloCampo'],['app/modules/importador-despesas/screens/ImportadorDespesas.tsx','moduloImportador']])await fixture([file],async({dir})=>{const calls=[];await publicarAutomatico(['--diretorio',dir],{log(){},publicar:async(o)=>{calls.push(o);return{id:'dpl_test'}}});assert.equal(calls.length,1);assert.equal(calls[0][option],true);});
+});

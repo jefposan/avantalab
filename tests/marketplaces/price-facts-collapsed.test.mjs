@@ -12,7 +12,7 @@ test('características iniciam retraídas, seta abre/recolhe sem perder dados',(
  toggle();assert.match(f.render().html,/id="product-facts-content"><dl>/);assert.match(f.render().html,/Exemplo/);
  toggle();assert.match(f.render().html,/id="product-facts-content" hidden=""/);
  const source=readFileSync('app/marketplaces/consulta/MarketplaceMobileApp.tsx','utf8');
- assert.match(source,/setProductFactsExpanded\(false\);\},\[resultDetailsOpen,result\?\.product\?\.id,result\?\.localProductId,result\?\.historyId,result\?\.ean\]/);
+ assert.match(source,/setProductFactsExpanded\(false\);[^}]*\},\[resultDetailsOpen,result\?\.product\?\.id,result\?\.localProductId,result\?\.historyId,result\?\.ean\]/);
 });
 test('Ler etiqueta não deriva fundo nem sombra da cor do perfil nos dois estilos',()=>{
  const css=readFileSync('app/marketplaces/consulta/marketplaces-mobile.module.css','utf8');

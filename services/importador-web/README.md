@@ -1,3 +1,5 @@
+> Estado em 3.4.0.136: projeto remoto `avanta-importador` criado e alvo `--importador` cadastrado no publicador oficial. Nenhum deployment deste projeto foi enviado; ativação e teste autenticado conjunto permanecem pendentes. Os resultados locais abaixo são evidências da preparação, não de operação em produção. Chaves originais preservadas.
+
 # Importador de Despesas — preparação local 3.4.0.135
 
 PADRAO-AVANTA 1.25.2. Projeto planejado `avanta-importador`, sem projeto remoto criado ou domínio reservado. Nenhum upload, build na Vercel, ativação, migração ou alteração de credenciais nesta entrega.

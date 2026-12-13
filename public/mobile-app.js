@@ -3754,17 +3754,35 @@
   }
 
   var temporizadorRenderSegundoPlanoMobile = null;
+  var rolagemPainelMobile = null;
+  var intervaloRolagemPainelMobile = 180;
+
+  function painelEmRolagemMobile() {
+    return rolagemPainelMobile && rolagemPainelMobile.painel.isConnected
+      && (rolagemPainelMobile.toqueAtivo || Date.now() - rolagemPainelMobile.ultimoMovimento < intervaloRolagemPainelMobile);
+  }
 
   function agendarRenderSegundoPlanoMobile(empresaIdEsperada) {
+    if (!state.usuario || !state.empresa || (empresaIdEsperada && state.empresa.id !== empresaIdEsperada)) return;
     if (temporizadorRenderSegundoPlanoMobile) {
       window.clearTimeout(temporizadorRenderSegundoPlanoMobile);
     }
-    temporizadorRenderSegundoPlanoMobile = window.setTimeout(function () {
+    var usuarioId = state.usuario.id;
+    var empresaId = state.empresa.id;
+    var geracao = state.cargaPerfilGeracao;
+    function atualizarQuandoParar() {
       temporizadorRenderSegundoPlanoMobile = null;
-      if (!state.autenticado || !state.pronto || !state.empresa) return;
-      if (empresaIdEsperada && state.empresa.id !== empresaIdEsperada) return;
+      if (!state.autenticado || !state.pronto || !state.empresa || !state.usuario
+          || state.usuario.id !== usuarioId || state.cargaPerfilGeracao !== geracao) return;
+      if (state.empresa.id !== empresaId) return;
+      // O render substitui o próprio contêiner rolável e interrompe a inércia.
+      if (painelEmRolagemMobile()) {
+        temporizadorRenderSegundoPlanoMobile = window.setTimeout(atualizarQuandoParar, intervaloRolagemPainelMobile);
+        return;
+      }
       render();
-    }, 280);
+    }
+    temporizadorRenderSegundoPlanoMobile = window.setTimeout(atualizarQuandoParar, 280);
   }
 
   async function carregarResumoPontoMobile(renderizar) {
@@ -8253,16 +8271,22 @@
     for (var distancia = 1; distancia < 12; distancia++) {
       [indice - distancia, indice + distancia].forEach(function (i) { if (i >= 0 && i < 12 && fila.indexOf(meses[i]) < 0) fila.push(meses[i]); });
     }
+    var vigente = function () {
+      return financeiroCacheVigenteMobile(empresaId, usuarioId, epoca) && Number(state.ano) === ano && state.financeiroPreCarga === assinatura;
+    };
     window.setTimeout(async function () {
       var acessoEm = 0;
       for (var i = 0; i < fila.length; i++) {
-        if (!financeiroCacheVigenteMobile(empresaId, usuarioId, epoca) || Number(state.ano) !== ano || state.financeiroPreCarga !== assinatura) return;
+        while (vigente() && painelEmRolagemMobile()) {
+          await new Promise(function (resolve) { window.setTimeout(resolve, intervaloRolagemPainelMobile); });
+        }
+        if (!vigente()) return;
         try {
           if (!acessoEm || Date.now() - acessoEm >= 30000) {
             await validarLeituraFinanceiraProgressivaMobile(empresaId);
             acessoEm = Date.now();
           }
-          if (!financeiroCacheVigenteMobile(empresaId, usuarioId, epoca)) return;
+          if (!vigente()) return;
           await obterFinanceiroPeriodoCacheMobile(empresaId, ano, fila[i]);
         } catch (erro) {
           // Falha de rede não apaga o mês visível nem cria uma tempestade de retries.
@@ -8623,10 +8647,10 @@
     var precisaCaixinha = (visiveis.indexOf('caixinha') >= 0 || visiveis.indexOf('insightsAva') >= 0) && !caixinhaDashboardProntaMobile();
     async function executar(chave, tarefa) {
       for (var tentativa = 0; tentativa < 2 && vigente(); tentativa++) {
-        try { await tarefa(); if (vigente()) { delete state.complementosDashboardErros[chave]; render(); } return; }
+        try { await tarefa(); if (vigente()) delete state.complementosDashboardErros[chave]; return; }
         catch (erro) {
           if (!vigente()) return;
-          if (tentativa) { state.complementosDashboardErros[chave] = true; render(); }
+          if (tentativa) state.complementosDashboardErros[chave] = true;
           else await new Promise(function (resolve) { window.setTimeout(resolve, 1500); });
         }
       }
@@ -8649,6 +8673,9 @@
           if (periodo.ano !== ano) state.historicoDezembroAnterior = dados;
           else state.complementosDashboard[periodo.mes] = dados;
         });
+        if (vigente() && (i === periodos.length - 1 || periodo.mes === meses[(indice + 11) % 12])) {
+          agendarRenderSegundoPlanoMobile(empresaId);
+        }
       }
       if (vigente() && precisaCaixinha) {
         await executar('caixinha', async function () {
@@ -8669,7 +8696,10 @@
         if (precisaCaixinha) state.complementosDashboardErros.caixinha = true;
       }
     } finally {
-      if (vigente()) { state.complementosDashboardEmAndamento = false; render(); }
+      if (vigente()) {
+        state.complementosDashboardEmAndamento = false;
+        if (periodos.length || precisaCaixinha) agendarRenderSegundoPlanoMobile(empresaId);
+      }
     }
   }
 
@@ -12753,13 +12783,17 @@
     if (!scroll || !pill) return;
     pill.style.setProperty('--profile-pill-y', '0%');
 
+    var rolagem = rolagemPainelMobile = { painel: scroll, toqueAtivo: false, ultimoMovimento: -Infinity };
+    function acompanharToque(evento) {
+      rolagem.toqueAtivo = evento.touches.length > 0;
+      rolagem.ultimoMovimento = Date.now();
+    }
     var aplicarTransparencia = function () {
-      var pillAtual = document.getElementById('mobile-profile-pill');
-      if (!pillAtual) return;
+      if (!scroll.isConnected) return;
       var translucida = scroll.scrollTop > 8;
       window._avaProfilePillScrollTop = scroll.scrollTop;
+      if (window._avaProfilePillTranslucent !== translucida) pill.style.opacity = translucida ? '0.25' : '1';
       window._avaProfilePillTranslucent = translucida;
-      pillAtual.style.opacity = translucida ? '0.25' : '1';
     };
 
     // A tela é reconstruída em salvamentos e edições. Enquanto o scroll do
@@ -12767,7 +12801,13 @@
     // antes do render para a pílula não piscar entre opaca e transparente.
     pill.style.opacity = window._avaProfilePillTranslucent ? '0.25' : '1';
     window.requestAnimationFrame(aplicarTransparencia);
-    scroll.addEventListener('scroll', aplicarTransparencia, { passive: true });
+    scroll.addEventListener('scroll', function (evento) {
+      rolagem.ultimoMovimento = Date.now();
+      if (evento.target === scroll) aplicarTransparencia();
+    }, { passive: true, capture: true });
+    ['touchstart', 'touchend', 'touchcancel'].forEach(function (tipo) {
+      scroll.addEventListener(tipo, acompanharToque, { passive: true, capture: true });
+    });
   }
 
   function acoesHeaderMobileHtml() {

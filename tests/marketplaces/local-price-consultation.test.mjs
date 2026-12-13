@@ -15,7 +15,7 @@ const hooks=registerHooks({resolve(s,c,next){
   if(s.endsWith('/price-settings')||s==='./price-settings')return mock(`export async function readPriceSettings(){return {percentages:{minimum:50,medium:70,ideal:90}}}`);
   if(s==='./mercadolivre-market-prices')return mock(`export async function readProductMarketResearch(){return null}`);
   if(s==='./mercadolivre-price-consultation')return mock(`export function calculatePriceSuggestions(p){return {market:p[0]/100,minimum:p[0]/200,medium:p[0]*.007,ideal:p[0]*.009}}`);
-  if(s==='./local-products')return mock(`export async function getLocalProduct(db,c,id){return db.product(c,id)};export async function productCommand(db,c,a,action,data,key){return db.command(c,a,action,data,key)}`);
+  if(s==='./local-products')return mock(`export async function descriptionEditingChannels(){return ['saldao']};export async function getLocalProduct(db,c,id){return db.product(c,id)};export async function productCommand(db,c,a,action,data,key){return db.command(c,a,action,data,key)}`);
   if(s.endsWith('/local-product-price-research'))return mock(`export async function researchLocalProductPrice(db,c,a,body){globalThis.explicitResearches++;return {status:'no_offers',message:'Sem ofertas; referência mantida.'}}`);
   const file=s.startsWith('@/')?resolve(root,s.slice(2)):s.startsWith('.')&&c.parentURL?.startsWith('file:')?resolve(dirname(new URL(c.parentURL).pathname),s):null;
   if(file&&existsSync(file+'.ts'))return next(pathToFileURL(file+'.ts').href,c);return next(s,c);

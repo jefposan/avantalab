@@ -29,3 +29,7 @@ Validar no preview conjunto antes da troca: sessão existente e troca de perfil;
 Preview `dpl_AR2xDQVZTDvu77rUgCUoyohikauM`, staging READY, fonte `ef5cda3`, versão 3.4.0.132. Quinze verificações HTTP passaram, incluindo telas, assets, versão, recuperação relativa, clientes iOS/Android simulados por User-Agent e API sem sessão bloqueada. SDKs públicos comparados byte a byte com a produção. 235 testes de regressão Mobile/compilador, 25 contratos adicionais e 35 verificações de pacote/pipeline passaram; grupos podem conter cobertura sobreposta. PADRÃO AVANTA e Ava aprovados. Isso não equivale a teste autenticado ou em aparelhos.
 
 O envio continha somente o projeto Gestão Mobile, sem a ativação conjunta das separações na Gestão. O responsável esclareceu que preparar não autoriza uploads de preview. Autorizou concluir os testes deste envio já realizado; futuros envios dependem de autorização expressa. Custos, Projetos e CRM continuam preparados separadamente e aguardam a entrega conjunta. Nenhuma promoção, ativação de flag, envio às lojas ou publicação da Gestão foi realizada.
+
+### Revisão conjunta 3.4.0.136
+
+A entrada `/avantavendas/gestao` pertence ao pacote Mobile, pois reutiliza a página `/mobile`. A Gestão encaminha ambos ao mesmo projeto, preservando a URL de troca de aplicativo e evitando importar uma página retirada do build central. A rota é retirada e restaurada junto das demais entradas Mobile.

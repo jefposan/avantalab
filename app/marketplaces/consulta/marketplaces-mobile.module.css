@@ -432,3 +432,7 @@
 .catalogPriceDetails { font-size:12px; padding-top:4px; }
 .catalogPriceDetails summary { cursor:pointer; font-weight:650; }
 .catalogPriceDetails p,.catalogNoStock { margin:5px 0; font-size:12px; }
+
+.productDescriptionForm { display:grid; gap:6px; margin-bottom:8px; }
+.productDescriptionForm textarea { width:100%; padding:8px; border:1px solid color-mix(in srgb,currentColor 28%,transparent); border-radius:10px; background:transparent; color:inherit; font:inherit; resize:vertical; }
+.productDescriptionForm > div { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }

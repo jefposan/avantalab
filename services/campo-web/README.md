@@ -1,3 +1,5 @@
+> Estado em 3.4.0.136: projeto remoto `avanta-campo` criado e alvo `--campo` cadastrado no publicador oficial. Nenhum deployment deste projeto foi enviado; ativação e teste autenticado conjunto permanecem pendentes. Os resultados locais abaixo são evidências da preparação, não de operação em produção. Chaves originais preservadas.
+
 # Operações de Campo — preparação local 3.4.0.134
 
 PADRAO-AVANTA 1.25.2. Projeto planejado: `avanta-campo`; domínio planejado não implica reserva ou publicação. Nenhum projeto remoto criado, upload, build na Vercel ou ativação. Preparação acumulada no lote, preservando o checkout canônico e seus ajustes paralelos.

@@ -24,5 +24,7 @@ test('arquivo, rota nova ou segredo desconhecido não tem fallback Gestão; dest
 test('configurações públicas alteradas também exigem build do consumidor e lote ainda bloqueia produção',()=>{
  const p=planejarArquivos([],{configuracoesAlteradas:['crm']});assert.deepEqual(p.afetados,['crm']);assert.throws(()=>planejarArquivos([],{configuracoesAlteradas:['inexistente']}),/desconhecido/);
  assert.throws(()=>validarPlanoPublicacao(p,{producao:true,fila:{gestaoPublicacaoConjuntaLiberada:false,modulos:[{id:'crm',ativado:false}]}}),/ativação conjunta/);
- assert.throws(()=>validarPlanoPublicacao(planejarArquivos(['app/recebimentos/ColaboradorApp.tsx'])),/provisionamento/);
+ assert.deepEqual(validarPlanoPublicacao(planejarArquivos(['app/recebimentos/ColaboradorApp.tsx'])).afetados,['campo']);
 });
+
+test('serviços compartilhados de preços compilam Anúncios e AvantaPreços sem Gestão',()=>{for(const service of ['local-products','local-price-consultation','mercadolivre-price-consultation'])assert.deepEqual(planejarArquivos(['app/modules/marketplaces/services/'+service+'.ts']).afetados,['anuncios','avantaprecos']);});

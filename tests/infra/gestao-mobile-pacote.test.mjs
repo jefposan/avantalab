@@ -5,7 +5,7 @@ test('pacote conserva contratos nativos e autorização própria sem precisar de
  const output=execFileSync(process.execPath,['services/gestao-mobile/package-build.mjs'],{encoding:'utf8'}).trim();
  try{
   const config=JSON.parse(await readFile(join(output,'tsconfig.json'),'utf8'));
-  assert.deepEqual(config.include.filter(f=>/^app\/.+\/(?:page|route|layout)\./.test(f)).sort(),['app/api/mobile/preparar-recorrencias/route.ts','app/mobile/ava/page.tsx','app/mobile/conteudo-vendas/page.tsx','app/mobile/layout.tsx','app/mobile/page.tsx','app/mobile/recuperar/route.ts','app/mobile/versao/route.ts'].sort());
+  assert.deepEqual(config.include.filter(f=>/^app\/.+\/(?:page|route|layout)\./.test(f)).sort(),['app/avantavendas/gestao/page.tsx','app/api/mobile/preparar-recorrencias/route.ts','app/mobile/ava/page.tsx','app/mobile/conteudo-vendas/page.tsx','app/mobile/layout.tsx','app/mobile/page.tsx','app/mobile/recuperar/route.ts','app/mobile/versao/route.ts'].sort());
   await assert.rejects(access(join(output,'proxy.ts')));
   for(const f of ['public/mobile-app.js','public/mobile-supabase.js','public/mobile-sw.js','public/mobile-manifest.json','app/mobile/OAuthNativoMobileBridge.tsx','app/mobile/AndroidBillingBridge.tsx','app/mobile/IosBillingBridge.tsx','app/api/mobile/preparar-recorrencias/route.ts'])assert.deepEqual(await readFile(join(output,f)),await readFile(f),f);
   for(const f of ['app/mobile/VendasMobileConteudoBridge.tsx','app/mobile/conteudo-vendas/VendasMobileConteudoClient.tsx']){const s=await readFile(join(output,f),'utf8');assert.match(s,/from ['"].*ConteudoAvantaVendasRemoto/);assert.doesNotMatch(s,/from ['"].*NovidadesVendasModal/)}

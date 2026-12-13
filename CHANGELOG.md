@@ -1,3 +1,11 @@
+## 3.4.0.136 — Lote: reconciliar ajustes paralelos e completar destinos de publicação
+
+- Incorpora a correção de rolagem da Gestão Mobile e a edição de descrição por canal preparada no AvantaPreços, preservando os checkouts de origem.
+- Cadastra os projetos independentes de Ponto, Campo e Importador no publicador, com guardas contra primeira produção divergente e associação explícita a seus pacotes.
+- Corrige a propriedade dos serviços compartilhados entre Anúncios e AvantaPreços para compilar ambos, sem fallback para a Gestão.
+- Corrige a fronteira `/avantavendas/gestao`: a página segue o pacote Mobile que ela reutiliza, sem quebrar a troca de aplicativo.
+- Mantém ativação pública bloqueada durante validação conjunta; nenhuma mudança nas chaves originais ou nos endereços dos apps.
+
 ## 3.4.0.135 — Importador: preparar separação e direcionamento de builds por módulo
 
 - Prepara tela avulsa, conferência incorporada, três APIs e modelo Excel em projeto independente, preservando sessões, revisão, rascunhos e idempotência.

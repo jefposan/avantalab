@@ -1,1 +1,5 @@
-{"baseDeploymentId":null,"migrations":[],"estado":"preparacao_local_sem_projeto_remoto"}
+{
+  "baseDeploymentId": null,
+  "migrations": [],
+  "estado": "projeto_criado_sem_deployment"
+}

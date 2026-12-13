@@ -1,5 +1,5 @@
 {
-  "estado": "fila_preparada_com_importador_e_roteamento",
+  "estado": "finalizacao_e_testes_autorizados_em_andamento",
   "gestaoPublicacaoConjuntaLiberada": false,
   "orientacao": "Separar os módulos restantes antes de uma única publicação conjunta da Gestão. Não publicar a Gestão por módulo.",
   "modulos": [
@@ -51,39 +51,42 @@
     {
       "id": "ponto",
       "estado": "preparado_localmente",
-      "projetoPlanejado": "avanta-ponto",
       "flag": "PONTO_WEB_INDEPENDENTE",
       "ativado": false,
       "versao": "3.4.0.133",
       "validacaoAutenticada": "pendente_do_preview_conjunto",
-      "envioVercel": "nao_realizado_aguardando_autorizacao",
+      "envioVercel": "pendente_configuracao_e_candidato_conjunto",
       "validacaoLocal": "build_next_e_typescript_aprovados;_57_testes_automatizados;_35_verificacoes_http_locais",
-      "provisionamentoRemoto": "pendente_de_autorizacao_expressa"
+      "provisionamentoRemoto": "projeto_criado_sem_deployment",
+      "projetoId": "prj_xM0KqQC9mlGTN7phBK3MhbNWZw8Q",
+      "projeto": "avanta-ponto"
     },
     {
       "id": "recebimentos_presencial",
       "estado": "preparado_localmente",
-      "projetoPlanejado": "avanta-campo",
       "flag": "CAMPO_WEB_INDEPENDENTE",
       "ativado": false,
       "versao": "3.4.0.134",
       "validacaoAutenticada": "pendente_do_preview_conjunto",
-      "envioVercel": "nao_realizado_aguardando_autorizacao",
+      "envioVercel": "pendente_configuracao_e_candidato_conjunto",
       "validacaoLocal": "build_next_e_typescript_aprovados;_85_testes_automatizados;_30_verificacoes_http_locais",
-      "provisionamentoRemoto": "pendente_de_autorizacao_expressa",
-      "configuracaoComercial": "flags_publicas_obrigatorias_no_provisionamento_antes_do_aceite"
+      "provisionamentoRemoto": "projeto_criado_sem_deployment",
+      "configuracaoComercial": "flags_publicas_obrigatorias_no_provisionamento_antes_do_aceite",
+      "projetoId": "prj_iW4P5avASE0vPRpysdBQg886engO",
+      "projeto": "avanta-campo"
     },
     {
       "id": "importador",
       "estado": "preparado_localmente",
-      "projetoPlanejado": "avanta-importador",
       "flag": "IMPORTADOR_WEB_INDEPENDENTE",
       "ativado": false,
       "versao": "3.4.0.135",
       "validacaoAutenticada": "pendente_do_preview_conjunto",
-      "envioVercel": "nao_realizado_aguardando_autorizacao",
+      "envioVercel": "pendente_configuracao_e_candidato_conjunto",
       "validacaoLocal": "build_next_typescript;_81_testes_automatizados;_8_verificacoes_http_locais",
-      "provisionamentoRemoto": "pendente_de_autorizacao_expressa"
+      "provisionamentoRemoto": "projeto_criado_sem_deployment",
+      "projetoId": "prj_ZN4RMEKzJCh2FBcvduSXQrzKGCy8",
+      "projeto": "avanta-importador"
     }
   ],
   "conferenciaComercialDoLote": {
@@ -94,13 +97,28 @@
     "origem": "Gestão produção; originais preservados",
     "exigirBuildComConfiguracaoAtualAntesDoAceite": true
   },
-  "proximosEnviosVercel": "somente_apos_autorizacao_expressa_do_responsavel",
+  "proximosEnviosVercel": "previews_autorizados;_producao_somente_apos_validacao_autenticada",
   "preparacaoLocalConcluida": true,
-  "proximaEtapa": "reconciliar_main_e_ajustes_paralelos_localmente;_depois_envio_integrado_somente_com_autorizacao",
+  "proximaEtapa": "concluir_testes_e_configuracao_segura;_montar_preview_conjunto_sem_trocar_producao",
   "roteamentoAutomatico": {
     "preparado": true,
     "instaladoNoPipelinePrincipal": false,
     "instrucaoPermanenteRegistrada": true,
     "documento": "planejamento/publicacao-por-modulo.md"
-  }
+  },
+  "autorizacaoFinalizacao": "Responsável autorizou finalização e testes no chat em 12/12/2026; não promover antes da validação autenticada.",
+  "ajustesParalelosIncorporados": [
+    {
+      "origem": "e93a3f9",
+      "arquivos": [
+        "public/mobile-app.js",
+        "tests/mobile/abertura-progressiva.test.mjs"
+      ],
+      "descricao": "rolagem de perfil na Gestão Mobile"
+    },
+    {
+      "origem": "checkout /private/tmp/avanta-marketplace-34124.o1YwWf/avantalab sobre 4c5c7fc",
+      "descricao": "seis arquivos de edição da descrição por canal no AvantaPreços; checkout preservado"
+    }
+  ]
 }

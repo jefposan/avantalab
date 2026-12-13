@@ -9,10 +9,12 @@ const ast = ts.createSourceFile('mobile.js', fonte, ts.ScriptTarget.Latest, true
 const funcs = new Map();
 const nomesInicializacaoAcesso = ['APP_VERSION', 'MOBILE_ACCESS_LOGO'];
 const inicializacaoAcesso = new Map();
+const inicializacaoRolagem = new Map();
 function visitar(n) {
   if (ts.isFunctionDeclaration(n) && n.name) funcs.set(n.name.text, n.getText(ast));
-  if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && nomesInicializacaoAcesso.includes(n.name.text)) {
-    inicializacaoAcesso.set(n.name.text, n.getText(ast));
+  if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name)) {
+    if (nomesInicializacaoAcesso.includes(n.name.text)) inicializacaoAcesso.set(n.name.text, n.getText(ast));
+    if (['temporizadorRenderSegundoPlanoMobile', 'rolagemPainelMobile', 'intervaloRolagemPainelMobile'].includes(n.name.text)) inicializacaoRolagem.set(n.name.text, 'var ' + n.getText(ast) + ';');
   }
   ts.forEachChild(n, visitar);
 }
@@ -26,7 +28,7 @@ function pendencia() { let resolve; const promise = new Promise(r => resolve = r
 function ambiente(o = {}) {
   const consultas = [], telas = [], requests = [], progresso = [];
   const state = { autenticado: true, usuario: { id: 'user' }, empresa: { id: 'empresa', telefone_confirmado: true }, ano: '2026', mes: 'OUTUBRO', cargaPerfilGeracao: 0, lancamentos: [], entradas: [], faturamentos: {} };
-  const ctx = { state, meses, aplicarEdicoesPendentesMobile() {}, prepararEdicoesFinanceirasMobile: async () => {}, console: { warn() {} }, Date, String, Number, Boolean, Array, Promise, Error, encodeURIComponent, window: { setTimeout: fn => setTimeout(fn, 1), __avantalabConfirmarAcessoMobile() {} }, render() { telas.push({ abertura: state.aberturaProgressiva, pronto: state.dadosCriticosProntos, financeiro: state.financeiroPeriodoPronto, lancamentos: state.lancamentos.length }); },
+  const ctx = { state, meses, painelEmRolagemMobile: () => false, agendarRenderSegundoPlanoMobile() {}, aplicarEdicoesPendentesMobile() {}, prepararEdicoesFinanceirasMobile: async () => {}, console: { warn() {} }, Date, String, Number, Boolean, Array, Promise, Error, encodeURIComponent, window: { setTimeout: fn => setTimeout(fn, 1), __avantalabConfirmarAcessoMobile() {} }, render() { telas.push({ abertura: state.aberturaProgressiva, pronto: state.dadosCriticosProntos, financeiro: state.financeiroPeriodoPronto, lancamentos: state.lancamentos.length }); },
     ehLojaNativaMobile: () => true, somenteModulosNoAppNativo: () => false, tokenSessao: async () => 'token', recuperarSessaoExpiradaMobile: async () => {}, prepararModulosAppNativo: async () => { state.restrito = true; }, ehContaRevisaoAppAppleMobile: () => false,
     confirmarSessaoDispositivoMobile: async () => { if (o.sessaoGate) await o.sessaoGate.promise; return { ativa: o.sessao !== false }; }, iniciarControleSessaoDispositivoMobile() {}, deveExibirCadastroPerfilMobile: () => state.cadastroPerfilStatus?.completo === false,
     nomeEmpresa: e => e.nome || 'Empresa', formatarDescricao: v => v, premiumPessoalBloqueadoMobile: () => o.premium === true, sincronizarCentroCustoSelecionadoMobile() {}, indiceMes: m => meses.indexOf(m), cardsDashboardVisiveis: () => o.visiveis || [],
@@ -237,6 +239,28 @@ test('pré-carga aborta em falha de permissão sem novas leituras ou erro na das
   await tarefas[0]();assert.equal(a.consultas.length,n);assert.equal(a.state.financeiroPreCarga,'');
   assert.equal(a.state.financeiroPeriodoErro,'');
 });
+test('pré-carga mantém o mês visível e não dispara consultas de outros meses durante a rolagem', async () => {
+  const a = ambiente();
+  await a.ctx.carregarDadosProgressivosMobile();
+  const agendados = [], inicio = a.consultas.length;
+  let rolando = true;
+  a.ctx.painelEmRolagemMobile = () => rolando;
+  a.ctx.intervaloRolagemPainelMobile = 180;
+  a.ctx.window.setTimeout = (fn, atraso) => {
+    if (atraso === 150) queueMicrotask(fn);
+    else agendados.push(fn);
+  };
+  vm.runInContext(funcs.get('agendarPreCargaFinanceiroMobile'), a.ctx);
+  a.ctx.agendarPreCargaFinanceiroMobile();
+  const preCarga = agendados.shift()();
+  await tick();
+  assert.equal(a.consultas.length, inicio);
+  assert.match(a.state.financeiroPeriodoPronto, /OUTUBRO$/);
+  rolando = false;
+  agendados.shift()();
+  await preCarga;
+  assert.ok(a.consultas.some(q => q.filtros.mes === 'SETEMBRO'));
+});
 test('perfil sem financeiro, assinatura bloqueada, cadastro incompleto e JSON inválido não liberam leitura', async () => {
   for (const opts of [{ dashboard: false }, { paywall: true }, { incompleto: true }, { negado: true }, { sessao: false }, { invalido: true }]) {
     const a = ambiente(opts); await a.ctx.carregarDadosProgressivosMobile();
@@ -276,12 +300,62 @@ test('saldo carrega automaticamente só o mês anterior, sem substituir o mês c
 
 test('janela dos gráficos usa no máximo cinco meses adicionais, compartilhados com saldo', async () => {
   const a = ambiente(); await a.ctx.carregarDadosProgressivosMobile(); const antes = a.consultas.length;
+  const renderizacoesAntes = a.telas.length;
+  let atualizacoes = 0;
+  a.ctx.agendarRenderSegundoPlanoMobile = () => { atualizacoes++; };
   await a.ctx.carregarComplementosDashboardMobile(a.state.cargaPerfilGeracao, 'empresa', 'user', 2026, 'OUTUBRO', ['saldo', 'evolucaoDespesas', 'evolucaoReceitas']);
   const periodos = a.consultas.slice(antes).filter(q => q.tabela === 'lancamentos').map(q => q.filtros.mes);
   assert.equal(periodos.length, 5); assert.equal(new Set(periodos).size, 5);
   assert.deepEqual([...periodos].sort(), ['MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO'].sort());
   assert.equal(a.ctx.evolucaoProntaMobile(), true);
   assert.equal(a.state.lancamentos.length, 1);
+  assert.equal(a.telas.length, renderizacoesAntes, 'dados históricos não renderizam a tela a cada resposta');
+  assert.ok(atualizacoes <= 3);
+});
+
+test('atualizações em segundo plano preservam a rolagem e só redesenham o perfil ativo', () => {
+  const a = ambiente(), callbacks = new Map(), eventos = new Map();
+  const scroll = { isConnected: true, scrollTop: 0, addEventListener(tipo, chamar) { eventos.set(tipo, chamar); } };
+  const pill = { style: { setProperty() {} } };
+  let id = 0, agora = 0;
+  Object.assign(a.ctx, { Date: { now: () => agora }, document: { getElementById: k => k === 'mobile-main-scroll' ? scroll : pill } });
+  Object.assign(a.ctx.window, {
+    requestAnimationFrame() {},
+    setTimeout(fn, espera) { callbacks.set(++id, { fn, quando: agora + espera }); return id; },
+    clearTimeout(timer) { callbacks.delete(timer); },
+  });
+  vm.runInContext([...inicializacaoRolagem.values(), ...['painelEmRolagemMobile', 'agendarRenderSegundoPlanoMobile', 'configurarRecolhimentoPerfilHeader'].map(n => funcs.get(n))].join('\n'), a.ctx);
+  function avancar(ate) {
+    for (const [timer, { quando, fn }] of callbacks) {
+      if (quando > ate) break;
+      agora = quando;
+      callbacks.delete(timer);
+      fn();
+    }
+    agora = ate;
+  }
+  a.state.pronto = true;
+  a.ctx.configurarRecolhimentoPerfilHeader();
+  a.ctx.agendarRenderSegundoPlanoMobile('empresa');
+  eventos.get('touchstart')({ touches: [{}] });
+  avancar(500);
+  assert.equal(a.telas.length, 0);
+  eventos.get('touchend')({ touches: [] });
+  avancar(640);
+  scroll.scrollTop = 260;
+  eventos.get('scroll')({ target: scroll });
+  a.ctx.agendarRenderSegundoPlanoMobile('empresa');
+  avancar(870);
+  eventos.get('scroll')({ target: {} }); // Rolagem de uma lista dentro do card.
+  avancar(1000);
+  assert.equal(a.telas.length, 0);
+  avancar(1140);
+  assert.equal(a.telas.length, 1);
+  assert.equal(a.ctx.window._avaProfilePillScrollTop, 260);
+  a.ctx.agendarRenderSegundoPlanoMobile('empresa');
+  a.state.cargaPerfilGeracao++;
+  avancar(1500);
+  assert.equal(a.telas.length, 1);
 });
 
 test('saldo de janeiro consulta dezembro do ano anterior e não outro janeiro', async () => {

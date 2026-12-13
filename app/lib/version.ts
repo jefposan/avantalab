@@ -1,2 +1,2 @@
-export const APP_VERSION = '3.4.0.135';
+export const APP_VERSION = '3.4.0.136';
 export const APP_VERSION_LABEL = `AvantaLab v${APP_VERSION}`;

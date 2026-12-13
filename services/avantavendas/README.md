@@ -2,7 +2,7 @@
 
 PADRAO-AVANTA 1.25.1. Projeto Vercel `avanta-avantavendas`, no mesmo repositório.
 
-Inclui aplicativo/PWA `/avantavendas`, manifesto, versão, service worker, recursos, tela `/conteudo-avantavendas`, APIs operacionais de `/api/vendas`, publicação e indexação de conteúdo. Não inclui Vendas e Serviços. `/avantavendas/gestao`, autenticação/SMS, concessões, sessões de dispositivo e serviços centrais continuam na Gestão. A sessão própria `avantalab-vendas-mobile-auth` e todos os endereços públicos permanecem iguais; não há mudança no Supabase, RLS ou dados.
+Inclui aplicativo/PWA `/avantavendas`, manifesto, versão, service worker, recursos, tela `/conteudo-avantavendas`, APIs operacionais de `/api/vendas`, publicação e indexação de conteúdo. Não inclui Vendas e Serviços. `/avantavendas/gestao` é atendida pela Gestão Mobile quando a separação está ativada; autenticação/SMS, concessões, sessões de dispositivo e serviços centrais continuam na Gestão. A sessão própria `avantalab-vendas-mobile-auth` e todos os endereços públicos permanecem iguais; não há mudança no Supabase, RLS ou dados.
 
 `AVANTAVENDAS_APP_INDEPENDENTE=1` e origem HTTPS ligam os encaminhamentos. Com a flag desligada, nenhuma entrada existente é retirada. No build ativo, o controlador remove somente as rotas próprias e substitui, temporariamente, a importação de NovidadesVendasModal nos três hosts da Gestão pelo adaptador remoto. O finally restaura fontes e imports byte a byte após sucesso ou falha. A mesma tela oficial e componentes oficiais são usados no projeto independente.
 
