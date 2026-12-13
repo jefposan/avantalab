@@ -42,7 +42,51 @@ const data: PublicSeoPageData = {
   ],
   "cta": "Conheça AvantaVendas no AvantaLab.",
   "actionHref": "/baixar/avantavendas",
-  "actionLabel": "Baixar AvantaVendas"
+  "actionLabel": "Baixar AvantaVendas",
+  gallery: [
+  {
+    "src": "/images/landing/modulos/web-av-0.jpg",
+    "label": "Tela inicial",
+    "alt": "Tela inicial",
+    "description": "Acesse clientes, pedidos, pagamentos, relatórios e divulgação durante suas visitas.",
+    "variant": "portrait"
+  },
+  {
+    "src": "/images/landing/modulos/web-av-1.jpg",
+    "label": "Dashboard e metas",
+    "alt": "Dashboard e metas",
+    "description": "Acompanhe metas, vendas, saldo a receber, ticket médio e consignados.",
+    "variant": "portrait"
+  },
+  {
+    "src": "/images/landing/modulos/web-av-2.jpg",
+    "label": "Ava, assistente comercial",
+    "alt": "Ava, assistente comercial",
+    "description": "Consulte vendas, recebimentos, pendências, pedidos e margem em linguagem natural.",
+    "variant": "portrait"
+  },
+  {
+    "src": "/images/landing/modulos/web-av-3.jpg",
+    "label": "Agenda comercial",
+    "alt": "Agenda comercial",
+    "description": "Organize compromissos e consulte alertas de aniversário.",
+    "variant": "portrait"
+  },
+  {
+    "src": "/images/landing/modulos/web-av-4.jpg",
+    "label": "Pagamentos e comprovantes",
+    "alt": "Pagamentos e comprovantes",
+    "description": "Consulte a forma de pagamento e compartilhe o comprovante com o cliente.",
+    "variant": "portrait"
+  },
+  {
+    "src": "/images/landing/modulos/web-av-5.jpg",
+    "label": "Carteira de clientes",
+    "alt": "Carteira de clientes",
+    "description": "Consulte contatos e saldos e registre pedidos ou pagamentos pelo perfil do cliente.",
+    "variant": "portrait"
+  }
+]
 };
 
 export const metadata = metadataPublicSeoPage(data);

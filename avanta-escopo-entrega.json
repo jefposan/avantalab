@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "7891fd5688e3475e03389aa5aab060d23b80e765",
+  "baseSha": "1bf396310f23fabe43bc0ea7c64f9c588ed39bf4",
   "configuracoesAlteradas": [],
   "resumos": {
-    "gestao": "atualizar a landing e apresentar os módulos, o AvantaVendas e a emissão de NF-e"
+    "gestao": "adicionar carrosséis de telas em AvantaVendas e Vendas e Serviços"
   }
 }

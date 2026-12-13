@@ -1,5 +1,9 @@
 ## 3.4.0.141 — Gestão: executar consulta CDI em São Paulo
 
+## 3.4.0.142.01
+
+- Site público: carrosséis de capturas e descrições nas páginas de Vendas e Serviços e AvantaVendas.
+
 ## 3.4.0.142
 
 - Site público: atualiza a apresentação do AvantaVendas e adiciona páginas para Vendas e emissão de NF-e, Custos e Precificação, CRM de Vendas e Projetos.

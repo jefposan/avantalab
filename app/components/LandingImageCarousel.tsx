@@ -8,12 +8,14 @@ export type LandingCarouselItem = {
   src: string;
   alt: string;
   label: string;
+  description?: string;
   variant?: 'portrait' | 'banner';
 };
 
 type LandingImageCarouselProps = {
   items: readonly LandingCarouselItem[];
   eyebrow?: string;
+  single?: boolean;
   title: string;
   description: string;
 };
@@ -29,7 +31,7 @@ function relativePosition(index: number, activeIndex: number, length: number) {
   return distance;
 }
 
-export default function LandingImageCarousel({ items, eyebrow = 'Conheça o app', title, description }: LandingImageCarouselProps) {
+export default function LandingImageCarousel({ items, eyebrow = 'Conheça o app', title, description, single = false }: LandingImageCarouselProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const pointerStartX = useRef<number | null>(null);
   const dragged = useRef(false);
@@ -56,7 +58,7 @@ export default function LandingImageCarousel({ items, eyebrow = 'Conheça o app'
   };
 
   return (
-    <section className={styles.section} aria-labelledby="titulo-galeria-app">
+    <section className={styles.section} data-single={single || undefined} aria-labelledby="titulo-galeria-app">
       <div className={styles.wrap}>
         <div className={styles.copy}>
           <p className={styles.eyebrow}>{eyebrow}</p>
@@ -102,6 +104,7 @@ export default function LandingImageCarousel({ items, eyebrow = 'Conheça o app'
             {items.map((item, index) => {
               const position = relativePosition(index, activeIndex, items.length);
               const positionName = position === 0 ? 'current' : position === -1 ? 'before' : position === 1 ? 'after' : 'far';
+              if (single && position !== 0) return null;
               return (
                 <button
                   className={styles.card}
@@ -120,7 +123,7 @@ export default function LandingImageCarousel({ items, eyebrow = 'Conheça o app'
                     setActiveIndex(index);
                   }}
                 >
-                  <Image src={item.src} alt={item.alt} fill sizes="(max-width: 640px) 68vw, 330px" draggable={false} />
+                  <Image src={item.src} alt={item.alt} fill sizes={item.variant === 'banner' ? "(max-width: 640px) 86vw, 760px" : "(max-width: 640px) 68vw, 330px"} draggable={false} />
                 </button>
               );
             })}
@@ -136,6 +139,7 @@ export default function LandingImageCarousel({ items, eyebrow = 'Conheça o app'
 
         <div className={styles.footer} aria-live="polite">
           <p><strong>{items[activeIndex].label}</strong><span aria-hidden="true"> · </span>{activeIndex + 1} de {items.length}</p>
+          {items[activeIndex].description && <p>{items[activeIndex].description}</p>}
           <p className={styles.hint}>Arraste para os lados ou use as setas.</p>
         </div>
       </div>

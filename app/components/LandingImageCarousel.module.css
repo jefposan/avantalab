@@ -119,3 +119,8 @@
 @media (prefers-reduced-motion: reduce) {
   .card, .control { transition: none; }
 }
+
+.section[data-single] .card img { object-fit: contain; }
+.section[data-single] .card[data-variant='banner'] { width: min(82%, 950px); aspect-ratio: 16 / 10; }
+.section[data-single]:has(.card[data-variant='banner']) .cards { height: clamp(230px, 52vw, 620px); }
+.section[data-single] .footer { flex-direction: column; align-items: center; }
