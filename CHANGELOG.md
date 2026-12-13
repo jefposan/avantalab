@@ -1,3 +1,10 @@
+## 3.4.0.137 — Gestão: build técnico do Ponto sem promover produção
+
+- Acrescenta modo específico no publicador oficial para reutilizar a configuração protegida do Ponto em envelope privado.
+- Mantém SHA exato da main, identidade, base, fila, build completo e metadados reconhecidos; usa produção sem atribuir domínios, com promoção proibida.
+- Autoriza uma solicitação com prazo, destinatário exclusivo e fingerprint da chave pública; recusa chave privada, outros destinos e repetição do envio.
+- Não altera chaves originais, conexões, permissões ou rotas públicas. O gate de ativação conjunta permanece fechado.
+
 ## 3.4.0.136 — Lote: reconciliar ajustes paralelos e completar destinos de publicação
 
 - Incorpora a correção de rolagem da Gestão Mobile e a edição de descrição por canal preparada no AvantaPreços, preservando os checkouts de origem.

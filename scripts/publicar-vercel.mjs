@@ -1,3 +1,4 @@
+import { createHash, createPublicKey } from 'node:crypto';
 import { conferirOrigemProducao } from './conferir-origem-producao.mjs';
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, realpath, rmdir, writeFile } from 'node:fs/promises';
@@ -125,6 +126,17 @@ export function conferirPrimeiraProducaoMobile(manifesto, projeto, fila, tentati
   if (manifesto?.baseDeploymentId !== null || projeto?.id !== mobile.projeto || projeto.name !== mobile.nome || projeto.link || !cancelada || !Array.isArray(fila?.deployments) || fila.deployments.some(d => (d.target === 'production' && d.readyState !== 'CANCELED') || d.alias?.includes(mobile.dominio))) throw Error('Gestão Mobile já possui produção ou tentativa não confirmada; envio bloqueado.');
 }
 
+export function conferirBuildTecnicoPonto(plano, request, now = Date.now()) {
+ const grant=plano?.tecnicoPontoAutorizado;
+ if(grant?.autorizado!==true||grant.semPromocao!==true||grant.projeto!=='prj_xM0KqQC9mlGTN7phBK3MhbNWZw8Q'||grant.id!==request?.id||request?.target!=='ponto'||!/^[a-f0-9]{32}$/.test(request?.id??'')||grant.expiresAt!==request.expiresAt||!Number.isFinite(request.expiresAt)||request.expiresAt<=now||request.expiresAt>now+30*60_000)throw Error('Build técnico do Ponto sem autorização específica válida; nenhum envio.');
+ if(typeof request.publicKey!=='string'||request.publicKey.length>8192||!request.publicKey.startsWith('-----BEGIN PUBLIC KEY-----')||request.publicKey.includes('PRIVATE'))throw Error('Build técnico aceita somente a chave pública de transferência.');
+ if(grant.publicKeySha256!==createHash('sha256').update(request.publicKey).digest('hex'))throw Error('Chave pública diverge da solicitação técnica autorizada.');
+ const key=createPublicKey(request.publicKey);
+ if(key.asymmetricKeyType!=='rsa'||key.asymmetricKeyDetails.modulusLength<3072)throw Error('Build técnico exige chave pública RSA de transferência.');
+ if(Object.keys(request).some(k=>!['id','target','expiresAt','publicKey'].includes(k)))throw Error('Solicitação técnica contém campos não permitidos.');
+ return request;
+}
+
 export function conferirPublicacaoConjuntaGestao(plano) {
  if(plano && plano.gestaoPublicacaoConjuntaLiberada!==true)throw Error('Gestão aguarda a entrega conjunta das separações. Nenhum upload realizado. Consulte planejamento/separacoes-modulos-em-lote.json.');
 }
@@ -164,7 +176,7 @@ export async function comTrava(pasta, acao) {
   finally { await rmdir(pasta); }
 }
 
-export async function publicar({ pasta, mensagemEntrega, producao = false, moduloAnuncios = false, moduloPrecos = false, moduloVendas = false, moduloAvantaVendas = false, moduloCustos = false, moduloProjetos = false, moduloMobile = false, moduloCrm = false, moduloPonto = false, moduloCampo = false, moduloImportador = false, saldao = false, cli = process.env.AVANTA_VERCEL_CLI ?? 'vercel', executar = exec } = {}) {
+export async function publicar({ pasta, mensagemEntrega, tecnicoPonto = false, solicitacaoPonto, producao = false, moduloAnuncios = false, moduloPrecos = false, moduloVendas = false, moduloAvantaVendas = false, moduloCustos = false, moduloProjetos = false, moduloMobile = false, moduloCrm = false, moduloPonto = false, moduloCampo = false, moduloImportador = false, saldao = false, cli = process.env.AVANTA_VERCEL_CLI ?? 'vercel', executar = exec } = {}) {
   if (!pasta) throw new Error('Informe --diretorio com um pacote isolado e snapshot Git.');
   const pacote = await realpath(resolve(pasta));
   const workspace = await realpath(raiz);
@@ -182,7 +194,9 @@ export async function publicar({ pasta, mensagemEntrega, producao = false, modul
   if (moduloPrecos && (moduloAnuncios || saldao || !producao)) throw new Error('Use --avantaprecos somente com --producao e sem outro módulo.');
   const isolado = Boolean(novo) || moduloMobile || moduloCrm || moduloProjetos || moduloCustos || moduloAnuncios || moduloPrecos || moduloVendas || moduloAvantaVendas;
   const destino = novo || (moduloMobile ? mobile : moduloCrm ? crm : moduloProjetos ? projetos : moduloCustos ? custos : moduloAvantaVendas ? avantavendas : moduloVendas ? vendas : saldao ? pwaSaldao : moduloAnuncios ? anuncios : moduloPrecos ? avantaprecos : gestao);
-  if(!isolado&&!saldao){const plano=await readFile(resolve(pacote,'planejamento/separacoes-modulos-em-lote.json'),'utf8').catch(e=>{if(e.code==='ENOENT')return null;throw e;});conferirPublicacaoConjuntaGestao(plano?JSON.parse(plano):null);}
+  let requestTecnico=null;
+  if(tecnicoPonto&&(producao||isolado||saldao))throw Error('Build técnico do Ponto só pode usar Gestão sem promoção.');
+  if(!isolado&&!saldao){const plano=await readFile(resolve(pacote,'planejamento/separacoes-modulos-em-lote.json'),'utf8').catch(e=>{if(e.code==='ENOENT')return null;throw e;});if(tecnicoPonto){requestTecnico=conferirBuildTecnicoPonto(plano?JSON.parse(plano):null,JSON.parse(await readFile(resolve(solicitacaoPonto??''),'utf8')));}else conferirPublicacaoConjuntaGestao(plano?JSON.parse(plano):null);}
   const manifestoEntrega = novo ? 'services/'+novo.service+'/avanta-entrega.json' : moduloMobile ? 'services/gestao-mobile/avanta-entrega.json' : moduloCrm ? 'services/crm-web/avanta-entrega.json' : moduloProjetos ? 'services/projetos-web/avanta-entrega.json' : moduloCustos ? 'services/custos-web/avanta-entrega.json' : moduloAvantaVendas ? 'services/avantavendas/avanta-entrega.json' : moduloVendas ? 'services/vendas-web/avanta-entrega.json' : saldao ? 'services/saldao-aline/avanta-entrega.json'
     : moduloAnuncios ? 'avanta-entrega-anuncios.json' : moduloPrecos ? 'avanta-entrega-avantaprecos.json' : 'avanta-entrega.json';
   if (moduloAnuncios && !producao) throw new Error('O fluxo isolado de Anúncios exige --producao.');
@@ -216,6 +230,7 @@ export async function publicar({ pasta, mensagemEntrega, producao = false, modul
   const estado = resolve(raiz, 'output/pipeline');
   await mkdir(estado, { recursive: true });
   return comTrava(resolve(estado, 'publicacao-vercel.lock'), async () => {
+    if(tecnicoPonto){const anterior=await readFile(resolve(estado,'tecnico-ponto-'+requestTecnico.id+'.json'),'utf8').catch(e=>{if(e.code==='ENOENT')return null;throw e;});if(anterior)throw Error('Esta solicitação técnica já foi enviada; confira o recibo antes de repetir.');}
     const fila = JSON.parse(await vc(['api', `/v6/deployments?projectId=${destino.projeto}&limit=100`, '--scope', scope]));
     conferirFila(fila);
     const atual = JSON.parse(await vc(['api', `/v9/projects/${destino.projeto}`, '--scope', scope]));
@@ -225,8 +240,8 @@ export async function publicar({ pasta, mensagemEntrega, producao = false, modul
       throw new Error('O projeto independente precisa usar o comando de build incluído no pacote.');
     }
     let pastaEnvio = pacote;
-    const manifesto = novo || producao || moduloVendas || moduloAvantaVendas || moduloCustos || moduloProjetos || moduloCrm || moduloMobile ? JSON.parse(await readFile(resolve(pacote, manifestoEntrega), 'utf8')) : null;
-    if (producao) {
+    const manifesto = tecnicoPonto || novo || producao || moduloVendas || moduloAvantaVendas || moduloCustos || moduloProjetos || moduloCrm || moduloMobile ? JSON.parse(await readFile(resolve(pacote, manifestoEntrega), 'utf8')) : null;
+    if (producao || tecnicoPonto) {
       await conferirOrigemProducao({ rodar: async (bin, args) => args[0] === 'show' ? rodarBruto(bin, args) : rodar(bin, args), manifesto });
       // targets.production pode apontar a última tentativa que falhou. O domínio
       // oficial e o deployment READY são a fonte da produção efetivamente servida.
@@ -269,30 +284,39 @@ export async function publicar({ pasta, mensagemEntrega, producao = false, modul
         if (await rodar('git', ['status', '--porcelain'], pastaEnvio)) throw new Error('O pacote isolado mudou após o snapshot.');
       }
     if (await rodar('git', ['status', '--porcelain']) || await rodar('git', ['rev-parse', 'HEAD']) !== hash) throw new Error('Pacote mudou durante a conferência; envio bloqueado.');
-    if (producao) await conferirOrigemProducao({ rodar: async (bin, args) => args[0] === 'show' ? rodarBruto(bin, args) : rodar(bin, args), manifesto: JSON.parse(await readFile(resolve(pacote, manifestoEntrega), 'utf8')) });
+    if (producao || tecnicoPonto) await conferirOrigemProducao({ rodar: async (bin, args) => args[0] === 'show' ? rodarBruto(bin, args) : rodar(bin, args), manifesto: JSON.parse(await readFile(resolve(pacote, manifestoEntrega), 'utf8')) });
+    if(tecnicoPonto)conferirBuildTecnicoPonto(JSON.parse(await readFile(resolve(pacote,'planejamento/separacoes-modulos-em-lote.json'),'utf8')),requestTecnico);
     const inicio = Date.now();
     const args = ['deploy', '--yes', '--no-wait', '--scope', scope,
       '--meta', `githubCommitMessage=${mensagem}`, '--meta', `githubCommitSha=${hash}`,
       '--meta', `avantaVersion=${versao}`, '--meta', `avantaSummary=${mensagem}`];
-    if (!producao) args.push('--environment', (novo || moduloMobile || moduloCrm || moduloProjetos || moduloCustos || moduloAvantaVendas) ? 'staging' : 'preview');
-    if (producao) {
+    if (!producao && !tecnicoPonto) args.push('--environment', (novo || moduloMobile || moduloCrm || moduloProjetos || moduloCustos || moduloAvantaVendas) ? 'staging' : 'preview');
+    if (producao || tecnicoPonto) {
       args.push('--prod');
+      if(tecnicoPonto)args.push('--skip-domain','--build-env','MARKETPLACE_TRANSFER_REQUEST='+JSON.stringify(requestTecnico),'--meta','avantaTechnicalPurpose=ponto-config-sem-promocao');
       for (const [key, value] of Object.entries(metadadosGitProducao({mensagem, hash}))) args.push('--meta', `${key}=${value}`);
     }
     const saida = await vc(args, pastaEnvio);
     const url = saida.match(/https:\/\/[^\s]+\.vercel\.app\b/)?.[0];
     if (!url) throw new Error('Vercel não devolveu URL; confira o histórico antes de repetir o envio.');
     const detalhe = JSON.parse(await vc(['api', `/v13/deployments/${new URL(url).hostname}`, '--scope', scope]));
-    const recibo = { versao, resumo: mensagem, hash, url, id: detalhe.id, destino: producao ? 'production' : 'preview',
+    const recibo = { versao, resumo: mensagem, hash, url, id: detalhe.id, destino: tecnicoPonto ? 'tecnico-sem-promocao' : producao ? 'production' : 'preview',
       estado: detalhe.readyState, ambienteVercel:detalhe.target??'preview', branch: detalhe.meta?.githubCommitRef ?? null,
-      identificacaoConferida: detalhe.projectId === destino.projeto && detalhe.meta?.githubCommitMessage === mensagem && (producao || detalhe.target!=='production') &&
-        (!producao || conferirMetadadosGitProducao(detalhe.meta, {mensagem, hash})),
-      inicio, enviadoEm: Date.now(), promocao: producao ? 'automatica-apos-build-aprovado' : 'nao-autorizada-por-este-comando' };
+      identificacaoConferida: detalhe.projectId === destino.projeto && detalhe.meta?.githubCommitMessage === mensagem && (producao || tecnicoPonto || detalhe.target!=='production') &&
+        (!(producao || tecnicoPonto) || conferirMetadadosGitProducao(detalhe.meta, {mensagem, hash})),
+      inicio, enviadoEm: Date.now(), promocao: tecnicoPonto ? 'proibida-build-tecnico' : producao ? 'automatica-apos-build-aprovado' : 'nao-autorizada-por-este-comando' };
     // A Vercel pode reclassificar o primeiro envio de projeto como produção.
     // Interrompe só o deployment acabado de criar e comprovado como nosso, antes de gastar o build inteiro.
     if(!producao&&(novo||moduloMobile||moduloProjetos||moduloCrm)&&detalhe.target==='production'&&detalhe.projectId===destino.projeto&&detalhe.meta?.githubCommitSha===hash&&detalhe.meta?.githubCommitMessage===mensagem&&['QUEUED','BUILDING','INITIALIZING'].includes(detalhe.readyState)){
       const cancelado=JSON.parse(await vc(['api',`/v12/deployments/${detalhe.id}/cancel`,'-X','PATCH','--scope',scope]));
       if(cancelado.id===detalhe.id&&cancelado.readyState==='CANCELED'){recibo.estado='CANCELED';recibo.canceladoPorAmbienteDivergente=true;}
+    }
+    if(tecnicoPonto){
+      const aliasDepois=JSON.parse(await vc(['api','/v4/aliases/'+gestao.dominio,'--scope',scope]));
+      recibo.transferencia=requestTecnico.id;
+      recibo.dominioPreservado=aliasDepois.deploymentId===manifesto.baseDeploymentId;
+      recibo.identificacaoConferida=recibo.identificacaoConferida&&recibo.dominioPreservado&&detalhe.aliasAssigned!==true&&!(detalhe.alias??[]).includes(gestao.dominio);
+      await writeFile(resolve(estado,'tecnico-ponto-'+requestTecnico.id+'.json'),JSON.stringify(recibo,null,2)+'\n');
     }
     await writeFile(resolve(estado, `publicacao-${hash.slice(0, 12)}.json`), JSON.stringify(recibo, null, 2) + '\n');
     if (!recibo.identificacaoConferida) throw new Error(`Envio recebido (${url}), mas identificação não confirmada. Não repetir; confira a Vercel.`);

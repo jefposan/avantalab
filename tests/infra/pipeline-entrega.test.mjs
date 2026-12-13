@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash,generateKeyPairSync,randomBytes} from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -6,7 +7,7 @@ import { resolve, join } from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
 import { ambienteTeste, arquivosTeste, concorrenciaTestes } from '../../scripts/executar-testes.mjs';
-import { conferirPrimeiraProducaoAvantaVendas, conferirPublicacaoConjuntaGestao, conferirPrimeiraProducaoCustos, comTrava, conferirBase, conferirBuildProjeto, conferirFila, conferirIdentificacao, conferirPrimeiraProducaoAvantaPrecos, conferirProducaoDoDominio, publicar } from '../../scripts/publicar-vercel.mjs';
+import { conferirBuildTecnicoPonto, metadadosGitProducao, conferirPrimeiraProducaoAvantaVendas, conferirPublicacaoConjuntaGestao, conferirPrimeiraProducaoCustos, comTrava, conferirBase, conferirBuildProjeto, conferirFila, conferirIdentificacao, conferirPrimeiraProducaoAvantaPrecos, conferirProducaoDoDominio, publicar } from '../../scripts/publicar-vercel.mjs';
 
 test('Enhanced expressamente autorizada mantém limites exatos e build completo',()=>{
  const resourceConfig={buildMachineSelection:'elastic',buildMachineType:'enhanced',elasticBuildMachine:{label:'enhanced',cores:8,memory:16384}};
@@ -467,4 +468,56 @@ test('resumo por módulo não encobre snapshot Git sem identificação oficial',
   const executar=async(bin,args)=>{if(bin!=='git'){providerCalls++;return{stdout:'{}'}}const key=args.join(' ');return{stdout:key==='rev-parse --show-toplevel'?source:key==='status --porcelain'?'':key==='rev-parse HEAD'?'a'.repeat(40):key==='ls-files'?'app/lib/version.ts':'snapshot sem descrição'}};
   await assert.rejects(()=>publicar({pasta:source,moduloCrm:true,mensagemEntrega:'3.4.0.135 — CRM: ajustar formulário',executar}),/Snapshot precisa/);assert.equal(providerCalls,0);
  }finally{await rm(source,{recursive:true,force:true})}
+});
+
+
+test('build técnico autorizado usa produção sem domínio, mantém guardas e impede repetição',async()=>{
+ const source=await realpath(await mkdtemp(join(tmpdir(),'avanta-tecnico-ponto-'))),calls=[];
+ const id=randomBytes(16).toString('hex'),hash='b'.repeat(40),version='3.4.0.137',summary=version+' — Gestão: preparar conexão criptografada do Ponto sem ativar módulos';
+ const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:3072,publicKeyEncoding:{type:'spki',format:'pem'},privateKeyEncoding:{type:'pkcs8',format:'pem'}});
+ const request={id,target:'ponto',expiresAt:Date.now()+20*60_000,publicKey};
+ const plan={gestaoPublicacaoConjuntaLiberada:false,tecnicoPontoAutorizado:{autorizado:true,semPromocao:true,projeto:'prj_xM0KqQC9mlGTN7phBK3MhbNWZw8Q',id,expiresAt:request.expiresAt,publicKeySha256:createHash('sha256').update(publicKey).digest('hex')}};
+ assert.doesNotThrow(()=>conferirBuildTecnicoPonto(plan,request));
+ for(const invalid of [{...request,target:'anuncios'},{...request,publicKey:privateKey},{...request,secret:'nao-permitido'},{...request,id:'0'.repeat(32)}])assert.throws(()=>conferirBuildTecnicoPonto(plan,invalid));
+ assert.throws(()=>conferirBuildTecnicoPonto(plan,request,request.expiresAt));
+ const projectId='prj_AiYSXppfsqysQ4z0khaxb7EOFJP3',base='dpl_base';
+ const executar=async(bin,args)=>{
+  calls.push({bin,args});
+  if(bin==='git'){
+   const k=args.join(' '),values={
+    'rev-parse --show-toplevel':source,'status --porcelain':'','log -1 --format=%s':summary,'rev-parse HEAD':hash,'ls-files':'app/lib/version.ts',
+    'remote get-url origin':'https://github.com/jefposan/avantalab.git',
+    'log -1 --format=%an <%ae>%n%cn <%ce>':'Jeff <jefposan@hotmail.com>\nJeff <jefposan@hotmail.com>',
+    'branch --show-current':'main','ls-remote --exit-code origin refs/heads/main':hash+'\trefs/heads/main',
+   };if(!(k in values))throw Error('Git inesperado: '+k);return {stdout:values[k]};
+  }
+  if(args[0]==='deploy')return {stdout:'https://tecnico-fixture.vercel.app'};
+  const path=args[1];
+  if(path.startsWith('/v6/'))return {stdout:JSON.stringify({deployments:[]})};
+  if(path.startsWith('/v9/'))return {stdout:JSON.stringify({id:projectId,buildCommand:null,resourceConfig:{buildMachineType:'basic'}})};
+  if(path.startsWith('/v4/'))return {stdout:JSON.stringify({alias:'avantalab.com.br',projectId,deploymentId:base,deployment:{id:base}})};
+  if(path.endsWith('/'+base))return {stdout:JSON.stringify({id:base,projectId,readyState:'READY'})};
+  if(path.endsWith('/tecnico-fixture.vercel.app'))return {stdout:JSON.stringify({id:'dpl_tecnico',projectId,target:'production',readyState:'BUILDING',aliasAssigned:false,alias:[],meta:metadadosGitProducao({mensagem:summary,hash})})};
+  throw Error('Vercel inesperado: '+args.join(' '));
+ };
+ try{
+  for(const d of ['app/lib','.vercel','planejamento'])await mkdir(join(source,d),{recursive:true});
+  await writeFile(join(source,'app/lib/version.ts'),`export const APP_VERSION='${version}';`);
+  await writeFile(join(source,'.vercel/project.json'),JSON.stringify({projectId,orgId:'team_4AGRJbnDI1pfFrCMbqZM0U6U'}));
+  await writeFile(join(source,'planejamento/separacoes-modulos-em-lote.json'),JSON.stringify(plan));
+  await writeFile(join(source,'avanta-entrega.json'),JSON.stringify({baseDeploymentId:base,migrations:[]}));
+  await writeFile(join(source,'package.json'),JSON.stringify({scripts:{build:'npm test && next build',test:'node scripts/executar-testes.mjs'}}));
+  const requestFile=join(source,'solicitacao.json');await writeFile(requestFile,JSON.stringify(request));
+  await assert.rejects(()=>publicar({pasta:source,producao:true,cli:'vercel-mock',executar}),/aguarda/);
+  const receipt=await publicar({pasta:source,tecnicoPonto:true,solicitacaoPonto:requestFile,cli:'vercel-mock',executar});
+  assert.equal(receipt.destino,'tecnico-sem-promocao');assert.equal(receipt.promocao,'proibida-build-tecnico');assert.equal(receipt.dominioPreservado,true);
+  const deploy=calls.find(c=>c.args[0]==='deploy').args;
+  for(const flag of ['--prod','--skip-domain','--no-wait'])assert.ok(deploy.includes(flag));
+  assert.equal(deploy.includes('--environment'),false);
+  assert.deepEqual(JSON.parse(deploy[deploy.indexOf('--build-env')+1].slice('MARKETPLACE_TRANSFER_REQUEST='.length)),request);
+  assert.equal(JSON.stringify(calls).includes(privateKey),false);
+  await assert.rejects(()=>publicar({pasta:source,tecnicoPonto:true,solicitacaoPonto:requestFile,cli:'vercel-mock',executar}),/já foi enviada/);
+  assert.equal(calls.filter(c=>c.args[0]==='deploy').length,1);
+  assert.ok(calls.filter(c=>c.bin==='git'&&c.args[0]==='ls-remote').length>=2);
+ }finally{await rm(source,{recursive:true,force:true});await rm(resolve(root,'output/pipeline/tecnico-ponto-'+id+'.json'),{force:true});}
 });

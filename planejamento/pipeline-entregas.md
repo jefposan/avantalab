@@ -119,3 +119,24 @@ do checkout e gera dele o pacote separado com snapshot local, incluindo o SHA
 de origem no manifesto e nos metadados exibidos na Vercel. A fila, o domínio e
 a máquina são conferidos no projeto Anúncios. O projeto da Gestão não recebe
 deploy nessa operação. A compilação remota do pacote mantém a tipagem.
+
+## Build técnico específico do Ponto — 3.4.0.137
+
+Autorizado pelo responsável em 13/12/2026 para reutilizar a configuração original
+protegida em produção, sem atribuir domínios. Comando oficial:
+
+`npm run publicar:vercel -- --diretorio PACOTE_MAIN --tecnico-ponto --solicitacao-ponto SOLICITACAO_PUBLICA_JSON`
+
+Exige registro versionado de autorização específica, ID, prazo de até trinta
+minutos, projeto Ponto e SHA-256 da chave pública RSA. A chave privada efêmera
+fica fora do Git/pacote e deve ser removida após a instalação do envelope.
+O modo usa `--prod --skip-domain`, sem promoção, mas conserva as guardas de
+origem exata da main, identidade, fila, base vigente e gate completo. Não aceita
+combinação com outro destino ou `--producao`; não libera o gate público do lote.
+Registra recibo exclusivo por solicitação e recusa repetição. Depois do envio e
+do build, reconferir que os domínios continuam no deployment original.
+Nunca promover este build técnico. O envelope só contém a whitelist do Ponto e
+expira; as variáveis de origem permanecem intactas. Importar em memória para o
+projeto exato, conferir configuração sem exibir valores e remover envelope/chave
+efêmera. Não copiar credenciais de billing, administração OpenAI ou webhooks
+centrais. O preview conjunto e seu aceite permanecem etapas separadas.

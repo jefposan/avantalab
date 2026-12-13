@@ -25,6 +25,13 @@ async function aguardar(receipt,cli,executar=exec){
  throw Error('Build ainda pendente; confira o provedor antes de retomar a fila.');
 }
 export async function publicarAutomatico(args,{publicar,executar=exec,esperar=aguardar,log=console.log}={}){
+ if(args.includes('--tecnico-ponto')){
+  let pasta,solicitacaoPonto;const seen=new Set();
+  for(let i=0;i<args.length;i++){const a=args[i];if(seen.has(a))throw Error('Opção técnica duplicada.');seen.add(a);if(a==='--diretorio')pasta=args[++i];else if(a==='--solicitacao-ponto')solicitacaoPonto=args[++i];else if(a!=='--tecnico-ponto')throw Error('Build técnico não aceita outros destinos ou promoção.');}
+  if(!pasta||!solicitacaoPonto)throw Error('Build técnico exige diretório isolado e solicitação pública do Ponto.');
+  const version=(await readFile(resolve(pasta,'app/lib/version.ts'),'utf8')).match(/APP_VERSION\s*=\s*'([^']+)'/)?.[1];
+  return publicar({pasta,tecnicoPonto:true,solicitacaoPonto,mensagemEntrega:version+' — Gestão: preparar conexão criptografada do Ponto sem ativar módulos'});
+ }
  let pasta,base,producao=false,planejar=false,selecionado;
  for(let i=0;i<args.length;i++){const a=args[i];if(a==='--diretorio')pasta=args[++i];else if(a==='--base')base=args[++i];else if(a==='--producao')producao=true;else if(a==='--planejar')planejar=true;else{const id=Object.keys(destinos).find(id=>destinos[id].flag===a);if(!id||selecionado)throw Error('Opção de publicação inválida: '+a);selecionado=id}}
  if(!pasta)throw Error('Informe --diretorio com checkout isolado.');

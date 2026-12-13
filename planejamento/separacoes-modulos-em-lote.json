@@ -121,5 +121,14 @@
       "descricao": "edição de descrição e permissão Editar preços; prevalece sobre o rascunho inicial do outro checkout"
     }
   ],
-  "mainReconciliada": "2a16fb91e5e00307243832c0a00f0e247a7ea45e"
+  "mainReconciliada": "2a16fb91e5e00307243832c0a00f0e247a7ea45e",
+  "tecnicoPontoAutorizado": {
+    "autorizado": true,
+    "semPromocao": true,
+    "projeto": "prj_xM0KqQC9mlGTN7phBK3MhbNWZw8Q",
+    "id": "96b976b5fa6d67b2c8abcc1304797176",
+    "expiresAt": 1797153346957,
+    "publicKeySha256": "eacb0bcac7d23e1e2c8425fc75291c2102edd30bc970e4f759cd4f63ba772676",
+    "autorizacao": "Responsável: Autorizo, no chat, em 13/12/2026. Um build técnico extra, sem mudança de domínio."
+  }
 }

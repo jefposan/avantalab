@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.136 -->
+<!-- ava-version: 3.4.0.137 -->
+
+> Revisão 3.4.0.137: Build técnico privado autorizado para reutilizar a configuração do Ponto, sem promoção ou mudança de domínio. Sem impacto operacional; não solicitar novas chaves nem reconexões. Ativação conjunta e validação autenticada continuam pendentes.
 
 > Revisão 3.4.0.133: sem impacto operacional neste ambiente.
 
