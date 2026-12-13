@@ -1,3 +1,8 @@
+## 3.4.0.132 — AvantaPreços: editar descrição pela ficha do produto
+
+- O lápis em Características abre a descrição para edição quando o perfil e o estoque permitem.
+- Produtos de catálogo no Online têm a edição bloqueada também na API.
+
 ## 3.4.0.131 — CRM: preparar tela, quadro e API em projeto independente
 
 - Separa a tela Web, API e os oito arquivos do quadro em iframe; recursos Next usam prefixo próprio. Mantém a ponte de mesma origem, sem tokens no quadro.

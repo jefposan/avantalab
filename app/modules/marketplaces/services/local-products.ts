@@ -67,6 +67,47 @@ export async function editLocalProductCost(db: SupabaseClient, empresaId: string
   return { localProductRevision: data.revision as number, unitCostCents: data.unit_cost_cents as number | null };
 }
 
+export async function descriptionEditingChannels(db: SupabaseClient, empresaId: string, product: Pick<LocalProduct, 'id' | 'catalog_product_id'>) {
+  const { data: publications, error } = await db.from('marketplace_product_links')
+    .select('catalog:source_snapshot->catalog_listing')
+    .eq('empresa_id', empresaId).eq('product_id', product.id).eq('provider', 'mercado_livre')
+    .eq('source_snapshot->>catalog_listing', 'true').limit(1);
+  if (error) throw new MarketplaceError(503, 'products_database', 'Não foi possível conferir o catálogo do produto.');
+  const hasCatalogListing = Boolean(publications?.length);
+  if (!product.catalog_product_id?.trim() && !hasCatalogListing) return ['all', 'online', 'clearance'];
+  const allocations = (await productAllocations(db, empresaId, [product.id])).get(product.id) ?? [];
+  const stocked = allocations.filter(stock => (stock.quantity ?? 0) > 0 || (stock.reservedQuantity ?? 0) > 0);
+  return [
+    ...(!hasCatalogListing && !stocked.some(stock => stock.online) ? ['all'] : []),
+    ...(stocked.some(stock => !stock.online) ? ['clearance'] : []),
+  ];
+}
+
+export async function editLocalProductDescription(db: SupabaseClient, empresaId: string, raw: Record<string, unknown>) {
+  const { productId, revision, description, stockChannel } = raw;
+  if (!uuidIsValid(productId) || typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1) {
+    throw new MarketplaceError(400, 'invalid_product', 'Reabra o produto antes de editar a descrição.');
+  }
+  if (typeof description !== 'string' || description.length > 50000) {
+    throw new MarketplaceError(400, 'invalid_description', 'Informe uma descrição de até 50.000 caracteres.');
+  }
+  if (typeof stockChannel !== 'string' || !['all', 'online', 'clearance'].includes(stockChannel)) {
+    throw new MarketplaceError(400, 'invalid_stock_channel', 'Selecione o estoque para editar a descrição.');
+  }
+  const product = await getLocalProduct(db, empresaId, productId);
+  const channels = await descriptionEditingChannels(db, empresaId, product);
+  if (!channels.includes(stockChannel)) {
+    throw new MarketplaceError(403, 'catalog_description_locked', 'A descrição do produto de catálogo no estoque Online está bloqueada.');
+  }
+  const { data, error } = await db.from('marketplace_products')
+    .update({ description: description.trim(), revision: revision + 1, updated_at: new Date().toISOString() })
+    .eq('empresa_id', empresaId).eq('id', productId).eq('revision', revision).is('archived_at', null)
+    .select('revision,description').maybeSingle();
+  if (error) throw new MarketplaceError(503, 'products_database', 'Não foi possível salvar a descrição.');
+  if (!data) throw new MarketplaceError(409, 'product_conflict', 'O cadastro mudou. Reabra o produto antes de alterar a descrição.');
+  return { localProductRevision: data.revision as number, description: data.description as string };
+}
+
 async function saveLocalProductEditor(db: SupabaseClient, empresaId: string, actor: string, raw: Record<string, unknown>) {
   const values = localProductData(raw);
   if (!values.name || values.invalidEan) throw new MarketplaceError(400, 'invalid_product', values.invalidEan ? 'Confira o EAN informado ou deixe em branco.' : 'Informe o nome do produto.');

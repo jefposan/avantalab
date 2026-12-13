@@ -1,6 +1,6 @@
 import { editClearanceFeatured, editClearanceOffer, editClearancePrice } from '@/app/modules/marketplaces/services/clearance-price';
 import { NextResponse } from 'next/server';
-import { editLocalProductCost } from '@/app/modules/marketplaces/services/local-products';
+import { editLocalProductCost, editLocalProductDescription } from '@/app/modules/marketplaces/services/local-products';
 import { authorizePriceConsultation, canManagePriceProductCost } from '@/app/modules/marketplaces/services/price-access';
 import { managementFailure, MarketplaceError } from '@/app/modules/marketplaces/services/management-access';
 import { consultLocalPrice, editLocalReference } from '@/app/modules/marketplaces/services/local-price-consultation';
@@ -27,6 +27,11 @@ export async function PATCH(request: Request) {
   try {
     const body = await request.json(), { db, empresaId, usuario, perfil, pricePermission } = await authorizePriceConsultation(request, body.empresaId);
     const canManageCost = canManagePriceProductCost(perfil, pricePermission);
+    if (body.action === 'edit_description') {
+      if (!canManagePriceProductCost(perfil)) throw new MarketplaceError(403, 'forbidden', 'Seu perfil não permite editar a descrição do cadastro.');
+      const description = await editLocalProductDescription(db, empresaId, body);
+      return NextResponse.json({ description }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     if (!canManageCost) throw new MarketplaceError(403, 'forbidden', 'Seu perfil não permite editar preços.');
     if (body.action === 'edit_clearance_offer') {
       const offer = await editClearanceOffer(db, empresaId, body);

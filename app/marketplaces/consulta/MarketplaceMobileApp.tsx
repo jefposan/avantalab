@@ -60,6 +60,7 @@ type Consultation = {
   historyId?: string;
   localProductId?: string;
   localProductRevision?: number;
+  editableDescriptionChannels?: string[];
   clearancePriceCents?: number | null;
   savedClearancePrice?: number | null;
   clearanceFeatured?: boolean;
@@ -293,7 +294,9 @@ export default function MarketplaceMobileApp() {
   const [resultDetailsOpen, setResultDetailsOpen] = useState(false);
   const [stockRefreshContainer,setStockRefreshContainer]=useState<HTMLDivElement|null>(null);
   const [productFactsExpanded, setProductFactsExpanded] = useState(false);
-  useEffect(()=>{setProductFactsExpanded(false);},[resultDetailsOpen,result?.product?.id,result?.localProductId,result?.historyId,result?.ean]);
+  const [descriptionDraft, setDescriptionDraft] = useState<{ value: string; revision: number } | null>(null);
+  const [descriptionError, setDescriptionError] = useState('');
+  useEffect(()=>{setProductFactsExpanded(false);setDescriptionDraft(null);setDescriptionError('');},[resultDetailsOpen,result?.product?.id,result?.localProductId,result?.historyId,result?.ean]);
   const [resultFromCatalog, setResultFromCatalog] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -802,6 +805,36 @@ export default function MarketplaceMobileApp() {
   </main>;
 
   const stockChannel = result?.localProductId === offerScope.productId ? offerScope.channel : 'all';
+  const canEditDescription = Boolean(result?.localProductId && result.localProductRevision &&
+    result.editableDescriptionChannels?.includes(stockChannel) &&
+    ['gestor_master', 'administrador', 'operador_completo'].includes(company?.perfil || ''));
+
+  async function saveDescription(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!company || !result?.localProductId || !descriptionDraft || !canEditDescription || savingPrice || stockBusy || loading) return;
+    const productId = result.localProductId;
+    const run = consultationRunRef.current;
+    setDescriptionError('');
+    setSavingPrice(true);
+    try {
+      const response = await request('/api/modulos/marketplaces/precos/produto', {
+        method: 'PATCH',
+        body: JSON.stringify({ empresaId: company.id, action: 'edit_description', productId,
+          revision: descriptionDraft.revision, description: descriptionDraft.value, stockChannel }),
+      });
+      const saved = response.description as { description: string; localProductRevision: number };
+      if (run === consultationRunRef.current) {
+        setResult(current => current?.product && current.localProductId === productId &&
+          (current.localProductRevision ?? 0) <= saved.localProductRevision
+          ? { ...current, localProductRevision: saved.localProductRevision, product: { ...current.product, description: saved.description } }
+          : current);
+        setDescriptionDraft(null);
+      }
+    } catch (error) {
+      if (run === consultationRunRef.current) setDescriptionError(error instanceof Error ? error.message : 'Não foi possível salvar a descrição.');
+    } finally { setSavingPrice(false); }
+  }
+
   const canEditPrices = company?.canEditPrices ?? ['gestor_master', 'administrador', 'operador_completo'].includes(company?.perfil || '');
   const productActions = result?.status === 'found' ? <div className={styles.productResultActions}>
     <BotaoAcaoCompacto variante="primario" disabled={loading||savingPrice||stockBusy||!priceSettings.settings||Boolean(result.localProductId||result.historyId)&&resultNotes===undefined} onClick={()=>setPostOpen(true)}>Criar post</BotaoAcaoCompacto>
@@ -879,13 +912,35 @@ export default function MarketplaceMobileApp() {
       {!loading && priceResearchFeedback && priceResearchFeedback.productId === result.localProductId && <p className={priceResearchFeedback.error ? styles.error : styles.searchNotice} role={priceResearchFeedback.error ? 'alert' : 'status'}>{priceResearchFeedback.message}</p>}
       {searchNotice && <p className={styles.searchNotice} role="status">{searchNotice}</p>}
       <article className={styles.resultCard}>
-        {company && (result.historyId || result.localProductId) && <PriceProductStock compactSummary stockChannel={stockChannel} onStockChannelChange={channel=>setOfferScope({ productId: result.localProductId, channel })} refreshContainer={stockRefreshContainer} key={`${company.id}:${result.historyId || result.localProductId}`} dark={effectiveDark} brand={priceSettings.settings?.profileColor} companyId={company.id} historyId={result.historyId} productId={result.localProductId} request={request} disabled={loading || savingPrice} stockActions={productActions} onBusyChange={setStockBusy} onStockUpdated={onStockUpdated} onInternalNotesLoaded={onInternalNotesLoaded} onProductRemoved={()=>{setResult(null);setResultDetailsOpen(false);setResultError('');setError('');setCandidates([]);setPricedProducts([]);setCatalogPage(1);setCatalogRefresh(value=>value+1);setRemovalNotice('Produto removido da lista ativa. Histórico preservado quando existente.');void loadHistory(company.id);}} />}
+        {company && (result.historyId || result.localProductId) && <PriceProductStock compactSummary stockChannel={stockChannel} onStockChannelChange={channel=>{
+          if (savingPrice) return;
+          setDescriptionDraft(null);setDescriptionError('');
+          setOfferScope({ productId: result.localProductId, channel });
+        }} refreshContainer={stockRefreshContainer} key={`${company.id}:${result.historyId || result.localProductId}`} dark={effectiveDark} brand={priceSettings.settings?.profileColor} companyId={company.id} historyId={result.historyId} productId={result.localProductId} request={request} disabled={loading || savingPrice} stockActions={productActions} onBusyChange={setStockBusy} onStockUpdated={onStockUpdated} onInternalNotesLoaded={onInternalNotesLoaded} onProductRemoved={()=>{setResult(null);setResultDetailsOpen(false);setResultError('');setError('');setCandidates([]);setPricedProducts([]);setCatalogPage(1);setCatalogRefresh(value=>value+1);setRemovalNotice('Produto removido da lista ativa. Histórico preservado quando existente.');void loadHistory(company.id);}} />}
         {!(company && (result.historyId || result.localProductId)) && productActions}
         <div className={styles.productTop}>
           <div className={styles.productImage}>{result.product.image ? <img src={result.product.image} alt={`Imagem de ${result.product.name}`} /> : <Icon name="barcode" size={44} />}</div>
           <div><p className={styles.eyebrow}>Produto localizado</p><h1 id="result-title">{result.product.name}</h1>{result.ean && <p className={styles.ean}>EAN {result.ean}</p>}</div>
         </div>
-        {(result.product.description || result.product.attributes?.some(attribute=>attribute.id!=='GTIN')) && <section className={styles.productFacts} aria-labelledby="product-facts-title"><div className={styles.productFactsHeading}><h2 id="product-facts-title">Características</h2><BotaoExpandirCard variante="painel" somenteIcone modo="lista" contexto="características do produto" controlsId="product-facts-content" expandido={productFactsExpanded} onClick={()=>setProductFactsExpanded(value=>!value)} darkMode={effectiveDark} corPrimaria={priceSettings.settings?.profileColor}/></div><div id="product-facts-content" hidden={!productFactsExpanded}>{result.product.description && <p className={styles.description}>{result.product.description}</p>}<dl>{result.product.attributes?.filter(attribute=>attribute.id!=='GTIN').map(attribute=><div key={attribute.id}><dt>{attribute.name}</dt><dd>{attribute.value}</dd></div>)}</dl></div></section>}
+        {(canEditDescription || result.product.description || result.product.attributes?.some(attribute=>attribute.id!=='GTIN')) && <section className={styles.productFacts} aria-labelledby="product-facts-title"><div className={styles.productFactsHeading}><h2 id="product-facts-title">Características</h2>
+          {canEditDescription && <BotaoAcaoCompacto somenteIcone variante="discreto" className={styles.editProductDescription}
+            aria-label="Editar descrição do cadastro" aria-controls="product-facts-content"
+            disabled={savingPrice || stockBusy || loading || Boolean(descriptionDraft)}
+            onClick={()=>{
+              if (!result.product || !result.localProductRevision) return;
+              setProductFactsExpanded(true);
+              setDescriptionDraft({ value:result.product.description, revision:result.localProductRevision });
+            }}><PriceEditIcon /></BotaoAcaoCompacto>}
+          <BotaoExpandirCard variante="painel" somenteIcone modo="lista" contexto="características do produto" controlsId="product-facts-content" expandido={productFactsExpanded} onClick={()=>setProductFactsExpanded(value=>!value)} darkMode={effectiveDark} corPrimaria={priceSettings.settings?.profileColor}/></div><div id="product-facts-content" hidden={!productFactsExpanded}>{descriptionDraft && canEditDescription ? <form className={styles.productDescriptionForm} onSubmit={saveDescription}>
+          <label htmlFor="product-description">Descrição do cadastro</label>
+          <textarea id="product-description" rows={6} maxLength={50000} autoFocus disabled={savingPrice} value={descriptionDraft.value}
+            onChange={event=>setDescriptionDraft({ ...descriptionDraft, value:event.target.value })} />
+          {descriptionError && <p className={styles.error} role="alert">{descriptionError}</p>}
+          <div><BotaoAcaoCompacto disabled={savingPrice} onClick={()=>{setDescriptionDraft(null);setDescriptionError('');}}>Cancelar</BotaoAcaoCompacto>
+          <BotaoAcaoCompacto type="submit" variante="primario" disabled={savingPrice || stockBusy || loading || descriptionDraft.value.trim() === result.product.description}>{savingPrice ? 'Salvando…' : 'Salvar descrição'}</BotaoAcaoCompacto></div>
+        </form> : <>
+          {result.product.description && <p className={styles.description}>{result.product.description}</p>}
+        </>}<dl>{result.product.attributes?.filter(attribute=>attribute.id!=='GTIN').map(attribute=><div key={attribute.id}><dt>{attribute.name}</dt><dd>{attribute.value}</dd></div>)}</dl></div></section>}
         {!!result.product.sources?.length && <div className={styles.productFactSources}><span>Fontes da ficha:</span>{result.product.sources.map((url,index)=><a key={url} href={url} target="_blank" rel="noreferrer">Fonte {index+1}</a>)}</div>}
         <section className={styles.productPrices} aria-label="Preços do produto">
         {(result.prices || result.localProductId || result.historyId) && (
