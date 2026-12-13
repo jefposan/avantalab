@@ -34,3 +34,12 @@ test('retomada preserva base original e só aceita os mesmos sete artefatos ante
  const plan={...previous,targets:{...targets,gestao:{id:'dpl_corrected'}},applied:[],moduleDomains:{custos:{previousDeploymentId:'dpl_custos'}}};const resumed=reconciliarRetomada(plan,previous);assert.equal(resumed.moduleDomains.custos.previousDeploymentId,null);assert.equal(resumed.targets.gestao.id,'dpl_corrected');assert.equal(resumed.previousManagementCandidate.id,'dpl_gestao');assert.equal(resumed.moduleDomains.crm.canonical,'avanta-crm-one.vercel.app');assert.equal(resumed.moduleDomains.crm.preserveOnRollback,true);assert.deepEqual(resumed.applied,previous.applied);
  for(const change of [{publicDomainsConfirmed:true},{sourceMainSha:'b'.repeat(40)},{applied:[{action:'add-routing-flag'}]},{originalDomains:{'avantalab.com.br':'dpl_other'}},{targets:{...targets,crm:{id:'dpl_other'}}}])assert.throws(()=>reconciliarRetomada(plan,{...previous,...change}));
 });
+
+import {conferirOrigemReversao} from '../../scripts/publicar-lote-validado.mjs';
+test('reversão mantém snapshot publicado após avanço da main, exigindo rede, identidade e ancestralidade',async()=>{
+ const old='a'.repeat(40),current='b'.repeat(40),calls=[];const runner=async(bin,args)=>{calls.push(args);if(args[0]==='remote')return'https://github.com/jefposan/avantalab.git';if(args[0]==='branch')return'main';if(args[0]==='log')return'Jeff <jefposan@hotmail.com>\nJeff <jefposan@hotmail.com>';if(args[0]==='ls-remote')return current+'\trefs/heads/main';if(args[0]==='rev-parse')return old;return'';};
+ assert.equal((await conferirOrigemReversao({rodar:runner,manifesto:{migrations:[]},sourceMainSha:old})).hash,old);assert.ok(calls.some(a=>a[0]==='merge-base'&&a.includes(current)));assert.ok(!calls.some(a=>['push','deploy','reset','checkout'].includes(a[0])));
+ await assert.rejects(conferirOrigemReversao({rodar:async(bin,args)=>args[0]==='merge-base'?Promise.reject(Error('sem ancestralidade')):runner(bin,args),manifesto:{migrations:[]},sourceMainSha:old}),/ancestralidade/);
+ await assert.rejects(conferirOrigemReversao({rodar:async(bin,args)=>args[0]==='ls-remote'?Promise.reject(Error('sem rede')):runner(bin,args),manifesto:{migrations:[]},sourceMainSha:old}),/sem rede/);
+ await assert.rejects(conferirOrigemReversao({rodar:runner,manifesto:{migrations:[{}]},sourceMainSha:old}),/migrações/);
+});

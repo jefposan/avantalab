@@ -4,7 +4,7 @@ import {promisify} from 'node:util';
 import {mkdir,readFile,writeFile,realpath} from 'node:fs/promises';
 import {resolve,dirname} from 'node:path';
 import {createHash} from 'node:crypto';
-import {conferirOrigemProducao} from './conferir-origem-producao.mjs';
+import {conferirOrigemProducao,REMOTO_OFICIAL} from './conferir-origem-producao.mjs';
 import {verificarReusoCandidato} from './verificar-reuso-candidatos.mjs';
 import {loteModules,gestaoProject} from '../app/lib/lote-preview-routing.mjs';
 const exec=promisify(execFile),scope='jeff-projetos',root=resolve(import.meta.dirname,'..');
@@ -17,6 +17,14 @@ export function conferirAceiteLote(proof,checkpoint,{executar=false,reverter=fal
  if(reverter&&proof.rollbackAuthorized!==true)throw Error('Reversão não autorizada no aceite.');
  if(executar&&proof.publicPromotionAuthorized!==true)throw Error('A troca pública ainda não foi autorizada pelo responsável. Planejamento somente.');
  return proof;
+}
+// Reversão promove apenas artefatos imutáveis já aprovados; nunca envia fontes.
+export async function conferirOrigemReversao({rodar,manifesto,sourceMainSha}){
+ if(manifesto?.reconciliationStatus==='blocked-audit'||!Array.isArray(manifesto?.migrations)||manifesto.migrations.length)throw Error('Reversão exige manifesto validado sem migrações.');
+ if(await rodar('git',['remote','get-url','origin'])!==REMOTO_OFICIAL||await rodar('git',['branch','--show-current'])!=='main'||await rodar('git',['log','-1','--format=%an <%ae>%n%cn <%ce>'])!=='Jeff <jefposan@hotmail.com>\nJeff <jefposan@hotmail.com>')throw Error('Identidade da origem de reversão divergente.');
+ const network=await rodar('git',['ls-remote','--exit-code','origin','refs/heads/main']),main=network.match(/^([a-f0-9]{40})\s+refs\/heads\/main$/)?.[1];
+ if(!main||!/^[a-f0-9]{40}$/.test(sourceMainSha??'')||await rodar('git',['rev-parse','HEAD'])!==sourceMainSha)throw Error('Snapshot original ou main de reversão divergente.');
+ await rodar('git',['fetch','--no-tags','origin','main']);await rodar('git',['merge-base','--is-ancestor',sourceMainSha,main]);return{hash:sourceMainSha,main,migrations:[]};
 }
 export function reconciliarRetomada(plan,previous){
  if(previous.sourceMainSha!==plan.sourceMainSha||previous.rollbackDeploymentId!==plan.rollbackDeploymentId||previous.publicDomainsConfirmed||previous.applied.some(a=>!['promote-module','temporary-canonical-alias'].includes(a.action))||JSON.stringify(previous.originalDomains)!==JSON.stringify(plan.originalDomains))throw Error('Transição anterior exige reconciliação; não sobrescrever.');
@@ -37,7 +45,7 @@ export async function promoverLoteValidado(args,deps){
  for(const report of Object.values(proof.authoritativeReports)){const data=await readFile(resolve(dirname(resolve(options.aceite)),report.path));if(createHash('sha256').update(data).digest('hex')!==report.sha256)throw Error('Evidência de validação mudou após o aceite.');}
  const state=resolve(root,'output/pipeline');await mkdir(state,{recursive:true});
  return deps.comTrava(resolve(state,'publicacao-vercel.lock'),async()=>{
-  const source=await conferirOrigemProducao({rodar:run,manifesto:manifest});if(source.hash!==proof.sourceMainSha||manifest.baseDeploymentId!==proof.baseDeploymentId||source.migrations.length)throw Error('Base/main do aceite diverge ou há migração não contemplada.');
+  const source=options.reverter?await conferirOrigemReversao({rodar:run,manifesto:manifest,sourceMainSha:proof.sourceMainSha}):await conferirOrigemProducao({rodar:run,manifesto:manifest});if(source.hash!==proof.sourceMainSha||manifest.baseDeploymentId!==proof.baseDeploymentId||source.migrations.length)throw Error('Base/main do aceite diverge ou há migração não contemplada.');
   const receipts=checkpoint.receipts,order=[...Object.keys(loteModules),'gestao'],byId=Object.fromEntries(receipts.map(r=>[r.modulo,r]));if(receipts.length!==8||Object.keys(byId).length!==8)throw Error('Transição exige oito recibos únicos.');
   const targets={},aliases={},moduleDomains={};
   for(const id of order){const r=byId[id],projectId=id==='gestao'?gestaoProject:loteModules[id].project,d=await api('/v13/deployments/'+r.id),project=await api('/v9/projects/'+projectId);deps.conferirFila(await api('/v6/deployments?projectId='+projectId+'&limit=100'));

@@ -193,3 +193,5 @@ A reversão operacional usa o recibo transicao-lote-validado.json e o deployment
 Root anterior dpl_WwKY7H8DYWmr8ABd39ZUXyPeg8o7. Domínio canônico do CRM foi
 identificado após sua promoção; seu estado anterior não foi documentado, então
 a reversão da Gestão preserva esse alias em vez de apagá-lo ou adivinhar a base.
+
+Reversão exige snapshot original, identidade oficial, consulta de main na rede e ancestralidade confirmada mesmo após novos commits de registro. Essa verificação exclusiva de reversão não permite upload nem muda a exigência de main exata para novas publicações.
