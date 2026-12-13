@@ -32,7 +32,7 @@ const custos={projeto:'prj_wKpBY8NUg35VibsOf13nkLAxq0zH',nome:'avanta-custos',do
 const projetos={projeto:'prj_vELdkEZKPRegu6htW6hCnYS4rR1N',nome:'avanta-projetos',dominio:'avanta-projetos.vercel.app'};
 const mobile={projeto:'prj_WLSQq7eNVjS4drMtx7kXPHCL6j0V',nome:'avanta-gestao-mobile',dominio:'avanta-gestao-mobile.vercel.app'};
 const mobileBuild='node --test services/gestao-mobile/*.test.mjs && node scripts/gerar-mobile-otimizado.mjs && next build --webpack';
-const crm={projeto:'prj_XLNc3um4WHa1AB0IFwxrOIt7d917',nome:'avanta-crm',dominio:'avanta-crm.vercel.app'};
+const crm={projeto:'prj_XLNc3um4WHa1AB0IFwxrOIt7d917',nome:'avanta-crm',dominio:'avanta-crm-one.vercel.app'};
 const crmBuild='node --test services/crm-web/*.test.mjs && next build --webpack';
 const projetosBuild='node --test services/projetos-web/*.test.mjs && next build --webpack';
 const custosBuild='node --test services/custos-web/*.test.mjs && next build --webpack';
@@ -353,7 +353,12 @@ export async function publicar({ pasta, mensagemEntrega, tecnicoPonto = false, s
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
-    if(process.argv.includes('--promover-lote-validado')){
+    if(process.argv.includes('--reconstruir-gestao-lote')){
+      const args=process.argv.slice(2);if(args.length!==5||args[0]!=='--reconstruir-gestao-lote'||args[1]!=='--diretorio'||args[3]!=='--configuracao-validacao')throw Error('Reconstrução exige pacote oficial e configuração pública validada.');
+      const receipt=await publicar({pasta:args[2],candidatoLote:true,configuracaoValidacao:args[4],mensagemEntrega:'3.4.0.139 — Gestão: corrigir origem de produção do CRM e ativar encaminhamentos dos módulos separados'});
+      const path=resolve(args[2],'output/pipeline/candidatos-lote.json'),checkpoint=JSON.parse(await readFile(path,'utf8'));
+      checkpoint.previousManagementCandidates=[...(checkpoint.previousManagementCandidates??[]),...checkpoint.receipts.filter(r=>r.modulo==='gestao')];checkpoint.receipts=checkpoint.receipts.filter(r=>r.modulo!=='gestao');checkpoint.receipts.push({modulo:'gestao',...receipt});await writeFile(path,JSON.stringify(checkpoint,null,2)+'\n');
+    }else if(process.argv.includes('--promover-lote-validado')){
       const {promoverLoteValidado}=await import('./publicar-lote-validado.mjs');
       await promoverLoteValidado(process.argv.slice(2),{conferirFila,conferirBase,conferirProducaoDoDominio,conferirMetadadosGitProducao,conferirBuildProjeto,comTrava});
     }else{

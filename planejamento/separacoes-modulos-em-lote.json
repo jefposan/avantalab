@@ -1,95 +1,109 @@
 {
-  "estado": "configuracao_concluida_preparando_candidatos",
-  "gestaoPublicacaoConjuntaLiberada": false,
+  "estado": "ativado_e_validado",
+  "gestaoPublicacaoConjuntaLiberada": true,
   "orientacao": "Separar os módulos restantes antes de uma única publicação conjunta da Gestão. Não publicar a Gestão por módulo.",
   "modulos": [
     {
       "id": "custos",
-      "estado": "preview_tecnico_validado",
+      "estado": "ativo",
       "projeto": "avanta-custos",
       "flag": "CUSTOS_WEB_INDEPENDENTE",
-      "ativado": false,
-      "preview": "dpl_EnWkvEQsnuhmk8hJvgyMn8NYfPhz",
-      "versao": "3.4.0.128",
-      "validacaoAutenticada": "pendente_do_preview_conjunto",
+      "ativado": true,
+      "preview": "dpl_HMH6Gw65pUcWY8pkAYQvCw5ovPo9",
+      "versao": "3.4.0.139",
+      "validacaoAutenticada": "concluida_com_sessao_real_master_e_administrador",
       "integracaoVendas": "preparada_e_tipagem_aprovada_sem_publicacao",
-      "configuracaoComercial": "flags_publicas_alinhadas_na_preparacao_CRM;_novo_build_antes_da_validacao_autenticada"
+      "configuracaoComercial": "flags_publicas_alinhadas_na_preparacao_CRM;_novo_build_antes_da_validacao_autenticada",
+      "deployment": "dpl_HMH6Gw65pUcWY8pkAYQvCw5ovPo9",
+      "envioVercel": "promovido_e_dominio_confirmado"
     },
     {
       "id": "projetos",
-      "estado": "preview_tecnico_validado",
+      "estado": "ativo",
       "projeto": "avanta-projetos",
       "flag": "PROJETOS_WEB_INDEPENDENTE",
-      "ativado": false,
-      "preview": "dpl_2ifMqDrWGs9Y44tLk9q3gw3C4S4b",
-      "versao": "3.4.0.130",
-      "validacaoAutenticada": "pendente_do_preview_conjunto",
-      "configuracaoComercial": "flags_publicas_alinhadas_na_preparacao_CRM;_novo_build_antes_da_validacao_autenticada"
+      "ativado": true,
+      "preview": "dpl_9N6JZFFCv2R6iSiq6ZjaMWJYFwVt",
+      "versao": "3.4.0.139",
+      "validacaoAutenticada": "concluida_com_sessao_real_master_e_administrador",
+      "configuracaoComercial": "flags_publicas_alinhadas_na_preparacao_CRM;_novo_build_antes_da_validacao_autenticada",
+      "deployment": "dpl_9N6JZFFCv2R6iSiq6ZjaMWJYFwVt",
+      "envioVercel": "promovido_e_dominio_confirmado"
     },
     {
       "id": "crm",
-      "estado": "preview_tecnico_validado",
+      "estado": "ativo",
       "projeto": "avanta-crm",
       "flag": "CRM_WEB_INDEPENDENTE",
-      "ativado": false,
-      "preview": "dpl_7AkbmKyCvQHQucc3BuBnVG833HcF",
-      "versao": "3.4.0.131",
-      "validacaoAutenticada": "pendente_do_preview_conjunto"
+      "ativado": true,
+      "preview": "dpl_DK269fB1gEnUCSqN23XLuRXFiMhQ",
+      "versao": "3.4.0.139",
+      "validacaoAutenticada": "concluida_com_sessao_real_master_e_administrador",
+      "deployment": "dpl_DK269fB1gEnUCSqN23XLuRXFiMhQ",
+      "envioVercel": "promovido_e_dominio_confirmado"
     },
     {
       "id": "gestao_mobile",
-      "estado": "preview_tecnico_validado",
+      "estado": "ativo",
       "projeto": "avanta-gestao-mobile",
       "flag": "GESTAO_MOBILE_INDEPENDENTE",
-      "ativado": false,
-      "versao": "3.4.0.132",
-      "validacaoAutenticada": "pendente_do_preview_conjunto",
-      "validacaoNativa": "pendente_ios_android_no_lote_sem_novo_binario",
-      "preview": "dpl_AR2xDQVZTDvu77rUgCUoyohikauM",
-      "novoBuildNecessarioParaLote": "incluir_ponte_Campo_com_CAMPO_WEB_INDEPENDENTE_1_e_revalidar_sessao_nativa"
+      "ativado": true,
+      "versao": "3.4.0.139",
+      "validacaoAutenticada": "concluida_com_sessao_real_master_e_administrador",
+      "validacaoNativa": "urls_ios_android_e_mobile_navegador_validados;_sem_teste_em_aparelhos_fisicos",
+      "preview": "dpl_56GxPV88VSWXoKYHiPwRfNymCoXa",
+      "novoBuildNecessarioParaLote": "incluir_ponte_Campo_com_CAMPO_WEB_INDEPENDENTE_1_e_revalidar_sessao_nativa",
+      "deployment": "dpl_56GxPV88VSWXoKYHiPwRfNymCoXa",
+      "envioVercel": "promovido_e_dominio_confirmado"
     },
     {
       "id": "ponto",
-      "estado": "preparado_localmente",
+      "estado": "ativo",
       "flag": "PONTO_WEB_INDEPENDENTE",
-      "ativado": false,
-      "versao": "3.4.0.133",
-      "validacaoAutenticada": "pendente_do_preview_conjunto",
-      "envioVercel": "candidato_pendente",
+      "ativado": true,
+      "versao": "3.4.0.139",
+      "validacaoAutenticada": "concluida_com_sessao_real_master_e_administrador",
+      "envioVercel": "promovido_e_dominio_confirmado",
       "validacaoLocal": "build_next_e_typescript_aprovados;_57_testes_automatizados;_35_verificacoes_http_locais",
       "provisionamentoRemoto": "projeto_e_configuracao_prontos",
       "projetoId": "prj_xM0KqQC9mlGTN7phBK3MhbNWZw8Q",
       "projeto": "avanta-ponto",
-      "configuracaoRemota": "concluida_sem_alterar_originais"
+      "configuracaoRemota": "concluida_sem_alterar_originais",
+      "preview": "dpl_97HR5UCQYi3vqY9VwGj99sfEcbPs",
+      "deployment": "dpl_97HR5UCQYi3vqY9VwGj99sfEcbPs"
     },
     {
       "id": "recebimentos_presencial",
-      "estado": "preparado_localmente",
+      "estado": "ativo",
       "flag": "CAMPO_WEB_INDEPENDENTE",
-      "ativado": false,
-      "versao": "3.4.0.134",
-      "validacaoAutenticada": "pendente_do_preview_conjunto",
-      "envioVercel": "candidato_pendente",
+      "ativado": true,
+      "versao": "3.4.0.139",
+      "validacaoAutenticada": "concluida_com_sessao_real_master_e_administrador",
+      "envioVercel": "promovido_e_dominio_confirmado",
       "validacaoLocal": "build_next_e_typescript_aprovados;_85_testes_automatizados;_30_verificacoes_http_locais",
       "provisionamentoRemoto": "projeto_e_configuracao_prontos",
       "configuracaoComercial": "flags_publicas_obrigatorias_no_provisionamento_antes_do_aceite",
       "projetoId": "prj_iW4P5avASE0vPRpysdBQg886engO",
       "projeto": "avanta-campo",
-      "configuracaoRemota": "concluida_sem_alterar_originais"
+      "configuracaoRemota": "concluida_sem_alterar_originais",
+      "preview": "dpl_29fqqgaSeDGYwcULF7cuHJN4apmB",
+      "deployment": "dpl_29fqqgaSeDGYwcULF7cuHJN4apmB"
     },
     {
       "id": "importador",
-      "estado": "preparado_localmente",
+      "estado": "ativo",
       "flag": "IMPORTADOR_WEB_INDEPENDENTE",
-      "ativado": false,
-      "versao": "3.4.0.135",
-      "validacaoAutenticada": "pendente_do_preview_conjunto",
-      "envioVercel": "candidato_pendente",
+      "ativado": true,
+      "versao": "3.4.0.139",
+      "validacaoAutenticada": "concluida_com_sessao_real_master_e_administrador",
+      "envioVercel": "promovido_e_dominio_confirmado",
       "validacaoLocal": "build_next_typescript;_81_testes_automatizados;_8_verificacoes_http_locais",
       "provisionamentoRemoto": "projeto_e_configuracao_prontos",
       "projetoId": "prj_ZN4RMEKzJCh2FBcvduSXQrzKGCy8",
       "projeto": "avanta-importador",
-      "configuracaoRemota": "concluida_sem_alterar_originais"
+      "configuracaoRemota": "concluida_sem_alterar_originais",
+      "preview": "dpl_GWJuMavwGVcLVCrVZpfF7JcwXawZ",
+      "deployment": "dpl_GWJuMavwGVcLVCrVZpfF7JcwXawZ"
     }
   ],
   "conferenciaComercialDoLote": {
@@ -100,12 +114,12 @@
     "origem": "Gestão produção; originais preservados",
     "exigirBuildComConfiguracaoAtualAntesDoAceite": true
   },
-  "proximosEnviosVercel": "previews_autorizados;_producao_somente_apos_validacao_autenticada",
+  "proximosEnviosVercel": "roteamento_automatico_por_modulo",
   "preparacaoLocalConcluida": true,
-  "proximaEtapa": "concluir_testes_e_configuracao_segura;_montar_preview_conjunto_sem_trocar_producao",
+  "proximaEtapa": "publicar_somente_os_projetos_afetados_pelos_arquivos_alterados",
   "roteamentoAutomatico": {
     "preparado": true,
-    "instaladoNoPipelinePrincipal": false,
+    "instaladoNoPipelinePrincipal": true,
     "instrucaoPermanenteRegistrada": true,
     "documento": "planejamento/publicacao-por-modulo.md"
   },
@@ -154,7 +168,7 @@
     "originaisPreservados": true,
     "valoresExibidosOuSalvosLocalmente": false
   },
-  "validacaoConjuntaAutorizada": true,
+  "validacaoConjuntaAutorizada": false,
   "tecnicoPontoConcluido": {
     "deployment": "dpl_6i6nvrZBz6wkXmtwCWfwTLkLBiXU",
     "versao": "3.4.0.138",
@@ -166,5 +180,6 @@
     "chaveEfemeraRemovida": true,
     "configuracoesPonto": 10
   },
-  "previewsPrecisamDeValidacaoAutenticada": true
+  "previewsPrecisamDeValidacaoAutenticada": true,
+  "ultimaGestaoDeploymentId": "dpl_7xxZ3F6d3kvXWpN9ZB7e6KPsEa8C"
 }

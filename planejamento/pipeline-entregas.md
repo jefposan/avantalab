@@ -169,3 +169,27 @@ A fila mantém checkpoint por SHA para retomar sem repetir candidatos já
 enviados; divergência de SHA exige revisão antes de gastar novos builds.
 A ponte Campo é preparada automaticamente no pacote Mobile no candidato e
 quando Campo estiver marcado como ativado na entrega oficial.
+
+
+## Lote 3.4.0.139 ativado
+
+Ativação conjunta autorizada e conferida nos oito domínios da Gestão. Os sete
+artefatos independentes foram reaproveitados. Uma correção de configuração
+exigiu novo build somente da Gestão: CRM_WEB_ORIGIN aponta ao domínio
+confirmado do projeto, https://avanta-crm-one.vercel.app. O default no código
+foi alinhado à configuração efetiva, sem recompilar os módulos. Chaves originais
+permanecem preservadas. Fontes do deployment e registro pós-ativação são SHAs
+distintos; não interpretar o registro como outro build publicado.
+
+As próximas entregas partem da main oficial em checkout isolado;
+`node scripts/preparar-escopo-publicacao.mjs PACOTE` registra a base antes de editar e
+`npm run publicar:vercel -- --diretorio PACOTE --producao` determina os projetos
+pelos arquivos alterados. Não forçar Gestão como destino de mudanças próprias
+dos módulos nem reaplicar ativaçãoConjunta. Alterações compartilhadas podem
+legitimamente afetar mais de um projeto. Git deployment automático continua
+desabilitado: um push isolado não substitui o pipeline oficial.
+
+A reversão operacional usa o recibo transicao-lote-validado.json e o deployment
+Root anterior dpl_WwKY7H8DYWmr8ABd39ZUXyPeg8o7. Domínio canônico do CRM foi
+identificado após sua promoção; seu estado anterior não foi documentado, então
+a reversão da Gestão preserva esse alias em vez de apagá-lo ou adivinhar a base.

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "baseSha": "2a16fb91e5e00307243832c0a00f0e247a7ea45e",
-  "ativacaoConjunta": true,
+  "baseSha": "e1275eb76d7505f1078c888379168a705667a996",
+  "ativacaoConjunta": false,
   "configuracoesAlteradas": [],
   "resumos": {
     "importador": "preparar importação assistida em projeto próprio, com conferência, rascunhos e confirmação preservados",

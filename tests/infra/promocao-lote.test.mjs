@@ -27,3 +27,10 @@ test('entrada oficial bloqueia execução sem autorização antes de chamar o pr
  let error;try{await run(process.execPath,[resolve('scripts/publicar-vercel.mjs'),'--promover-lote-validado','--diretorio',pkg,'--aceite',accept,'--executar'],{env:{...process.env,AVANTA_VERCEL_CLI:cli}})}catch(e){error=e;}
  assert.ok(error);assert.match(error.stderr,/troca pública ainda não foi autorizada/);await assert.rejects(readFile(marker),{code:'ENOENT'});
 });
+
+import {reconciliarRetomada} from '../../scripts/publicar-lote-validado.mjs';
+test('retomada preserva base original e só aceita os mesmos sete artefatos antes da troca pública',()=>{
+ const targets=Object.fromEntries([...Object.keys(loteModules),'gestao'].map(id=>[id,{id:'dpl_'+id}]));const previous={sourceMainSha:'a'.repeat(40),rollbackDeploymentId:'dpl_old',targets,originalDomains:{'avantalab.com.br':'dpl_old'},moduleDomains:{custos:{canonical:'avanta-custos.vercel.app',previousDeploymentId:null}},applied:[{action:'promote-module',id:'custos'}]};
+ const plan={...previous,targets:{...targets,gestao:{id:'dpl_corrected'}},applied:[],moduleDomains:{custos:{previousDeploymentId:'dpl_custos'}}};const resumed=reconciliarRetomada(plan,previous);assert.equal(resumed.moduleDomains.custos.previousDeploymentId,null);assert.equal(resumed.targets.gestao.id,'dpl_corrected');assert.equal(resumed.previousManagementCandidate.id,'dpl_gestao');assert.equal(resumed.moduleDomains.crm.canonical,'avanta-crm-one.vercel.app');assert.equal(resumed.moduleDomains.crm.preserveOnRollback,true);assert.deepEqual(resumed.applied,previous.applied);
+ for(const change of [{publicDomainsConfirmed:true},{sourceMainSha:'b'.repeat(40)},{applied:[{action:'add-routing-flag'}]},{originalDomains:{'avantalab.com.br':'dpl_other'}},{targets:{...targets,crm:{id:'dpl_other'}}}])assert.throws(()=>reconciliarRetomada(plan,{...previous,...change}));
+});

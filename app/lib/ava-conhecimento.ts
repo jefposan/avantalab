@@ -1,3 +1,4 @@
+// Revisão da ativação 3.4.0.139: mesmos endereços, sessão e permissões; sem impacto operacional adicional, sem reconexão.
 // Revisão 3.4.0.139: validação autenticada e controle de transição revisados; sem impacto operacional adicional.
 // Revisão 3.4.0.139: Candidatos dos módulos e da Gestão serão validados sem promoção, com sessão, permissões e dados preservados. O encaminhamento de teste só atende o endereço de validação e o deployment candidato; domínios dos clientes permanecem fora dele. Sem impacto operacional na produção enquanto a ativação não for validada.
 // Revisão 3.4.0.138: Corrigido o empacotamento nos testes da Vercel sem pasta Git, usando inventário versionado e validado antes do envio. Sem impacto operacional na produção; build técnico anterior falhou antes da transferência, sem promoção. Chaves e endereços originais preservados.

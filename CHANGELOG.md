@@ -1,7 +1,7 @@
-## 3.4.0.139 — Lote: preparar validação conjunta sem promover produção
+## 3.4.0.139 — Lote: validação conjunta e ativação guardada dos módulos
 
 - Validação autenticada dos sete módulos concluída com Master/Administrador; Importador leu e retomou CSV fictício, descartado sem despesas. Retorno Google temporário removido, mantendo 11 originais.
-- Prepara promoção guardada dos oito artefatos já compilados, com testemunho canônico, reversão, novas bases por módulo e bloqueio sem autorização pública. Nenhuma promoção nesta etapa.
+- Ativação conjunta autorizada pelo responsável, com testemunho canônico, reversão, novas bases por módulo e retomada parcial sem repetir os sete módulos. CRM usa o domínio confirmado `avanta-crm-one.vercel.app`; um build corretivo da Gestão preserva os artefatos dos módulos e a produção anterior até a validação final.
 
 - Complemento da preparação 3.4.0.139: teste de entrega Mobile isola as flags de roteamento; reuso de candidatos exige ancestralidade e diff restrito a testes/controlador. Sem alteração funcional, de versão ou configuração dos módulos já compilados.
 

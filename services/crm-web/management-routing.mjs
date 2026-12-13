@@ -1,4 +1,4 @@
-export const crmOrigin='https://avanta-crm.vercel.app';
+export const crmOrigin='https://avanta-crm-one.vercel.app';
 export const crmAssets='/crm-assets';
 export const sharedManagementPaths=['/api/modulos/acesso','/api/modulos/permissoes','/api/acessos-usuario','/api/cobranca/sessoes','/api/perfil-aparencia','/recursos/padrao-avanta/:path*'];
 export function isCrmRoute(file){return ['app/crm/page.tsx','app/api/modulos/crm/route.ts'].includes(file);}

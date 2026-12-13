@@ -5,5 +5,5 @@ test('CRM separa suas entradas e quadro estático sem capturar concessões, cobr
  for(const f of ['app/api/modulos/acesso/route.ts','app/api/cobranca/modulos/assinar/route.ts','app/projetos/page.tsx'])assert.equal(isCrmRoute(f),false);
  assert.equal(isCrmAsset('public/crm-board/board.js'),true);assert.equal(isCrmAsset('public/crm-board/vendor/dnd.js'),true);assert.equal(isCrmAsset('public/crm-board-externo/board.js'),false);
  for(const bad of ['http://host','https://user:pass@host','https://host/path','https://host?token=x'])assert.throws(()=>crmRoutes(bad));
- for(const r of crmRoutes())assert.equal(r.destination,'https://avanta-crm.vercel.app'+r.source);
+ for(const r of crmRoutes())assert.equal(r.destination,'https://avanta-crm-one.vercel.app'+r.source);
 });
