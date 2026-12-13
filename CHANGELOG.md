@@ -1,5 +1,9 @@
 ## 3.4.0.141 — Gestão: executar consulta CDI em São Paulo
 
+## 3.4.0.142
+
+- Site público: atualiza a apresentação do AvantaVendas e adiciona páginas para Vendas e emissão de NF-e, Custos e Precificação, CRM de Vendas e Projetos.
+
 - A validação da 3.4.0.140 confirmou timeout antes de qualquer resposta HTTP no ambiente iad1 da Vercel; a correção do cache permanece, mas não resolveu a conexão com a origem.
 - Direciona somente `/api/taxa-cdi` ao runtime Edge em São Paulo (`gru1`), mantendo validação, limite de oito segundos, log seguro e cache público apenas do resultado válido. Demais rotas e módulos conservam sua configuração.
 

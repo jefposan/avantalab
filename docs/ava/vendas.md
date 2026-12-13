@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.141 -->
+<!-- ava-version: 3.4.0.142 -->
+
+> Revisão 3.4.0.142: atualização das páginas públicas de módulos e AvantaVendas. Sem impacto operacional.
 
 > Revisão 3.4.0.141: ajuste de execução da consulta CDI do site público em São Paulo após timeout na Vercel. Sem impacto operacional nos módulos ou necessidade de reconexão; taxa manual permanece disponível.
 

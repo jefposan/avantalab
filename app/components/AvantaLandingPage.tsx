@@ -25,10 +25,7 @@ const destinosProximaRolagem = ['recursos', 'nossos-apps', 'como-funciona', 'ia-
 type RecursoIcone = 'ponto' | 'mapa' | 'vendas' | 'financeiro' | 'empresas' | 'usuarios' | 'extrato' | 'indicadores' | 'insights' | 'backup' | 'visual';
 
 const recursos: readonly [string, string, RecursoIcone | 'ava'][] = [
-  ['Controle de Ponto', 'Acompanhe jornada, registros, ajustes e relatórios da equipe em um só lugar.', 'ponto'],
-  ['Mapa mental', 'Organize ideias, conexões e próximos passos em uma visão visual para dar clareza aos seus projetos.', 'mapa'],
   ['Ava, sua assistente de IA', 'Tire dúvidas sobre o sistema e entenda seus números com explicações em linguagem simples.', 'ava'],
-  ['Vendas Mobile', 'Leve clientes, produtos, pedidos e pagamentos para a rotina comercial pelo celular.', 'vendas'],
   ['Financeiro sob controle', 'Organize receitas, despesas, pagamentos programados e reservas em uma visão clara do seu dia a dia.', 'financeiro'],
   ['Gestão unificada de múltiplas empresas', 'Acompanhe perfis empresariais em um só lugar, com a visão certa para cada operação.', 'empresas'],
   ['Adicione usuários com acesso gerenciável', 'Inclua pessoas no perfil e defina, como gestor, o que cada uma pode visualizar e administrar.', 'usuarios'],
@@ -59,10 +56,12 @@ function IconeRecurso({ nome }: { nome: RecursoIcone }) {
 }
 
 const solucoes = [
-  ['/gestao-financeira', 'Gestão financeira empresarial', 'Organize receitas, despesas, indicadores e rotinas da empresa em uma única visão.'],
-  ['/controle-financeiro-pessoal', 'Controle financeiro pessoal', 'Comece pelo celular, sem cartão, para acompanhar sua vida financeira com clareza.'],
   ['/controle-de-ponto', 'Controle de ponto', 'Acompanhe jornada, registros e relatórios da equipe como parte da operação.'],
-  ['/vendas-mobile', 'Vendas Mobile', 'Leve clientes, produtos, pedidos e pagamentos para a rotina comercial no celular.'],
+  ['/vendas-mobile', 'AvantaVendas', 'Para representantes comerciais: carteira de clientes, catálogo, pedidos, consignados e pagamentos.'],
+  ['/vendas-e-emissao-de-notas', "Vendas, serviços e emissão de notas fiscais (NF-e)", "Acompanhe vendas e serviços, estoque e recebimentos. Conheça a emissão de NF-e de produtos no AvantaLab."],
+  ['/custos-e-precificacao', "Custos e Precificação", "Componha custos, consulte o histórico e simule preços e margens de venda."],
+  ['/crm-de-vendas', "CRM de Vendas", "Organize clientes em quadros e acompanhe as negociações e os próximos retornos."],
+  ['/gestao-de-projetos', "Projetos", "Planeje projetos, organize ideias em mapas mentais e acompanhe etapas, tarefas e responsáveis."],
 ];
 
 const etapas = [
@@ -197,16 +196,17 @@ export function AvantaLandingPage({ contexto = 'gestao' }: { contexto?: 'laborat
           <h2 className={styles.resourcesTitle}>Menos planilhas espalhadas. Mais contexto para agir.</h2>
           <p className={styles.sectionLead}>Uma base única para cuidar do financeiro e acompanhar a operação com consistência.</p>
           <div className={styles.resourceGrid}>{recursos.map(([titulo, texto, icone]) => <article className={styles.resourceCard} key={titulo}>{icone === 'ava' ? <span className={avaBadge.logo}><Image src="/images/ava-logo-principal.png" alt="Logo da Ava" width={768} height={420} /></span> : <span><IconeRecurso nome={icone} /></span>}<h3>{titulo}</h3><p>{texto}</p></article>)}</div>
+          <p className={styles.sectionLead}><Link href="/gestao-financeira">Gestão financeira empresarial</Link> · <Link href="/controle-financeiro-pessoal">Controle financeiro pessoal</Link></p>
         </div>
       </section>
 
       <section className={`${styles.section} ${solutionsStyles.section}`} id="solucoes" aria-labelledby="titulo-solucoes">
         <div className={styles.wrap}>
-          <p className={styles.kicker}>Soluções AvantaLab</p>
-          <h2 id="titulo-solucoes">A solução certa para cada parte da sua rotina.</h2>
-          <p className={styles.sectionLead}>Conheça como o AvantaLab organiza o financeiro, a equipe e a operação em diferentes momentos do seu dia a dia.</p>
+          <p className={styles.kicker}>Módulos para sua operação</p>
+          <h2 id="titulo-solucoes">Áreas completas para sua empresa avançar.</h2>
+          <p className={styles.sectionLead}>Conheça os módulos especializados do AvantaLab.</p>
           <div className={solutionsStyles.grid}>
-            {solucoes.map(([href, titulo, texto]) => <Link className={solutionsStyles.card} href={href} key={href}><span className={solutionsStyles.icon} aria-hidden="true">↗</span><h3>{titulo}</h3><p>{texto}</p><b>Conhecer solução <i aria-hidden="true">→</i></b></Link>)}
+            {solucoes.map(([href, titulo, texto]) => <Link className={solutionsStyles.card} href={href} key={href}><span className={solutionsStyles.icon} aria-hidden="true">↗</span><h3>{titulo}</h3><p>{texto}</p><b>Conhecer <i aria-hidden="true">→</i></b></Link>)}
           </div>
         </div>
       </section>
@@ -255,7 +255,7 @@ export function AvantaLandingPage({ contexto = 'gestao' }: { contexto?: 'laborat
           <h2 id="titulo-solucoes-avantalab">Tecnologia para organizar a operação depois que a marca começa a avançar.</h2>
           <p className={styles.sectionLead}>Conheça as soluções para o financeiro, a equipe e a rotina comercial da sua empresa.</p>
           <div className={solutionsStyles.grid}>
-            {solucoes.map(([href, titulo, texto]) => <Link className={solutionsStyles.card} href={href} key={href}><span className={solutionsStyles.icon} aria-hidden="true">↗</span><h3>{titulo}</h3><p>{texto}</p><b>Conhecer solução <i aria-hidden="true">→</i></b></Link>)}
+            {solucoes.map(([href, titulo, texto]) => <Link className={solutionsStyles.card} href={href} key={href}><span className={solutionsStyles.icon} aria-hidden="true">↗</span><h3>{titulo}</h3><p>{texto}</p><b>Conhecer <i aria-hidden="true">→</i></b></Link>)}
           </div>
         </div>
       </section>

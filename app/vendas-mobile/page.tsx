@@ -1,4 +1,52 @@
 import PublicSeoPage, { metadataPublicSeoPage, type PublicSeoPageData } from '../components/PublicSeoPage';
-const data: PublicSeoPageData = { slug: 'vendas-mobile', eyebrow: 'Vendas Mobile', title: 'Vendas mobile para acompanhar sua operação onde estiver.', description: 'Organize clientes, produtos, pedidos e pagamentos pelo celular com o Vendas Mobile do AvantaLab.', intro: 'O Vendas Mobile aproxima a rotina comercial do dia a dia, com liberdade para usar individualmente ou integrar à gestão da equipe.', benefits: [['Rotina comercial no celular', 'Consulte clientes, produtos, pedidos e pagamentos durante o atendimento.'], ['Uso individual gratuito', 'O acesso individual ao Vendas Mobile permanece gratuito para quem cria a conta diretamente nele.'], ['Integração para a equipe', 'No perfil empresarial, instale o módulo para vincular conteúdo e perfil financeiro à equipe.']], steps: [['Crie sua conta', 'Comece pelo acesso individual no Vendas Mobile.'], ['Organize vendas e clientes', 'Cadastre produtos, registre pedidos e acompanhe pagamentos.'], ['Integre quando precisar', 'Use um plano empresarial para conectar a equipe e o perfil financeiro.']], faq: [['O Vendas Mobile é gratuito?', 'Sim, o uso individual é gratuito quando a conta é criada diretamente pelo próprio Vendas Mobile.'], ['Quando preciso do módulo empresarial?', 'O módulo é indicado para vincular perfil financeiro e conteúdo à equipe dentro da gestão empresarial.'], ['O Business Pro inclui o módulo?', 'Sim. Ele está incluído no Business Pro e pode ser instalado quando você quiser usá-lo.']], cta: 'Leve a rotina comercial para o celular e integre a equipe quando for necessário.' };
+
+const data: PublicSeoPageData = {
+  "slug": "vendas-mobile",
+  "eyebrow": "AvantaVendas",
+  "title": "AvantaVendas para representantes comerciais",
+  "description": "Organize carteira de clientes, catálogo, pedidos, consignados e pagamentos pelo celular.",
+  "intro": "Acompanhe sua carteira e registre as operações comerciais durante as visitas aos clientes.",
+  "benefits": [
+    [
+      "Clientes e catálogo",
+      "Consulte sua carteira, apresente produtos e organize materiais de divulgação."
+    ],
+    [
+      "Pedidos e consignados",
+      "Registre pedidos, acompanhe produtos em consignação e converta quantidades vendidas em pedido."
+    ],
+    [
+      "Pagamentos e agenda",
+      "Registre pagamentos, compartilhe comprovantes e acompanhe seus compromissos."
+    ]
+  ],
+  "steps": [
+    [
+      "Organize a carteira",
+      "Cadastre seus clientes e prepare seu catálogo."
+    ],
+    [
+      "Registre a visita",
+      "Crie pedidos ou registre consignações e pagamentos."
+    ]
+  ],
+  "faq": [
+    [
+      "Posso usar o AvantaVendas individualmente?",
+      "Sim. Você pode criar sua conta diretamente no aplicativo e usar o acesso individual gratuito."
+    ],
+    [
+      "O app pode receber o catálogo da empresa?",
+      "Sim. Com o vínculo autorizado, a equipe pode acessar o catálogo e os materiais disponibilizados pela empresa."
+    ]
+  ],
+  "cta": "Conheça AvantaVendas no AvantaLab.",
+  "actionHref": "/baixar/avantavendas",
+  "actionLabel": "Baixar AvantaVendas"
+};
+
 export const metadata = metadataPublicSeoPage(data);
-export default function Page() { return <PublicSeoPage data={data} />; }
+
+export default function Page() {
+  return <PublicSeoPage data={data} />;
+}

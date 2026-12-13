@@ -1361,7 +1361,7 @@ const carregarSolicitacoesAprovacao = useCallback(async () => {
       telefone: solicitacao.telefone ? String(solicitacao.telefone) : null,
       solicitadoEm: String(solicitacao.solicitado_em || new Date().toISOString()),
       perfilNome: nomeEmpresaAtual || 'Perfil atual',
-      sistema: 'Vendas Mobile',
+      sistema: 'AvantaVendas',
     })));
     setAcessosVendasAprovados((vinculosRes.data || []).map((vinculo: Record<string, unknown>) => {
       return {
@@ -1371,7 +1371,7 @@ const carregarSolicitacoesAprovacao = useCallback(async () => {
         telefone: vinculo.telefone ? String(vinculo.telefone) : null,
         aprovadoEm: String(vinculo.atualizado_em || vinculo.criado_em || new Date().toISOString()),
         perfilNome: nomeEmpresaAtual || 'Perfil atual',
-        sistema: 'Vendas Mobile',
+        sistema: 'AvantaVendas',
         papel: [vinculo.novidades_ativas !== false && 'Notícias', vinculo.divulgacao_ativa !== false && 'Divulgação', vinculo.catalogo_ativo !== false && 'Catálogo'].filter(Boolean).join(' • ') || 'Nenhum conteúdo ativo',
         status: 'ativo',
       };
@@ -1404,7 +1404,7 @@ const analisarSolicitacaoAprovacao = async (solicitacao: SolicitacaoAprovacao, a
     }
     await carregarSolicitacoesAprovacao();
     abrirAviso(aprovar ? 'Acesso aprovado' : 'Solicitação rejeitada', aprovar
-      ? `${solicitacao.nome} já pode acessar o Vendas Mobile deste perfil.`
+      ? `${solicitacao.nome} já pode acessar o AvantaVendas deste perfil.`
       : `A solicitação de ${solicitacao.nome} foi rejeitada.`, undefined, 'sucesso');
   } finally {
     setAprovacaoProcessandoId(null);
@@ -1421,8 +1421,8 @@ const gerenciarAcessoVendas = async (acesso: AcessoVendasAprovado, acao: 'revoga
     }
     await carregarSolicitacoesAprovacao();
     abrirAviso(acao === 'revogar' ? 'Acesso revogado' : acao === 'reativar' ? 'Acesso reativado' : 'Acesso excluído', acao === 'revogar'
-      ? `${acesso.nome} não poderá mais entrar no Vendas Mobile.`
-      : acao === 'reativar' ? `${acesso.nome} voltou a ter acesso ao Vendas Mobile.` : `O vínculo de ${acesso.nome} foi excluído.`, undefined, 'sucesso');
+      ? `${acesso.nome} não poderá mais entrar no AvantaVendas.`
+      : acao === 'reativar' ? `${acesso.nome} voltou a ter acesso ao AvantaVendas.` : `O vínculo de ${acesso.nome} foi excluído.`, undefined, 'sucesso');
   } finally {
     setAprovacaoProcessandoId(null);
   }
@@ -1431,8 +1431,8 @@ const gerenciarAcessoVendas = async (acesso: AcessoVendasAprovado, acao: 'revoga
 const confirmarGerenciamentoAcesso = (acesso: AcessoVendasAprovado, acao: 'revogar' | 'reativar' | 'excluir') => {
   abrirConfirmacao({
     titulo: acao === 'revogar' ? 'Revogar acesso?' : acao === 'reativar' ? 'Reativar acesso?' : 'Excluir vínculo?',
-    mensagem: acao === 'revogar' ? `${acesso.nome} perderá o acesso ao Vendas Mobile deste perfil.` : acao === 'reativar'
-      ? `${acesso.nome} voltará a acessar o Vendas Mobile deste perfil.` : `O vínculo de ${acesso.nome} será apagado. Para voltar, o usuário precisará informar o código e solicitar uma nova aprovação.`,
+    mensagem: acao === 'revogar' ? `${acesso.nome} perderá o acesso ao AvantaVendas deste perfil.` : acao === 'reativar'
+      ? `${acesso.nome} voltará a acessar o AvantaVendas deste perfil.` : `O vínculo de ${acesso.nome} será apagado. Para voltar, o usuário precisará informar o código e solicitar uma nova aprovação.`,
     textoConfirmar: acao === 'revogar' ? 'Revogar acesso' : acao === 'reativar' ? 'Reativar acesso' : 'Excluir vínculo',
     acao: async () => { await gerenciarAcessoVendas(acesso, acao); },
   });
@@ -1442,8 +1442,8 @@ const confirmarAnaliseSolicitacao = (solicitacao: SolicitacaoAprovacao, aprovar:
   abrirConfirmacao({
     titulo: aprovar ? 'Aprovar acesso?' : 'Rejeitar solicitação?',
     mensagem: aprovar
-      ? `${solicitacao.nome} terá acesso ao Vendas Mobile no perfil ${solicitacao.perfilNome}.`
-      : `${solicitacao.nome} não terá acesso ao Vendas Mobile neste perfil.`,
+      ? `${solicitacao.nome} terá acesso ao AvantaVendas no perfil ${solicitacao.perfilNome}.`
+      : `${solicitacao.nome} não terá acesso ao AvantaVendas neste perfil.`,
     textoConfirmar: aprovar ? 'Aprovar acesso' : 'Rejeitar',
     acao: async () => { await analisarSolicitacaoAprovacao(solicitacao, aprovar); },
   });
@@ -2439,7 +2439,7 @@ useEffect(() => {
       setFaturamentosEntradasConsolidados([]);
     }
 
-    // Mantém a receita consolidada do Vendas Mobile atualizada a cada acesso
+    // Mantém a receita consolidada do AvantaVendas atualizada a cada acesso
     // ao perfil, sem bloquear o restante do carregamento caso o módulo não exista.
     if(!localRevenueLabActive()) await Promise.all([
       supabase.rpc('atualizar_receita_vendas_mobile_gestao_rpc', { p_empresa_id: empresaId }),
@@ -7438,7 +7438,7 @@ const alertasSistema = useMemo(() => {
     alertas.unshift({
       id: 'aprovacoes-vendas-pendentes',
       titulo: `${quantidade} aprovação${quantidade > 1 ? 'ões' : ''} pendente${quantidade > 1 ? 's' : ''}`,
-      mensagem: `${quantidade === 1 ? 'Há uma solicitação' : 'Há solicitações'} aguardando acesso ao Vendas Mobile deste perfil.`,
+      mensagem: `${quantidade === 1 ? 'Há uma solicitação' : 'Há solicitações'} aguardando acesso ao AvantaVendas deste perfil.`,
       acaoTexto: 'Ver aprovações',
       acao: abrirAprovacoes,
       naoLida: true,

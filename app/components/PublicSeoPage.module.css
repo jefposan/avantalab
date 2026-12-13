@@ -40,3 +40,12 @@
 .footer a { color: #e9f7ff; text-decoration: none; }
 .footer small { color: #a7c8dd; }
 @media (max-width: 760px) { .nav, .wrap { width: min(100% - 32px, 1120px); } .nav { min-height: 64px; } .navActions .login { display: none; } .navActions .button { min-height: 42px; padding: 0 13px; font-size: .88rem; } .hero { padding: 58px 0 48px; } .grid, .steps { grid-template-columns: 1fr; } .section { padding: 48px 0; } .footerContent { align-items: flex-start; flex-direction: column; } }
+
+.homeLink { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; color: #164b79; font-weight: 650; text-decoration: none; }
+.homeLink:hover { text-decoration: underline; }
+.homeLink:focus-visible { outline: 2px solid #003e73; outline-offset: 2px; border-radius: 6px; }
+@media (max-width: 760px) {
+  .nav { gap: 8px; }
+  .brand img { width: clamp(96px, 31vw, 154px); height: auto; }
+  .navActions { gap: 8px; white-space: nowrap; }
+}

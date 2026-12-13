@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "9b99fe72d0d62eb3394fb283baa639f5f56b326c",
+  "baseSha": "7891fd5688e3475e03389aa5aab060d23b80e765",
   "configuracoesAlteradas": [],
   "resumos": {
-    "gestao": "executar consulta CDI em São Paulo após timeout na origem, preservando cache validado e diagnóstico seguro"
+    "gestao": "atualizar a landing e apresentar os módulos, o AvantaVendas e a emissão de NF-e"
   }
 }

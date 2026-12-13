@@ -26,8 +26,8 @@ const aplicativos: readonly AppAvanta[] = [
   },
   {
     nome: 'AvantaVendas',
-    contexto: 'Sua rotina comercial no celular',
-    descricao: 'Cuide de clientes, produtos, pedidos, pagamentos e materiais de divulgação sem depender do computador.',
+    contexto: 'Para representantes comerciais',
+    descricao: 'Leve sua carteira de clientes e seu catálogo para as visitas. Registre pedidos, consignados e pagamentos e acompanhe sua agenda pelo celular.',
     icone: '/images/avanta-vendas-pwa-512.png',
     tela: '/images/landing/avantavendas-dashboard.jpg',
     appStoreUrl: AVANTAVENDAS_APP_STORE_URL_PADRAO,

@@ -34,7 +34,7 @@ const recursosPremium = [
   'Tudo do Free, mais:',
   'Ava (IA), análises e exportação/backup',
   'Agenda, notificações e múltiplos perfis',
-  'Organização avançada e integração com Vendas Mobile',
+  'Organização avançada e integração com AvantaVendas',
 ];
 
 const recursosBusiness = [
