@@ -1,5 +1,8 @@
 ## 3.4.0.139 — Lote: preparar validação conjunta sem promover produção
 
+- Validação autenticada dos sete módulos concluída com Master/Administrador; Importador leu e retomou CSV fictício, descartado sem despesas. Retorno Google temporário removido, mantendo 11 originais.
+- Prepara promoção guardada dos oito artefatos já compilados, com testemunho canônico, reversão, novas bases por módulo e bloqueio sem autorização pública. Nenhuma promoção nesta etapa.
+
 - Complemento da preparação 3.4.0.139: teste de entrega Mobile isola as flags de roteamento; reuso de candidatos exige ancestralidade e diff restrito a testes/controlador. Sem alteração funcional, de versão ou configuração dos módulos já compilados.
 
 - Prepara candidatos de sete módulos, todos sem atribuir domínios, seguidos de um único candidato da Gestão; verifica recursos e recusa de APIs anônimas antes de enviar a Gestão.

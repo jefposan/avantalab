@@ -353,7 +353,12 @@ export async function publicar({ pasta, mensagemEntrega, tecnicoPonto = false, s
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
-    const {publicarAutomatico}=await import('./publicar-modulos.mjs');
-    await publicarAutomatico(process.argv.slice(2),{publicar});
+    if(process.argv.includes('--promover-lote-validado')){
+      const {promoverLoteValidado}=await import('./publicar-lote-validado.mjs');
+      await promoverLoteValidado(process.argv.slice(2),{conferirFila,conferirBase,conferirProducaoDoDominio,conferirMetadadosGitProducao,conferirBuildProjeto,comTrava});
+    }else{
+      const {publicarAutomatico}=await import('./publicar-modulos.mjs');
+      await publicarAutomatico(process.argv.slice(2),{publicar});
+    }
   } catch (erro) { console.error(erro.message); process.exitCode = 1; }
 }

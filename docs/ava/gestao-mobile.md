@@ -6429,3 +6429,5 @@ Revisão 3.2.0.482: geração do DANFE não invalida o link temporário pelo tem
 - Revisão 3.4.0.114: Sem impacto operacional. Card de Produtos cadastrados reorganizado no Anúncios Marketplace.
 
 > Revisão 3.4.0.122: sem impacto operacional neste ambiente.
+
+Revisão complementar 3.4.0.139: validação autenticada e controlador da transição dos módulos revisados; sem impacto operacional adicional para a Ava. Ativação pública permanece pendente de autorização.
