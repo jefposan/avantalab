@@ -3589,3 +3589,5 @@ GUIAS['gestao-mobile'] += ' Em Receitas do mês, o AvantaVendas aparece em uma e
 // Revisão 3.4.0.133: no AvantaPreços, a permissão Editar preços também libera a descrição do cadastro, respeitando o canal e a proteção do catálogo.
 
 GUIAS['vendas'] += ' A rejeição SEFAZ 539 indica que esta série e este número já constam em outra chave. O número fica vinculado à tentativa. Confira o histórico fiscal oficial da série antes de ajustar a numeração. Após restaurar o banco, reconcilie o histórico com a cópia fiscal independente antes de voltar a emitir.';
+
+GUIAS['vendas'] += ' O AvantaLab confere a numeração de produção na cópia fiscal independente ao reservar e registra cada tentativa antes do envio. Se a cópia falhar, retome a mesma nota quando a guarda voltar. O histórico local não atesta números emitidos em outro sistema.';

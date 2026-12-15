@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "baseSha": "4ca49b1f9e27671b5c107f4b061db263515cbd2d",
+  "baseSha": "dfe22d80b38a35b75472fb6f7463005bb1eba3d4",
   "configuracoesAlteradas": [],
-  "resumos": { "vendas": "guardar uma cópia independente do histórico de numeração da NF-e" }
+  "resumos": { "vendas": "conferir a sequência da NF-e na cópia independente antes de transmitir" }
 }

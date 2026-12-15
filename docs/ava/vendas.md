@@ -1,6 +1,6 @@
-<!-- ava-version: 3.4.0.144 -->
+<!-- ava-version: 3.4.0.145 -->
 
-> Revisão 3.4.0.144. Se a SEFAZ retornar 539, o número permanece vinculado à tentativa. Confira o histórico oficial da série antes de ajustar a numeração. Após restaurar o banco fiscal, reconcilie as emissões e os protocolos posteriores ao ponto restaurado com a cópia independente antes de retomar a emissão.
+> Revisão 3.4.0.145. Ao emitir em produção, o AvantaLab confere a sequência no Supabase de backup e grava a tentativa antes de transmitir. Se a cópia estiver indisponível, aguarde e retome a mesma nota.  Se a SEFAZ retornar 539, o número permanece vinculado à tentativa. Confira o histórico oficial da série antes de ajustar a numeração. Após restaurar o banco fiscal, reconcilie as emissões e os protocolos posteriores ao ponto restaurado com a cópia independente antes de retomar a emissão.
 
 > Guarda de produção em 15/12/2026. O histórico de numeração, reservas, tentativas e retornos é copiado automaticamente para o projeto Supabase que guarda os XMLs. A fila preserva os registros até o recebimento da cópia. A restauração deve ser feita primeiro em um banco isolado, com conferência das reservas e dos arquivos. Antes de voltar a emitir, concilie o contador com o histórico recuperado e os retornos pendentes da SEFAZ.
 

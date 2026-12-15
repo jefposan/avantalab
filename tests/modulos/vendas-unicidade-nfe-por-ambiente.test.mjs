@@ -31,7 +31,7 @@ test('reserva a mesma série e número em ambientes distintos e mantém a sequê
       create schema auth;
       create table auth.users (id uuid primary key);
       create table public.empresas (id uuid primary key);
-      create table public.vendas_fiscal_rascunhos (id uuid, empresa_id uuid, operacao_id uuid, primary key (empresa_id,id));
+      create table public.vendas_fiscal_rascunhos (id uuid, empresa_id uuid, operacao_id uuid, emitente_retrato jsonb, primary key (empresa_id,id));
       create function public.vendas_rejeitar_alteracao_imutavel() returns trigger language plpgsql as $$
       begin raise exception 'Histórico imutável'; end; $$;
     `);
@@ -109,6 +109,28 @@ test('reserva a mesma série e número em ambientes distintos e mantém a sequê
       { environment: 'homologacao', next_number: 2 },
       { environment: 'producao', next_number: 10 },
     ]);
+    // Simula restaurar o banco com um contador que não viu as transmissões mais recentes.
+    await db.query(`insert into public.vendas_fiscal_rascunhos (id,empresa_id,emitente_retrato)
+      values ($1,$2,'{"document":"12345678000195"}')`, [historical, companyId]);
+    await db.query("update fiscal_private.emissions set draft_id=$1,state='prepared',number=null,series=null,reservation_id=null where id=$1", [historical]);
+    let backupFloor = null;
+    const readProductionNumberFloor = async (input) => {
+      assert.deepEqual(input, { issuer: '12345678000195', series: '2' });
+      return backupFloor;
+    };
+    const protectedService = createCommercialNfeNumberReservationService({
+      emissionLifecycle: createFiscalEmissionLifecycleService({
+        repository: createPostgresFiscalRepository({ pool, readProductionNumberFloor }),
+      }),
+    });
+    const reserveWithBackup = () => protectedService.reserve({
+      context, emissionId: historical, expectedVersion: 1, idempotencyKey: `guarded:${historical}`,
+    });
+    assert.equal((await reserveWithBackup()).errors[0].code, 'AV-FISCAL-NUMBER-BACKUP');
+    assert.equal((await sequences())[1].next_number, 10);
+    backupFloor = 15;
+    assert.equal((await reserveWithBackup()).result?.number, 16);
+    assert.equal((await reserveWithBackup()).result?.number, 16);
     assert.equal((await db.query('select count(*)::int as total from fiscal_private.transmission_attempts')).rows[0].total, 0);
   } finally {
     await db.close();

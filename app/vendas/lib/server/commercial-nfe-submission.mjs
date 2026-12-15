@@ -114,10 +114,24 @@ export function createCommercialNfeSubmissionService({ repository, certificateBi
           stage = 'registration';
           begun = await lifecycle.beginSubmission({ companyId: context.companyId, emissionId: normalizedEmissionId, expectedVersion, operationKey: normalizedKey, actorId: context.actorId, accessKey: data.emission.accessKey, signedChecksum: data.emission.signedChecksum, batchId, publicPayload: { authority: 'SEFAZ/SP', environment, synchronous: true } });
           if (begun?.reused) return { ok: false, errors: [issue('AV-NFE-SUBMISSION-IN-PROGRESS', 'authorization', 'Esta tentativa já foi registrada. Consulte a situação desta NF-e.')] };
-          if (begun?.ok) { stage = 'authority'; transmissionAttempted = true; }
+          if (begun?.ok) {
+            if (environment === 'producao' && artifactStorage.protectProductionNumber) {
+              const protectedNumber = await artifactStorage.protectProductionNumber({
+                issuer: data.draft.issuerSnapshot.document,
+                series: data.emission.series,
+                number: data.emission.number,
+                accessKey: data.emission.accessKey,
+                emissionId: normalizedEmissionId,
+                attempt: begun.attempt?.attemptNumber,
+              });
+              if (!protectedNumber) return { ok: false, errors: [issue('AV-NFE-SUBMISSION-NUMBER-BACKUP', 'number', 'Este número já está protegido na cópia fiscal. Consulte a situação da nota antes de prosseguir.')] };
+            }
+            stage = 'authority';
+            transmissionAttempted = true;
+          }
           return begun;
         } });
-        if (begun?.reused) return { ok: false, pendingRecovery: true, errors: authorization.errors || [] };
+        if (begun?.ok && !transmissionAttempted) return { ok: false, pendingRecovery: true, errors: authorization.errors || [] };
         if (!begun?.ok) return { ok: false, pendingRecovery: false, errors: authorization.errors?.length ? authorization.errors : [issue('AV-NFE-SUBMISSION-PREFLIGHT', 'submission', 'A conferência anterior ao envio não foi concluída. Nenhuma nota foi transmitida.')] };
         if (authorization.authorized === true && authorization.valid === true && authorization.protocolXml) {
           stage = 'protocol';
@@ -179,7 +193,7 @@ export function createCommercialNfeSubmissionService({ repository, certificateBi
         } else console.error('AVANTA_FISCAL_SUBMISSION', diagnostic);
         const [suffix, label] = SUBMISSION_STAGES[stage];
         const next = transmissionAttempted ? 'O resultado precisa ser consultado antes de qualquer nova transmissão.' : 'A SEFAZ não foi acionada nesta tentativa. Consulte a situação da mesma nota, sem criar outra.';
-        return { ok: false, pendingRecovery: transmissionAttempted, errors: [issue(`AV-NFE-SUBMISSION-${suffix}`, 'submission', `Falha interna na etapa de ${label}. ${next} Referência: ${diagnosticCode}.`)] };
+        return { ok: false, pendingRecovery: transmissionAttempted || begun?.ok === true, errors: [issue(`AV-NFE-SUBMISSION-${suffix}`, 'submission', `Falha interna na etapa de ${label}. ${next} Referência: ${diagnosticCode}.`)] };
       } finally {
         if (begun?.consultationLease) {
           try {

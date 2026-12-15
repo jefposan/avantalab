@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "3.4.0.144",
+  "version": "3.4.0.145",
   "files": [
     ".gitignore",
     ".vercelignore",
@@ -2776,6 +2776,7 @@
     "supabase/operations/rollback_usuario_areas.sql",
     "supabase/operations/vendas_backup_historico_fiscal_cron.sql",
     "supabase/operations/vendas_backup_historico_fiscal_destino.sql",
+    "supabase/operations/vendas_proteger_numeracao_fiscal.sql",
     "tests/admin/consulta-todos.test.mjs",
     "tests/admin/disparos-programados.test.mjs",
     "tests/ava/keyboard-viewport.test.mjs",

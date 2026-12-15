@@ -201,7 +201,7 @@ function transportResult(answer) {
   throw new Error('A resposta sintética do transporte não foi configurada.');
 }
 
-export async function createSyntheticNfeOrchestratorLab({ authorizationResponder, returnResponder, startPrepared = false, environment = 'homologacao', issuerDocument=ISSUER } = {}) {
+export async function createSyntheticNfeOrchestratorLab({ authorizationResponder, returnResponder, startPrepared = false, environment = 'homologacao', issuerDocument=ISSUER, protectProductionNumber } = {}) {
   const rootDirectory = await mkdtemp(join(tmpdir(), 'avantalab-nfe-orchestrator-lab-'));
   let cleaned = false;
   let currentTime = NOW;
@@ -278,7 +278,7 @@ export async function createSyntheticNfeOrchestratorLab({ authorizationResponder
         },
       },
       certificateBindingResolver: async () => ({ secureReference: 'certificate://laboratorio/sintetico', expectedMode: 'Certificado A1' }),
-      artifactStorage: storage,
+      artifactStorage: { ...storage, protectProductionNumber },
       authorizationAdapter,
       lifecycle,
     });

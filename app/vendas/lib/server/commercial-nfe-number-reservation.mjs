@@ -78,6 +78,7 @@ export function createCommercialNfeNumberReservationService({ emissionLifecycle 
         const known = {
           'AV-FISCAL-NUMBER-IDEMPOTENCY': ['idempotencyKey', 'Esta solicitação já pertence a outra reserva fiscal.'],
           'AV-FISCAL-NUMBER-SEQUENCE': ['numbering', 'Configure uma série ativa antes de confirmar a emissão.'],
+          'AV-FISCAL-NUMBER-BACKUP': ['storage', 'A cópia independente da numeração está indisponível. Nenhum número foi reservado.'],
           'AV-FISCAL-NUMBER-EXHAUSTED': ['numbering', 'A série fiscal não possui numeração disponível.'],
         }[cause?.code];
         return {

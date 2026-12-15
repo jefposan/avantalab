@@ -18,6 +18,23 @@ export function createSupabaseFiscalBackup({ primary, primaryUrl, backupClient, 
   });
   const backup = createSupabaseFiscalArtifactStorage({ client: backupClient, writer: backupWriter ?? backupClient, bucket: backupBucket });
 
+  async function requestNumberGuard({ issuer, series, accessKey = null, emissionId = null, attempt = null }) {
+    const { data, error } = await backupWriter.rpc('vendas_nfe_guarda_numero_v1', {
+      fiscal_issuer: String(issuer ?? '').toUpperCase().replace(/[^0-9A-Z]/g, ''),
+      fiscal_series: Number(series),
+      fiscal_key: accessKey,
+      fiscal_emission_id: emissionId,
+      fiscal_attempt: attempt,
+    }).abortSignal(AbortSignal.timeout(5000));
+    if (error?.code === '23505') return null;
+    if (error || !Number.isInteger(data) || data < 0 || data > 999999999) {
+      throw Object.assign(new Error('A cópia independente da numeração fiscal está indisponível.'), {
+        code: 'AV-FISCAL-NUMBER-BACKUP',
+      });
+    }
+    return data;
+  }
+
   return Object.freeze({
     ...source,
     get homologationReady() { return source.homologationReady; },
@@ -25,6 +42,12 @@ export function createSupabaseFiscalBackup({ primary, primaryUrl, backupClient, 
       const [main, copy] = await Promise.all([source.inspectReadiness(), backup.inspectReadiness()]);
       return { ...main, backupReady: copy.homologationReady === true,
         productionReady: main.productionReady === true && copy.homologationReady === true };
+    },
+    readProductionNumberFloor({ issuer, series }) {
+      return requestNumberGuard({ issuer, series });
+    },
+    async protectProductionNumber(input) {
+      return await requestNumberGuard(input) === input.number;
     },
     async putImmutable(input) {
       // A tentativa só confirma a guarda depois que os dois projetos conferem os bytes.

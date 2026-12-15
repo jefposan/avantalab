@@ -89,3 +89,35 @@ test('checkout de produção envia NF-e assinada pelo transporte simulado e recu
   assert.equal(lab.metrics.externalNetworkCalls,0);
  } finally { await lab.cleanup(); }
 });
+
+test('guarda da numeração confirma a cópia antes do envio e impede retransmissão após restauração', async () => {
+  for (const alreadyProtected of [false, true]) {
+    let guardCalls = 0;
+    let authorizationCalls = 0;
+    const lab = await createSyntheticNfeOrchestratorLab({
+      environment: 'producao',
+      startPrepared: true,
+      async protectProductionNumber({ series, number, attempt }) {
+        assert.equal(series, '2');
+        assert.equal(number, 1);
+        assert.equal(attempt, 1);
+        guardCalls += 1;
+        return !alreadyProtected;
+      },
+      authorizationResponder() {
+        assert.equal(guardCalls, 1);
+        authorizationCalls += 1;
+        throw new Error('Conexão sintética interrompida');
+      },
+    });
+    try {
+      const result = await lab.checkout();
+      assert.equal(result.ok, false);
+      assert.equal(guardCalls, 1);
+      assert.equal(authorizationCalls, alreadyProtected ? 0 : 1);
+      assert.equal(lab.snapshot().attempts, 1);
+    } finally {
+      await lab.cleanup();
+    }
+  }
+});

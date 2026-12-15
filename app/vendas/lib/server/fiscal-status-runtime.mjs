@@ -291,6 +291,7 @@ function createSigningRuntime({ environment, databaseUrl, pool, certificateRunti
 
 function createIssuanceOrchestrator({ environment, databaseUrl, pool, certificateRuntime, issuerResolver, fiscalRepository, fiscalLifecycle, artifactStorage, nfeSigningPreparationService, nfeSigningService, nfeAuthorizationAdapter, nfeReturnAdapter }) {
   if (!certificateRuntime || !artifactStorage || !nfeSigningPreparationService || !nfeSigningService || !nfeAuthorizationAdapter || !nfeReturnAdapter || (!isLocalDatabase(databaseUrl) && !controlledHomologationEnabled(environment) && !productionEnabled(environment))) return null;
+  if (productionEnabled(environment) && !isLocalDatabase(databaseUrl) && !artifactStorage.protectProductionNumber) return null;
   try {
     const certificateBindingResolver = ({ companyId }) => certificateRuntime.repository.getActiveBinding({ companyId });
     const submissionService = createCommercialNfeSubmissionService({
@@ -357,7 +358,11 @@ export async function createFiscalStatusRuntimeFromEnvironment(environment = pro
     const accessRepository = createPostgresAvantaLabModuleAccessRepository({ pool });
     const baseAccessResolver = createAvantaLabAccessResolver({ authClient, accessRepository });
     const accessResolver = baseAccessResolver;
-    const fiscalRepository = createPostgresFiscalRepository({ pool });
+    const artifactStorage = fiscalWorkflowEnabled ? await createArtifactStorageRuntime({ environment, databaseUrl, supabaseUrl }) : null;
+    const readProductionNumberFloor = production && !localDatabase
+      ? (input) => artifactStorage?.readProductionNumberFloor(input)
+      : undefined;
+    const fiscalRepository = createPostgresFiscalRepository({ pool, readProductionNumberFloor });
     const fiscalLifecycle = createFiscalEmissionLifecycleService({ repository: fiscalRepository, environment: fiscalEnvironment });
     const fiscalRulesRepository = createPostgresCommercialFiscalRulesRepository({ pool });
     const fiscalProfileRepository = createPostgresCommercialFiscalProfileRepository({ pool });
@@ -387,7 +392,6 @@ export async function createFiscalStatusRuntimeFromEnvironment(environment = pro
       repository: createPostgresCommercialSalesOrderLifecycleRepository({ pool }),
     });
     const certificateRuntime = createCertificateRuntime({ environment, pool, issuerResolver, databaseUrl });
-    const artifactStorage = fiscalWorkflowEnabled ? await createArtifactStorageRuntime({ environment, databaseUrl, supabaseUrl }) : null;
     const nfeSigningPreparationService = fiscalWorkflowEnabled ? createCommercialNfeSigningPreparationService({
       repository: createPostgresCommercialNfeSigningPreparationRepository({ pool }),
       fiscalRuleResolver,
@@ -438,7 +442,7 @@ export async function createFiscalStatusRuntimeFromEnvironment(environment = pro
       }),
       fiscalDraftRepository: commercialDraftRepository,
       fiscalLifecycle,
-      fiscalNumberingConfiguration: createFiscalNumberingConfigurationService({ pool, issuerResolver, draftRepository: commercialDraftRepository, environment: fiscalEnvironment }),
+      fiscalNumberingConfiguration: createFiscalNumberingConfigurationService({ pool, issuerResolver, draftRepository: commercialDraftRepository, environment: fiscalEnvironment, readProductionNumberFloor }),
       fiscalProfileService: createCommercialFiscalProfileService({ repository: fiscalProfileRepository }),
       fiscalRulesQueryService: createCommercialFiscalRulesQueryService({ repository: fiscalRulesRepository }),
       fiscalRulesPublicationService: createCommercialFiscalRulesPublicationService({ repository: fiscalRulesRepository }),

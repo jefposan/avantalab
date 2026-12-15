@@ -178,7 +178,7 @@ function emissionValues(emission) {
   ];
 }
 
-function createTransaction(client, schema) {
+function createTransaction(client, schema, readProductionNumberFloor) {
   const emissions = `${schema}.emissions`;
   const operations = `${schema}.operations`;
   const events = `${schema}.events`;
@@ -251,6 +251,19 @@ function createTransaction(client, schema) {
         from ${numberSequences} s where s.id=$1
       `, [sequence.id]);
       let candidate = Number(availability.rows[0]?.candidate);
+      if (environment === 'producao' && documentType === 'nfe' && readProductionNumberFloor) {
+        const issuer = await client.query(`
+          select r.emitente_retrato->>'document' as document
+          from ${emissions} e
+          join public.vendas_fiscal_rascunhos r on r.id::text=e.draft_id and r.empresa_id=e.company_id
+          where e.id=$1 and e.company_id=$2
+        `, [emissionId, companyId]);
+        const floor = await readProductionNumberFloor({ issuer: issuer.rows[0]?.document, series: sequence.series });
+        if (!Number.isInteger(floor) || floor < 0) {
+          throw Object.assign(new Error('Não foi possível conferir a numeração na cópia fiscal.'), { code: 'AV-FISCAL-NUMBER-BACKUP' });
+        }
+        candidate = Math.max(candidate, floor + 1);
+      }
       let available = false;
       for (let attempt = 0; attempt < 1000; attempt += 1) {
         if (!Number.isInteger(candidate) || candidate < 1 || candidate >= 999999999) {
@@ -388,7 +401,7 @@ async function withClient(pool, work) {
   }
 }
 
-export function createPostgresFiscalRepository({ pool, schema = 'fiscal_private' } = {}) {
+export function createPostgresFiscalRepository({ pool, schema = 'fiscal_private', readProductionNumberFloor } = {}) {
   assertPool(pool);
   const safeSchema = assertSchema(schema);
   return Object.freeze({
@@ -444,7 +457,7 @@ export function createPostgresFiscalRepository({ pool, schema = 'fiscal_private'
         try {
           await client.query('begin');
           await client.query(`set transaction isolation level ${settings.isolationLevel}`);
-          const result = await callback(createTransaction(client, safeSchema));
+          const result = await callback(createTransaction(client, safeSchema, readProductionNumberFloor));
           await client.query('commit');
           return result;
         } catch (cause) {

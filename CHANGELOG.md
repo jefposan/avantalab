@@ -1,3 +1,9 @@
+## 3.4.0.145 — Vendas e Serviços: conferir a sequência da NF-e na cópia independente
+
+- Usa a numeração preservada no projeto Supabase de backup para proteger a configuração e a reserva da série de produção após uma restauração.
+- Protege o número e a tentativa antes da transmissão. A cópia impede reaproveitar o número em outra NF-e ou repetir a mesma tentativa após restaurar o banco.
+- A guarda usa os projetos existentes. Homologação continua com numeração própria.
+
 ## Banco de dados — Vendas e Serviços: cópia independente do histórico da NF-e
 
 - Registra as alterações de numeração, reservas, emissões, tentativas, retornos e referências de arquivos da NF-e de produção em uma fila transacional.
