@@ -588,11 +588,14 @@ export function fiscalConsultationFeedback(status, requestError) {
     error: true,
   };
   if (status?.state === 'signed') {
-    if (status.statusCode === '217') return {
-      title: 'NF-e não localizada',
-      message: 'A SEFAZ retornou o código 217. A série e o número da nota foram preservados.',
-      error: false,
-    };
+    if (status.statusCode === '217') {
+      const reason = text(status.statusReason).replace(/^rejei[cç][aã]o\s*:\s*/iu, '').replace(/[.!?]+$/, '');
+      return {
+        title: 'NF-e não localizada',
+        message: 'Retorno 217 da SEFAZ · ' + (reason || 'NF-e não consta na base consultada') + '. A autorização ainda não foi confirmada. A série e o número foram preservados.',
+        error: false,
+      };
+    }
     return { title: 'Autorização ainda não confirmada', message: 'O XML assinado está preservado.', error: false };
   }
   return undefined;

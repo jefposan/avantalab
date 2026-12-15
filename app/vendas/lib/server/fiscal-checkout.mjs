@@ -1,5 +1,6 @@
 import { NFE_REJECTION_CORRECTION_CONFIRMATION } from './commercial-nfe-rejection-correction.mjs';
 import { createHash } from 'node:crypto';
+import { fiscalConsultationFeedback } from '../fiscal-status-bridge.mjs';
 import { fiscalSefazRejectionField } from '../fiscal-validation.mjs';
 import { evaluateAccessDecision } from '../access-control.mjs';
 import { NFE_NUMBER_CONFLICT_REASON, NFE_NUMBER_CONFLICT_STATUS } from './nfe-number-conflict.mjs';
@@ -21,6 +22,13 @@ function rejection(emission, draftId) {
     ...(/^\d{3,4}$/.test(statusCode) ? {statusCode} : {}),
     ...(field ? {field} : {}),
   };
+}
+
+function notReceived(emission, draftId) {
+  const statusCode = '217';
+  const statusReason = String(emission.statusReason || '').trim();
+  const {message} = fiscalConsultationFeedback({state:'signed',statusCode,statusReason});
+  return {...fail('AV-NFE-NOT-RECEIVED', message), statusCode, statusReason, draftId, emission:publicEmission(emission)};
 }
 
 /** Uma ação do usuário; etapas internas continuam usando todos os serviços protegidos. */
@@ -59,13 +67,13 @@ export async function runFiscalCheckout({ runtime, context, input }) {
       if (result.emission.authorized) return { ok: true, ...result, message: authorizationMessage };
       if (emission.statusCode === NFE_NUMBER_CONFLICT_STATUS) return { ...fail('AV-NFE-SUBMISSION-DUPLICATE-539', NFE_NUMBER_CONFLICT_REASON), ...result };
       if (emission.state === 'rejected') return rejection(emission, draftId);
-      if (emission.state === 'signed' && emission.statusCode === '217') return { ...fail('AV-NFE-NOT-RECEIVED', 'A SEFAZ não localizou esta NF-e (217). Confirme uma nova tentativa na mesma nota.'), ...result };
+      if (emission.state === 'signed' && emission.statusCode === '217') return notReceived(emission, draftId);
       return { ...fail('AV-NFE-SUBMISSION-UNCONFIRMED', 'A consulta ainda não confirmou o resultado. A tentativa foi preservada. Você pode consultar a mesma nota novamente.'), ...result };
     }
     if (['authorized','artifacts_stored','danfe_ready'].includes(emission?.state)) return { ok: true, draftId, emission: publicEmission(emission), message: 'Nota já autorizada. Nenhum novo envio foi feito.' };
     if (emission?.statusCode === NFE_NUMBER_CONFLICT_STATUS) return {...fail('AV-NFE-SUBMISSION-DUPLICATE-539', NFE_NUMBER_CONFLICT_REASON),draftId,emission:publicEmission(emission)};
     const productionRetryAvailable = production && emission?.state === 'signed' && emission.statusCode === '217';
-    if (productionRetryAvailable && !retry) return {...fail('AV-NFE-NOT-RECEIVED','A SEFAZ não localizou esta NF-e (217). Confira a situação e use Reenviar mesma NF-e. O número foi preservado.'),draftId,emission:publicEmission(emission)};
+    if (productionRetryAvailable && !retry) return notReceived(emission, draftId);
     if (retry && (!productionRetryAvailable || emission.version !== input.expectedVersion)) {
       return {...fail('AV-NFE-RETRY-STATUS','A situação da nota mudou. Consulte a mesma NF-e antes de reenviar.'),draftId,...(emission ? {emission:publicEmission(emission)} : {})};
     }
@@ -114,9 +122,8 @@ export async function runFiscalCheckout({ runtime, context, input }) {
           return { ...errorOf(sent), draftId, ...(updated ? {emission:publicEmission(updated)} : {}) };
         }
       }
-      if (!/^AV-NFE-(?:SUBMISSION-DUPLICATE-(?:204|539)$|AUTH-RESPONSE-)/.test(sent?.errors?.[0]?.code||'') && sent?.pendingRecovery === true && current?.state === 'signed' && current.statusCode === '217') {
-        const next = production ? 'Use Reenviar mesma NF-e.' : 'Tente novamente nesta mesma nota.';
-        return {...fail('AV-NFE-NOT-RECEIVED',`A SEFAZ não localizou esta NF-e (217). O número foi preservado. ${next}`),draftId,emission:publicEmission(current)};
+      if (!/^AV-NFE-(?:SUBMISSION-(?:DUPLICATE-(?:204|539)|NUMBER-BACKUP)$|AUTH-RESPONSE-)/.test(sent?.errors?.[0]?.code||'') && sent?.pendingRecovery === true && current?.state === 'signed' && current.statusCode === '217') {
+        return notReceived(current, draftId);
       }
       if (['authorized','artifacts_stored','danfe_ready'].includes(current?.state)) return { ok: true, draftId, emission: publicEmission(current), message: authorizationMessage };
       if (current?.statusCode === NFE_NUMBER_CONFLICT_STATUS) return {...fail('AV-NFE-SUBMISSION-DUPLICATE-539', NFE_NUMBER_CONFLICT_REASON),draftId,emission:publicEmission(current)};

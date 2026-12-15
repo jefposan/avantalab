@@ -1726,7 +1726,9 @@ td strong { color: #293c4e; font-size: 10.7px; }
 .client-fiscal-grid > .field { grid-column: span 6; }
 .client-fiscal-grid > .field-wide { grid-column: 1 / -1; }
 .client-fiscal-grid > .client-consumer-final { grid-column: span 2; width: auto; }
-.client-fiscal-grid > .client-state-registration, .client-fiscal-grid > .client-municipal-registration { grid-column: span 5; }
+.client-fiscal-grid > .client-state-registration { grid-column: span 6; }
+.client-fiscal-grid > .client-municipal-registration { grid-column: span 4; }
+.client-state-registration input { width: 100%; min-width: 0; font-variant-numeric: tabular-nums; }
 .client-address-grid, .client-commercial-grid { grid-template-columns: repeat(12,minmax(0,1fr)); }
 .client-address-grid > .field { grid-column: span 6; }
 .client-address-grid > .client-address-district, .client-address-grid > .client-address-city { grid-column: span 5; }

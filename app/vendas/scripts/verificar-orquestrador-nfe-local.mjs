@@ -201,7 +201,7 @@ function transportResult(answer) {
   throw new Error('A resposta sintética do transporte não foi configurada.');
 }
 
-export async function createSyntheticNfeOrchestratorLab({ authorizationResponder, returnResponder, startPrepared = false, environment = 'homologacao', issuerDocument=ISSUER, protectProductionNumber } = {}) {
+export async function createSyntheticNfeOrchestratorLab({ authorizationResponder, returnResponder, startPrepared = false, environment = 'homologacao', issuerDocument=ISSUER, protectProductionNumber, resolveNumberRevision } = {}) {
   const rootDirectory = await mkdtemp(join(tmpdir(), 'avantalab-nfe-orchestrator-lab-'));
   let cleaned = false;
   let currentTime = NOW;
@@ -274,7 +274,7 @@ export async function createSyntheticNfeOrchestratorLab({ authorizationResponder
         async load({ companyId, emissionId }) {
           const emission = repository.state.emissions.get(emissionId);
           const artifact = repository.state.artifacts.get(`${companyId}:${emissionId}:signed_xml`);
-          return emission?.companyId === companyId && artifact ? { emission: structuredClone(emission), draft, signedArtifact: structuredClone(artifact) } : null;
+          return emission?.companyId === companyId && artifact ? { emission: structuredClone(emission), draft, signedArtifact: structuredClone(artifact), numberRevision: await resolveNumberRevision?.() } : null;
         },
       },
       certificateBindingResolver: async () => ({ secureReference: 'certificate://laboratorio/sintetico', expectedMode: 'Certificado A1' }),

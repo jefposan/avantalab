@@ -135,5 +135,5 @@ export type FiscalCanceledEmission = Readonly<{ emissionId: string; state: 'canc
 export function parseFiscalCancellationResponse(data: unknown): Readonly<{ requestId: string; ok: false; message: string } | { requestId: string; ok: true; emission: FiscalCanceledEmission }> | null;
 export type FiscalConsultationFeedback = { title: string; message: string; error: boolean };
 export function isNfeAuthorizedState(state?: string): boolean;
-export function fiscalConsultationFeedback(status?: FiscalEmissionStatus, requestError?: string): FiscalConsultationFeedback | undefined;
+export function fiscalConsultationFeedback(status?: Pick<FiscalEmissionStatus, 'state'> & Partial<Pick<FiscalEmissionStatus, 'environment' | 'protocolNumber' | 'consultationErrorCode' | 'statusCode' | 'statusReason'>>, requestError?: string): FiscalConsultationFeedback | undefined;
 export function fiscalStatusPresentation(status: FiscalEmissionStatus): Readonly<{ label: string; tone: 'success' | 'danger' | 'info' | 'warning'; detail: string }>;

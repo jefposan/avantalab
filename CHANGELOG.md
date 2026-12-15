@@ -1,3 +1,10 @@
+## 3.4.0.151 — Vendas e Serviços: corrigir a guarda de NF-e rejeitada, o aviso 217 e o campo de inscrição estadual
+
+- Guarda cada nova chave como revisão da mesma NF-e quando a chave anterior teve rejeição comprovada. Mantém o registro original e protege o número contra outra emissão.
+- Amplia o campo de inscrição estadual para comportar sua formatação completa.
+
+- Mostra o código e o motivo da consulta no aviso da emissão, preserva a indicação de série e número e identifica a autorização pendente no mesmo quadro.
+
 ## 3.4.0.150 — Vendas e Serviços: validar CPF e direcionar rejeições de identificação da NF-e
 
 - Exibe o código da SEFAZ e direciona rejeições de identificação ao campo correspondente, com atalho para corrigir CPF/CNPJ e inscrição estadual no cadastro do destinatário.

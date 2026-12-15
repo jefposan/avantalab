@@ -52,6 +52,7 @@ export function createPostgresCommercialNfeSubmissionRepository({ pool } = {}) {
       const result = await pool.query(`
         select e.*,r.empresa_id as rascunho_empresa_id,
           coalesce(c.issuer_snapshot,r.emitente_retrato) as emitente_retrato,
+          proof.previous_key_digest,proof.rejection_code,proof.rejection_sequence,
           a.id as artefato_id,a.artifact_type,a.storage_reference,a.storage_version,
           a.checksum_sha256,a.byte_length,a.content_type,a.created_at as artefato_criado_em
         from fiscal_private.emissions e
@@ -67,12 +68,50 @@ export function createPostgresCommercialNfeSubmissionRepository({ pool } = {}) {
             and x.checksum_sha256=e.signed_checksum
           order by x.revision desc limit 1
         ) a on true
+        left join lateral (
+          select encode(sha256(convert_to(previous.access_key,'UTF8')),'hex') as previous_key_digest,
+            outcome.public_payload->>'statusCode' as rejection_code, outcome.sequence as rejection_sequence
+          from lateral (
+            select p.sequence from fiscal_private.events p
+            where p.company_id=e.company_id and p.emission_id=e.id and p.sequence<e.version
+              and p.event_type='emission.prepared' and p.to_state='prepared'
+              and p.public_payload->>'candidateAccessKeyDigest'=encode(sha256(convert_to(e.access_key,'UTF8')),'hex')
+            order by p.sequence desc limit 1
+          ) prepared
+          join lateral (
+            select r.sequence,r.event_type,r.from_state,r.to_state,r.public_payload
+            from fiscal_private.events r
+            where r.company_id=e.company_id and r.emission_id=e.id and r.sequence<prepared.sequence
+              and r.to_state in ('rejected','authorized','artifacts_stored','danfe_ready','canceled')
+            order by r.sequence desc limit 1
+          ) outcome on true
+          join lateral (
+            select s.public_payload->>'attemptId' as attempt_id
+            from fiscal_private.events s
+            where s.company_id=e.company_id and s.emission_id=e.id and s.sequence<outcome.sequence
+              and s.event_type='emission.submitted' and s.to_state='submitted'
+            order by s.sequence desc limit 1
+          ) submitted on true
+          join fiscal_private.transmission_attempts previous on previous.company_id=e.company_id and previous.emission_id=e.id
+            and previous.id::text=submitted.attempt_id
+          where e.environment='producao' and outcome.to_state='rejected'
+            and outcome.event_type in ('emission.rejected','emission.rejected.after_query')
+            and outcome.from_state in ('submitted','processing')
+            and outcome.public_payload->>'statusCode' ~ '^([2-9][0-9]{2}|[0-9]{4})$'
+            and outcome.public_payload->>'statusCode' not in ('204','205','206','217','218','301','302','303','539','562')
+            and previous.access_key<>e.access_key
+        ) proof on true
         where e.company_id=$1 and e.id=$2
       `, [companyId, emissionId]);
       const row = result.rows?.[0];
       if (!row) return null;
       return {
         emission: { id: row.id, companyId: row.company_id, establishmentId: row.establishment_id, draftId: row.draft_id, documentType: row.document_type, model: row.model, environment: row.environment, state: row.state, version: Number(row.version), series: row.series || '', number: Number(row.number || 0), reservationId: row.reservation_id || '', accessKey: row.access_key || '', signedChecksum: row.signed_checksum || '' },
+        numberRevision: row.previous_key_digest ? {
+          previousKeyDigest: row.previous_key_digest,
+          rejectionCode: row.rejection_code,
+          rejectionSequence: Number(row.rejection_sequence),
+        } : undefined,
         draft: { id: row.draft_id, companyId: row.rascunho_empresa_id, issuerSnapshot: row.emitente_retrato || {} },
         signedArtifact: { id: row.artefato_id, companyId: row.company_id, emissionId: row.id, artifactType: row.artifact_type, storageReference: row.storage_reference, storageVersion: row.storage_version || '', checksum: row.checksum_sha256, byteLength: Number(row.byte_length), contentType: row.content_type, createdAt: row.artefato_criado_em instanceof Date ? row.artefato_criado_em.toISOString() : String(row.artefato_criado_em || '') },
       };
@@ -123,8 +162,9 @@ export function createCommercialNfeSubmissionService({ repository, certificateBi
                 accessKey: data.emission.accessKey,
                 emissionId: normalizedEmissionId,
                 attempt: begun.attempt?.attemptNumber,
+                revision: data.numberRevision,
               });
-              if (!protectedNumber) return { ok: false, errors: [issue('AV-NFE-SUBMISSION-NUMBER-BACKUP', 'number', 'Este número já está protegido na cópia fiscal. Consulte a situação da nota antes de prosseguir.')] };
+              if (!protectedNumber) return { ok: false, errors: [issue('AV-NFE-SUBMISSION-NUMBER-BACKUP', 'number', 'A cópia fiscal não liberou esta chave para o número reservado. O envio à SEFAZ foi interrompido antes da transmissão.')] };
             }
             stage = 'authority';
             transmissionAttempted = true;

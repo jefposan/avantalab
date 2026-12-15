@@ -64,5 +64,7 @@ test('formulário pede tipo de pessoa antes do documento e esconde campos empres
   assert.match(styles, /\.client-address-grid > \.client-address-state \{ grid-column: span 2; \}/);
   assert.match(styles, /\.client-commercial-grid > \.client-commercial-status \{ grid-column: span 3; \}/);
   assert.match(styles, /\.client-fiscal-grid > \.client-consumer-final \{ grid-column: span 2; width: auto; \}/);
-  assert.match(styles, /\.client-fiscal-grid > \.client-state-registration, \.client-fiscal-grid > \.client-municipal-registration \{ grid-column: span 5; \}/);
+  assert.match(styles, /\.client-fiscal-grid > \.client-state-registration \{ grid-column: span 6; \}/);
+  assert.match(styles, /\.client-fiscal-grid > \.client-municipal-registration \{ grid-column: span 4; \}/);
+  assert.match(form, /Inscrição estadual<\/span><input[^\n]*maxLength=\{40\} size=\{22\}/);
 });

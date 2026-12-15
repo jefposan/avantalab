@@ -96,7 +96,10 @@ test('correção usa a página real de emissão, sem Dialog e sem gravar pedido;
  props.correction.status={state:'submitted',environment:'producao',consultationErrorCode:'AV-FISCAL-RECOVERY-RETURN'};
  fiscalNotice('alert','Não foi possível consultar a situação');
  props.correction.status={state:'signed',environment:'producao',statusCode:'217'};
- fiscalNotice('status','NF-e não localizada');
+ const notReceivedBeforeRetry = fiscalNotice('status','NF-e não localizada');
+ const cachedNotice = notReceivedBeforeRetry.find(n=>n.type==='p'&&String(n.props.children).includes('Retorno 217'));
+ assert.match(cachedNotice.props.children,/NF-e não consta na base consultada/);
+ assert.ok(notReceivedBeforeRetry.some(n=>n.type==='Button'&&n.props.children==='Reenviar mesma NF-e'));
 
  let requestAuthorization, completeSave;
  props.correction.onSave=(_note,_issue,onRequestAuthorization)=>new Promise(resolve=>{
@@ -112,6 +115,14 @@ test('correção usa a página real de emissão, sem Dialog e sem gravar pedido;
  completeSave({ok:false,message:'Rejeição simulada da SEFAZ.'});
  await new Promise(resolve=>setImmediate(resolve));
  fiscalNotice('alert','Não foi possível emitir');
+
+ props.correction.onSave=async()=>({ok:false,code:'AV-NFE-NOT-RECEIVED',statusCode:'217',statusReason:'Rejeição: NF-e não consta na base de dados da SEFAZ',message:'Falha genérica anterior'});
+ render().find(n=>n.type==='Button'&&n.props.children==='Reenviar mesma NF-e').props.onClick();
+ await new Promise(resolve=>setImmediate(resolve));
+ tree=fiscalNotice('status','NF-e não localizada');
+ const returnedNotice = tree.find(n=>n.type==='p'&&String(n.props.children).includes('Retorno 217'));
+ assert.match(returnedNotice.props.children,/NF-e não consta na base de dados da SEFAZ.*série e o número foram preservados/);
+ assert.ok(!tree.some(n=>n.props?.children==='Falha genérica anterior'));
 
  props.correction.onSave=async()=>({ok:false,code:'AV-FISCAL-CHECKOUT-REJECTED',statusCode:'210',field:'recipient.stateRegistration',message:'Inscrição estadual do destinatário inválida.'});
  render().find(n=>n.type==='Button'&&n.props.children==='Reenviar mesma NF-e').props.onClick();

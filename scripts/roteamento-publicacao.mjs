@@ -21,6 +21,7 @@ export function donosDoArquivo(file){
  if(/(^|\/)\.env(?:\.|$)|\.(?:p12|pfx|pem|key|p8|jks|keystore)$/.test(file))throw Error('Configuração sensível não pode entrar no escopo Git.');
  if(/\.test\.[cm]?[jt]sx?$/.test(file))return [];
  if(/^(?:docs\/|tests\/|planejamento\/|output\/|\.github\/)/.test(file)||/^(?:AGENTS\.md|CHANGELOG\.md|avanta-(?:escopo-entrega|entrega).*\.json|app\/lib\/(?:version|ava-conhecimento)\.ts)$/.test(file)||/\.md$/.test(file))return [];
+ if(file==='supabase/operations/vendas_revisar_chave_protegida.sql')return ['vendas'];
  if(file==='scripts/preparar-validacao-lote.mjs')return [];
  if(file==='app/lib/lote-preview-routing.mjs')return ['gestao'];
  if(file==='scripts/compilar-gestao.mjs')return ['gestao'];

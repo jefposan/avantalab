@@ -107,8 +107,15 @@ test('checkout integra com o serviço automático existente: preparar assinatura
 
 test('a consulta de uma tela antiga encerra a solicitação ao receber 217 e preserva o número',async()=>{
  const f=fixture('submitted');
- f.runtime.reconcileFiscalEmission=async()=>{f.calls.push('conferencia-interna');Object.assign(f.getEmission(),{state:'signed',statusCode:'217',version:3});};
- const result=await f.run();assert.equal(result.code,'AV-NFE-NOT-RECEIVED');assert.equal(result.emission.number,10);assert.deepEqual(f.calls,['conferencia-interna']);
+ const reason = 'Rejeição: NF-e não consta na base de dados da SEFAZ';
+ f.runtime.reconcileFiscalEmission=async()=>{f.calls.push('conferencia-interna');Object.assign(f.getEmission(),{state:'signed',statusCode:'217',statusReason:reason,version:3});};
+ const result=await f.run();
+ assert.equal(result.code,'AV-NFE-NOT-RECEIVED');
+ assert.equal(result.statusCode,'217');
+ assert.equal(result.statusReason,reason);
+ assert.match(result.message,/217.*NF-e não consta.*número foram preservados/);
+ assert.equal(result.emission.number,10);
+ assert.deepEqual(f.calls,['conferencia-interna']);
  const uncertain=fixture('submitted');uncertain.runtime.reconcileFiscalEmission=async()=>uncertain.calls.push('conferencia-interna');
  assert.equal((await uncertain.run()).ok,false);assert.deepEqual(uncertain.calls,['conferencia-interna']);
 });
@@ -170,4 +177,23 @@ test('produção só reenvia com 217 e ação explícita na versão consultada',
  assert.equal((await f.run({action:'retry',expectedVersion:3})).ok,true);
  assert.equal((await f.run({action:'retry',expectedVersion:3})).ok,true);
  assert.deepEqual(f.calls,['consulta','consulta','sign-send']);
+});
+
+test('217 registrado pelo retorno do envio mantém o motivo e a mesma reserva',async()=>{
+ const f=fixture('signed');
+ const reason='NF-e não consta na base de dados da SEFAZ';
+ const reservationId='10000000-0000-4000-8000-000000000009';
+ Object.assign(f.getEmission(),{reservationId});
+ f.runtime.nfeAutomaticIssuanceService.continue=async()=>{
+  f.calls.push('transporte-simulado');
+  Object.assign(f.getEmission(),{statusCode:'217',statusReason:reason,version:3});
+  return {ok:false,pendingRecovery:true};
+ };
+ f.runtime.fiscalLifecycle={releaseUnsentNumber:async()=>assert.fail('A recuperação deve preservar a reserva')};
+ const result=await f.run();
+ assert.equal(result.statusCode,'217');
+ assert.equal(result.statusReason,reason);
+ assert.equal(result.emission.number,10);
+ assert.equal(f.getEmission().reservationId,reservationId);
+ assert.deepEqual(f.calls,['transporte-simulado']);
 });

@@ -193,7 +193,7 @@ type View = 'orcamentos' | 'painel' | 'vendas' | 'novo_pedido' | 'novo_orcamento
 type IconName = 'bell' | 'home' | 'sale' | 'service' | 'users' | 'box' | 'stock' | 'fiscal' | 'money' | 'chart' | 'settings' | 'plus' | 'search' | 'menu' | 'close' | 'chevron' | 'warning' | 'check' | 'clock' | 'document' | 'calendar' | 'arrow' | 'back' | 'copy' | 'print' | 'mail' | 'whatsapp' | 'tag' | 'edit' | 'image';
 type NewActionType = DocumentType | 'cliente' | 'fornecedor' | 'produto';
 type SupplierRecord = { id: string; name: string; document: string; contactName: string; email: string; phone: string; active: boolean; persistence?: { integrated: boolean; version: number } };
-type ConfirmedSave = { ok: boolean; message: string; code?: string; field?: string; statusCode?: string; draftId?: string; savedRecord?: CreatedRecord; correctedEmission?: {emissionId:string;version:number;state:string} };
+type ConfirmedSave = { ok: boolean; message: string; code?: string; field?: string; statusCode?: string; statusReason?: string; draftId?: string; savedRecord?: CreatedRecord; correctedEmission?: {emissionId:string;version:number;state:string} };
 type CreatedRecordHandler = (record: CreatedRecord, options?: { keepOpen?: boolean }) => void | ConfirmedSave | Promise<ConfirmedSave>;
 type EditorNavigation = { save: () => Promise<boolean> };
 type OrderTool = 'print' | 'email' | 'whatsapp' | 'status';
@@ -1521,6 +1521,8 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
   const savedOrderInConflict = orderConflict ? findSavedOrder?.(orderConflict.operationId) : undefined;
   const [fiscalSaveTitle, setFiscalSaveTitle] = useState('Não foi possível concluir');
   const [fiscalSaveIssue, setFiscalSaveIssue] = useState<ConfirmedSave | null>(null);
+  const checkoutNotReceived = fiscalSaveIssue?.code === 'AV-NFE-NOT-RECEIVED';
+  const fiscalNotReceived = checkoutNotReceived || (correction?.status.state === 'signed' && correction.status.statusCode === '217');
   const fiscalSaveCorrection = fiscalCheckoutCorrection(fiscalSaveIssue || {});
   const enabledFiscalDocuments = settings.fiscal.documentScope;
   const [selectedFiscalDocument, setFiscalDocument] = useState(initialOrder?.fiscalDocument);
@@ -1630,6 +1632,14 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
     } else {
       actionNotice = { title: 'Salvando a nota', message: 'Aguarde a confirmação da gravação.', error: false };
     }
+  } else if (checkoutNotReceived) {
+    actionNotice = fiscalConsultationFeedback({
+      state: 'signed',
+      statusCode: '217',
+      statusReason: fiscalSaveIssue?.statusReason || (correction?.status.statusCode === '217' ? correction.status.statusReason : ''),
+    });
+  } else if (fiscalSaveIssue?.code === 'AV-NFE-SUBMISSION-UNCONFIRMED') {
+    actionNotice = pendingFiscalConsultation ? consultationFeedback : fiscalConsultationFeedback({state:'processing'});
   } else if (fiscalSaveError) {
     const rejected = fiscalSaveIssue?.code === 'AV-FISCAL-CHECKOUT-REJECTED';
     const statusCode = fiscalSaveIssue?.statusCode || (rejected ? rejectedStatus?.statusCode : '');
@@ -1925,7 +1935,7 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
 
       <aside ref={noteSummaryRef} className={`order-summary${fiscalOnly ? ' note-summary-floating' : ''}`} aria-label={fiscalOnly ? 'Resumo da nota' : 'Resumo do pedido'}>
         <section>
-          <header><span>{fiscalOnly ? 'Resumo da nota' : 'Resumo do pedido'}</span><Badge tone={!fiscalAuthorized && (pendingFiscalConsultation || !orderReady) ? 'warning' : 'success'}>{fiscalAuthorized ? 'Autorizada' : pendingFiscalConsultation ? 'Aguardando autorização' : orderReady ? 'Pronto para confirmar' : fiscalOnly ? 'Revisar nota' : 'Revisar pedido'}</Badge></header>
+          <header><span>{fiscalOnly ? 'Resumo da nota' : 'Resumo do pedido'}</span><Badge tone={!fiscalAuthorized && (fiscalNotReceived || pendingFiscalConsultation || !orderReady) ? 'warning' : 'success'}>{fiscalAuthorized ? 'Autorizada' : fiscalNotReceived ? 'NF-e não localizada' : pendingFiscalConsultation ? 'Aguardando autorização' : orderReady ? 'Pronto para confirmar' : fiscalOnly ? 'Revisar nota' : 'Revisar pedido'}</Badge></header>
           <dl><div><dt>Itens</dt><dd>{money(fiscalEditor?productsTotal:totals.subtotal)}</dd></div><div><dt>Desconto</dt><dd>− {money(fiscalEditor?lineDiscountTotal+totals.discount:totals.discount)}</dd></div><div><dt>Frete</dt><dd>{money(commercialNumber(freight))}</dd></div>{fiscalEditor&&<><div><dt>Seguro</dt><dd>{money(commercialNumber(insurance))}</dd></div><div><dt>Outras despesas</dt><dd>{money(commercialNumber(otherExpenses))}</dd></div></>}{bonified && <div><dt>Bonificação</dt><dd>− {money(totals.total)}</dd></div>}<div className="order-total"><dt>{bonified ? "Total a cobrar" : "Total"}</dt><dd>{money(amountDue)}</dd></div></dl>
           {!fiscalOnly && !bonified && <div className="order-margin"><span>Margem bruta estimada</span><strong>{percent(estimatedMargin)}</strong><small>Custo publicado: {money(totalCost)}</small></div>}
           <div className="order-effects"><div><Icon name="stock" size={16}/><span><strong>{reserveStock ? 'Reserva prevista' : 'Sem reserva'}</strong><small>{physicalProductCount} {physicalProductCount === 1 ? 'produto físico' : 'produtos físicos'}</small></span></div><div><Icon name="money" size={16}/><span><strong>{paymentScheduleDisabled || totals.total === 0 ? 'Sem parcelas' : `${installments} ${installments === '1' ? 'parcela' : 'parcelas'}`}</strong><small>{bonified ? 'Sem cobrança' : paymentMethod.toLocaleUpperCase('pt-BR')}</small></span></div><div><Icon name="fiscal" size={16}/><span><strong>{fiscalDocument === 'nenhum' ? 'Fiscal não definido' : fiscalDocument.toLocaleUpperCase('pt-BR')}</strong><small>{fiscalDocument === 'nenhum' ? operationNature : issuerError || 'Empresa ativa aplicada automaticamente'}</small></span></div></div>
@@ -3618,7 +3628,7 @@ function ClientFormDialog({ priceTables=[], focusField, open, client, clientReco
           {!isIndividual && <label className="field"><span>Nome fantasia</span><input value={form.tradeName} onChange={(event) => update('tradeName', formatName(event.target.value))} placeholder="Nome usado comercialmente"/></label>}
           {!isIndividual && <label className="field"><span>Situação da inscrição estadual *</span><select data-dialog-initial-focus={focusField === "stateRegistrationIndicator" ? "" : undefined} value={form.fiscal} onChange={(event) => update('fiscal', event.target.value as ClientRecord['fiscal'])}><option>Contribuinte ICMS</option><option>Contribuinte isento</option><option>Não contribuinte</option></select></label>}
           <label className="field client-consumer-final"><span>Consumidor final *</span><select value={form.consumerFinal ? 'Sim' : 'Não'} onChange={(event) => update('consumerFinal', event.target.value === 'Sim')}><option>Sim</option><option>Não</option></select></label>
-          {!isIndividual && <label className="field client-state-registration"><span>Inscrição estadual</span><input data-dialog-initial-focus={focusField === "stateRegistration" ? "" : undefined} value={form.stateRegistration} onChange={(event) => update('stateRegistration', event.target.value)} placeholder="Número ou Isento"/></label>}
+          {!isIndividual && <label className="field client-state-registration"><span>Inscrição estadual</span><input data-dialog-initial-focus={focusField === "stateRegistration" ? "" : undefined} value={form.stateRegistration} onChange={(event) => update('stateRegistration', event.target.value)} maxLength={40} size={22} spellCheck={false} placeholder="Número ou Isento"/></label>}
           {!isIndividual && <label className="field client-municipal-registration"><span>Inscrição municipal</span><input value={form.municipalRegistration} onChange={(event) => update('municipalRegistration', event.target.value)} placeholder="Quando aplicável"/></label>}
         </div>
       </section>
@@ -5397,15 +5407,17 @@ function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEdi
     if (!emission || (emissionId && emissionId !== emission.emissionId)) return response;
     const fullStatus = status?.id === emission.emissionId && status.version >= emission.version ? status : undefined;
     const authorized = isNfeAuthorizedState(emission.state);
+    const notReceived = emission.state === 'signed' && response.code === 'AV-NFE-NOT-RECEIVED' && response.statusCode === '217';
     if (fullStatus) {
       setRemoteStatuses(current => current[fullStatus.id]?.version > fullStatus.version ? current : { ...current, [fullStatus.id]: fullStatus });
-    } else if (authorized && !openResult) {
+    } else if ((authorized || notReceived) && !openResult) {
       setRemoteStatuses(current => {
         const previous = current[emission.emissionId];
         if (!previous || previous.version > emission.version) return current;
         return { ...current, [emission.emissionId]: {
           ...previous, state: emission.state, version: emission.version,
-          stateLabel: 'Autorizada', authorized: true, statusCode: '', statusReason: '',
+          stateLabel: notReceived ? 'NF-e não localizada' : 'Autorizada', authorized,
+          statusCode: notReceived ? '217' : '', statusReason: notReceived ? response.statusReason || '' : '',
           consultationErrorCode: '', actionRequired: false,
           series: emission.series || previous.series, number: emission.number || previous.number,
         } };
@@ -8400,7 +8412,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     channel.port1.onmessage = event => {
       if (event.data?.type !== FISCAL_CHECKOUT_RESPONSE_TYPE || event.data.requestId !== requestId || typeof event.data.ok !== 'boolean') return;
       window.clearTimeout(timer); channel.port1.close();
-      resolve({ ok: event.data.ok, message: String(event.data.message || ''), draftId: event.data.draftId, emission: event.data.emission, code: event.data.code, field: event.data.field, statusCode: event.data.statusCode, numbering: event.data.numbering, status: (() => { const saved=parseFiscalStatusResponse({type:"AVANTALAB_VENDAS_FISCAL_STATUS_RESPONSE_V1",requestId,ok:true,emission:event.data.status}); return saved?.ok ? saved.emission : undefined; })() });
+      resolve({ ok: event.data.ok, message: String(event.data.message || ''), draftId: event.data.draftId, emission: event.data.emission, code: event.data.code, field: event.data.field, statusCode: event.data.statusCode, statusReason: event.data.statusReason, numbering: event.data.numbering, status: (() => { const saved=parseFiscalStatusResponse({type:"AVANTALAB_VENDAS_FISCAL_STATUS_RESPONSE_V1",requestId,ok:true,emission:event.data.status}); return saved?.ok ? saved.emission : undefined; })() });
     };
     window.parent.postMessage({ type: FISCAL_CHECKOUT_REQUEST_TYPE, requestId, input }, managementBridgeOrigin, [channel.port2]);
   });

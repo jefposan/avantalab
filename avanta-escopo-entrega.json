@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "aaf26083b6b49fad108b4f76243bdd2d77e8f074",
+  "baseSha": "f1b092cfbad2951936ae12cf63d8b902c5de93e2",
   "configuracoesAlteradas": [],
   "resumos": {
-    "vendas": "validar CPF e direcionar rejeições de identificação da NF-e"
+    "vendas": "corrigir a guarda de NF-e rejeitada, o aviso 217 e o campo de inscrição estadual"
   }
 }

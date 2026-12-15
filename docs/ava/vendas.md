@@ -1,6 +1,6 @@
-<!-- ava-version: 3.4.0.150 -->
+<!-- ava-version: 3.4.0.151 -->
 
-> Revisão 3.4.0.150. A emissão indica o código da SEFAZ. Para CPF/CNPJ ou inscrição estadual do destinatário, use o atalho do aviso para abrir o campo no cadastro quando disponível. Para erros no transporte ou na chave referenciada, revise os dados na própria nota. CPF inválido é identificado na preparação.
+> Revisão 3.4.0.151. O retorno 217 aparece como NF-e não localizada, com o motivo da consulta e a numeração preservada. O retorno corresponde à consulta pela chave de acesso. Se a SEFAZ rejeitar a NF-e e a correção mudar a chave, retome a mesma nota. A cópia fiscal registra a revisão com a prova da rejeição e preserva a série e o número.
 
 > Revisão 3.4.0.148. A etiqueta de expedição exibe o nome em uma linha, CNPJ quando cadastrado e localização no formato bairro - Cidade / UF.
 

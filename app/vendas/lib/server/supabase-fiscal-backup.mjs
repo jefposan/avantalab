@@ -18,13 +18,16 @@ export function createSupabaseFiscalBackup({ primary, primaryUrl, backupClient, 
   });
   const backup = createSupabaseFiscalArtifactStorage({ client: backupClient, writer: backupWriter ?? backupClient, bucket: backupBucket });
 
-  async function requestNumberGuard({ issuer, series, accessKey = null, emissionId = null, attempt = null }) {
-    const { data, error } = await backupWriter.rpc('vendas_nfe_guarda_numero_v1', {
+  async function requestNumberGuard({ issuer, series, accessKey = null, emissionId = null, attempt = null, revision }) {
+    const { data, error } = await backupWriter.rpc('vendas_nfe_guarda_numero_v2', {
       fiscal_issuer: String(issuer ?? '').toUpperCase().replace(/[^0-9A-Z]/g, ''),
       fiscal_series: Number(series),
       fiscal_key: accessKey,
       fiscal_emission_id: emissionId,
       fiscal_attempt: attempt,
+      fiscal_previous_key_digest: revision?.previousKeyDigest ?? null,
+      fiscal_rejection_code: revision?.rejectionCode ?? null,
+      fiscal_rejection_sequence: revision?.rejectionSequence ?? null,
     }).abortSignal(AbortSignal.timeout(5000));
     if (error?.code === '23505') return null;
     if (error || !Number.isInteger(data) || data < 0 || data > 999999999) {

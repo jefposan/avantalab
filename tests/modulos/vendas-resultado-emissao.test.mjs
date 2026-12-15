@@ -99,6 +99,17 @@ test('concluir emissão abre a nota certa; pendência de cadastro continua na co
  assert.equal(sync[emissionId].feedback,undefined);
  assert.equal(opened.length,0);
  assert.deepEqual(reads,[[emissionId]]);
+
+ // O checkout traz a confirmação da consulta mesmo se o status detalhado falhar.
+ cache[emissionId]={...cache[emissionId],state:'submitted',version:8,authorized:false};
+ response={ok:false,code:'AV-NFE-NOT-RECEIVED',statusCode:'217',statusReason:'NF-e não consta na base de dados da SEFAZ',emission:{emissionId,state:'signed',version:9,number:1,series:'1'}};
+ await scope.exports.run({...draft,emissionId},'issue',false);
+ assert.equal(cache[emissionId].state,'signed');
+ assert.equal(cache[emissionId].statusCode,'217');
+ assert.equal(cache[emissionId].statusReason,response.statusReason);
+ assert.equal(cache[emissionId].number,1);
+ assert.deepEqual(reads,[[emissionId],[emissionId]]);
+ assert.equal(opened.length,0);
 });
 
 
@@ -141,7 +152,7 @@ test('aviso junto às ações distingue falha de consulta, resultado pendente, r
   error:false,
  });
  assert.equal(fiscalConsultationFeedback({...pending,state:'rejected',statusCode:'778',statusReason:'CFOP incompatível'}).message,'778 · CFOP incompatível');
- assert.match(fiscalConsultationFeedback({...pending,state:'signed',statusCode:'217'}).message,/217.*número da nota foram preservados/);
+ assert.match(fiscalConsultationFeedback({...pending,state:'signed',statusCode:'217'}).message,/217.*NF-e não consta na base consultada.*série e o número foram preservados/);
  assert.equal(fiscalConsultationFeedback(undefined,'Tempo limite da consulta').message,'Tempo limite da consulta');
  assert.equal(fiscalConsultationFeedback(status,'Falha antiga').title,'NF-e autorizada');
  assert.match(fiscalConsultationFeedback(status).message,/Protocolo/);
