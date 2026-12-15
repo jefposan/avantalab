@@ -7517,11 +7517,12 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
             const address = operation.customerSnapshot?.address;
             const shippingRecipient = address && {
               name: base.client,
+              document: String(operation.customerSnapshot?.document || ''),
               street: String(address.street || ''),
               number: String(address.number || ''),
               complement: String(address.complement || ''),
               district: String(address.district || ''),
-              city: [address.city, address.state].filter(Boolean).join('/'),
+              city: address.city ? [address.city, address.state].filter(Boolean).join('/') : '',
               cep: String(address.postalCode || ''),
             };
             return [{ ...base, status: operation.status === 'salvo' ? 'Rascunho' : base.status, order: {

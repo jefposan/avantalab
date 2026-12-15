@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "114d5496b9d1289b15946ce02e0b7b6fc1dd1835",
+  "baseSha": "009209a7bf2a5b97cd62b5861ad4f6176c6c03ce",
   "configuracoesAlteradas": [],
   "resumos": {
-    "vendas": "adicionar impressão de etiqueta de expedição nas ações do pedido"
+    "vendas": "organizar a identificação e os endereços na etiqueta de expedição"
   }
 }

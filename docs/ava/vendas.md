@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.147 -->
+<!-- ava-version: 3.4.0.148 -->
+
+> Revisão 3.4.0.148. A etiqueta de expedição exibe o nome em uma linha, CNPJ quando cadastrado e localização no formato bairro - Cidade / UF.
 
 > Revisão 3.4.0.147. Em Vendas, abra Ações do pedido → Imprimir etiqueta. O PDF de expedição inclui remetente e destinatário. Selecione tamanho real (100%) na impressora térmica de 100 × 150 mm ou na impressora comum. Se faltar endereço, complete o cadastro indicado no aviso.
 

@@ -1,3 +1,8 @@
+## 3.4.0.148 — Vendas e Serviços: organizar a etiqueta de expedição
+
+- Destaca os nomes em uma linha com tamanho ajustável e reserva espaço entre o CNPJ e o logradouro. Agrupa bairro em minúsculas, município e UF em uma linha.
+- Exibe CNPJ e CEP com rótulo e formatação nos blocos de remetente e destinatário.
+
 ## 3.4.0.147 — Vendas e Serviços: imprimir etiqueta de expedição
 
 - Adiciona Imprimir etiqueta às ações do pedido de entrega. O PDF de 100 × 150 mm mostra remetente, destinatário, CEPs e número do pedido.
