@@ -22,6 +22,25 @@ export function releasedTailNumberSql(numberReservations, numberVoids) {
   )`;
 }
 
+export function fiscalSequenceCandidateSql({ numberReservations, numberVoids, emissions }) {
+  return `(
+    select case when available.released_tail > occupied.highest then available.released_tail
+      else greatest(s.next_number, s.last_reserved_number + 1, occupied.highest + 1)
+    end
+    from lateral (
+      select greatest(
+        coalesce((select max(r.number) from ${numberReservations} r
+          where (r.company_id,r.establishment_id,r.document_type,r.environment,r.series) =
+                (s.company_id,s.establishment_id,s.document_type,s.environment,s.series) and r.status <> 'released'), 0),
+        coalesce((select max(e.number) from ${emissions} e
+          where (e.company_id,e.establishment_id,e.document_type,e.environment,e.series) =
+                (s.company_id,s.establishment_id,s.document_type,s.environment,s.series) and e.number is not null), 0)
+      ) as highest
+    ) occupied
+    cross join lateral (select ${releasedTailNumberSql(numberReservations, numberVoids)} as released_tail) available
+  )`;
+}
+
 // Cláusula décima quarta, § 6º, do Ajuste SINIEF 07/05 (Ajuste 40/26).
 const exemptIssuerStates = new Set(['AC', 'BA', 'SP']);
 const exemptionStartsOn = '2026-11-01';

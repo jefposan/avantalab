@@ -168,7 +168,7 @@ export function parseNfeAuthorizationSoapResponse(value, { issuerCode = '35', en
   result.authorized = result.batchProcessed && result.protocolStatus === '100' && /^[0-9]{6}[A-Z0-9]{12}[0-9]{26}$/.test(result.accessKey) && Boolean(result.protocolNumber);
   result.needsProtocolConsultation = result.batchProcessed && ['204', '539'].includes(result.protocolStatus);
   if (result.batchProcessed && !/^\d{3,4}$/.test(result.protocolStatus)) result.errors.push(error('AV-NFE-AUTH-RESPONSE-PROTOCOL', 'response.protNFe', 'O lote foi processado sem resultado individual da NF-e.'));
-  result.valid = result.errors.length === 0 && (result.authorized || result.needsReceiptConsultation || result.batchRejected || Boolean(result.protocolStatus));
+  result.valid = result.errors.length === 0 && (result.authorized || result.needsReceiptConsultation || result.batchRejected || result.batchStatus === '539' || Boolean(result.protocolStatus));
   return result;
 }
 

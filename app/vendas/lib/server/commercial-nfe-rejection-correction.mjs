@@ -8,6 +8,7 @@ import { NFE_SP_XML_REFERENCE } from '../nfe-sp-xml.mjs';
 import { buildCommercialNfePreparationInput, commercialNfeFiscalSnapshotDigest } from './commercial-nfe-preparation.mjs';
 import { saoPauloFiscalTimestamp } from './fiscal-local-guard.mjs';
 import { buildNfeIssuancePreparation, NFE_ISSUANCE_PREPARATION_REFERENCE } from './nfe-issuance-preparation.mjs';
+import { NFE_NUMBER_CONFLICT_REASON, NFE_NUMBER_CONFLICT_STATUS } from './nfe-number-conflict.mjs';
 
 export const COMMERCIAL_NFE_REJECTION_CORRECTION_REFERENCE = '2026-09-06';
 export const NFE_REJECTION_CORRECTION_CONFIRMATION = 'REVISAR_NFE_REJEITADA';
@@ -120,6 +121,7 @@ function validateSource(data, expectedVersion, statusCode, environment) {
   if (!data?.draft || !data?.emission) return issue('AV-NFE-CORRECTION-NOT-FOUND', 'emission', 'A NF-e rejeitada não foi localizada nesta empresa.');
   const { draft, emission, reservation } = data;
   if (emission.version !== expectedVersion) return issue('AV-NFE-CORRECTION-CONFLICT', 'expectedVersion', 'A emissão foi alterada; atualize a Central Fiscal antes de continuar.');
+  if (emission.statusCode === NFE_NUMBER_CONFLICT_STATUS) return issue('AV-NFE-CORRECTION-NUMBER-CONFLICT', 'state', NFE_NUMBER_CONFLICT_REASON);
   if (!['draft','rejected','prepared','number_reserved'].includes(emission.state) || emission.documentType !== 'nfe' || emission.model !== '55' || !['homologacao','producao'].includes(environment) || emission.environment !== environment) return issue('AV-NFE-CORRECTION-STATE', 'state', 'Somente uma NF-e ainda não enviada ou rejeitada no ambiente configurado pode ser editada.');
   if(emission.state!=='rejected' && [emission.signedChecksum,emission.submittedAt,emission.receiptNumber,emission.protocolNumber,emission.authorizedAt].some(Boolean)) return issue('AV-NFE-CORRECTION-STATE','state','O envio desta nota precisa ser confirmado antes de qualquer edição.');
   if ((emission.state === 'rejected' ? emission.statusCode : '000') !== statusCode) return issue('AV-NFE-CORRECTION-STATUS', 'statusCode', 'A rejeição informada não corresponde ao último retorno registrado.');

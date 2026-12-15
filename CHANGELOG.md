@@ -1,3 +1,8 @@
+## 3.4.0.144 — Vendas e Serviços: proteger a sequência de NF-e
+
+- Calcula a próxima reserva a partir do contador, das reservas e das emissões já registradas na série e no ambiente.
+- Registra a duplicidade 539 na trilha fiscal e preserva o número da tentativa.
+
 ## Banco de dados — Vendas e Serviços: corrigir numeração da NF-e por ambiente
 
 - A migração 20261215103500 aplica a unicidade da emissão por ambiente, série e número. Uma NF-e de homologação deixa de ocupar a numeração de produção da mesma série.

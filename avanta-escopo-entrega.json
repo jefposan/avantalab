@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "d21fd1955c45d3b59fead4c3a42f17107de9769a",
+  "baseSha": "73c9a621da5cc724063f1a4d53385a978a3be61b",
   "configuracoesAlteradas": [],
   "resumos": {
-    "vendas": "corrigir a unicidade da numeração da NF-e por ambiente"
+    "vendas": "preservar o histórico e a sequência fiscal após duplicidade ou restauração"
   }
 }

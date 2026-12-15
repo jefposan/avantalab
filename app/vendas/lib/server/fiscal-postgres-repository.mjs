@@ -1,4 +1,4 @@
-import { releasedTailNumberSql } from './fiscal-number-availability.mjs';
+import { fiscalSequenceCandidateSql } from './fiscal-number-availability.mjs';
 export const FISCAL_POSTGRES_REPOSITORY_REFERENCE = '2026-09-04';
 
 const JOB_TYPES = Object.freeze(['authorization_status', 'receipt_status', 'processed_artifact', 'danfe_generation']);
@@ -247,8 +247,7 @@ function createTransaction(client, schema) {
       if (!sequence) throw Object.assign(new Error('A série fiscal ativa não foi configurada.'), { code: 'AV-FISCAL-NUMBER-SEQUENCE' });
       // Leitura separada depois de obter a trava para observar reservas de transações anteriores.
       const availability = await client.query(`
-        select coalesce(${releasedTailNumberSql(numberReservations, numberVoids)},
-                        greatest(s.next_number,s.last_reserved_number+1)) as candidate
+        select ${fiscalSequenceCandidateSql({ numberReservations, numberVoids, emissions })} as candidate
         from ${numberSequences} s where s.id=$1
       `, [sequence.id]);
       let candidate = Number(availability.rows[0]?.candidate);

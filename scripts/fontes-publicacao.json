@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "3.4.0.143",
+  "version": "3.4.0.144",
   "files": [
     ".gitignore",
     ".vercelignore",
@@ -1639,6 +1639,7 @@
     "app/vendas/lib/server/nfe-issuance-preparation.d.mts",
     "app/vendas/lib/server/nfe-issuance-preparation.mjs",
     "app/vendas/lib/server/nfe-national-authorities.mjs",
+    "app/vendas/lib/server/nfe-number-conflict.mjs",
     "app/vendas/lib/server/nfe-processed-artifact.d.mts",
     "app/vendas/lib/server/nfe-processed-artifact.mjs",
     "app/vendas/lib/server/nfe-protocol-artifact.d.mts",
@@ -2767,6 +2768,7 @@
     "supabase/migrations/20261211150000_marketplace_catalog_price_dates.sql",
     "supabase/migrations/20261211160000_marketplace_listing_inactivity.sql",
     "supabase/migrations/20261212190000_avantavendas_receita_unica_por_perfil_mes.sql",
+    "supabase/migrations/20261215103500_vendas_unicidade_nfe_por_ambiente.sql",
     "supabase/operations/ativar_avisos_venda_avantaprecos.sql",
     "supabase/operations/marketplace_inventory_scheduler.sql",
     "supabase/operations/marketplace_saldao_preflight.sql",
@@ -3486,6 +3488,7 @@
     "tests/modulos/vendas-simplificacao-fiscal.test.mjs",
     "tests/modulos/vendas-trava-rascunho.test.mjs",
     "tests/modulos/vendas-tributos-recolhiveis.test.mjs",
+    "tests/modulos/vendas-unicidade-nfe-por-ambiente.test.mjs",
     "tests/modulos/vendas-xml-formato-oficial.test.mjs",
     "tests/modulos/vinculo-comercial-imediato-vendas.test.mjs",
     "tests/ofertas/catalog.test.mjs",

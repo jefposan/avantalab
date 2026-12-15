@@ -1,6 +1,6 @@
-<!-- ava-version: 3.4.0.143 -->
+<!-- ava-version: 3.4.0.144 -->
 
-> Revisão 3.4.0.143: carrosséis nas páginas públicas de Vendas e AvantaVendas. Sem impacto operacional.
+> Revisão 3.4.0.144. Se a SEFAZ retornar 539, o número permanece vinculado à tentativa. Confira o histórico oficial da série antes de ajustar a numeração. Após restaurar o banco fiscal, reconcilie as emissões e os protocolos posteriores ao ponto restaurado com a cópia independente antes de retomar a emissão.
 
 > Revisão 3.4.0.142: atualização das páginas públicas de módulos e AvantaVendas. Sem impacto operacional.
 

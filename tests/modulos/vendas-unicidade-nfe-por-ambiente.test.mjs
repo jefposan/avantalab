@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { createCommercialNfeNumberReservationService } from '../../app/vendas/lib/server/commercial-nfe-number-reservation.mjs';
+import { createFiscalNumberingConfigurationService } from '../../app/vendas/lib/server/fiscal-numbering-configuration.mjs';
 import { createFiscalEmissionLifecycleService } from '../../app/vendas/lib/server/fiscal-emission-lifecycle.mjs';
 import { createPostgresFiscalRepository } from '../../app/vendas/lib/server/fiscal-postgres-repository.mjs';
 
@@ -12,6 +13,7 @@ const homologation = '00000000-0000-4000-8000-000000000003';
 const production = '00000000-0000-4000-8000-000000000004';
 const nextProduction = '00000000-0000-4000-8000-000000000005';
 const duplicate = '00000000-0000-4000-8000-000000000006';
+const historical = '00000000-0000-4000-8000-000000000007';
 const correction = '20261215103500_vendas_unicidade_nfe_por_ambiente';
 
 async function apply(db, name) {
@@ -55,6 +57,7 @@ test('reserva a mesma série e número em ambientes distintos e mantém a sequê
       const result = await db.query(sql, params);
       return { ...result, rowCount: result.affectedRows };
     } };
+    pool.connect = async () => ({ query: pool.query, release() {} });
     const repository = createPostgresFiscalRepository({ pool });
     const lifecycle = createFiscalEmissionLifecycleService({ repository });
     const service = createCommercialNfeNumberReservationService({ emissionLifecycle: lifecycle });
@@ -84,6 +87,27 @@ test('reserva a mesma série e número em ambientes distintos e mantém a sequê
     assert.deepEqual(await sequences(), [
       { environment: 'homologacao', next_number: 2 },
       { environment: 'producao', next_number: 3 },
+    ]);
+    // Um contador antigo pode conviver com uma emissão recuperada do histórico.
+    await db.query(`insert into fiscal_private.emissions
+      (id,company_id,establishment_id,draft_id,document_type,model,environment,state,series,number,reservation_id)
+      values ($1,$2,$2,'historical','nfe','55','producao','rejected','2',8,gen_random_uuid())`, [historical, companyId]);
+    await db.query("update fiscal_private.number_sequences set next_number=1,last_reserved_number=0 where environment='producao'");
+    const settings = createFiscalNumberingConfigurationService({
+      pool, environment: 'producao', issuerResolver: async () => ({ establishmentId: companyId, uf: 'SP' }),
+    });
+    const settingsContext = { ...context, moduleId: 'vendas', effectivePermissions: { 'fiscal.configure': true } };
+    const inspected = await settings.run({ context: settingsContext, input: { action: 'numbering' } });
+    assert.equal(inspected.numbering?.nextNumber, 9, JSON.stringify(inspected));
+    assert.equal((await sequences())[1].next_number, 1, 'a consulta não altera o contador');
+    const stale = await settings.run({ context: settingsContext, input: {
+      action: 'save-numbering', series: '2', nextNumber: 3, expectedVersion: inspected.numbering.version,
+    } });
+    assert.equal(stale.code, 'AV-NUMBERING-LOWER');
+    assert.equal((await reserve(duplicate)).result?.number, 9);
+    assert.deepEqual(await sequences(), [
+      { environment: 'homologacao', next_number: 2 },
+      { environment: 'producao', next_number: 10 },
     ]);
     assert.equal((await db.query('select count(*)::int as total from fiscal_private.transmission_attempts')).rows[0].total, 0);
   } finally {

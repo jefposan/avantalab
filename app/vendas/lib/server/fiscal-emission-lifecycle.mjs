@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { NFE_NUMBER_CONFLICT_REASON, NFE_NUMBER_CONFLICT_STATUS } from './nfe-number-conflict.mjs';
 
 export const FISCAL_EMISSION_LIFECYCLE_REFERENCE = '2026-09-05';
 export const FISCAL_EMISSION_STATES = Object.freeze([
@@ -166,6 +167,7 @@ function validateTransition(current, toState, patch) {
   }
   if (!FISCAL_EMISSION_STATES.includes(next)) errors.push(error('AV-FISCAL-LIFECYCLE-STATE', 'toState', 'O estado fiscal solicitado não é reconhecido.'));
   if (current.failureCode === 'AV-DRAFT-DELETED') errors.push(error('AV-FISCAL-DRAFT-DELETED','state','Este rascunho foi excluído. Inicie uma nova nota.'));
+  if (current.state === 'rejected' && current.statusCode === NFE_NUMBER_CONFLICT_STATUS) errors.push(error('AV-FISCAL-LIFECYCLE-NUMBER-CONFLICT', 'state', NFE_NUMBER_CONFLICT_REASON));
   if (!TRANSITIONS[current.state]?.includes(next)) errors.push(error('AV-FISCAL-LIFECYCLE-TRANSITION', 'toState', `A transição de ${current.state} para ${next || 'estado vazio'} não é permitida.`));
   if (current.reservationId || current.number || current.series) {
     for (const field of IMMUTABLE_AFTER_NUMBER) {

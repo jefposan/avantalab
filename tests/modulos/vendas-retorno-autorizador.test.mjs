@@ -3,7 +3,68 @@ import {createSyntheticNfeOrchestratorLab} from '../../app/vendas/scripts/verifi
 import {runFiscalCheckout} from '../../app/vendas/lib/server/fiscal-checkout.mjs';
 import {fiscalValidationTarget} from '../../app/vendas/lib/fiscal-validation.mjs';
 test('retorno de comunicação/217 não transforma o número preservado em campo inválido',()=>{for(const code of ['AV-NFE-NOT-RECEIVED','AV-NFE-SUBMISSION-PENDING','AV-NFE-SUBMISSION-DUPLICATE-539'])assert.equal(fiscalValidationTarget({code,field:'authorization',message:'A SEFAZ não recebeu a nota. O mesmo número foi preservado.'}),'');assert.equal(fiscalValidationTarget({field:'numbering',message:'Configure o número'}),'series');});
-test('204/539 preservam o retorno individual da SEFAZ e não inventam autorização',async()=>{for(const code of ['204','539']){const lab=await createSyntheticNfeOrchestratorLab({authorizationResponder:async({accessKey})=>`<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"><s:Body><retEnviNFe xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00"><tpAmb>2</tpAmb><cUF>35</cUF><cStat>104</cStat><xMotivo>Lote processado</xMotivo><protNFe versao="4.00"><infProt><tpAmb>2</tpAmb><chNFe>${accessKey}</chNFe><cStat>${code}</cStat><xMotivo>Duplicidade sintética com diferença na chave</xMotivo></infProt></protNFe></retEnviNFe></s:Body></s:Envelope>`});try{const result=await lab.continueEmission();assert.equal(result.ok,false);assert.equal(result.pendingRecovery,true);assert.equal(result.errors[0].code,`AV-NFE-SUBMISSION-DUPLICATE-${code}`);assert.match(result.errors[0].message,/Duplicidade sintética/);assert.equal(lab.metrics.syntheticAuthorizationCalls,1);assert.equal(lab.metrics.externalNetworkCalls,0);assert.notEqual(lab.snapshot().state,'authorized');}finally{await lab.cleanup();}}});
+const soap = body => `<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"><s:Body>${body}</s:Body></s:Envelope>`;
+const nfNamespace = 'http://www.portalfiscal.inf.br/nfe';
+const alternateKey = '35260900000000000191550020000000011000000010';
+const receiptNumber = '351260000000001';
+
+function duplicateProtocol({ accessKey, environment, code }) {
+  return `<protNFe versao="4.00"><infProt><tpAmb>${environment}</tpAmb><chNFe>${accessKey}</chNFe><cStat>${code}</cStat><xMotivo>Duplicidade sintética [chNFe:${alternateKey}]</xMotivo></infProt></protNFe>`;
+}
+
+test('204 preserva a consulta pendente para a chave transmitida', async () => {
+  const lab = await createSyntheticNfeOrchestratorLab({
+    authorizationResponder: ({ accessKey }) => soap(`<retEnviNFe xmlns="${nfNamespace}" versao="4.00"><tpAmb>2</tpAmb><cUF>35</cUF><cStat>104</cStat><xMotivo>Lote processado</xMotivo>${duplicateProtocol({ accessKey, environment: 2, code: '204' })}</retEnviNFe>`),
+  });
+  try {
+    const result = await lab.continueEmission();
+    assert.equal(result.pendingRecovery, true);
+    assert.equal(result.errors[0].code, 'AV-NFE-SUBMISSION-DUPLICATE-204');
+    assert.equal(lab.snapshot().state, 'submitted');
+  } finally { await lab.cleanup(); }
+});
+
+for (const returnedByReceipt of [false, true]) {
+  test(`539 em produção preserva a numeração no retorno de ${returnedByReceipt ? 'recibo' : 'envio'}`, async () => {
+    const lab = await createSyntheticNfeOrchestratorLab({
+      environment: 'producao',
+      startPrepared: true,
+      authorizationResponder: ({ accessKey }) => soap(`<retEnviNFe xmlns="${nfNamespace}" versao="4.00"><tpAmb>1</tpAmb><cUF>35</cUF>${returnedByReceipt
+        ? `<cStat>103</cStat><xMotivo>Lote recebido</xMotivo><infRec><nRec>${receiptNumber}</nRec></infRec>`
+        : `<cStat>104</cStat><xMotivo>Lote processado</xMotivo>${duplicateProtocol({ accessKey, environment: 1, code: '539' })}`}</retEnviNFe>`),
+      returnResponder: ({ accessKey, kind }) => {
+        assert.equal(kind, 'receipt');
+        return soap(`<retConsReciNFe xmlns="${nfNamespace}" versao="4.00"><tpAmb>1</tpAmb><cUF>35</cUF><cStat>104</cStat><xMotivo>Lote processado</xMotivo><nRec>${receiptNumber}</nRec>${duplicateProtocol({ accessKey, environment: 1, code: '539' })}</retConsReciNFe>`);
+      },
+    });
+    try {
+      const first = await lab.checkout();
+      if (returnedByReceipt) {
+        assert.equal(first.emission?.state, 'processing', JSON.stringify(first));
+        await lab.runRecoveryOnce();
+      } else {
+        assert.equal(first.code, 'AV-NFE-SUBMISSION-DUPLICATE-539', JSON.stringify(first));
+      }
+      assert.equal(lab.snapshot().state, 'rejected', JSON.stringify(lab.snapshot()));
+      const conflict = lab.repository.state.events.find(event => event.eventType === 'emission.number_conflict');
+      assert.equal(conflict?.publicPayload.statusCode, '539');
+      assert.equal(conflict.publicPayload.series, '2');
+      assert.equal(conflict.publicPayload.number, 1);
+      assert.match(conflict.publicPayload.authorityKeyDigest, /^[a-f0-9]{64}$/);
+      assert.equal(JSON.stringify(conflict).includes(alternateKey), false);
+
+      assert.equal((await lab.checkout({ action: 'retry', expectedVersion: lab.snapshot().version })).code, 'AV-NFE-SUBMISSION-DUPLICATE-539');
+      await lab.consultStatus();
+      assert.equal(lab.snapshot().state, 'rejected');
+      assert.equal(lab.metrics.protocolQueries, 0);
+      assert.equal(lab.reservations, 1);
+      assert.equal(lab.snapshot().attempts, 1);
+      assert.equal(lab.metrics.syntheticAuthorizationCalls, 1);
+      assert.equal(lab.metrics.externalNetworkCalls, 0);
+    } finally { await lab.cleanup(); }
+  });
+}
+
 test('checkout não substitui duplicidade do envio por 217 da consulta; autorização confirmada prevalece',async()=>{
  const companyId='10000000-0000-4000-8000-000000000001',actorId='10000000-0000-4000-8000-000000000002',draftId='10000000-0000-4000-8000-000000000003';
  let emission={id:draftId,state:'signed',statusCode:'217',series:'1',number:1,version:8};const runtime={fiscalExecution:{environment:'homologacao',transmissionAllowed:true,productionTransmissionAllowed:false},fiscalDraftRepository:{get:async()=>({id:draftId,companyId,documentType:'nfe',emission})},nfeAutomaticIssuanceService:{continue:async()=>({ok:false,pendingRecovery:true,errors:[{code:'AV-NFE-SUBMISSION-DUPLICATE-539',field:'authorization',message:'SEFAZ 539: diferença de chave'}]})}};const context={companyId,actorId,moduleId:'vendas',active:true,moduleActive:true,effectivePermissions:{'fiscal.prepare':true,'fiscal.issue':true}};

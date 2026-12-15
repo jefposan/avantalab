@@ -1,4 +1,4 @@
-import { listReleasedFiscalGaps, releasedTailNumberSql } from './fiscal-number-availability.mjs';
+import { fiscalSequenceCandidateSql, listReleasedFiscalGaps } from './fiscal-number-availability.mjs';
 import {FISCAL_NFE_NORMAL_SERIES} from '../fiscal-numbering.mjs';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const fail=(code,message)=>({ok:false,code,message,field:'numbering'});
@@ -33,22 +33,24 @@ export function createFiscalNumberingConfigurationService({pool,issuerResolver,d
    if(write&&Number(active?.version||0)!==input.expectedVersion){await client.query('rollback');return fail('AV-NUMBERING-CONFLICT','A numeração foi alterada em outro acesso. Feche e abra este ajuste para atualizar antes de salvar.');}
    const numberReservations='fiscal_private.number_reservations';
    const numberVoids='fiscal_private.number_voids';
-   const tail=active ? (await client.query(`
-     select ${releasedTailNumberSql(numberReservations,numberVoids)} as number
+   const candidate=active ? Number((await client.query(`
+     select ${fiscalSequenceCandidateSql({numberReservations,numberVoids,emissions:'fiscal_private.emissions'})} as number
      from fiscal_private.number_sequences s where s.id=$1
-   `,[active.id])).rows[0]?.number : null;
-   if(!write || (tail && Number(active.series)===Number(input.series) && input.nextNumber===Number(tail))){
+   `,[active.id])).rows[0]?.number) : null;
+   const releasedTail = active && candidate < Number(active.next_number);
+   if(!write || (releasedTail && Number(active.series)===Number(input.series) && input.nextNumber===candidate)){
     const gaps=environment==='producao' ? await listReleasedFiscalGaps(client,{
      companyId:context.companyId,establishmentId,issuerUf:issuer?.state||issuer?.uf||issuer?.address?.uf,
     }) : [];
     await client.query('commit');
-    return {ok:true,message:'',numbering:{...map(active&&tail?{...active,next_number:tail}:active),environment,gaps}};
+    return {ok:true,message:'',numbering:{...map(active?{...active,next_number:candidate}:active),environment,gaps}};
    }
    const equivalent=rows.filter(row=>Number(row.series)===Number(input.series));
    if(equivalent.length>1){await client.query('rollback');return fail('AV-NUMBERING-SERIES','Há séries equivalentes neste perfil. Solicite a revisão do cadastro antes de alterar a numeração.');}
    const target=equivalent[0];
    const series=target?.series||String(Number(input.series));
    const occupied=(await client.query(`select greatest(
+    coalesce((select max(number) from fiscal_private.emissions where company_id=$1 and establishment_id=$2 and document_type='nfe' and environment=$3 and series::int=$4::int),0),
     coalesce((select max(number) from fiscal_private.number_reservations where company_id=$1 and establishment_id=$2 and document_type='nfe' and environment=$3 and series::int=$4::int),0),
     coalesce((select max(end_number) from fiscal_private.number_voids where company_id=$1 and establishment_id=$2 and document_type='nfe' and environment=$3 and series::int=$4::int and status<>'rejected'),0)
    ) as maximum`,[context.companyId,establishmentId,environment,series])).rows[0];

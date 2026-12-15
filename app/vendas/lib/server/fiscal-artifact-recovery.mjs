@@ -5,6 +5,7 @@ import { buildNfeDanfe } from './nfe-danfe.mjs';
 import { buildNfeDanfeArtifact, nfeDanfeStorageKey, persistNfeDanfeArtifact } from './nfe-danfe-artifact.mjs';
 import { buildProcessedNfeArtifact, nfeProcessedStorageKey, persistProcessedNfeArtifact } from './nfe-processed-artifact.mjs';
 import { buildNfeProtocolArtifact, persistNfeProtocolArtifact } from './nfe-protocol-artifact.mjs';
+import { NFE_NUMBER_CONFLICT_STATUS, nfeNumberConflictTransition } from './nfe-number-conflict.mjs';
 
 export const FISCAL_ARTIFACT_RECOVERY_REFERENCE = '2026-09-05';
 
@@ -72,7 +73,8 @@ export function createFiscalArtifactRecoveryHandlers({ repository, storageProvid
       result = emission.state === 'processing'
         ? await returnAdapter.queryReceiptProtected({ ...options, receiptNumber: emission.receiptNumber })
         : await returnAdapter.queryProtocolProtected({ ...options, accessKey: emission.accessKey });
-      if (result?.needsProtocolConsultation === true) result = await returnAdapter.queryProtocolProtected({ ...options, accessKey: emission.accessKey });
+      const hasNumberConflict = [result?.status, result?.protocolStatus].includes(NFE_NUMBER_CONFLICT_STATUS);
+      if (result?.needsProtocolConsultation === true && !hasNumberConflict) result = await returnAdapter.queryProtocolProtected({ ...options, accessKey: emission.accessKey });
     } catch (cause) {
       if (typeof internalErrorReporter === 'function') {
         try { await internalErrorReporter({ service: 'fiscal-authorization-recovery', cause }); } catch {}
@@ -83,6 +85,14 @@ export function createFiscalArtifactRecoveryHandlers({ repository, storageProvid
     if (result?.valid !== true) {
       console.error('AVANTA_FISCAL_QUERY_UNCONFIRMED',{codes:(result?.errors || []).map(item=>/^AV-[A-Z0-9-]{1,80}$/.test(item.code || '')?item.code:'INVALID_RESPONSE'),transportErrorCode:result?.transportErrorCode || '',transportPhase:result?.transportPhase || '',httpStatus:result?.httpStatus || 0});
       return result?.httpStatus ? failure(`AV-FISCAL-RECOVERY-HTTP-${result.httpStatus}`, `O serviço de consulta respondeu HTTP ${result.httpStatus}; a autorização não foi confirmada.`) : failure('AV-FISCAL-RECOVERY-RETURN', 'A resposta da consulta não pôde ser validada com segurança.');
+    }
+    if ([result.status, result.protocolStatus].includes(NFE_NUMBER_CONFLICT_STATUS)) {
+      const rejected = await lifecycle.transition({
+        ...nfeNumberConflictTransition(emission, result.protocolReason || result.reason),
+        operationKey: operationKey('recover-number-conflict', job),
+      });
+      if (!rejected?.ok) return failure('AV-FISCAL-RECOVERY-REJECTION-COMMIT', 'A duplicidade foi consultada, mas o registro fiscal precisa ser confirmado.');
+      return { ok: true, reconciled: true, rejected: true, state: rejected.emission.state, contentReturned: false };
     }
     if (result.kind === 'protocol' && result.status === '217' && emission.state === 'submitted' && !emission.receiptNumber) {
       const resumed = await lifecycle.resumeUnreceivedSubmission({ companyId: job.companyId, emissionId: job.emissionId, expectedVersion: emission.version, operationKey: operationKey('recover-not-received', job), query: result });

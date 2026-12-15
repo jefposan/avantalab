@@ -3587,3 +3587,5 @@ GUIAS['gestao-mobile'] += ' Em Receitas do mês, o AvantaVendas aparece em uma e
 // Revisão 3.4.0.132: no AvantaPreços, o lápis em Características abre a edição da descrição local. Produtos do catálogo ficam protegidos no Online.
 
 // Revisão 3.4.0.133: no AvantaPreços, a permissão Editar preços também libera a descrição do cadastro, respeitando o canal e a proteção do catálogo.
+
+GUIAS['vendas'] += ' A rejeição SEFAZ 539 indica que esta série e este número já constam em outra chave. O número fica vinculado à tentativa. Confira o histórico fiscal oficial da série antes de ajustar a numeração. Após restaurar o banco, reconcilie o histórico com a cópia fiscal independente antes de voltar a emitir.';

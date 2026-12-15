@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { buildNfeProtocolArtifact, persistNfeProtocolArtifact } from './nfe-protocol-artifact.mjs';
 import { verifyProtectedSignedNfeXml } from './nfe-signature-lab.mjs';
+import { NFE_NUMBER_CONFLICT_REASON, NFE_NUMBER_CONFLICT_STATUS, nfeNumberConflictTransition } from './nfe-number-conflict.mjs';
 
 export const COMMERCIAL_NFE_SUBMISSION_REFERENCE = '2026-09-05';
 
@@ -135,14 +136,25 @@ export function createCommercialNfeSubmissionService({ repository, certificateBi
           if (!processing?.ok) return processing;
           return { ok: true, result: { emissionId: processing.emission.id, state: processing.emission.state, version: processing.emission.version, batchId, receiptNumber: processing.emission.receiptNumber, authorized: false, receiptConsultationPending: true, externalContentReturned: false, sensitiveMaterialReturned: false }, errors: [] };
         }
-        if (authorization.valid === true && (authorization.batchRejected === true || (authorization.batchProcessed === true && /^\d{3,4}$/.test(clean(authorization.protocolStatus)) && authorization.protocolStatus !== '100' && !['204','539'].includes(authorization.protocolStatus)))) {
+        if (authorization.valid === true && (authorization.batchRejected === true || (authorization.batchProcessed === true && /^\d{3,4}$/.test(clean(authorization.protocolStatus)) && authorization.protocolStatus !== '100' && !['204', NFE_NUMBER_CONFLICT_STATUS].includes(authorization.protocolStatus)))) {
           stage = 'result';
           const rejectedCode = authorization.batchRejected ? authorization.batchStatus : authorization.protocolStatus;
           const rejected = await lifecycle.transition({ companyId: context.companyId, emissionId: normalizedEmissionId, expectedVersion: begun.emission.version, operationKey: followupKey('reject', normalizedKey, normalizedEmissionId), actorId: context.actorId, toState: 'rejected', patch: { statusCode: rejectedCode, statusReason: authorization.protocolReason || authorization.batchReason }, eventType: 'emission.rejected', publicPayload: { batchStatus: authorization.batchStatus, statusCode: rejectedCode, authority: 'SEFAZ/SP', environment } });
           if (!rejected?.ok) return rejected;
           return { ok: true, result: { emissionId: rejected.emission.id, state: rejected.emission.state, version: rejected.emission.version, batchId, authorized: false, rejected: true, statusCode: rejected.emission.statusCode, statusReason: rejected.emission.statusReason, externalContentReturned: false, sensitiveMaterialReturned: false }, errors: [] };
         }
-        if(authorization.valid===true && authorization.needsProtocolConsultation===true && ['204','539'].includes(authorization.protocolStatus)){
+        if (authorization.valid === true && [authorization.protocolStatus, authorization.batchStatus].includes(NFE_NUMBER_CONFLICT_STATUS)) {
+          stage = 'result';
+          const rejected = await lifecycle.transition({
+            ...nfeNumberConflictTransition(begun.emission, authorization.protocolReason || authorization.batchReason),
+            actorId: context.actorId,
+            operationKey: followupKey('number-conflict', normalizedKey, normalizedEmissionId),
+          });
+          if (!rejected?.ok) return { ...rejected, pendingRecovery: true };
+          return { ok: false, pendingRecovery: false, state: rejected.emission.state, version: rejected.emission.version,
+            errors: [issue('AV-NFE-SUBMISSION-DUPLICATE-539', 'authorization', NFE_NUMBER_CONFLICT_REASON)] };
+        }
+        if (authorization.valid === true && authorization.needsProtocolConsultation === true && authorization.protocolStatus === '204') {
           const code=authorization.protocolStatus;
           console.error('AVANTA_FISCAL_AUTHORIZATION_DUPLICATE',{batchStatus:authorization.batchStatus,protocolStatus:code,transmissionAttempted:true});
           return {ok:false,pendingRecovery:true,state:begun.emission.state,version:begun.emission.version,errors:[issue(`AV-NFE-SUBMISSION-DUPLICATE-${code}`,'authorization',`SEFAZ ${code}: ${clean(authorization.protocolReason).slice(0,1200)||'Duplicidade informada pelo autorizador.'} A autorização ainda não foi confirmada para esta chave. Os dados e a numeração foram preservados.`)]};
