@@ -1,3 +1,8 @@
+## Banco de dados — Vendas e Serviços: corrigir numeração da NF-e por ambiente
+
+- A migração 20261215103500 aplica a unicidade da emissão por ambiente, série e número. Uma NF-e de homologação deixa de ocupar a numeração de produção da mesma série.
+- A substituição do índice mantém as travas de numeração dentro do ambiente e preserva os contadores, rascunhos e documentos fiscais existentes.
+
 ## 3.4.0.141 — Gestão: executar consulta CDI em São Paulo
 
 ## 3.4.0.143

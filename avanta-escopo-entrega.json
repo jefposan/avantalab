@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "1bf396310f23fabe43bc0ea7c64f9c588ed39bf4",
+  "baseSha": "d21fd1955c45d3b59fead4c3a42f17107de9769a",
   "configuracoesAlteradas": [],
   "resumos": {
-    "gestao": "adicionar carrosséis de telas em AvantaVendas e Vendas e Serviços"
+    "vendas": "corrigir a unicidade da numeração da NF-e por ambiente"
   }
 }
