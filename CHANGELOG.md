@@ -1,3 +1,9 @@
+## Banco de dados — Vendas e Serviços: cópia independente do histórico da NF-e
+
+- Registra as alterações de numeração, reservas, emissões, tentativas, retornos e referências de arquivos da NF-e de produção em uma fila transacional.
+- Envia lotes criptografados ao projeto Supabase que já guarda a cópia dos arquivos fiscais. Remove a fila somente após o recibo da cópia.
+- Limita o volume de envio e de armazenamento da cópia. Se atingir um limite, mantém os dados pendentes no banco principal para acompanhamento.
+
 ## 3.4.0.144 — Vendas e Serviços: proteger a sequência de NF-e
 
 - Calcula a próxima reserva a partir do contador, das reservas e das emissões já registradas na série e no ambiente.

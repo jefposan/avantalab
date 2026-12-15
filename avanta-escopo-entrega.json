@@ -1,8 +1,6 @@
 {
   "schemaVersion": 1,
-  "baseSha": "73c9a621da5cc724063f1a4d53385a978a3be61b",
+  "baseSha": "4ca49b1f9e27671b5c107f4b061db263515cbd2d",
   "configuracoesAlteradas": [],
-  "resumos": {
-    "vendas": "preservar o histórico e a sequência fiscal após duplicidade ou restauração"
-  }
+  "resumos": { "vendas": "guardar uma cópia independente do histórico de numeração da NF-e" }
 }
