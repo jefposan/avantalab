@@ -1,3 +1,8 @@
+## 3.4.0.150 — Vendas e Serviços: validar CPF e direcionar rejeições de identificação da NF-e
+
+- Exibe o código da SEFAZ e direciona rejeições de identificação ao campo correspondente, com atalho para corrigir CPF/CNPJ e inscrição estadual no cadastro do destinatário.
+- Valida os dígitos verificadores do CPF ao preparar a NF-e e preserva todos os dígitos da inscrição estadual quando o cadastro usa máscara.
+
 ## 3.4.0.149 — Vendas e Serviços: preservar a reserva correta na retomada de NF-e rejeitada
 
 - A preparação da correção identifica cada reserva pelo rascunho da própria emissão. A tentativa rejeitada preserva sua série e seu número mesmo quando há outras notas no mesmo ambiente.

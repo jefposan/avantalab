@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "82892472302c69112f9b8ee8e7b90b855d01af80",
+  "baseSha": "aaf26083b6b49fad108b4f76243bdd2d77e8f074",
   "configuracoesAlteradas": [],
   "resumos": {
-    "vendas": "preservar a reserva correta na retomada de NF-e rejeitada"
+    "vendas": "validar CPF e direcionar rejeições de identificação da NF-e"
   }
 }

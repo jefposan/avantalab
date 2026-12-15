@@ -23,12 +23,15 @@ test('nota autorizada no retrato não oferece cancelamento de rascunho enquanto 
 
 test('nota autorizada oferece XML e DANFE corretos; cancelada preserva arquivos sem oferecer novo cancelamento', () => {
   const calls = [];
-  const artifacts = [{ id: 'xml-1', artifactType: 'processed_xml' }, { id: 'danfe-1', artifactType: 'danfe_pdf' }];
-  const props = { draft, remoteStatus: { state: 'danfe_ready', authorized: true, number: 123, series: '1', artifacts }, onDownload: (...args) => calls.push(args), canEdit:true, onOpen() {}, onCancel() {}, onRevalidate() {} };
+  const artifacts = [{ id: 'xml-1', artifactType: 'processed_xml', available: true }, { id: 'danfe-1', artifactType: 'danfe_pdf', available: true }, { id: 'xml-privado', artifactType: 'processed_xml', available: false }];
+  const props = { draft, remoteStatus: { state: 'danfe_ready', authorized: true, number: 123, series: '1', artifacts }, onDownload: (...args) => calls.push(args), onPrint: id => calls.push(['print', id]), canEdit:true, onOpen() {}, onCancel() {}, onRevalidate() {} };
   const live = sandbox.exports.actions(props);
   live.actions.find(action => action.label === 'Baixar XML autorizado').onSelect();
   live.actions.find(action => action.label === 'Baixar DANFE').onSelect();
-  assert.deepEqual(calls, [['xml-1', 'processed_xml'], ['danfe-1', 'danfe_pdf']]);
+  live.actions.find(action => action.label === 'Imprimir DANFE').onSelect();
+  assert.deepEqual(calls, [['xml-1', 'processed_xml'], ['danfe-1', 'danfe_pdf'], ['print', 'danfe-1']]);
+  const unavailable = sandbox.exports.actions({ ...props, remoteStatus: { ...props.remoteStatus, artifacts: [artifacts[2]] } });
+  assert.ok(!unavailable.actions.some(action => /Baixar XML|DANFE/.test(action.label)));
   assert.ok(live.actions.some(action => action.label === 'Cancelar NF-e'));
   const canceled = sandbox.exports.actions({ ...props, remoteStatus: { ...props.remoteStatus, state: 'canceled' } });
   assert.ok(!canceled.actions.some(action => action.label.includes('Cancelar')));

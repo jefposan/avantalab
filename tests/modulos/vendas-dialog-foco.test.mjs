@@ -7,9 +7,10 @@ test('Dialog não reinicia foco ao editar; Escape usa callback atual e fechar re
  const start=source.indexOf('function Dialog(');const code=source.slice(source.indexOf('  const dialogRef',start),source.indexOf('  if (!open) return null;',start));
  const js=ts.transpileModule(code,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
  const slots=[];let cursor=0,pending=[],focus=0,restore=0,listener,close=0;
- const field={focus:()=>{focus++;doc.activeElement=field;},getClientRects:()=>[{}]};const opener={focus:()=>restore++,isConnected:true,closest:()=>null};
+ const first={focus:()=>assert.fail('O seletor do aviso deve receber o foco inicial'),getClientRects:()=>[{}],hasAttribute:()=>false};
+ const field={hasAttribute:name=>name==='data-dialog-initial-focus',focus:()=>{focus++;doc.activeElement=field;},getClientRects:()=>[{}]};const opener={focus:()=>restore++,isConnected:true,closest:()=>null};
  const doc={activeElement:opener};const win={setTimeout:fn=>{pending.push(fn);return 1},clearTimeout(){},requestAnimationFrame:fn=>pending.push(fn),addEventListener:(name,fn)=>listener=fn,removeEventListener:()=>listener=null};
- const useRef=initial=>{const i=cursor++;return slots[i]??= {current:initial===null&&i===0?{querySelectorAll:()=>[field],contains:element=>element===field}:initial};};
+ const useRef=initial=>{const i=cursor++;return slots[i]??= {current:initial===null&&i===0?{querySelectorAll:()=>[first,field],contains:element=>element===field}:initial};};
  const useEffect=(fn,deps)=>{const i=cursor++;const prev=slots[i];if(!prev||deps.some((v,j)=>v!==prev.deps[j])){prev?.cleanup?.();slots[i]={deps,fn};pending.push(()=>{slots[i].cleanup=fn()});}};
  const render=new Function('useRef','useEffect','useLayoutEffect','window','document','open','onClose','register','actionMenu','id','active','isTop',js);
  const run=(open,onClose)=>{cursor=0;render(useRef,useEffect,useEffect,win,doc,open,onClose,undefined,false,'dialog',true,undefined);while(pending.length)pending.shift()();};

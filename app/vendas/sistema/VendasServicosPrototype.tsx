@@ -27,7 +27,7 @@ import { validateFiscalSettingsForm, mergeSettingsNumbering } from '../lib/fisca
 import { COMPANY_PROFILE_SAVE_REQUEST, COMPANY_PROFILE_SAVE_RESPONSE } from '../lib/company-profile-save.mjs';
 import { lookupCompanyCnpj } from '../lib/company-cnpj-lookup.mjs';
 import {focarCampoComErro} from '@/app/lib/foco-validacao.mjs';
-import {fiscalValidationIssue,fiscalValidationTarget} from '../lib/fiscal-validation.mjs';
+import {fiscalRecipientCorrectionField,fiscalValidationIssue,fiscalValidationTarget} from '../lib/fiscal-validation.mjs';
 import dynamic from 'next/dynamic';
 import {requestFiscalEditor} from '../lib/fiscal-editor-bridge.mjs';
 import NoteItemEditor,{type NoteItemDraft} from '../components/NoteItemEditor';
@@ -193,7 +193,7 @@ type View = 'orcamentos' | 'painel' | 'vendas' | 'novo_pedido' | 'novo_orcamento
 type IconName = 'bell' | 'home' | 'sale' | 'service' | 'users' | 'box' | 'stock' | 'fiscal' | 'money' | 'chart' | 'settings' | 'plus' | 'search' | 'menu' | 'close' | 'chevron' | 'warning' | 'check' | 'clock' | 'document' | 'calendar' | 'arrow' | 'back' | 'copy' | 'print' | 'mail' | 'whatsapp' | 'tag' | 'edit' | 'image';
 type NewActionType = DocumentType | 'cliente' | 'fornecedor' | 'produto';
 type SupplierRecord = { id: string; name: string; document: string; contactName: string; email: string; phone: string; active: boolean; persistence?: { integrated: boolean; version: number } };
-type ConfirmedSave = { ok: boolean; message: string; code?: string; field?: string; draftId?: string; savedRecord?: CreatedRecord; correctedEmission?: {emissionId:string;version:number;state:string} };
+type ConfirmedSave = { ok: boolean; message: string; code?: string; field?: string; statusCode?: string; draftId?: string; savedRecord?: CreatedRecord; correctedEmission?: {emissionId:string;version:number;state:string} };
 type CreatedRecordHandler = (record: CreatedRecord, options?: { keepOpen?: boolean }) => void | ConfirmedSave | Promise<ConfirmedSave>;
 type EditorNavigation = { save: () => Promise<boolean> };
 type OrderTool = 'print' | 'email' | 'whatsapp' | 'status';
@@ -1125,7 +1125,10 @@ export function Dialog({ open, title, description, onClose, children, eyebrow = 
       'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex="-1"])',
     ) ?? []).filter(element => element.getClientRects().length > 0);
     const timer = window.setTimeout(() => {
-      if (!dialogRef.current?.contains(document.activeElement)) (focusable()[0] ?? dialogRef.current)?.focus();
+      if (!dialogRef.current?.contains(document.activeElement)) {
+        const controls = focusable();
+        (controls.find(control => control.hasAttribute('data-dialog-initial-focus')) ?? controls[0] ?? dialogRef.current)?.focus();
+      }
     }, 0);
     const handleKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || (isTop && !isTop(id))) return;
@@ -1434,6 +1437,7 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
   const clientRef = useRef<HTMLInputElement>(null);
   const [editingCustomer, setEditingCustomer] = useState<ClientRecord | null>(null);
   const [customerFormOpen,setCustomerFormOpen]=useState(false);
+  const [customerFiscalField,setCustomerFiscalField]=useState<ReturnType<typeof fiscalRecipientCorrectionField>>('');
   const [editingProduct, setEditingProduct] = useState<CatalogItem | null>(null);
   const [editingNoteItemId,setEditingNoteItemId]=useState<string|null>(null);
   const [creatingProduct,setCreatingProduct]=useState(false);
@@ -1510,7 +1514,7 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
   const fiscalAttemptLocked=fiscalAuthorized || Boolean(correction && ['signed','submitted','processing'].includes(correction.status.state)
     && (correction.status.environment === 'producao' || correction.status.state !== 'signed' || correction.status.statusCode !== '217'));
   const formRef=useRef<HTMLDivElement>(null);
-  const [validationFocus,setValidationFocus]=useState<{message:string;field?:string;code?:string;attempt:number}|null>(null);
+  const [validationFocus,setValidationFocus]=useState<{message:string;field?:string;code?:string;statusCode?:string;attempt:number}|null>(null);
   const [fiscalSaveError, setFiscalSaveError] = useState('');
   const [orderConflict, setOrderConflict] = useState<{operationId: string; openedVersion: number} | null>(null);
   const [orderConflictPreview, setOrderConflictPreview] = useState<CreatedRecord | null>(null);
@@ -1528,6 +1532,17 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
   const [notes, setNotes] = useState(initialOrder?.notes || '');
   const [submitted, setSubmitted] = useState(false);
   const selectedClient = clienteDoRegistro(clientRecords,{customerId:selectedClientId,client:clientName});
+  const rejectedStatus = correction?.status.state === 'rejected' ? correction.status : undefined;
+  const recipientField = fiscalRecipientCorrectionField(fiscalSaveIssue || (rejectedStatus ? {statusCode: rejectedStatus.statusCode} : undefined));
+  const recipientFieldAvailable = recipientField === 'document' || (Boolean(recipientField) && selectedClient?.profile !== 'Pessoa física');
+  const canCorrectRecipient = fiscalOnly && recipientFieldAvailable && selectedClient && onSaveClient && can('clients.edit')
+    && !savingFiscal && !fiscalAttemptLocked
+    && (!correction?.draft.clientDocument || sanitizarCnpj(selectedClient.document) === sanitizarCnpj(correction.draft.clientDocument));
+  const openCustomerForm = (client: ClientRecord | null, field: ReturnType<typeof fiscalRecipientCorrectionField> = '') => {
+    setEditingCustomer(client);
+    setCustomerFiscalField(field);
+    setCustomerFormOpen(true);
+  };
   const selectedPriceTable=pricing?.priceTables.find(table=>table.id===noteFields.priceTableId);
   const pricingUnavailable=Boolean((connected&&selectedClient?.priceTableId&&!pricing)||(pricing&&!selectedPriceTable));
   const pricedCatalog=pricingUnavailable?[]:pricing?catalogRecords.map(item=>({...item,price:priceFromTable(item,selectedPriceTable)})):catalogRecords;
@@ -1616,9 +1631,13 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
       actionNotice = { title: 'Salvando a nota', message: 'Aguarde a confirmação da gravação.', error: false };
     }
   } else if (fiscalSaveError) {
-    actionNotice = fiscalSaveIssue?.code === 'AV-FISCAL-CHECKOUT-REJECTED' && correction?.status.state === 'rejected'
-      ? fiscalConsultationFeedback(correction.status)
-      : { title: fiscalSaveTitle, message: fiscalSaveError, error: true };
+    const rejected = fiscalSaveIssue?.code === 'AV-FISCAL-CHECKOUT-REJECTED';
+    const statusCode = fiscalSaveIssue?.statusCode || (rejected ? rejectedStatus?.statusCode : '');
+    actionNotice = {
+      title: rejected ? 'NF-e rejeitada pela SEFAZ' : fiscalSaveTitle,
+      message: [statusCode, fiscalSaveError].filter(Boolean).join(' · '),
+      error: true,
+    };
   } else if (consultationFeedback) {
     actionNotice = consultationFeedback;
   } else if (fiscalOnly && !fiscalAttemptLocked && validation.warnings.length > 0) {
@@ -1652,11 +1671,12 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
       const itemField=/cfop/.test(message)?'itemCfop':/quantidade/.test(message)?'itemQuantity':/preço|preco|valor unit/.test(message)?'itemPrice':/desconto/.test(message)?'itemDiscount':'';
       target=row?.querySelector<HTMLElement>(itemField?`[name="${itemField}"]`:'button.order-product-edit:not([disabled])')||row?.querySelector<HTMLElement>('input:not([disabled])')||root.querySelector<HTMLElement>('#order-catalog-search');
     }else if(key)target=root.querySelector<HTMLElement>(`[name="${key}"]:not([disabled])`);
-    if(target)return focarCampoComErro(target,{message:validationFocus.message,id:'note-field-validation-error',messageElement:root.querySelector<HTMLElement>('#note-save-validation-message')});
+    const recipientAction = root.querySelector<HTMLElement>('[data-fiscal-recipient-correction] button:not([disabled])');
+    if(target && !recipientAction)return focarCampoComErro(target,{message:validationFocus.message,id:'note-field-validation-error',messageElement:root.querySelector<HTMLElement>('#note-save-validation-message')});
     // Aviso geral já está renderizado: apenas direciona o foco, sem inserir outra mensagem.
     const summary=root.querySelector<HTMLElement>('[data-validation-summary]');
     const action=root.querySelector<HTMLElement>('[data-fiscal-correction-action] button:not([disabled]), [data-order-conflict-action] button:not([disabled])');
-    const destination=action||summary;
+    const destination=recipientAction||action||summary;
     destination?.focus({preventScroll:true});
     destination?.scrollIntoView({block:'center',inline:'nearest',behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   },[validationFocus,savingFiscal,fiscalAuthorized]);
@@ -1777,7 +1797,7 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
       acaoAdicional={fiscalEditor ? {texto:'Aplicar somente aos novos itens',aoClicar:()=>applyPriceTable(false)} : undefined}
     />
 
-    {customerFormOpen && <ClientFormDialog priceTables={clientPriceTables || fiscalEditor?.priceTables} open client={editingCustomer} clientRecords={clientRecords} sellers={settings.commercial.sellers} defaultSeller={settings.commercial.defaultSeller} connected={connected} onClose={() => {setCustomerFormOpen(false);setEditingCustomer(null);}} onSave={async client => {
+    {customerFormOpen && <ClientFormDialog focusField={customerFiscalField} priceTables={clientPriceTables || fiscalEditor?.priceTables} open client={editingCustomer} clientRecords={clientRecords} sellers={settings.commercial.sellers} defaultSeller={settings.commercial.defaultSeller} connected={connected} onClose={() => {setCustomerFormOpen(false);setEditingCustomer(null);}} onSave={async client => {
       if (!onSaveClient) return {ok:false,message:'A edição do cliente não está disponível.'};
       const result = await onSaveClient(client);
       if (result.ok) {
@@ -1818,7 +1838,7 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
           <header><div><h2 id="order-identification-title">{fiscalEditor?'Destinatário':'Identificação'}</h2><p>{fiscalOnly ? 'Destinatário da nota fiscal.' : 'Cliente, responsável e datas da operação.'}</p></div><Badge>{correction ? 'Correção da nota' : fiscalOnly ? 'Nota avulsa' : editing ? 'Rascunho em edição' : 'Pedido novo'}</Badge></header>
           <div className="order-card-body">
             <div className="order-form-grid">
-              <div className="field field-wide" data-validation-field="customerId"><label htmlFor="order-customer">Cliente *</label><div className="order-customer-control"><CampoSelecaoPesquisavel inputId="order-customer" name="customerId" inputRef={clientRef} label="Cliente por razão social ou CPF/CNPJ" placeholder="Digite a razão social ou CPF/CNPJ" value={selectedClient?.id || ''} options={customerOptions} estadoOpcoes={customerOptionsState} searchOnTypeOnly maxResults={20} disabled={savingFiscal || fiscalAttemptLocked} invalid={submitted && !selectedClient} onChange={id=>{const client=clientRecords.find(item=>item.id===id);setSelectedClientId(id);setClientName(client?.legalName||client?.name||'');setSubmitted(false);if(fiscalEditor){if(!natureEditedRef.current)setOperationNature(suggestedNature(client?.legalName||client?.name||'',id));}if(pricing){requestPriceTable(pricing.clientPriceTables[id]||client?.priceTableId||pricing.defaultPriceTableId||'standard');}}}/><BotaoAcaoCompacto variante={selectedClient ? 'secundario' : 'primario'} somenteIcone={Boolean(selectedClient)} className={`order-customer-action${selectedClient ? '' : ' order-customer-new'}`} disabled={!onSaveClient || !can(selectedClient ? 'clients.edit' : 'clients.create') || savingFiscal || fiscalAttemptLocked} onClick={() => {setEditingCustomer(selectedClient || null);setCustomerFormOpen(true);}} aria-label={selectedClient ? 'Editar cliente selecionado' : 'Cadastrar novo cliente'} title={selectedClient ? 'Editar cliente' : 'Novo cliente'}>{selectedClient ? <Icon name="edit" size={18}/> : <><Icon name="plus" size={16}/>Novo</>}</BotaoAcaoCompacto></div>{submitted && !selectedClient && <small className="field-message error">Selecione o cliente para confirmar o pedido.</small>}</div>
+              <div className="field field-wide" data-validation-field="customerId"><label htmlFor="order-customer">Cliente *</label><div className="order-customer-control"><CampoSelecaoPesquisavel inputId="order-customer" name="customerId" inputRef={clientRef} label="Cliente por razão social ou CPF/CNPJ" placeholder="Digite a razão social ou CPF/CNPJ" value={selectedClient?.id || ''} options={customerOptions} estadoOpcoes={customerOptionsState} searchOnTypeOnly maxResults={20} disabled={savingFiscal || fiscalAttemptLocked} invalid={submitted && !selectedClient} onChange={id=>{const client=clientRecords.find(item=>item.id===id);setSelectedClientId(id);setClientName(client?.legalName||client?.name||'');setSubmitted(false);if(fiscalEditor){if(!natureEditedRef.current)setOperationNature(suggestedNature(client?.legalName||client?.name||'',id));}if(pricing){requestPriceTable(pricing.clientPriceTables[id]||client?.priceTableId||pricing.defaultPriceTableId||'standard');}}}/><BotaoAcaoCompacto variante={selectedClient ? 'secundario' : 'primario'} somenteIcone={Boolean(selectedClient)} className={`order-customer-action${selectedClient ? '' : ' order-customer-new'}`} disabled={!onSaveClient || !can(selectedClient ? 'clients.edit' : 'clients.create') || savingFiscal || fiscalAttemptLocked} onClick={() => openCustomerForm(selectedClient || null)} aria-label={selectedClient ? 'Editar cliente selecionado' : 'Cadastrar novo cliente'} title={selectedClient ? 'Editar cliente' : 'Novo cliente'}>{selectedClient ? <Icon name="edit" size={18}/> : <><Icon name="plus" size={16}/>Novo</>}</BotaoAcaoCompacto></div>{submitted && !selectedClient && <small className="field-message error">Selecione o cliente para confirmar o pedido.</small>}</div>
               {selectedClient && <div className="client-snapshot field-wide"><div><span>Documento</span><strong>{selectedClient.document}</strong></div><div><span>Município</span><strong>{selectedClient.city}</strong></div><div><span>Perfil fiscal</span><strong>{selectedClient.fiscal}</strong></div><Badge tone={selectedClient.status === 'Ativo' ? 'success' : 'warning'}>{selectedClient.status}</Badge></div>}
               {fiscalEditor&&<><label className="field"><span>Vendedor</span><select value={seller} onChange={event=>setSeller(event.target.value)}>{settings.commercial.sellers.map(name=><option key={name}>{name}</option>)}</select></label><label className="field"><span>Lista de preços</span><select aria-label="Lista de preços" value={noteFields.priceTableId} onChange={event=>requestPriceTable(event.target.value)}>{!fiscalEditor.priceTables.some(table=>table.id===noteFields.priceTableId)&&<option value={noteFields.priceTableId} disabled>Lista indisponível — selecione outra</option>}{fiscalEditor.priceTables.map(table=><option key={table.id} value={table.id}>{table.name}</option>)}</select></label></>}
               {!fiscalOnly && <><label className="field"><span>Vendedor</span><select value={seller} onChange={(event) => setSeller(event.target.value)}>{settings.commercial.sellers.map((name) => <option key={name}>{name}</option>)}</select></label>
@@ -1921,6 +1941,11 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
             tom={fiscalAuthorized ? 'sucesso' : (fiscalOnly && savePhase) || pendingFiscalConsultation?.loading ? 'informacao' : 'atencao'}
             role={actionNotice.error ? 'alert' : 'status'}
           >
+            {canCorrectRecipient && selectedClient && <span data-fiscal-recipient-correction>
+              <BotaoAcaoCompacto onClick={() => openCustomerForm(selectedClient, recipientField)}>
+                {recipientField === 'document' ? 'Editar CPF/CNPJ' : recipientField === 'stateRegistration' ? 'Editar inscrição estadual' : 'Revisar situação da inscrição estadual'}
+              </BotaoAcaoCompacto>
+            </span>}
             {!fiscalAuthorized && fiscalSaveError && fiscalSaveCorrection && fiscalSaveIssue && onFiscalCorrection &&
               <span data-fiscal-correction-action><BotaoAcaoCompacto disabled={!can(fiscalCorrectionAction(fiscalSaveCorrection).permission)} onClick={()=>onFiscalCorrection(fiscalSaveIssue)}>{fiscalCorrectionAction(fiscalSaveCorrection).label}</BotaoAcaoCompacto></span>}
             {fiscalSaveError && orderConflict && savedOrderInConflict?.persistence && savedOrderInConflict.persistence.version > orderConflict.openedVersion &&
@@ -3342,7 +3367,7 @@ function clientFiscalRegistrationReady(client: ClientRecord, cityCode = client.c
   return Boolean(addressReady && stateRegistrationReady);
 }
 
-function ClientFormDialog({ priceTables=[],open, client, clientRecords, sellers, defaultSeller, connected, onClose, onSave }: { priceTables?:FiscalNoteEditorOptions['priceTables'];open: boolean; client: ClientRecord | null; clientRecords: ClientRecord[]; sellers: string[]; defaultSeller: string; connected: boolean; onClose: () => void; onSave: (client: ClientRecord) => Promise<ConfirmedSave> }) {
+function ClientFormDialog({ priceTables=[], focusField, open, client, clientRecords, sellers, defaultSeller, connected, onClose, onSave }: { focusField?: ReturnType<typeof fiscalRecipientCorrectionField>; priceTables?:FiscalNoteEditorOptions['priceTables'];open: boolean; client: ClientRecord | null; clientRecords: ClientRecord[]; sellers: string[]; defaultSeller: string; connected: boolean; onClose: () => void; onSave: (client: ClientRecord) => Promise<ConfirmedSave> }) {
   const completeActions = useContext(RecordActionFlowContext)?.complete;
   const cepLookupRequestRef=useRef(0);
   const saveInProgress = useRef(false);
@@ -3588,12 +3613,12 @@ function ClientFormDialog({ priceTables=[],open, client, clientRecords, sellers,
         <div className="client-section-heading"><h3 id="client-identification-title">Identificação fiscal</h3></div>
         <div className={`form-grid${!isIndividual ? ' client-fiscal-grid' : ''}`}>
           <div className="field client-profile-field"><span id="client-profile-label">Tipo de pessoa *</span><div className="client-profile-picker" ref={profilePickerRef}><button type="button" className="client-profile-trigger" aria-labelledby="client-profile-label" aria-haspopup="listbox" aria-expanded={profilePickerOpen} aria-controls="client-profile-options" onClick={() => setProfilePickerOpen((open) => !open)} onKeyDown={(event) => { if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setProfilePickerOpen(true); } }}><span>{form.profile}</span><Icon name="chevron" size={18}/></button>{profilePickerOpen && <div className="client-profile-options" id="client-profile-options" role="listbox" aria-labelledby="client-profile-label"><button type="button" role="option" aria-selected={form.profile === 'Pessoa jurídica'} onClick={() => changeProfile('Pessoa jurídica')}>{form.profile === 'Pessoa jurídica' && <Icon name="check" size={17}/>}<span>Pessoa jurídica</span></button><button type="button" role="option" aria-selected={form.profile === 'Pessoa física'} onClick={() => changeProfile('Pessoa física')}>{form.profile === 'Pessoa física' && <Icon name="check" size={17}/>}<span>Pessoa física</span></button></div>}</div></div>
-          <label className="field"><span>{isIndividual ? 'CPF' : 'CNPJ'} *</span><div className="lookup-control"><input inputMode={isIndividual ? "numeric" : "text"} autoCapitalize="characters" maxLength={isIndividual ? 14 : 18} value={form.document} onChange={(event) => { update('document', isIndividual ? formatCpf(event.target.value) : formatCnpj(event.target.value)); setLookup(null); }} placeholder={isIndividual ? '000.000.000-00' : '00.000.000/0000-00'}/>{!isIndividual && <button type="button" onClick={searchCnpj} disabled={searching === 'cnpj'}>{searching === 'cnpj' ? 'Buscando…' : 'Buscar'}</button>}</div>{lookup?.kind === 'cnpj' && <small className={`lookup-message ${lookup.tone}`} role="status">{lookup.message}</small>}</label>
+          <label className="field"><span>{isIndividual ? 'CPF' : 'CNPJ'} *</span><div className="lookup-control"><input data-dialog-initial-focus={focusField === "document" ? "" : undefined} inputMode={isIndividual ? "numeric" : "text"} autoCapitalize="characters" maxLength={isIndividual ? 14 : 18} value={form.document} onChange={(event) => { update('document', isIndividual ? formatCpf(event.target.value) : formatCnpj(event.target.value)); setLookup(null); }} placeholder={isIndividual ? '000.000.000-00' : '00.000.000/0000-00'}/>{!isIndividual && <button type="button" onClick={searchCnpj} disabled={searching === 'cnpj'}>{searching === 'cnpj' ? 'Buscando…' : 'Buscar'}</button>}</div>{lookup?.kind === 'cnpj' && <small className={`lookup-message ${lookup.tone}`} role="status">{lookup.message}</small>}</label>
           <label className={`field${isIndividual ? ' client-individual-name' : ' field-wide'}`}><span>{isIndividual ? 'Nome completo' : 'Razão social'} *</span><input value={form.legalName} onChange={(event) => update('legalName', formatName(event.target.value))} placeholder={isIndividual ? 'Nome civil completo' : 'Nome empresarial registrado'}/></label>
           {!isIndividual && <label className="field"><span>Nome fantasia</span><input value={form.tradeName} onChange={(event) => update('tradeName', formatName(event.target.value))} placeholder="Nome usado comercialmente"/></label>}
-          {!isIndividual && <label className="field"><span>Situação da inscrição estadual *</span><select value={form.fiscal} onChange={(event) => update('fiscal', event.target.value as ClientRecord['fiscal'])}><option>Contribuinte ICMS</option><option>Contribuinte isento</option><option>Não contribuinte</option></select></label>}
+          {!isIndividual && <label className="field"><span>Situação da inscrição estadual *</span><select data-dialog-initial-focus={focusField === "stateRegistrationIndicator" ? "" : undefined} value={form.fiscal} onChange={(event) => update('fiscal', event.target.value as ClientRecord['fiscal'])}><option>Contribuinte ICMS</option><option>Contribuinte isento</option><option>Não contribuinte</option></select></label>}
           <label className="field client-consumer-final"><span>Consumidor final *</span><select value={form.consumerFinal ? 'Sim' : 'Não'} onChange={(event) => update('consumerFinal', event.target.value === 'Sim')}><option>Sim</option><option>Não</option></select></label>
-          {!isIndividual && <label className="field client-state-registration"><span>Inscrição estadual</span><input value={form.stateRegistration} onChange={(event) => update('stateRegistration', event.target.value)} placeholder="Número ou Isento"/></label>}
+          {!isIndividual && <label className="field client-state-registration"><span>Inscrição estadual</span><input data-dialog-initial-focus={focusField === "stateRegistration" ? "" : undefined} value={form.stateRegistration} onChange={(event) => update('stateRegistration', event.target.value)} placeholder="Número ou Isento"/></label>}
           {!isIndividual && <label className="field client-municipal-registration"><span>Inscrição municipal</span><input value={form.municipalRegistration} onChange={(event) => update('municipalRegistration', event.target.value)} placeholder="Quando aplicável"/></label>}
         </div>
       </section>
@@ -8375,7 +8400,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     channel.port1.onmessage = event => {
       if (event.data?.type !== FISCAL_CHECKOUT_RESPONSE_TYPE || event.data.requestId !== requestId || typeof event.data.ok !== 'boolean') return;
       window.clearTimeout(timer); channel.port1.close();
-      resolve({ ok: event.data.ok, message: String(event.data.message || ''), draftId: event.data.draftId, emission: event.data.emission, code: event.data.code, field: event.data.field, numbering: event.data.numbering, status: (() => { const saved=parseFiscalStatusResponse({type:"AVANTALAB_VENDAS_FISCAL_STATUS_RESPONSE_V1",requestId,ok:true,emission:event.data.status}); return saved?.ok ? saved.emission : undefined; })() });
+      resolve({ ok: event.data.ok, message: String(event.data.message || ''), draftId: event.data.draftId, emission: event.data.emission, code: event.data.code, field: event.data.field, statusCode: event.data.statusCode, numbering: event.data.numbering, status: (() => { const saved=parseFiscalStatusResponse({type:"AVANTALAB_VENDAS_FISCAL_STATUS_RESPONSE_V1",requestId,ok:true,emission:event.data.status}); return saved?.ok ? saved.emission : undefined; })() });
     };
     window.parent.postMessage({ type: FISCAL_CHECKOUT_REQUEST_TYPE, requestId, input }, managementBridgeOrigin, [channel.port2]);
   });

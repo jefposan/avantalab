@@ -3596,4 +3596,4 @@ GUIAS['vendas'] += ' Em Notas Fiscais, abra Ações na linha da NF-e autorizada 
 
 for (const ambiente of ['gestao-web', 'vendas'] as const) GUIAS[ambiente] += ' Em Vendas, abra Ações do pedido > Imprimir etiqueta para imprimir a identificação de expedição com remetente e destinatário. Selecione tamanho real (100%) para papel térmico de 100 × 150 mm ou papel comum. Se faltar endereço, complete o cadastro apontado no aviso. A etiqueta exibe o nome em uma linha, CNPJ quando cadastrado e localização no formato bairro - Cidade / UF.';
 
-GUIAS['vendas'] += ' Para rejeição 210, confira a inscrição estadual no cadastro fiscal do destinatário e retome a mesma NF-e. A preparação da correção usa a reserva da própria nota.';
+GUIAS['vendas'] += ' O aviso da NF-e identifica a rejeição pelo código da SEFAZ. Confira CPF/CNPJ ou inscrição estadual no cadastro do destinatário pelo atalho do aviso quando disponível. Revise transporte ou chave referenciada na própria nota quando o retorno indicar esses grupos. Retome a mesma NF-e, cuja preparação usa a própria reserva, quando existente.';

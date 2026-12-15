@@ -61,10 +61,16 @@ test('menu aprovado preserva todas as ações e separa recurso previsto de condi
   }
   assert.equal(all.available.length, 4);
   assert.ok(!props.actions.some(action=>action.label==='Iniciar separação'));
-  assert.equal(all.planned.length, 6);
-  const activeProps=sandbox.exports.menu({record:{id:'2026/1',type:'Pedido',client:'Cliente',status:'Confirmado',fiscal:'Não definida',localRecord:{type:'pedido',status:'Confirmado',order:{fiscalDocument:'nenhum'}}},onCopy(){},onTool(){}});
+  assert.deepEqual(Array.from(all.planned, action => action.label), [
+    'Copiar pedido', 'Imprimir pedido', 'Enviar por e-mail', 'Enviar pelo WhatsApp', 'Alterar status',
+  ]);
+  const activeProps=sandbox.exports.menu({record:{id:'2026/1',type:'Pedido',client:'Cliente',status:'Confirmado',fiscal:'Não definida',localRecord:{type:'pedido',status:'Confirmado',order:{fiscalDocument:'nenhum'}}},onCopy(){},onTool(_record,action){calls.push(action);}});
   const active=sandbox.exports.groups(activeProps.actions,()=>true);
-  assert.deepEqual(Array.from(active.planned,action=>action.label),['Etiquetas']);
+  assert.equal(active.planned.length, 0);
+  const shippingLabel = active.available.find(action => action.label === 'Imprimir etiqueta');
+  assert.equal(shippingLabel?.emphasis, 'print');
+  shippingLabel.onSelect();
+  assert.equal(calls.pop(), 'shipping-label');
   for(const label of ['Copiar pedido','Imprimir pedido','Enviar por e-mail','Enviar pelo WhatsApp','Alterar status'])assert.ok(active.available.some(action=>action.label===label&&typeof action.onSelect==='function'),label);
   assert.equal(active.available.find(action => action.label === 'Imprimir pedido').emphasis, 'print');
   assert.equal(active.available.find(action => action.label === 'Enviar por e-mail').emphasis, undefined);

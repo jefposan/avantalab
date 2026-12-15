@@ -192,20 +192,23 @@ test('NF-e abre o editor pelo tipo de rascunho e consulta o resultado quando já
  const source=readFileSync('app/vendas/sistema/VendasServicosPrototype.tsx','utf8');
  const ast=ts.createSourceFile('view.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
  const fn=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='FiscalView');
- const declaration=fn.body.statements.find(n=>ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.getText(ast)==='openFiscalDocument'));
+ const declarations=['latestFiscalStatus','openFiscalDocument'].map(name=>fn.body.statements.find(n=>ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.getText(ast)===name)).getText(ast));
  const events=[];
- const scope={exports:{},remoteStatuses:{},can:()=>true,canResumeFiscalDraft:()=>true,
-  openFiscalResult:draft=>events.push(['emission',draft.id]),setDetailDraft:draft=>events.push(['details',draft.id]),
+ const authorizedStatus={state:'danfe_ready',authorized:true,version:5};
+ const scope={exports:{},remoteStatuses:{'nf-confirmada':authorizedStatus,'nf-revisada':authorizedStatus},can:()=>true,canResumeFiscalDraft:()=>true,
+  openFiscalResult:(draft,status)=>events.push(['emission',draft.id,...(status?[status.state]:[])]),setDetailDraft:draft=>events.push(['details',draft.id]),
   onResumeStandalone:draft=>events.push(['avulsa',draft.id]),onPrepare:draft=>events.push(['link',draft.id]),
  };
- vm.runInNewContext(ts.transpileModule(declaration.getText(ast)+'\nexports.open=openFiscalDocument;',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,scope);
+ vm.runInNewContext(ts.transpileModule(declarations.join('\n')+'\nexports.open=openFiscalDocument;',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,scope);
  for (const draft of [
   {id:'pedido-sem-vinculo',documentType:'nfe',persistenceSource:'browser'},
   {id:'pedido-ja-salvo',documentType:'nfe',persistenceSource:'server'},
   {id:'avulsa',documentType:'nfe',pendingVersion:4},
   {id:'pedido-editavel',documentType:'nfe',emissionId,remoteState:'draft'},
   {id:'pedido-autorizado',documentType:'nfe',emissionId,remoteState:'authorized'},
+  {id:'pedido-confirmado-por-consulta',documentType:'nfe',emissionId:'nf-confirmada',remoteState:'draft',remoteVersion:4},
+  {id:'pedido-com-consulta-antiga',documentType:'nfe',emissionId:'nf-revisada',remoteState:'draft',remoteVersion:6},
   {id:'servico',documentType:'nfse'},
  ]) scope.exports.open(draft);
- assert.deepEqual(events,[['link','pedido-sem-vinculo'],['link','pedido-ja-salvo'],['avulsa','avulsa'],['emission','pedido-editavel'],['emission','pedido-autorizado'],['details','servico']]);
+ assert.deepEqual(events,[['link','pedido-sem-vinculo'],['link','pedido-ja-salvo'],['avulsa','avulsa'],['emission','pedido-editavel'],['emission','pedido-autorizado'],['emission','pedido-confirmado-por-consulta','danfe_ready'],['emission','pedido-com-consulta-antiga'],['details','servico']]);
 });

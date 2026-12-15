@@ -1,5 +1,6 @@
 import {nfeAccessKeyDigit,CNPJ_FISCAL_RE} from './fiscal-identifiers.mjs';
 import {sanitizarCnpj} from '../../../lib/consultas/validators/cnpj.ts';
+import {isValidCpf} from './domain.mjs';
 import {validateIpiClassification} from './fiscal-ipi.mjs';
 import {newFiscalNoteFields,deliveryForecastAllowed} from './fiscal-note-editor.mjs';
 export const NFE_SP_XML_REFERENCE = '2026-09-05';
@@ -156,14 +157,14 @@ export function normalizeNfeSpXmlInput(value, { environment = 'homologacao' } = 
       document: sanitizarCnpj(String(issuer.document||'')).slice(0,14),
       legalName: text(issuer.legalName, 60),
       tradeName: text(issuer.tradeName, 60),
-      stateRegistration: text(issuer.stateRegistration, 14).replace(/\D/g, ''),
+      stateRegistration: digits(issuer.stateRegistration),
       taxRegime: text(issuer.taxRegime),
       address: normalizeAddress(issuer.address),
     },
     recipient: {
-      document: sanitizarCnpj(String(recipient.document||'')).slice(0,14),
+      document: sanitizarCnpj(String(recipient.document||'')),
       originalName: text(recipient.name ?? recipient.originalName, 60),
-      stateRegistration: text(recipient.stateRegistration, 14).replace(/[^\dIiSsEeNnTtOo]/g, ''),
+      stateRegistration: digits(recipient.stateRegistration),
       stateRegistrationIndicator: digits(recipient.stateRegistrationIndicator, 1),
       email: text(recipient.email, 60).toLocaleLowerCase('pt-BR'),
       address: normalizeAddress(recipient.address),
@@ -244,15 +245,20 @@ export function validateNfeSpXmlInput(inputValue, options) {
 
   if (!CNPJ_FISCAL_RE.test(input.issuer.document)) errors.push(validationError('NFE-C02', 'issuer.document', 'O CNPJ do emitente deve possuir 14 posições.'));
   requiredText(input.issuer.legalName, 'NFE-C03', 'issuer.legalName', 'Informe a razão social do emitente.');
-  requiredText(input.issuer.stateRegistration, 'NFE-C17', 'issuer.stateRegistration', 'Informe a inscrição estadual do emitente.');
+  if (!/^\d{2,14}$/.test(input.issuer.stateRegistration)) errors.push(validationError('NFE-C17', 'issuer.stateRegistration', 'Informe a inscrição estadual do emitente com 2 a 14 dígitos.'));
   if (!NFE_UF_CODES[input.issuer.address.uf]) errors.push(validationError('NFE-C09', 'issuer.address.uf', 'Informe uma UF brasileira atendida pela NF-e.'));
   if (input.issuer.address.cityCode.length !== 7) errors.push(validationError('NFE-C07', 'issuer.address.cityCode', 'Não foi possível identificar o município fiscal do emitente. Revise CEP, município e UF.'));
   [['street', 'logradouro'], ['number', 'número'], ['district', 'bairro'], ['city', 'município'], ['cep', 'CEP']].forEach(([field, label]) => requiredText(input.issuer.address[field], `NFE-C-${field}`, `issuer.address.${field}`, `Informe ${label} do endereço do emitente.`));
   if (input.issuer.address.cep && input.issuer.address.cep.length !== 8) errors.push(validationError('NFE-C13', 'issuer.address.cep', 'O CEP do emitente deve possuir oito dígitos.'));
 
-  if (![11, 14].includes(input.recipient.document.length)) errors.push(validationError('NFE-E02', 'recipient.document', 'Informe CPF ou CNPJ válido no cadastro do destinatário.'));
+  const recipientCpf = /^\d{11}$/.test(input.recipient.document);
+  if (recipientCpf && !isValidCpf(input.recipient.document)) {
+    errors.push(validationError('NFE-E03', 'recipient.document', 'O CPF do destinatário é inválido. Confira o CPF no cadastro do cliente.'));
+  } else if (!recipientCpf && !CNPJ_FISCAL_RE.test(input.recipient.document)) {
+    errors.push(validationError('NFE-E02', 'recipient.document', 'Informe CPF ou CNPJ válido no cadastro do destinatário.'));
+  }
   if (!['1', '2', '9'].includes(input.recipient.stateRegistrationIndicator)) errors.push(validationError('NFE-E16a', 'recipient.stateRegistrationIndicator', 'Defina o indicador de inscrição estadual do destinatário.'));
-  if (input.recipient.stateRegistrationIndicator === '1' && !input.recipient.stateRegistration) errors.push(validationError('NFE-E17', 'recipient.stateRegistration', 'Destinatário contribuinte precisa de inscrição estadual.'));
+  if (input.recipient.stateRegistrationIndicator === '1' && !/^\d{2,14}$/.test(input.recipient.stateRegistration)) errors.push(validationError('NFE-E17', 'recipient.stateRegistration', 'Informe a inscrição estadual do destinatário contribuinte com 2 a 14 dígitos.'));
   if (input.recipient.address.cityCode.length !== 7) errors.push(validationError('NFE-E10', 'recipient.address.cityCode', 'Não foi possível identificar o município fiscal do destinatário. Revise CEP, município e UF.'));
   [['street', 'logradouro'], ['number', 'número'], ['district', 'bairro'], ['city', 'município'], ['uf', 'UF'], ['cep', 'CEP']].forEach(([field, label]) => requiredText(input.recipient.address[field], `NFE-E-${field}`, `recipient.address.${field}`, `Informe ${label} do endereço do destinatário.`));
   if (input.recipient.address.cep && input.recipient.address.cep.length !== 8) errors.push(validationError('NFE-E13', 'recipient.address.cep', 'O CEP do destinatário deve possuir oito dígitos.'));

@@ -1,6 +1,6 @@
-<!-- ava-version: 3.4.0.149 -->
+<!-- ava-version: 3.4.0.150 -->
 
-> Revisão 3.4.0.149. Ao corrigir uma NF-e rejeitada, a preparação usa a reserva da própria nota. A rejeição 210 orienta a conferir a inscrição estadual no cadastro do destinatário antes de retomar essa nota.
+> Revisão 3.4.0.150. A emissão indica o código da SEFAZ. Para CPF/CNPJ ou inscrição estadual do destinatário, use o atalho do aviso para abrir o campo no cadastro quando disponível. Para erros no transporte ou na chave referenciada, revise os dados na própria nota. CPF inválido é identificado na preparação.
 
 > Revisão 3.4.0.148. A etiqueta de expedição exibe o nome em uma linha, CNPJ quando cadastrado e localização no formato bairro - Cidade / UF.
 
