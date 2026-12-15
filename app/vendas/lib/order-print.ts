@@ -37,11 +37,11 @@ export async function prepareOrderLogo(source:string):Promise<OrderCompany['logo
 }
 
 /** Native print dialog from an already generated PDF; never claims physical printing. */
-export function printOrderPdf(bytes:Uint8Array,environment:{document:Document;createUrl:(blob:Blob)=>string;revokeUrl:(url:string)=>void;timeout:typeof setTimeout;cancel:typeof clearTimeout}={document,createUrl:blob=>URL.createObjectURL(blob),revokeUrl:url=>URL.revokeObjectURL(url),timeout:setTimeout,cancel:clearTimeout}) {
+export function printOrderPdf(bytes:Uint8Array,environment:{document:Document;createUrl:(blob:Blob)=>string;revokeUrl:(url:string)=>void;timeout:typeof setTimeout;cancel:typeof clearTimeout}={document,createUrl:blob=>URL.createObjectURL(blob),revokeUrl:url=>URL.revokeObjectURL(url),timeout:setTimeout,cancel:clearTimeout}, title='Impressão do pedido') {
  return new Promise<void>((resolve,reject)=>{
   const {document:doc,createUrl,revokeUrl,timeout,cancel}=environment;
   const url=createUrl(new Blob([new Uint8Array(bytes)],{type:'application/pdf'})),frame=doc.createElement('iframe');
-  frame.title='Impressão do pedido';frame.setAttribute('aria-hidden','true');frame.tabIndex=-1;
+  frame.title=title;frame.setAttribute('aria-hidden','true');frame.tabIndex=-1;
   Object.assign(frame.style,{position:'fixed',left:'-10000px',top:'0',width:'800px',height:'1100px',border:'0'});
   let requested=false,disposed=false;
   let loadTimer:ReturnType<typeof setTimeout>,expiry:ReturnType<typeof setTimeout>;

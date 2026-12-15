@@ -1,3 +1,8 @@
+## 3.4.0.146 — Vendas e Serviços: mostrar as ações da NF-e autorizada
+
+- Consulta o estado atual da NF-e ao abrir Ações, inclusive quando a lista ainda mostra um rascunho antigo.
+- Exibe consulta, XML, DANFE e impressão após a autorização, conforme as permissões e os documentos disponíveis.
+
 ## 3.4.0.145 — Vendas e Serviços: conferir a sequência da NF-e na cópia independente
 
 - Usa a numeração preservada no projeto Supabase de backup para proteger a configuração e a reserva da série de produção após uma restauração.

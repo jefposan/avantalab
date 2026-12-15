@@ -2153,7 +2153,7 @@ function groupCommercialRecordActions(actions: RecordAction[], can: (permission:
   };
 }
 
-function RecordActionsDialog({ title, description, actions, triggerLabel, compactOrder = false, recordStatus, singleAction = false, recordKey, suspended = false }: { title: string; description: string; actions: RecordAction[]; triggerLabel: string; compactOrder?: boolean; recordStatus?: string; singleAction?: boolean; recordKey?: string; suspended?: boolean }) {
+function RecordActionsDialog({ title, description, actions, triggerLabel, compactOrder = false, recordStatus, singleAction = false, recordKey, suspended = false, onOpenMenu }: { title: string; description: string; actions: RecordAction[]; triggerLabel: string; compactOrder?: boolean; recordStatus?: string; singleAction?: boolean; recordKey?: string; suspended?: boolean; onOpenMenu?: () => void }) {
   const [localOpen, setLocalOpen] = useState(false);
   const flow = useContext(RecordActionFlowContext);
   const menuId = recordKey ?? `${triggerLabel}: ${title}`;
@@ -2181,7 +2181,7 @@ function RecordActionsDialog({ title, description, actions, triggerLabel, compac
   };
   const brief: Record<string, string> = { 'Abrir pedido': 'Itens, valores e histórico', 'Editar pedido': 'Abrir o formulário completo', 'Continuar pedido': 'Retomar o formulário completo', 'Faturar pedido': 'Gerar contas; estoque opcional', 'Estoque e reserva': 'Consultar baixas e reservas', 'Abrir histórico fiscal': 'Consultar documentos e eventos', 'Abrir rascunho fiscal': 'Consultar dados e pendências fiscais' };
   return <>
-    <button type="button" className="row-action" aria-label={triggerLabel} onClick={() => { setError(''); setOpen(true); }}><Icon name="chevron" size={18}/></button>
+    <button type="button" className="row-action" aria-label={triggerLabel} onClick={() => { setError(''); onOpenMenu?.(); setOpen(true); }}><Icon name="chevron" size={18}/></button>
     <Dialog actionMenu open={open} title={title} description={description} titleExtra={recordStatus ? <Badge>{recordStatus}</Badge> : undefined} onClose={() => { if (!running.current) setOpen(false); }}>
       <>
         <div className="dialog-body commercial-action-menu" data-single-action={singleAction || undefined} aria-busy={busy}>
@@ -4131,6 +4131,7 @@ function fiscalDraftTone(status: FiscalDraftRecord['status']): 'success' | 'warn
 }
 
 function fiscalDraftUserStatus(draft: FiscalDraftRecord): { label: string; tone: 'success' | 'warning' | 'danger' | 'info' } {
+  if (isNfeAuthorizedState(draft.remoteState)) return { label: 'Autorizada', tone: 'success' };
   if (draft.status === 'Cancelado') return canResumeFiscalDraft(draft) ? { label: 'Rascunho', tone: 'info' } : { label: 'Cancelado', tone: 'danger' };
   if (draft.status === 'Com pendências') return { label: 'Para revisar', tone: 'warning' };
   if (draft.status === 'Pronto para homologação') return { label: 'Preparação concluída', tone: 'success' };
@@ -4254,7 +4255,7 @@ function FiscalIssueReviewDialog({ draft, remoteStatus, company, onClose, onCorr
   </Dialog>;
 }
 
-function FiscalNoteResultDialog({ draft, status, loading, message, sharingFile, onShareReady, onClose, onDownload, onShare, onDetails, onReview, onCancel }: { draft: FiscalDraftRecord; status?: FiscalEmissionStatus; loading?: boolean; message?: string; sharingFile?: File | null; onShareReady: () => void; onClose: () => void; onDownload: (id: string, type: FiscalArtifactType) => void; onShare: (id: string, type: FiscalArtifactType) => void; onDetails: () => void; onReview: () => void; onCancel: () => void }) {
+function FiscalNoteResultDialog({ draft, status, loading, message, sharingFile, onShareReady, onClose, onDownload, onPrint, onShare, onDetails, onReview, onCancel }: { draft: FiscalDraftRecord; status?: FiscalEmissionStatus; loading?: boolean; message?: string; sharingFile?: File | null; onShareReady: () => void; onClose: () => void; onDownload: (id: string, type: FiscalArtifactType) => void; onPrint: (id: string) => void; onShare: (id: string, type: FiscalArtifactType) => void; onDetails: () => void; onReview: () => void; onCancel: () => void }) {
   const { can } = useContext(PermissionContext);
   const [keyCopied, setKeyCopied] = useState(false);
   const [copyError, setCopyError] = useState('');
@@ -4268,7 +4269,7 @@ function FiscalNoteResultDialog({ draft, status, loading, message, sharingFile, 
       <div className={`fiscal-note-outcome ${result.tone}`} role="status" aria-live="polite"><Icon name={result.authorized ? 'check' : result.rejected || result.canceled ? 'warning' : 'clock'} size={24}/><div><strong>{loading && !status ? 'Consultando a situação da nota…' : result.title}</strong><p>{result.description}</p></div></div>
       {status?.accessKey && <dl className="fiscal-note-identity"><div><dt>Chave de acesso</dt><dd>{status.accessKey}</dd></div>{status.protocolNumber && <div><dt>Protocolo de autorização</dt><dd>{status.protocolNumber}</dd></div>}{status.authorizedAt && <div><dt>Autorizada em</dt><dd>{new Date(status.authorizedAt).toLocaleString('pt-BR')}</dd></div>}{status.cancellationProtocol && <div><dt>Protocolo de cancelamento</dt><dd>{status.cancellationProtocol}</dd></div>}</dl>}
       {status?.statusCode && !result.authorized && <p className="form-error" role="status">{status.statusCode} · {status.statusReason}</p>}
-      {(result.authorized || result.canceled) && <section aria-label="Documentos da nota"><div className="fiscal-note-files">{documents.filter(doc => can(doc.permission)).map(doc => <div key={doc.type}><Icon name={doc.icon} size={22}/><strong>{doc.label}</strong><BotaoAcaoCompacto variante="primario" data-action-emphasis="fiscal" disabled={!doc.artifact} onClick={()=>doc.artifact && onDownload(doc.artifact.id,doc.type)}>Baixar {doc.label}</BotaoAcaoCompacto><BotaoAcaoCompacto variante="secundario" data-action-emphasis="fiscal" disabled={!doc.artifact} onClick={()=>doc.artifact && onShare(doc.artifact.id,doc.type)}>Compartilhar {doc.label}</BotaoAcaoCompacto></div>)}</div>{(!result.xml || !result.danfe) && <p className="fiscal-note-message">{status?.consultationErrorCode ? `Não foi possível concluir os documentos. Referência: ${status.consultationErrorCode}. Consulte novamente a situação desta nota.` : 'A autorização foi confirmada; consulte a situação para obter os documentos.'}</p>}</section>}
+      {(result.authorized || result.canceled) && <section aria-label="Documentos da nota"><div className="fiscal-note-files">{documents.filter(doc => can(doc.permission)).map(doc => <div key={doc.type}><Icon name={doc.icon} size={22}/><strong>{doc.label}</strong>{doc.type === 'danfe_pdf' && <BotaoAcaoCompacto variante="secundario" data-action-emphasis="print" disabled={!doc.artifact} onClick={() => doc.artifact && onPrint(doc.artifact.id)}>Imprimir DANFE</BotaoAcaoCompacto>}<BotaoAcaoCompacto variante="primario" data-action-emphasis="fiscal" disabled={!doc.artifact} onClick={()=>doc.artifact && onDownload(doc.artifact.id,doc.type)}>Baixar {doc.label}</BotaoAcaoCompacto><BotaoAcaoCompacto variante="secundario" data-action-emphasis="fiscal" disabled={!doc.artifact} onClick={()=>doc.artifact && onShare(doc.artifact.id,doc.type)}>Compartilhar {doc.label}</BotaoAcaoCompacto></div>)}</div>{(!result.xml || !result.danfe) && <p className="fiscal-note-message">{status?.consultationErrorCode ? `Não foi possível concluir os documentos. Referência: ${status.consultationErrorCode}. Consulte novamente a situação desta nota.` : 'A autorização foi confirmada; consulte a situação para obter os documentos.'}</p>}</section>}
       {message && <p className="fiscal-note-message" role="status">{message}</p>}
       {sharingFile && <BotaoAcaoCompacto variante="primario" data-action-emphasis="fiscal" onClick={onShareReady}>Escolher aplicativo para compartilhar</BotaoAcaoCompacto>}
       <div className="fiscal-note-secondary">{(result.authorized || result.canceled) && publicUrl && /^[0-9]{6}[A-Z0-9]{12}[0-9]{26}$/.test(status?.accessKey || '') && <><BotaoAcaoCompacto variante="secundario" data-action-emphasis="fiscal" onClick={()=>window.open(publicUrl,'_blank','noopener,noreferrer')}>Situação da nota</BotaoAcaoCompacto><BotaoAcaoCompacto variante="secundario" data-action-emphasis="fiscal" onClick={()=>{setCopyError('');const copying=navigator.clipboard?.writeText(status!.accessKey);if(!copying){setCopyError('Selecione a chave de acesso acima para copiar.');return;}void copying.then(()=>setKeyCopied(true)).catch(()=>setCopyError('Não foi possível copiar. Selecione a chave de acesso acima.'));}}>{keyCopied ? 'Chave copiada' : 'Copiar chave'}</BotaoAcaoCompacto></>}{copyError && <small role="status">{copyError}</small>}<BotaoAcaoCompacto variante="discreto" data-action-emphasis="fiscal" onClick={onDetails}>Dados e histórico</BotaoAcaoCompacto>{(result.retryAvailable || (result.rejected && status?.state==='rejected')) && <BotaoAcaoCompacto variante="primario" data-action-emphasis="fiscal" onClick={onReview} disabled={!can('fiscal.prepare')}>{result.retryAvailable ? 'Voltar à nota' : 'Corrigir NF'}</BotaoAcaoCompacto>}</div>
@@ -4294,25 +4295,37 @@ function FiscalCancellationDialog({ draft, remoteStatus, loading, onClose, onSub
   </Dialog>;
 }
 
-function FiscalDraftRecordActions({ draft, remoteStatus, statusLoading, prepareLoading, canEdit, onOpen, onDownload, onCancel }: { draft: FiscalDraftRecord; remoteStatus?: FiscalEmissionStatus; statusLoading?: boolean; prepareLoading?: boolean; canEdit: boolean; onOpen: () => void; onDownload?: (artifactId: string, artifactType: FiscalArtifactType) => void; onCancel: () => void }) {
+function FiscalDraftRecordActions({ draft, remoteStatus, statusLoading, statusError, verifiedDraft, prepareLoading, canEdit, onOpen, onVerify, onDownload, onPrint, onCancel }: {
+  draft: FiscalDraftRecord; remoteStatus?: FiscalEmissionStatus; statusLoading?: boolean; statusError?: string; verifiedDraft?: boolean;
+  prepareLoading?: boolean; canEdit: boolean; onOpen: () => void; onVerify?: () => void;
+  onDownload?: (artifactId: string, artifactType: FiscalArtifactType) => void;
+  onPrint?: (artifactId: string) => void; onCancel: () => void;
+}) {
   const state = remoteStatus?.state || draft.remoteState || '';
   const authorized = Boolean(remoteStatus?.authorized || ['authorized', 'artifacts_stored', 'danfe_ready', 'canceled'].includes(state));
   const canceled = state === 'canceled' || (draft.status === 'Cancelado' && !canResumeFiscalDraft(draft, remoteStatus));
   const displayNumber = remoteStatus?.number || (Number(draft.number) || 0);
   const identity = displayNumber ? `${documentLabel(draft.documentType)} ${displayNumber} · série ${remoteStatus?.series || draft.series}` : documentLabel(draft.documentType);
-  const xml = remoteStatus?.artifacts.find((artifact) => artifact.artifactType === 'processed_xml');
-  const danfe = remoteStatus?.artifacts.find((artifact) => artifact.artifactType === 'danfe_pdf');
+  const xml = remoteStatus?.artifacts.find((artifact) => artifact.available && artifact.artifactType === 'processed_xml');
+  const danfe = remoteStatus?.artifacts.find((artifact) => artifact.available && artifact.artifactType === 'danfe_pdf');
   const opening = draft.documentType === 'nfe'
     ? nfeOpeningAction(draft, { status: remoteStatus, canEdit })
     : { label: 'Consultar NF', description: authorized ? 'Resultado, DANFE, XML e compartilhamento' : 'Consulta os dados e a situação fiscal' };
-  const actions: RecordAction[] = [
-    { ...opening, icon: 'fiscal', emphasis: 'fiscal', keepsMenu: true, onSelect: onOpen, disabled: prepareLoading, disabledLabel: 'Abrindo a nota…' },
+  const checking = Boolean(onVerify && !authorized && !canceled
+    && (statusLoading || statusError || (!remoteStatus && !verifiedDraft)));
+  const actions: RecordAction[] = checking ? [{
+    label: 'Consultar situação da NF', description: statusError || 'Confere a situação registrada antes de mostrar as ações.',
+    icon: 'fiscal', emphasis: 'fiscal', keepsMenu: true, onSelect: onVerify,
+    disabled: statusLoading, disabledLabel: 'Consultando situação…',
+  }] : [
+    { ...opening, icon: 'fiscal', emphasis: 'fiscal', keepsMenu: true, onSelect: onOpen, disabled: !authorized && !canceled && prepareLoading, disabledLabel: 'Abrindo a nota…' },
     ...(!draft.pendingVersion && !authorized && !['submitted','processing','canceled'].includes(state) ? [{label:'Excluir rascunho',description:'Retira da lista e libera numeração ainda não utilizada',icon:'close' as IconName,keepsMenu: true, onSelect:onCancel,permission:'fiscal.cancel'}] : []),
     ...(authorized && !canceled ? [{ label: 'Cancelar NF-e', description: 'Solicita o cancelamento fiscal e preserva a autorização no histórico', icon: 'warning' as IconName, keepsMenu: true, onSelect: onCancel, permission: 'fiscal.cancel', disabled: !remoteStatus?.authorized || statusLoading || !nfeStandardCancellationAvailability(remoteStatus).allowed, disabledLabel: remoteStatus?.authorized ? 'Fora do prazo' : 'Consultar situação' }] : []),
     ...(xml && onDownload ? [{ label: 'Baixar XML autorizado', description: 'Arquivo fiscal processado e vinculado à autorização', icon: 'document' as IconName, emphasis: 'fiscal' as const, onSelect: () => onDownload(xml.id, xml.artifactType), permission: 'fiscal.documents.xml.download' }] : []),
+    ...(danfe && onPrint ? [{ label: 'Imprimir DANFE', description: 'Abre a impressão do DANFE autorizado', icon: 'print' as IconName, emphasis: 'print' as const, onSelect: () => onPrint(danfe.id), permission: 'fiscal.documents.danfe.download' }] : []),
     ...(danfe && onDownload ? [{ label: 'Baixar DANFE', description: 'Representação em PDF da nota autorizada', icon: 'print' as IconName, emphasis: 'fiscal' as const, onSelect: () => onDownload(danfe.id, danfe.artifactType), permission: 'fiscal.documents.danfe.download' }] : []),
   ];
-  return <RecordActionsDialog recordKey={`nota:${draft.id}`} title={`Ações da nota · ${identity}`} description={`${draft.client} · ${draft.sourceLabel}: ${draft.originId}`} actions={actions} triggerLabel={`Ações fiscais de ${draft.originId}`}/>;
+  return <RecordActionsDialog recordKey={`nota:${draft.id}`} title={`Ações da nota · ${identity}`} description={`${draft.client} · ${draft.sourceLabel}: ${draft.originId}`} actions={actions} triggerLabel={`Ações fiscais de ${draft.originId}`} onOpenMenu={onVerify}/>;
 }
 
 function fiscalDraftListCategory(draft: FiscalDraftRecord, remoteStatus?: FiscalEmissionStatus) {
@@ -5178,7 +5191,7 @@ function FiscalNumberingDialog({ open, ledger, documentScope, actor, readOnly, o
   </Dialog>;
 }
 
-function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEditor,editorError,onReloadEditor,companyId, catalogRecords, clientRecords, issuerRegistry, records, origin, drafts, fiscalPrepareState, config, execution, company, settings, numberingLedger, activeUserName, onClearOrigin, onPrepare, onValidate, onReserveNumber, onContinueIssuance, onRevalidate, onCancel, onOpenCertificate, onNavigate, onSaveNumbering, onNewFiscal, onResumeStandalone, onPreviewDraft, onResolveIssue, onCheckout, onOpenNumbering, resultRequest, onOpenRequestHandled, onReturnFromEditor, onEditorSaved }: { brand?:string; onStatusesChange?: (statuses:Record<string,FiscalEmissionStatus>)=>void; onSaveClient: (client: ClientRecord) => Promise<ConfirmedSave>; fiscalEditor?:FiscalNoteEditorOptions;editorError?:string;onReloadEditor?:(refreshNumbering?:boolean)=>void;companyId: string; catalogRecords: CatalogItem[]; clientRecords: ClientRecord[]; issuerRegistry: FiscalIssuerRegistry; records: CreatedRecord[]; origin: FiscalOrigin | null; drafts: FiscalDraftRecord[]; fiscalPrepareState: Record<string, { loading: boolean; message: string }>; config: FiscalConfig; execution: FiscalExecutionReadiness | null; company: CompanyProfile; settings: ModuleSettings; numberingLedger: FiscalNumberingLedger; activeUserName: string; onClearOrigin: () => void; onPrepare: (draft: FiscalDraftRecord) => void; onValidate: (draft: FiscalDraftRecord) => void; onReserveNumber: (draft: FiscalDraftRecord, expectedVersion: number) => void; onContinueIssuance: (draft: FiscalDraftRecord, expectedVersion: number) => void; onRevalidate: (draft: FiscalDraftRecord) => void; onCancel: (draft: FiscalDraftRecord) => void; onOpenCertificate: () => void; onNavigate: (view: View) => void; onSaveNumbering: (ledger: FiscalNumberingLedger, message: string) => boolean; onNewFiscal: () => void; onResumeStandalone?: (draft:FiscalDraftRecord)=>void; onPreviewDraft?: (draft: FiscalDraftRecord) => FiscalDraftRecord; onResolveIssue?: (draft: FiscalDraftRecord, key: string, productTarget?: string) => void; onCheckout?: (draft: FiscalDraftRecord, action: FiscalCheckoutAction) => Promise<FiscalCheckoutResult>; onOpenNumbering?: () => void; resultRequest?: {draftId: string; requestId: string}; onOpenRequestHandled: (requestId: string) => void; onReturnFromEditor?: () => void; onEditorSaved?: () => void }) {
+function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEditor,editorError,onReloadEditor,companyId, catalogRecords, clientRecords, issuerRegistry, records, origin, drafts: receivedDrafts, fiscalPrepareState, config, execution, company, settings, numberingLedger, activeUserName, onClearOrigin, onPrepare, onValidate, onReserveNumber, onContinueIssuance, onRevalidate, onCancel, onOpenCertificate, onNavigate, onSaveNumbering, onNewFiscal, onResumeStandalone, onPreviewDraft, onResolveIssue, onCheckout, onOpenNumbering, resultRequest, onOpenRequestHandled, onReturnFromEditor, onEditorSaved }: { brand?:string; onStatusesChange?: (statuses:Record<string,FiscalEmissionStatus>)=>void; onSaveClient: (client: ClientRecord) => Promise<ConfirmedSave>; fiscalEditor?:FiscalNoteEditorOptions;editorError?:string;onReloadEditor?:(refreshNumbering?:boolean)=>void;companyId: string; catalogRecords: CatalogItem[]; clientRecords: ClientRecord[]; issuerRegistry: FiscalIssuerRegistry; records: CreatedRecord[]; origin: FiscalOrigin | null; drafts: FiscalDraftRecord[]; fiscalPrepareState: Record<string, { loading: boolean; message: string }>; config: FiscalConfig; execution: FiscalExecutionReadiness | null; company: CompanyProfile; settings: ModuleSettings; numberingLedger: FiscalNumberingLedger; activeUserName: string; onClearOrigin: () => void; onPrepare: (draft: FiscalDraftRecord) => void; onValidate: (draft: FiscalDraftRecord) => void; onReserveNumber: (draft: FiscalDraftRecord, expectedVersion: number) => void; onContinueIssuance: (draft: FiscalDraftRecord, expectedVersion: number) => void; onRevalidate: (draft: FiscalDraftRecord) => void; onCancel: (draft: FiscalDraftRecord) => void; onOpenCertificate: () => void; onNavigate: (view: View) => void; onSaveNumbering: (ledger: FiscalNumberingLedger, message: string) => boolean; onNewFiscal: () => void; onResumeStandalone?: (draft:FiscalDraftRecord)=>void; onPreviewDraft?: (draft: FiscalDraftRecord) => FiscalDraftRecord; onResolveIssue?: (draft: FiscalDraftRecord, key: string, productTarget?: string) => void; onCheckout?: (draft: FiscalDraftRecord, action: FiscalCheckoutAction) => Promise<FiscalCheckoutResult>; onOpenNumbering?: () => void; resultRequest?: {draftId: string; requestId: string}; onOpenRequestHandled: (requestId: string) => void; onReturnFromEditor?: () => void; onEditorSaved?: () => void }) {
   const actionFlow = useContext(RecordActionFlowContext);
   const completeActions = actionFlow?.complete;
   const [period,setPeriod]=useState<SalePeriod>(monthPeriod(new Date().getFullYear(),new Date().getMonth()));
@@ -5201,19 +5214,27 @@ function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEdi
   const [documentFilter, setDocumentFilter] = useState('todos');
   const [fiscalBridgeOrigin, setFiscalBridgeOrigin] = useState('');
   const [remoteStatuses, setRemoteStatuses] = useState<Record<string, FiscalEmissionStatus>>({});
+  const drafts = useMemo(() => receivedDrafts.map(draft => {
+    const status = remoteStatuses[draft.emissionId || draft.id];
+    if (!status || status.version < (draft.remoteVersion || 0)) return draft;
+    return { ...draft, emissionId: status.id, remoteState: status.state, remoteVersion: status.version,
+      remoteStatusCode: status.statusCode, series: status.series || draft.series,
+      number: status.number ? String(status.number) : draft.number };
+  }), [receivedDrafts, remoteStatuses]);
   useEffect(()=>{onStatusesChange?.(remoteStatuses);},[remoteStatuses,onStatusesChange]);
-  const [statusSync, setStatusSync] = useState<Record<string, { loading: boolean; message: string; feedback?: FiscalConsultationFeedback }>>({});
+  const [statusSync, setStatusSync] = useState<Record<string, { loading: boolean; message: string; feedback?: FiscalConsultationFeedback; verifiedDraft?: boolean }>>({});
   const [fiscalBridgeMessage, setFiscalBridgeMessage] = useState('');
   const requestedEmissionsRef = useRef(new Set<string>());
-  const pendingFiscalRequestsRef = useRef(new Map<string, { kind: 'status' | 'download' | 'share' | 'correction' | 'cancellation' | 'delete'; targetId: string; timer: number; consult?: boolean }>());
+  const pendingFiscalRequestsRef = useRef(new Map<string, { kind: 'status' | 'download' | 'share' | 'print' | 'correction' | 'cancellation' | 'delete';
+    targetId: string; timer: number; consult?: boolean; probeDraft?: boolean }>());
 
   useEffect(() => {
     setRemoteStatuses((current) => {
       let changed = false;
       const next = { ...current };
-      for (const draft of drafts) {
+      for (const draft of receivedDrafts) {
         if (!draft.emissionId || !draft.remoteState) continue;
-        if (current[draft.emissionId] && draft.remoteVersion && current[draft.emissionId].version > draft.remoteVersion) continue;
+        if (current[draft.emissionId] && (!draft.remoteVersion || current[draft.emissionId].version >= draft.remoteVersion)) continue;
         if (!current[draft.emissionId] && draft.demoScenario && draft.remoteState === 'rejected') {
           changed = true;
           next[draft.emissionId] = rejectedNcmDemoStatus(draft);
@@ -5224,11 +5245,7 @@ function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEdi
           next[draft.emissionId] = authorizedCancellationDemoStatus(draft);
           continue;
         }
-        if (!current[draft.emissionId]
-          || (current[draft.emissionId].state === draft.remoteState
-            && current[draft.emissionId].version === (draft.remoteVersion ?? current[draft.emissionId].version)
-            && current[draft.emissionId].series === (draft.series === 'Não atribuída' ? current[draft.emissionId].series : draft.series)
-            && current[draft.emissionId].number === (Number(draft.number) || current[draft.emissionId].number))) continue;
+        if (!current[draft.emissionId]) continue;
         changed = true;
         next[draft.emissionId] = {
           ...current[draft.emissionId],
@@ -5243,22 +5260,28 @@ function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEdi
       }
       return changed ? next : current;
     });
-  }, [drafts]);
+  }, [receivedDrafts]);
 
   const nextFiscalRequestId = (prefix: string) => `${prefix}:${typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`}`;
-  const requestFiscalStatus = useCallback((draft: FiscalDraftRecord, consult = false) => {
-    if (!fiscalBridgeOrigin || !draft.emissionId) return;
-    if ([...pendingFiscalRequestsRef.current.values()].some(item=>item.kind==='status'&&item.targetId===draft.emissionId)) return;
+  const latestFiscalStatus = (draft: FiscalDraftRecord) => {
+    const status = remoteStatuses[draft.emissionId || draft.id];
+    return status && status.version >= (draft.remoteVersion || 0) ? status : undefined;
+  };
+
+  const requestFiscalStatus = useCallback((draft: FiscalDraftRecord, consult = false, verifyDraft = false) => {
+    const targetId = draft.emissionId || (verifyDraft && draft.persistenceSource === 'server' ? draft.id : '');
+    if (!fiscalBridgeOrigin || !targetId) return;
+    if ([...pendingFiscalRequestsRef.current.values()].some(item => item.kind === 'status' && item.targetId === targetId)) return;
     const requestId = nextFiscalRequestId('status');
-    const message = createFiscalStatusRequest({ requestId, emissionId: draft.emissionId, consult });
+    const message = createFiscalStatusRequest({ requestId, emissionId: targetId, consult });
     if (!message) return;
-    setStatusSync((current) => ({ ...current, [draft.emissionId as string]: { loading: true, message: consult ? 'Verificando o resultado do envio na SEFAZ…' : '' } }));
+    setStatusSync(current => ({ ...current, [targetId]: { loading: true, message: consult ? 'Verificando o resultado do envio na SEFAZ…' : '' } }));
     const timer = window.setTimeout(() => {
       pendingFiscalRequestsRef.current.delete(requestId);
       const message = 'Não foi possível carregar o resultado desta nota. Tente novamente.';
-      setStatusSync((current) => ({ ...current, [draft.emissionId as string]: { loading: false, message, feedback: consult ? fiscalConsultationFeedback(undefined, message) : undefined } }));
+      setStatusSync(current => ({ ...current, [targetId]: { loading: false, message, feedback: consult ? fiscalConsultationFeedback(undefined, message) : undefined } }));
     }, 120_000);
-    pendingFiscalRequestsRef.current.set(requestId, { kind: 'status', targetId: draft.emissionId, timer, consult });
+    pendingFiscalRequestsRef.current.set(requestId, { kind: 'status', targetId, timer, consult, probeDraft: verifyDraft && !draft.emissionId });
     window.parent.postMessage(message, fiscalBridgeOrigin);
   }, [fiscalBridgeOrigin]);
 
@@ -5289,7 +5312,7 @@ function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEdi
     } else if (draft.emissionId && !remoteStatuses[draft.emissionId]) requestFiscalStatus(draft);
   };
   const openFiscalDocument = (draft: FiscalDraftRecord) => {
-    const status = draft.emissionId ? remoteStatuses[draft.emissionId] : undefined;
+    const status = latestFiscalStatus(draft);
     const state = status?.state || draft.remoteState;
     if (draft.documentType !== 'nfe') {
       if (draft.emissionId) openFiscalResult(draft);
@@ -5352,7 +5375,7 @@ function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEdi
     return response;
   };
 
-  const requestFiscalDownload = useCallback((artifactId: string, artifactType: FiscalArtifactType, share = false) => {
+  const requestFiscalDownload = useCallback((artifactId: string, artifactType: FiscalArtifactType, kind: 'download' | 'share' | 'print' = 'download') => {
     if (!fiscalBridgeOrigin) return;
     const requestId = nextFiscalRequestId('download');
     const message = createFiscalDownloadRequest({ requestId, artifactId, artifactType });
@@ -5362,7 +5385,7 @@ function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEdi
       pendingFiscalRequestsRef.current.delete(requestId);
       setFiscalBridgeMessage('A preparação do arquivo demorou mais que o esperado. Tente novamente.');
     }, 12_000);
-    pendingFiscalRequestsRef.current.set(requestId, { kind: share ? 'share' : 'download', targetId: artifactId, timer });
+    pendingFiscalRequestsRef.current.set(requestId, { kind, targetId: artifactId, timer });
     window.parent.postMessage(message, fiscalBridgeOrigin);
   }, [fiscalBridgeOrigin]);
 
@@ -5448,6 +5471,8 @@ function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEdi
         if (statusResponse.ok && statusResponse.emission.id === pending.targetId) {
           setRemoteStatuses((current) => current[statusResponse.emission.id]?.version > statusResponse.emission.version ? current : ({ ...current, [statusResponse.emission.id]: statusResponse.emission }));
           setStatusSync((current) => ({ ...current, [statusResponse.emission.id]: { loading: false, message: '' } }));
+        } else if (!statusResponse.ok && statusResponse.emissionNotFound && pending.probeDraft) {
+          setStatusSync(current => ({ ...current, [pending.targetId]: { loading: false, message: '', verifiedDraft: true } }));
         } else {
           const message = statusResponse.ok ? 'A resposta fiscal não corresponde ao documento consultado.' : statusResponse.message;
           setStatusSync((current) => ({ ...current, [pending.targetId]: { loading: false, message, feedback: pending.consult ? fiscalConsultationFeedback(undefined, message) : undefined } }));
@@ -5511,22 +5536,34 @@ function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEdi
       const downloadResponse = parseFiscalDownloadResponse(event.data);
       if (!downloadResponse) return;
       const pending = pendingFiscalRequestsRef.current.get(downloadResponse.requestId);
-      if (!pending || !['download','share'].includes(pending.kind)) return;
+      if (!pending || !['download','share','print'].includes(pending.kind)) return;
       window.clearTimeout(pending.timer);
       pendingFiscalRequestsRef.current.delete(downloadResponse.requestId);
       if (!downloadResponse.ok) { setFiscalBridgeMessage(downloadResponse.message); return; }
-      if (pending.kind === 'share') {
+      if (pending.kind === 'share' || pending.kind === 'print') {
         const shareGeneration = resultGenerationRef.current;
         try {
           const response = await fetch(downloadResponse.download.url, {credentials:'omit', cache:'no-store', signal:AbortSignal.timeout(30_000)});
           if (!response.ok) throw new Error('download');
           const blob = await response.blob();
           if (!blob.size || blob.size > 20 * 1024 * 1024) throw new Error('file');
+          if (pending.kind === 'print') {
+            if (downloadResponse.download.contentType !== 'application/pdf') throw new Error('pdf');
+            const bytes = new Uint8Array(await blob.arrayBuffer());
+            if (new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') throw new Error('pdf');
+            await printOrderPdf(bytes, undefined, 'Impressão do DANFE');
+            setFiscalBridgeMessage('');
+            return;
+          }
           const file = new File([blob], downloadResponse.download.filename, {type:downloadResponse.download.contentType});
           if (resultGenerationRef.current !== shareGeneration) return;
           setSharingFile(file);
           setFiscalBridgeMessage('Arquivo pronto. Escolha o aplicativo para compartilhar.');
-        } catch { setFiscalBridgeMessage('Não foi possível preparar o arquivo para compartilhar. Tente baixar o documento.'); }
+        } catch {
+          setFiscalBridgeMessage(pending.kind === 'print'
+            ? 'Não foi possível abrir a impressão. Baixe o DANFE para imprimir.'
+            : 'Não foi possível preparar o arquivo para compartilhar. Tente baixar o documento.');
+        }
         return;
       }
 
@@ -5668,12 +5705,17 @@ function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEdi
     <Panel title="Notas fiscais" subtitle="Notas avulsas e vinculadas a pedidos ou serviços">
       {fiscalBridgeMessage && <div className="fiscal-status-message" role="status"><Icon name="document" size={17}/><span>{fiscalBridgeMessage}</span></div>}
       <SearchToolbar value={query} onChange={setQuery} placeholder="Número, série, cliente, CPF/CNPJ ou chave"><select aria-label="Tipo de nota fiscal" value={documentFilter} onChange={(event) => setDocumentFilter(event.target.value)}><option value="todos">Todos os tipos</option>{settings.fiscal.documentScope.map((type) => <option key={type} value={type}>{documentLabel(type)}</option>)}</select><select aria-label="Situação fiscal" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}><option value="todos">Todas as situações</option><option value="revisar">Para revisar</option><option value="aguardando">Aguardando emissão</option><option value="preparados">Prontos para emitir</option><option value="processando">Emissão não concluída</option><option value="autorizados">Autorizados</option><option value="rejeitados">Rejeitados ou com falha</option><option value="cancelados">Cancelados</option></select></SearchToolbar>
-      {filteredDrafts.length > 0 ? <Table headers={['Documento', 'Origem', 'Cliente', 'Tipo', 'Situação fiscal', 'Valor', 'Ações']} minWidth={0} className="fiscal-drafts-table"><>{filteredDrafts.map((draft) => { const userStatus = fiscalDraftUserStatus(draft); const unresolvedChecks = draft.checks.filter((check) => !check.ready).length; const remoteStatus = draft.emissionId ? remoteStatuses[draft.emissionId] : undefined; const remotePresentation = remoteStatus ? fiscalStatusPresentation(remoteStatus) : null; const sync = draft.emissionId ? statusSync[draft.emissionId] : undefined; const prepare = fiscalPrepareState[draft.id]; const noteNumber = remoteStatus?.number || Number(draft.number) || 0; const noteSeries = remoteStatus?.series || draft.series; return <tr key={draft.id}><td data-label="Documento"><button type="button" className="row-link" data-action-emphasis="fiscal" onClick={() => openFiscalDocument(draft)}>{noteNumber ? `${noteSeries}/${noteNumber.toLocaleString('pt-BR')}` : 'Rascunho'}</button><small>{new Date(draft.createdAt).toLocaleDateString('pt-BR')}{draft.demoScenario ? ' · Demonstração' : ''}</small></td><td data-label="Origem"><strong>{fiscalOriginLabel(draft)}</strong></td><td data-label="Cliente"><strong>{draft.client}</strong><small>{draft.clientDocument || 'Documento pendente'}</small></td><td data-label="Tipo">{documentLabel(draft.documentType)}</td><td data-label="Situação fiscal"><Badge tone={remotePresentation?.tone ?? userStatus.tone}>{prepare?.loading ? 'Validando…' : remotePresentation?.label ?? userStatus.label}</Badge><small>{prepare?.message || (remotePresentation?.detail ?? sync?.message ?? (draft.status !== 'Cancelado' ? unresolvedChecks ? `${unresolvedChecks} ${unresolvedChecks === 1 ? 'item pendente' : 'itens pendentes'}` : 'Conferência completa' : 'Histórico preservado'))}</small></td><td data-label="Valor" className="numeric"><strong>{money(draft.total)}</strong></td><td data-label="Ações" className="fiscal-actions-cell"><FiscalDraftRecordActions draft={draft} remoteStatus={remoteStatus} statusLoading={sync?.loading}
-          prepareLoading={prepare?.loading} canEdit={can('fiscal.prepare')} onOpen={() => openFiscalDocument(draft)} onDownload={fiscalBridgeOrigin ? requestFiscalDownload : undefined} onCancel={() => setCancelDraft(draft)}/></td></tr>; })}</></Table> : <EmptyState title="Nenhum documento fiscal encontrado" description="Crie uma nova nota fiscal ou ajuste a busca e os filtros para consultar os documentos do perfil."/>}
+      {filteredDrafts.length > 0 ? <Table headers={['Documento', 'Origem', 'Cliente', 'Tipo', 'Situação fiscal', 'Valor', 'Ações']} minWidth={0} className="fiscal-drafts-table"><>{filteredDrafts.map((draft) => { const userStatus = fiscalDraftUserStatus(draft); const unresolvedChecks = draft.checks.filter((check) => !check.ready).length; const remoteStatus = latestFiscalStatus(draft); const remotePresentation = remoteStatus ? fiscalStatusPresentation(remoteStatus) : null; const sync = statusSync[draft.emissionId || draft.id]; const prepare = fiscalPrepareState[draft.id]; const noteNumber = remoteStatus?.number || Number(draft.number) || 0; const noteSeries = remoteStatus?.series || draft.series; return <tr key={draft.id}><td data-label="Documento"><button type="button" className="row-link" data-action-emphasis="fiscal" onClick={() => openFiscalDocument(draft)}>{noteNumber ? `${noteSeries}/${noteNumber.toLocaleString('pt-BR')}` : 'Rascunho'}</button><small>{new Date(draft.createdAt).toLocaleDateString('pt-BR')}{draft.demoScenario ? ' · Demonstração' : ''}</small></td><td data-label="Origem"><strong>{fiscalOriginLabel(draft)}</strong></td><td data-label="Cliente"><strong>{draft.client}</strong><small>{draft.clientDocument || 'Documento pendente'}</small></td><td data-label="Tipo">{documentLabel(draft.documentType)}</td><td data-label="Situação fiscal"><Badge tone={remotePresentation?.tone ?? userStatus.tone}>{prepare?.loading ? 'Validando…' : remotePresentation?.label ?? userStatus.label}</Badge><small>{prepare?.message || (remotePresentation?.detail ?? sync?.message ?? (draft.status !== 'Cancelado' ? unresolvedChecks ? `${unresolvedChecks} ${unresolvedChecks === 1 ? 'item pendente' : 'itens pendentes'}` : 'Conferência completa' : 'Histórico preservado'))}</small></td><td data-label="Valor" className="numeric"><strong>{money(draft.total)}</strong></td><td data-label="Ações" className="fiscal-actions-cell"><FiscalDraftRecordActions draft={draft} remoteStatus={remoteStatus} statusLoading={sync?.loading}
+          verifiedDraft={sync?.verifiedDraft} statusError={sync?.message} prepareLoading={prepare?.loading} canEdit={can('fiscal.prepare')}
+          onOpen={() => openFiscalDocument(draft)}
+          onVerify={draft.persistenceSource === 'server' && draft.documentType === 'nfe' ? () => requestFiscalStatus(draft, false, true) : undefined}
+          onDownload={fiscalBridgeOrigin ? requestFiscalDownload : undefined}
+          onPrint={fiscalBridgeOrigin ? id => requestFiscalDownload(id, 'danfe_pdf', 'print') : undefined}
+          onCancel={() => setCancelDraft(draft)}/></td></tr>; })}</></Table> : <EmptyState title="Nenhum documento fiscal encontrado" description="Crie uma nova nota fiscal ou ajuste a busca e os filtros para consultar os documentos do perfil."/>}
     </Panel>
     <FiscalDraftDetailsDialog key={detailDraft?.id} draft={detailDraft ? drafts.find((draft) => draft.id === detailDraft.id) ?? detailDraft : null} remoteStatus={detailDraft?.emissionId ? remoteStatuses[detailDraft.emissionId] : undefined} company={company} onClose={() => setDetailDraft(null)} onRevalidate={onRevalidate}/>
     {issueDraft && issueDraft.documentType !== 'nfe' && <FiscalIssueReviewDialog onCheckout={checkoutAndShowResult}   draft={issueDraft ? onPreviewDraft?.(fiscalDraftForReview(drafts.find((draft) => draft.id === issueDraft.id) ?? issueDraft, issueDraft.emissionId ? remoteStatuses[issueDraft.emissionId] : undefined)) ?? fiscalDraftForReview(drafts.find((draft) => draft.id === issueDraft.id) ?? issueDraft) : null} onResolveIssue={(draft,key,productTarget)=>{setIssueDraft(null);if(key==='submission-status')openFiscalResult(draft);else onResolveIssue?.(draft,key,productTarget);}} remoteStatus={issueDraft?.emissionId ? remoteStatuses[issueDraft.emissionId] : undefined}  company={company}  onClose={() => setIssueDraft(null)}    onCorrect={(target) => { setIssueDraft(null); onNavigate(target); }}/>}
-    {resultDraft && <FiscalNoteResultDialog draft={currentResultDraft ?? resultDraft} status={resultEmissionId ? remoteStatuses[resultEmissionId] : undefined} loading={resultEmissionId ? statusSync[resultEmissionId]?.loading : false} message={fiscalBridgeMessage || (resultEmissionId ? statusSync[resultEmissionId]?.message : '')} sharingFile={sharingFile} onClose={()=>{resultGenerationRef.current++;setResultDraft(null);setSharingFile(null);}} onShareReady={()=>{if(!sharingFile)return;if(navigator.share&&navigator.canShare?.({files:[sharingFile]})){void navigator.share({title:'Nota fiscal',files:[sharingFile]}).then(()=>{setSharingFile(null);setFiscalBridgeMessage('');}).catch(error=>{if(error?.name!=='AbortError')setFiscalBridgeMessage('O compartilhamento não foi concluído. Você pode baixar o arquivo.');});}else{const url=URL.createObjectURL(sharingFile);const link=document.createElement('a');link.href=url;link.download=sharingFile.name;link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);setSharingFile(null);setFiscalBridgeMessage('Este navegador não oferece compartilhamento de arquivos. O documento foi baixado para compartilhar manualmente.');}}} onDownload={requestFiscalDownload} onShare={(id,type)=>requestFiscalDownload(id,type,true)} onDetails={()=>{if(!actionFlow?.menu)setResultDraft(null);setDetailDraft(resultDraft);}} onReview={()=>{
+    {resultDraft && <FiscalNoteResultDialog draft={currentResultDraft ?? resultDraft} status={resultEmissionId ? remoteStatuses[resultEmissionId] : undefined} loading={resultEmissionId ? statusSync[resultEmissionId]?.loading : false} message={fiscalBridgeMessage || (resultEmissionId ? statusSync[resultEmissionId]?.message : '')} sharingFile={sharingFile} onClose={()=>{resultGenerationRef.current++;setResultDraft(null);setSharingFile(null);}} onShareReady={()=>{if(!sharingFile)return;if(navigator.share&&navigator.canShare?.({files:[sharingFile]})){void navigator.share({title:'Nota fiscal',files:[sharingFile]}).then(()=>{setSharingFile(null);setFiscalBridgeMessage('');}).catch(error=>{if(error?.name!=='AbortError')setFiscalBridgeMessage('O compartilhamento não foi concluído. Você pode baixar o arquivo.');});}else{const url=URL.createObjectURL(sharingFile);const link=document.createElement('a');link.href=url;link.download=sharingFile.name;link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);setSharingFile(null);setFiscalBridgeMessage('Este navegador não oferece compartilhamento de arquivos. O documento foi baixado para compartilhar manualmente.');}}} onDownload={requestFiscalDownload} onPrint={id => requestFiscalDownload(id, 'danfe_pdf', 'print')} onShare={(id,type)=>requestFiscalDownload(id,type,'share')} onDetails={()=>{if(!actionFlow?.menu)setResultDraft(null);setDetailDraft(resultDraft);}} onReview={()=>{
       if (!actionFlow?.menu) setResultDraft(null);
       if (resultDraft.documentType === 'nfe') openFiscalDocument(currentResultDraft ?? resultDraft);
       else setIssueDraft(resultDraft);

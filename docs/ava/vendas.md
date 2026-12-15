@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.145 -->
+<!-- ava-version: 3.4.0.146 -->
+
+> Revisão 3.4.0.146. Em Notas Fiscais, abra Ações na linha da NF-e autorizada para consultar o protocolo, imprimir ou baixar o DANFE e baixar o XML. O menu consulta a situação antes de oferecer ações de rascunho.
 
 > Revisão 3.4.0.145. Ao emitir em produção, o AvantaLab confere a sequência no Supabase de backup e grava a tentativa antes de transmitir. Se a cópia estiver indisponível, aguarde e retome a mesma nota.  Se a SEFAZ retornar 539, o número permanece vinculado à tentativa. Confira o histórico oficial da série antes de ajustar a numeração. Após restaurar o banco fiscal, reconcilie as emissões e os protocolos posteriores ao ponto restaurado com a cópia independente antes de retomar a emissão.
 

@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
-import { nfeOpeningAction } from '../../app/vendas/lib/fiscal-note-result.mjs';
+import { nfeOpeningAction, nfeStandardCancellationAvailability } from '../../app/vendas/lib/fiscal-note-result.mjs';
+import { FISCAL_STATUS_RESPONSE_TYPE, parseFiscalStatusResponse } from '../../app/vendas/lib/fiscal-status-bridge.mjs';
 
 test('modal de ações comerciais cabe na viewport sem rolagem horizontal', async () => {
   const css = await readFile('app/vendas/sistema/vendas.css', 'utf8');
@@ -108,4 +109,53 @@ test('agrupamento também preserva cancelamento fiscal e estorno financeiro com 
     assert.equal(denied.destructive.disabled, true);
     assert.ok(!denied.available.some(action => action.label === label));
   }
+});
+
+test('menu fiscal confirma o rascunho no servidor e troca as ações ao receber uma autorização', async () => {
+  const source = await readFile('app/vendas/sistema/VendasServicosPrototype.tsx', 'utf8');
+  const menu = source.slice(source.indexOf('function FiscalDraftRecordActions('), source.indexOf('function fiscalDraftListCategory('));
+  const sandbox = {
+    nfeOpeningAction, nfeStandardCancellationAvailability, canResumeFiscalDraft: () => false,
+    exports: {}, require: () => ({ jsx: (_type, props) => props }),
+    RecordActionsDialog: () => null, documentLabel: () => 'NF-e',
+  };
+  vm.runInNewContext(ts.transpileModule(menu + '\nexports.menu=FiscalDraftRecordActions;', {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText, sandbox);
+
+  const id = '30000000-0000-4000-8000-000000000001';
+  const calls = [];
+  const props = {
+    draft: { id, documentType: 'nfe', persistenceSource: 'server', status: 'Pronto para homologação' },
+    canEdit: true,
+    onVerify: () => calls.push('consultar'),
+    onPrint: artifactId => calls.push(['imprimir', artifactId]),
+    onDownload: (artifactId, type) => calls.push([type, artifactId]),
+  };
+  const menuFor = extra => sandbox.exports.menu({ ...props, ...extra });
+  const labels = menu => Array.from(menu.actions, action => action.label);
+  const checking = menuFor({ statusLoading: true });
+  assert.deepEqual(labels(checking), ['Consultar situação da NF']);
+  assert.equal(checking.actions[0].disabled, true);
+  checking.onOpenMenu();
+  assert.deepEqual(calls, ['consultar']);
+
+  assert.equal(parseFiscalStatusResponse({ type: FISCAL_STATUS_RESPONSE_TYPE, requestId: 'status:example', ok: false, code: 'AV-FISCAL-STATUS-NOT-FOUND' })?.emissionNotFound, true);
+  assert.deepEqual(labels(menuFor({ verifiedDraft: true })), ['Preparar NF', 'Excluir rascunho']);
+  assert.deepEqual(labels(menuFor({})), ['Consultar situação da NF']);
+  assert.deepEqual(labels(menuFor({ remoteStatus: { state: 'draft', artifacts: [] }, statusError: 'Consulta indisponível' })), ['Consultar situação da NF']);
+
+  const confirmed = menuFor({
+    remoteStatus: { id, state: 'danfe_ready', authorized: true, series: '1', number: 3685, artifacts: [
+      { id: 'xml', available: true, artifactType: 'processed_xml' },
+      { id: 'danfe', available: true, artifactType: 'danfe_pdf' },
+    ] },
+  });
+  assert.equal(confirmed.recordKey, checking.recordKey, 'o mesmo menu aberto acompanha o retorno');
+  assert.deepEqual(labels(confirmed), ['Ver NF autorizada', 'Cancelar NF-e', 'Baixar XML autorizado', 'Imprimir DANFE', 'Baixar DANFE']);
+  const print = confirmed.actions.find(action => action.label === 'Imprimir DANFE');
+  assert.equal(print.permission, 'fiscal.documents.danfe.download');
+  print.onSelect();
+  confirmed.actions.find(action => action.label === 'Baixar XML autorizado').onSelect();
+  assert.deepEqual(calls.slice(1), [['imprimir', 'danfe'], ['processed_xml', 'xml']]);
 });

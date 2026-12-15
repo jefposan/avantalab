@@ -3591,3 +3591,5 @@ GUIAS['gestao-mobile'] += ' Em Receitas do mês, o AvantaVendas aparece em uma e
 GUIAS['vendas'] += ' A rejeição SEFAZ 539 indica que esta série e este número já constam em outra chave. O número fica vinculado à tentativa. Confira o histórico fiscal oficial da série antes de ajustar a numeração. Após restaurar o banco, reconcilie o histórico com a cópia fiscal independente antes de voltar a emitir.';
 
 GUIAS['vendas'] += ' O AvantaLab confere a numeração de produção na cópia fiscal independente ao reservar e registra cada tentativa antes do envio. Se a cópia falhar, retome a mesma nota quando a guarda voltar. O histórico local não atesta números emitidos em outro sistema.';
+
+GUIAS['vendas'] += ' Em Notas Fiscais, abra Ações na linha da NF-e autorizada para ver o protocolo, imprimir ou baixar o DANFE e baixar o XML, conforme as permissões do perfil. Se o menu ainda estiver consultando a situação, aguarde o resultado antes de preparar a nota.';

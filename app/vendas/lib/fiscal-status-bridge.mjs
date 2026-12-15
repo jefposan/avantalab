@@ -486,7 +486,10 @@ export function parseFiscalStatusResponse(data) {
   if (!data || data.type !== FISCAL_STATUS_RESPONSE_TYPE) return null;
   const id = requestId(data.requestId);
   if (!id) return null;
-  if (data.ok !== true) return Object.freeze({ requestId: id, ok: false, message: text(data.message) || 'Não foi possível atualizar a situação fiscal.' });
+  if (data.ok !== true) return Object.freeze({
+    requestId: id, ok: false, message: text(data.message) || 'Não foi possível atualizar a situação fiscal.',
+    ...(data.code === 'AV-FISCAL-STATUS-NOT-FOUND' ? { emissionNotFound: true } : {}),
+  });
   const emission = normalizeFiscalEmissionStatus(data.emission);
   return emission ? Object.freeze({ requestId: id, ok: true, emission }) : null;
 }

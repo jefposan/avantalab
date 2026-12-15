@@ -1,6 +1,6 @@
-<!-- ava-version: 3.4.0.145 -->
+<!-- ava-version: 3.4.0.146 -->
 
-> Revisão 3.4.0.145. Sem impacto operacional.
+> Revisão 3.4.0.146. Sem impacto operacional.
 
 > Revisão 3.4.0.142: atualização das páginas públicas de módulos e AvantaVendas. Sem impacto operacional.
 
