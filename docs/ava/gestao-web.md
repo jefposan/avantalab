@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.148 -->
+<!-- ava-version: 3.4.0.149 -->
+
+> Revisão 3.4.0.149. Sem impacto operacional.
 
 > Revisão 3.4.0.148. Sem impacto operacional.
 

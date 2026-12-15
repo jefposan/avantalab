@@ -3595,3 +3595,5 @@ GUIAS['vendas'] += ' O AvantaLab confere a numeração de produção na cópia f
 GUIAS['vendas'] += ' Em Notas Fiscais, abra Ações na linha da NF-e autorizada para ver o protocolo, imprimir ou baixar o DANFE e baixar o XML, conforme as permissões do perfil. Se o menu ainda estiver consultando a situação, aguarde o resultado antes de preparar a nota.';
 
 for (const ambiente of ['gestao-web', 'vendas'] as const) GUIAS[ambiente] += ' Em Vendas, abra Ações do pedido > Imprimir etiqueta para imprimir a identificação de expedição com remetente e destinatário. Selecione tamanho real (100%) para papel térmico de 100 × 150 mm ou papel comum. Se faltar endereço, complete o cadastro apontado no aviso. A etiqueta exibe o nome em uma linha, CNPJ quando cadastrado e localização no formato bairro - Cidade / UF.';
+
+GUIAS['vendas'] += ' Para rejeição 210, confira a inscrição estadual no cadastro fiscal do destinatário e retome a mesma NF-e. A preparação da correção usa a reserva da própria nota.';

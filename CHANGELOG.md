@@ -1,3 +1,7 @@
+## 3.4.0.149 — Vendas e Serviços: preservar a reserva correta na retomada de NF-e rejeitada
+
+- A preparação da correção identifica cada reserva pelo rascunho da própria emissão. A tentativa rejeitada preserva sua série e seu número mesmo quando há outras notas no mesmo ambiente.
+
 ## 3.4.0.148 — Vendas e Serviços: organizar a etiqueta de expedição
 
 - Destaca os nomes em uma linha com tamanho ajustável e reserva espaço entre o CNPJ e o logradouro. Agrupa bairro em minúsculas, município e UF em uma linha.

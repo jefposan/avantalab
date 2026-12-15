@@ -227,7 +227,13 @@ export function createPostgresCommercialNfeRejectionCorrectionRepository({ pool 
         const emission = mapEmission(row);
         const [sequences, reservations, voids] = await Promise.all([
           client.query(`select * from fiscal_private.number_sequences where company_id=$1 and establishment_id=$2 and document_type='nfe' and environment=$3 order by active desc,series`, [companyId, emission.establishmentId, emission.environment]),
-          client.query(`select * from fiscal_private.number_reservations where company_id=$1 and establishment_id=$2 and document_type='nfe' and environment=$3 and status<>'released'`, [companyId, emission.establishmentId, emission.environment]),
+          client.query(`
+            select r.*, e.draft_id as reservation_draft_id, e.origin_id as reservation_origin_id
+            from fiscal_private.number_reservations r
+            join fiscal_private.emissions e on e.company_id=r.company_id and e.id=r.emission_id
+            where r.company_id=$1 and r.establishment_id=$2 and r.document_type='nfe'
+              and r.environment=$3 and r.status<>'released'
+          `, [companyId, emission.establishmentId, emission.environment]),
           client.query(`select * from fiscal_private.number_voids where company_id=$1 and establishment_id=$2 and document_type='nfe' and environment=$3`, [companyId, emission.establishmentId, emission.environment]),
         ]);
         return {
@@ -235,7 +241,7 @@ export function createPostgresCommercialNfeRejectionCorrectionRepository({ pool 
           draft: { id: row.base_id, companyId: row.company_id, operationId: row.operacao_id, originType: row.origem_tipo, documentType: row.documento_tipo, status: row.draft_status, fiscalEditComplete: row.fiscal_edit_complete === true, issuerSnapshot: row.issuer_snapshot || {}, customerSnapshot: row.recipient_snapshot || {}, itemsSnapshot: row.items_snapshot || [], totalsSnapshot: row.totals_snapshot || {}, paymentSnapshot: row.payment_snapshot || {}, contentDigest: row.content_digest, operationStatus: row.operation_status, operationFiscalStatus: row.operation_fiscal_status },
           emission,
           reservation: row.number_reservation_id ? { id: row.number_reservation_id, companyId: row.number_company_id, establishmentId: row.number_establishment_id, emissionId: row.number_emission_id, documentType: row.number_document_type, series: row.number_series, number: Number(row.number_value), status: row.number_status } : null,
-          numberingLedger: { version: 1, sequences: sequences.rows.map((entry) => ({ documentType: entry.document_type, series: entry.series, nextNumber: Number(entry.next_number), lastReservedNumber: Number(entry.last_reserved_number), active: entry.active, updatedAt: entry.updated_at })), reservations: reservations.rows.map((entry) => ({ id: entry.id, idempotencyKey: entry.idempotency_key, draftId: emission.draftId, originId: emission.originId, documentType: entry.document_type, series: entry.series, number: Number(entry.number), status: entry.status, reservedAt: entry.reserved_at, updatedAt: entry.updated_at })), voidRequests: voids.rows.map((entry) => ({ id: entry.id, documentType: entry.document_type, series: entry.series, startNumber: Number(entry.start_number), endNumber: Number(entry.end_number), reason: entry.reason, status: entry.status, protocol: entry.protocol_number || '', requestedAt: entry.created_at, updatedAt: entry.updated_at })), audit: [] },
+          numberingLedger: { version: 1, sequences: sequences.rows.map((entry) => ({ documentType: entry.document_type, series: entry.series, nextNumber: Number(entry.next_number), lastReservedNumber: Number(entry.last_reserved_number), active: entry.active, updatedAt: entry.updated_at })), reservations: reservations.rows.map((entry) => ({ id: entry.id, idempotencyKey: entry.idempotency_key, draftId: entry.reservation_draft_id, originId: entry.reservation_origin_id || '', documentType: entry.document_type, series: entry.series, number: Number(entry.number), status: entry.status, reservedAt: entry.reserved_at, updatedAt: entry.updated_at })), voidRequests: voids.rows.map((entry) => ({ id: entry.id, documentType: entry.document_type, series: entry.series, startNumber: Number(entry.start_number), endNumber: Number(entry.end_number), reason: entry.reason, status: entry.status, protocol: entry.protocol_number || '', requestedAt: entry.created_at, updatedAt: entry.updated_at })), audit: [] },
         };
       });
     },

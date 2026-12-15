@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.148 -->
+<!-- ava-version: 3.4.0.149 -->
+
+> Revisão 3.4.0.149. Ao corrigir uma NF-e rejeitada, a preparação usa a reserva da própria nota. A rejeição 210 orienta a conferir a inscrição estadual no cadastro do destinatário antes de retomar essa nota.
 
 > Revisão 3.4.0.148. A etiqueta de expedição exibe o nome em uma linha, CNPJ quando cadastrado e localização no formato bairro - Cidade / UF.
 

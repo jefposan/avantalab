@@ -64,5 +64,27 @@ test('reservas de outras notas não tomam o lugar da série ativa de um novo ras
   assert.deepEqual((await db.query('select * from fiscal_private.number_reservations order by id')).rows,beforeReservations);
   await assert.rejects(corrections.save({...edit,operationKey:'stale-prepared-edit'}),{code:'AV-NFE-CORRECTION-CONFLICT'});
 
+  // Uma rejeição em produção deve retomar a própria reserva, mesmo com outras notas já autorizadas.
+  await db.exec(`
+    update fiscal_private.emissions set draft_id='old-draft',origin_id='old-order',environment='producao',state='danfe_ready',series='1',number=3687 where id='old-emission';
+    update fiscal_private.emissions set environment='producao',state='rejected',series='1',number=3688,reservation_id='own',status_code='210' where id='new-draft';
+    update fiscal_private.number_reservations set environment='producao',number=3687,status='authorized' where id='old';
+    insert into fiscal_private.number_reservations values('own','company','issuer','new-draft','nfe','1',3688,'reserved','own-key','','','producao');
+    insert into fiscal_private.number_sequences values('company','issuer','nfe','1',3690,3689,true,'','producao');
+  `);
+  const rejected=await corrections.load({companyId:'company',emissionId:'new-draft'});
+  assert.equal(rejected.reservation.number,3688);
+  assert.equal(rejected.numberingLedger.reservations.find(entry=>entry.id==='old').draftId,'old-draft');
+  const corrected=await buildNfeIssuancePreparation({
+    draft:{id:'new-draft',documentType:'nfe',environment:'Produção',issuer:{uf:'SP',document:'16978862000123'},fiscalForm:{series:'1',number:'3688'}},
+    numberingLedger:rejected.numberingLedger,attemptKey:'correct-rejected-nfe',environment:'producao',
+  });
+  assert.equal(corrected.series,'1');
+  assert.equal(corrected.candidateNumber,3688);
+  assert.equal(corrected.numberPreviouslyReserved,true);
+  assert.equal(corrected.errors.some(error=>error.field.startsWith('numbering')),false);
+  assert.deepEqual((await db.query("select series,number,state from fiscal_private.emissions where id='new-draft'")).rows,[{series:'1',number:3688,state:'rejected'}]);
+
+
  }finally{await db.close();}
 });

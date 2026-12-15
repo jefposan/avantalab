@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "009209a7bf2a5b97cd62b5861ad4f6176c6c03ce",
+  "baseSha": "82892472302c69112f9b8ee8e7b90b855d01af80",
   "configuracoesAlteradas": [],
   "resumos": {
-    "vendas": "organizar a identificação e os endereços na etiqueta de expedição"
+    "vendas": "preservar a reserva correta na retomada de NF-e rejeitada"
   }
 }
