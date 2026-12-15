@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.146 -->
+<!-- ava-version: 3.4.0.147 -->
+
+> Revisão 3.4.0.147. Em Vendas, abra Ações do pedido → Imprimir etiqueta. O PDF de expedição inclui remetente e destinatário. Selecione tamanho real (100%) na impressora térmica de 100 × 150 mm ou na impressora comum. Se faltar endereço, complete o cadastro indicado no aviso.
 
 > Revisão 3.4.0.146. Em Notas Fiscais, abra Ações na linha da NF-e autorizada para consultar o protocolo, imprimir ou baixar o DANFE e baixar o XML. O menu consulta a situação antes de oferecer ações de rascunho.
 

@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.146 -->
+<!-- ava-version: 3.4.0.147 -->
+
+> Revisão 3.4.0.147. Em Vendas e Serviços, abra Vendas → Ações do pedido → Imprimir etiqueta para imprimir os dados de expedição em tamanho real.
 
 > Revisão 3.4.0.146. Sem impacto operacional.
 

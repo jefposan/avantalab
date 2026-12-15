@@ -3593,3 +3593,5 @@ GUIAS['vendas'] += ' A rejeição SEFAZ 539 indica que esta série e este númer
 GUIAS['vendas'] += ' O AvantaLab confere a numeração de produção na cópia fiscal independente ao reservar e registra cada tentativa antes do envio. Se a cópia falhar, retome a mesma nota quando a guarda voltar. O histórico local não atesta números emitidos em outro sistema.';
 
 GUIAS['vendas'] += ' Em Notas Fiscais, abra Ações na linha da NF-e autorizada para ver o protocolo, imprimir ou baixar o DANFE e baixar o XML, conforme as permissões do perfil. Se o menu ainda estiver consultando a situação, aguarde o resultado antes de preparar a nota.';
+
+for (const ambiente of ['gestao-web', 'vendas'] as const) GUIAS[ambiente] += ' Em Vendas, abra Ações do pedido > Imprimir etiqueta para imprimir a identificação de expedição com remetente e destinatário. Selecione tamanho real (100%) para papel térmico de 100 × 150 mm ou papel comum. Se faltar endereço, complete o cadastro apontado no aviso.';

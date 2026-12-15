@@ -1,3 +1,8 @@
+## 3.4.0.147 — Vendas e Serviços: imprimir etiqueta de expedição
+
+- Adiciona Imprimir etiqueta às ações do pedido de entrega. O PDF de 100 × 150 mm mostra remetente, destinatário, CEPs e número do pedido.
+- Usa o endereço salvo no pedido, com o cadastro vinculado como alternativa para pedidos com endereço incompleto.
+
 ## 3.4.0.146 — Vendas e Serviços: mostrar as ações da NF-e autorizada
 
 - Consulta o estado atual da NF-e ao abrir Ações, inclusive quando a lista ainda mostra um rascunho antigo.

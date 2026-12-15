@@ -1,6 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "741d3abe11438a18f9f2b5a2fdd65f3abee0bc4a",
+  "baseSha": "114d5496b9d1289b15946ce02e0b7b6fc1dd1835",
   "configuracoesAlteradas": [],
-  "resumos": { "vendas": "corrigir as ações e a impressão da NF-e autorizada" }
+  "resumos": {
+    "vendas": "adicionar impressão de etiqueta de expedição nas ações do pedido"
+  }
 }
