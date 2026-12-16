@@ -72,8 +72,9 @@ exigir(
 );
 exigir(
   aplicacao.includes("dashboard-consignment-card ${state.dashboardConsignadosExpandido ? 'expanded' : ''}")
-    && aplicacao.includes("state.dashboardConsignadosExpandido ? `<div class=\"dashboard-consignment-products\">")
-    && estilos.includes('.dashboard-consignment-card:not(.expanded) { min-height: 0; }'),
+    && aplicacao.includes("<div id=\"dashboardConsignadoConteudo\" class=\"dashboard-consignment-products\" ${state.dashboardConsignadosExpandido ? '' : 'hidden'}>${state.dashboardConsignadosExpandido ? listaConsignados : ''}</div>")
+    && estilos.includes('.dashboard-consignment-products[hidden], .dashboard-top-clients .dashboard-panel-body[hidden] { display: none; }')
+    && estilos.includes('.dashboard-consignment-card:not(.expanded), .dashboard-top-clients:not(.expanded) { min-height: 0; }'),
   'Estoque consignado recolhido deve remover o corpo e ficar somente com o cabeçalho compacto.',
 );
 
