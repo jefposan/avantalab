@@ -56,9 +56,9 @@ test('compartilhamento entrega arquivo pronto com legenda e conserva fallback e 
  const sandbox={navigator:{canShare:p=>Boolean(p.files),share:async p=>calls.push(p)},shareLock:{current:false},preparedArt:{current:{key:'current',file}},artKey:'current',offerShareCaption,setShareMessage:()=>{},setShareFallback:v=>fallback.push(v),Error};
  vm.createContext(sandbox);vm.runInContext(ts.transpileModule(body,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,sandbox);
  const [offer]=projectOffers(fixture());await sandbox.share(offer);
- assert.equal(calls[0].files[0],file);assert.equal(calls[0].text,offerShareCaption(offer));assert.equal(calls[0].url,undefined);
+ assert.equal(calls[0].files[0],file);assert.equal(calls[0].text,offerShareCaption(offer).replace('*Link da oferta:*', '*Link da oferta em até 3 vezes sem juros:*'));assert.equal(calls[0].url,undefined);
  sandbox.preparedArt.current={key:'old',file};await sandbox.share(offer);assert.equal(calls[1].files,undefined);
- sandbox.navigator.share=async()=>{throw Error('Indisponível');};await sandbox.share(offer);assert.equal(fallback[0],offerShareCaption(offer));
+ sandbox.navigator.share=async()=>{throw Error('Indisponível');};await sandbox.share(offer);assert.equal(fallback[0],calls[0].text);
  sandbox.navigator.share=async()=>{const e=Error();e.name='AbortError';throw e;};await sandbox.share(offer);assert.equal(fallback.length,1);assert.equal(sandbox.shareLock.current,false);
 });
 

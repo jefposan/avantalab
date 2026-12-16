@@ -1,3 +1,7 @@
+## 3.4.0.159 - 16/12/2026
+
+- Saldão Aline: informa o parcelamento em até 3 vezes sem juros na linha que identifica o link da oferta no compartilhamento.
+
 ## 3.4.0.158 — Gestão Mobile: colar materiais pelo campo usando o comando do aparelho
 
 - Abre a revisão sem solicitar leitura automática, preservando o campo, a lista de arquivos e a confirmação de envio.

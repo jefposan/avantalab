@@ -134,7 +134,7 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
  const preparingArt=Boolean(focusedOffer?.image)&&typeof navigator!=='undefined'&&Boolean(navigator.canShare)&&settledArtKey!==artKey;
  async function share(o:Offer){
   if(shareLock.current)return;shareLock.current=true;
-  const text=offerShareCaption(o);setShareMessage('Preparando compartilhamento…');
+  const text=offerShareCaption(o).replaceAll('*Link da oferta:*\n', '*Link da oferta em até 3 vezes sem juros:*\n');setShareMessage('Preparando compartilhamento…');
   try{
    if(navigator.share){
     const file=preparedArt.current?.key===artKey?preparedArt.current.file:null;
