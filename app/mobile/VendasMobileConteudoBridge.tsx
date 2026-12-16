@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import './conteudo-vendas/area-segura.css';
 import NovidadesVendasModal from '../components/NovidadesVendasModal';
 
 type DadosConteudoVendas = {
@@ -47,14 +48,16 @@ export default function VendasMobileConteudoBridge() {
   }, [dados]);
 
   return (
-    <NovidadesVendasModal
-      aberto={Boolean(dados)}
-      permitirColagem
-      empresaId={dados?.empresaId || null}
-      nomeEmpresa={dados?.nomeEmpresa || ''}
-      darkMode={Boolean(dados?.darkMode)}
-      corPrimaria={dados?.corPrimaria || '#003E73'}
-      onFechar={() => setDados(null)}
-    />
+    <div data-conteudo-mobile={dados ? '' : undefined}>
+      <NovidadesVendasModal
+        aberto={Boolean(dados)}
+        permitirColagem
+        empresaId={dados?.empresaId || null}
+        nomeEmpresa={dados?.nomeEmpresa || ''}
+        darkMode={Boolean(dados?.darkMode)}
+        corPrimaria={dados?.corPrimaria || '#003E73'}
+        onFechar={() => setDados(null)}
+      />
+    </div>
   );
 }

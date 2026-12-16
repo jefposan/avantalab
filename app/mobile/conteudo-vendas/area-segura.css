@@ -1,0 +1,36 @@
+/* O fundo pode ocupar a tela inteira. Os cartões ficam dentro da área segura. */
+@media (hover: none), (max-width: 767px) {
+  [data-conteudo-mobile] .fixed.inset-0,
+  body:has([data-conteudo-mobile]) > .fixed.inset-0:has(> [data-avanta-card-modal]) {
+    --conteudo-margem-topo: calc(var(--conteudo-inset-top, env(safe-area-inset-top, 0px)) + 12px);
+    --conteudo-margem-base: calc(var(--conteudo-inset-bottom, env(safe-area-inset-bottom, 0px)) + 12px);
+    box-sizing: border-box;
+    padding-top: var(--conteudo-margem-topo);
+    padding-right: calc(var(--conteudo-inset-right, env(safe-area-inset-right, 0px)) + 12px);
+    padding-bottom: var(--conteudo-margem-base) !important;
+    padding-left: calc(var(--conteudo-inset-left, env(safe-area-inset-left, 0px)) + 12px);
+  }
+
+  [data-conteudo-mobile] .fixed.inset-0 > :is(section, form, [role="alertdialog"]),
+  body:has([data-conteudo-mobile]) > .fixed.inset-0 > [data-avanta-card-modal] {
+    min-height: 0;
+    min-width: 0;
+    max-height: calc(100dvh - var(--conteudo-margem-topo) - var(--conteudo-margem-base));
+    margin: 0;
+    overscroll-behavior: contain;
+    overflow-y: auto;
+  }
+
+  body:has([data-conteudo-mobile]) > .fixed.inset-0 > [data-avanta-card-modal] {
+    max-width: 100%;
+  }
+
+  /* O painel principal já mantém cabeçalho e abas fora da rolagem interna. */
+  [data-conteudo-mobile] > .fixed.inset-0 > section:has(> nav) {
+    overflow: hidden;
+  }
+
+  [data-conteudo-mobile] [role="alertdialog"] {
+    transform: none !important;
+  }
+}

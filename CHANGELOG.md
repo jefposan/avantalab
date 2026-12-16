@@ -1,3 +1,7 @@
+## 3.4.0.157 — Gestão Mobile: respeitar a área segura nos cards de Conteúdo AvantaVendas
+
+- Limita painéis e diálogos à área segura do iPhone e do Android, mantendo a rolagem interna para listas, formulários e confirmações.
+
 ## 3.4.0.156 — Gestão Mobile: ler os arquivos copiados ao tocar em Colar
 
 - O primeiro toque em Colar já solicita a leitura e a revisão apresenta o resultado. Enviar continua explícito.

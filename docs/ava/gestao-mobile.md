@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.156 -->
+<!-- ava-version: 3.4.0.157 -->
+
+> Revisão 3.4.0.157. Sem impacto operacional.
 
 > Revisão 3.4.0.156. O primeiro toque em **+ > Colar** já tenta ler os arquivos copiados. Confira a revisão e toque em **Enviar**. Se o aparelho não disponibilizar os arquivos, use a colagem do aparelho no campo ou **Escolher arquivos**.
 

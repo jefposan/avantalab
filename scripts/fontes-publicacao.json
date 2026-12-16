@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "3.4.0.156",
+  "version": "3.4.0.157",
   "files": [
     ".gitignore",
     ".vercelignore",
@@ -904,6 +904,7 @@
     "app/mobile/ava/keyboard-viewport.ts",
     "app/mobile/ava/page.tsx",
     "app/mobile/conteudo-vendas/VendasMobileConteudoClient.tsx",
+    "app/mobile/conteudo-vendas/area-segura.css",
     "app/mobile/conteudo-vendas/colar-materiais.ts",
     "app/mobile/conteudo-vendas/page.tsx",
     "app/mobile/layout.tsx",

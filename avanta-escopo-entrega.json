@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "416e5520301f9feb36efc81305b14ad59158a0df",
+  "baseSha": "a2c71d08cf301929eff955907b243529b2e65d86",
   "configuracoesAlteradas": [],
   "resumos": {
-    "gestao_mobile": "ler a área de transferência ao tocar em Colar na pasta de Divulgação"
+    "gestao_mobile": "respeitar a área segura nos cards de Conteúdo AvantaVendas"
   }
 }
