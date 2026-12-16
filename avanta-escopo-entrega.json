@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "a2c71d08cf301929eff955907b243529b2e65d86",
+  "baseSha": "44f2bef60db51e1dffbd7b487c7329818eacddcd",
   "configuracoesAlteradas": [],
   "resumos": {
-    "gestao_mobile": "respeitar a área segura e alinhar o menu da pasta em Conteúdo AvantaVendas"
+    "gestao_mobile": "colar materiais pelo campo usando o comando do aparelho"
   }
 }

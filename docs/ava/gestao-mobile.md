@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.157 -->
+<!-- ava-version: 3.4.0.158 -->
+
+> Revisão 3.4.0.158. Em **Conteúdo para a equipe → Divulgação**, abra a pasta, toque em **+ → Colar** e pressione e segure o campo para usar o comando **Colar** do aparelho. Revise os arquivos e toque em **Enviar**.
 
 > Revisão 3.4.0.157. Sem impacto operacional.
 

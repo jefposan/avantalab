@@ -1,3 +1,7 @@
+## 3.4.0.158 — Gestão Mobile: colar materiais pelo campo usando o comando do aparelho
+
+- Abre a revisão sem solicitar leitura automática, preservando o campo, a lista de arquivos e a confirmação de envio.
+
 ## 3.4.0.157 — Gestão Mobile: respeitar a área segura nos cards de Conteúdo AvantaVendas
 
 - Limita painéis e diálogos à área segura do iPhone e do Android, mantendo a rolagem interna para listas, formulários e confirmações.

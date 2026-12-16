@@ -19,7 +19,7 @@ function montar({extras=[], clipboard}={}){
  const colagem={exports:{}};
  const vmBase={File,navigator:{clipboard}};
  if(clipboard)vm.runInNewContext(transpilar(readFileSync('app/mobile/conteudo-vendas/colar-materiais.ts','utf8')),{...vmBase,exports:colagem.exports,module:colagem,require:()=>react});
- const m={exports:{}};vm.runInNewContext(transpilar(clipboard?integrarColagemMobile(source):source),{exports:m.exports,module:m,require:n=>n==='react'?react:n==='react/jsx-runtime'?jsx:n.endsWith('/supabase')?{supabase}:n.endsWith('/colar-materiais')?colagem.exports:{default:()=>null},process:{env:{}},console,File,navigator:{clipboard},window:{matchMedia:()=>({matches:false}),requestAnimationFrame:fn=>fn()},Set,Map});
+ const m={exports:{}};vm.runInNewContext(transpilar(clipboard?integrarColagemMobile(source):source),{exports:m.exports,module:m,require:n=>n==='react'?react:n==='react/jsx-runtime'?jsx:n.endsWith('/supabase')?{supabase}:n.endsWith('/colar-materiais')?colagem.exports:n.endsWith('/cores-avanta')?{corTextoSobreFundo:()=> '#fff'}:{default:()=>null},process:{env:{}},console,File,navigator:{clipboard},window:{matchMedia:()=>({matches:false}),requestAnimationFrame:fn=>fn()},Set,Map});
  const render=()=>{cursor=0;refCursor=0;return m.exports.default({aberto:true,empresaId:'empresa',nomeEmpresa:'Empresa',darkMode:false,corPrimaria:'#009999',permitirColagem:Boolean(clipboard),onFechar(){}});};
  const nos=t=>!t||typeof t!=='object'?[]:Array.isArray(t)?t.flatMap(nos):(t.props?.hidden?[]:[t,...(t.props?.aberto===false?[]:nos(t.props?.children))]);
  const texto=t=>(typeof t==='string'||typeof t==='number')?String(t):Array.isArray(t)?t.map(texto).join(''):t?.props?texto(t.props.children):'';
@@ -113,19 +113,29 @@ test('renomear exige um item, rejeita vazio e preserva arquivo e localização; 
  const card=c.find(n=>n.type==='article');assert.match(c.texto(card),/Catálogo completo 2027/);assert.equal(c.nos(card).find(n=>n.type==='b').props.className.includes('truncate'),false);
 });
 
-test('Colar no menu inicia a leitura no próprio toque e entrega os arquivos à revisão', async () => {
+test('Colar abre o campo de toque prolongado e só habilita Enviar após receber um arquivo', () => {
  let leituras = 0;
- const clipboard = {read() {
-  leituras += 1;
-  return Promise.resolve([{types:['image/png'], getType: async () => new Blob(['imagem'], {type:'image/png'})}]);
- }};
- const c = montar({clipboard});
- const colar = c.find(n => n.type === 'button' && c.texto(n) === 'Colar');
- colar.props.onClick();
- assert.equal(leituras, 1);
- const revisao = c.find(n => n.props?.leituraInicial);
+ const c = montar({clipboard:{read(){ leituras += 1; throw Error('O iPhone pediria confirmação'); }}});
+ c.find(n => n.type === 'button' && c.texto(n) === 'Colar').props.onClick();
+ const revisao = c.find(n => n.type?.name === 'ColarMateriais');
  assert.equal(revisao.props.pasta.id, 'raiz');
- const resultado = await revisao.props.leituraInicial;
- assert.equal(resultado.arquivos[0].type, 'image/png');
+ const renderRevisao = () => {
+  c.render();
+  return revisao.type(revisao.props);
+ };
+ const campo = () => c.nos(renderRevisao()).find(n => n.type === 'textarea');
+ const enviar = () => c.nos(renderRevisao()).find(n => n.props?.onClick && c.texto(n) === 'Enviar');
+ assert.equal(campo().props.placeholder, 'Toque e segure aqui para colar');
+ assert.doesNotMatch(c.texto(renderRevisao()), /Tentar colar|Escolher arquivos/);
+ assert.equal(enviar().props.disabled, true);
+ campo().props.onPaste({preventDefault(){}, clipboardData:{files:[], items:[]}});
+ assert.match(c.texto(renderRevisao()), /Nenhum arquivo encontrado/);
+ assert.equal(enviar().props.disabled, true);
+ const bytes = process.env.AVANTA_TESTAR_JPEG ? readFileSync(process.env.AVANTA_TESTAR_JPEG) : 'imagem';
+ const foto = new File([bytes], 'Bioplex.jpg', {type:'image/jpeg'});
+ campo().props.onPaste({preventDefault(){}, clipboardData:{files:[], items:[{kind:'file',getAsFile:()=>foto}]}});
+ assert.match(c.texto(renderRevisao()), /Bioplex\.jpg/);
+ assert.equal(enviar().props.disabled, false);
+ assert.equal(leituras, 0);
  assert.equal(c.calls.length, 0);
 });
