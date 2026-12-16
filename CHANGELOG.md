@@ -1,3 +1,7 @@
+## 3.4.0.161 — Gestão Web: selecionar o mês diretamente no cabeçalho
+
+- O bloco central do seletor abre a lista dos 12 meses do ano exibido. O mês selecionado fica sinalizado e as setas laterais continuam navegando um mês por vez.
+
 ## 3.4.0.159 - 16/12/2026
 
 - Saldão Aline: informa o parcelamento em até 3 vezes sem juros na linha que identifica o link da oferta no compartilhamento.

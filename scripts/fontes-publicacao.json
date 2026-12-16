@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "3.4.0.158",
+  "version": "3.4.0.161",
   "files": [
     ".gitignore",
     ".vercelignore",
@@ -580,6 +580,7 @@
     "app/favicon.ico",
     "app/gestao-de-projetos/page.tsx",
     "app/gestao-financeira/page.tsx",
+    "app/gestao/SeletorMesCabecalho.tsx",
     "app/gestao/layout.tsx",
     "app/gestao/page.tsx",
     "app/globals.css",

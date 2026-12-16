@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "abffddd65c0785b111c9c7361ecf39884e8854cd",
+  "baseSha": "b4f97de83e24269fa1fd89b185e2fe659906da74",
   "configuracoesAlteradas": [],
   "resumos": {
-    "saldao": "informar até 3 vezes sem juros no link compartilhado da oferta"
+    "gestao": "selecionar o mês diretamente no cabeçalho"
   }
 }

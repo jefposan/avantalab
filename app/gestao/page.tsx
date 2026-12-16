@@ -4,6 +4,7 @@ import { COR_PRIMARIA_PADRAO, observarAparenciaPerfil, publicarAparenciaPerfil }
 import {localRevenueLabActive,revenueLabKey} from '../vendas/lib/local-revenue-overlay.mjs';
 
 import CampoBusca from '@/app/components/CampoBusca';
+import SeletorMesCabecalho from './SeletorMesCabecalho';
 import { useState, useMemo, useRef, useEffect, useLayoutEffect, useCallback, useSyncExternalStore, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Calculadora from '@/app/components/Calculadora';
@@ -12156,69 +12157,14 @@ if (validacaoTelefoneObrigatoria) {
   <div className="mx-auto grid w-full min-w-0 max-w-7xl grid-cols-1 items-center gap-3 px-3 sm:px-5 lg:px-6 xl:grid-cols-[minmax(260px,0.8fr)_minmax(0,1.2fr)] xl:items-end xl:gap-4 xl:px-8">
     {/* ESQUERDA: MÊS COM SETAS + DESPESAS FIXAS */}
     <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-      {/* MÊS SELECIONADO */}
-      <div className="flex max-w-full min-w-0 shrink-0 flex-col items-center gap-0.5">
-        <span className="text-[8px] font-black uppercase tracking-[0.26em] text-white/70 leading-none">
-          Mês do lançamento
-        </span>
-        <div className="flex min-h-11 w-[304px] max-w-full min-w-0 shrink-0 items-stretch overflow-hidden rounded-xl sm:min-h-9 bg-white shadow-[0_4px_14px_rgba(0,0,0,0.18)]">
-          <button
-            type="button"
-            onClick={() => {
-              const indiceAtual = meses.indexOf(mesAtivo);
-              const mesAnterior = meses[indiceAtual - 1];
-
-              if (mesAnterior) {
-                setMesAtivo(mesAnterior);
-              }
-            }}
-            disabled={meses.indexOf(mesAtivo) === 0}
-            className="flex shrink-0 items-center justify-center px-2 transition hover:bg-slate-50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-25"
-            style={{ color: corPrimaria }}
-            aria-label="Mês anterior"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.8} className="h-5 w-5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 6l-6 6 6 6" />
-            </svg>
-          </button>
-
-          <div className="w-px shrink-0 bg-slate-200" />
-
-          <div className="flex min-w-0 flex-1 items-center justify-center gap-2 px-3 py-1">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} className="h-4 w-4 shrink-0 opacity-70" style={{ color: corPrimaria }}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z" />
-            </svg>
-            <span className="shrink-0 whitespace-nowrap text-base font-black uppercase tracking-wide sm:text-lg" style={{ color: corPrimaria }}>
-              {mesAtivo}
-            </span>
-            <span className="shrink-0 text-sm font-bold text-slate-400 sm:text-base">
-              {anoSelecionado}
-            </span>
-          </div>
-
-          <div className="w-px shrink-0 bg-slate-200" />
-
-          <button
-            type="button"
-            onClick={() => {
-              const indiceAtual = meses.indexOf(mesAtivo);
-              const proximoMes = meses[indiceAtual + 1];
-
-              if (proximoMes) {
-                setMesAtivo(proximoMes);
-              }
-            }}
-            disabled={meses.indexOf(mesAtivo) === meses.length - 1}
-            className="flex shrink-0 items-center justify-center px-2 transition hover:bg-slate-50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-25"
-            style={{ color: corPrimaria }}
-            aria-label="Próximo mês"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.8} className="h-5 w-5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 6l6 6-6 6" />
-            </svg>
-          </button>
-        </div>
-      </div>
+      <SeletorMesCabecalho
+        meses={meses}
+        mesAtivo={mesAtivo}
+        ano={anoSelecionado}
+        corPrimaria={corPrimaria}
+        darkMode={darkMode}
+        onSelecionar={setMesAtivo}
+      />
 
       {/* DESPESAS FIXAS */}
       <div className="flex flex-wrap items-end justify-center gap-2">

@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.159 -->
+<!-- ava-version: 3.4.0.161 -->
+
+> Revisão 3.4.0.161. No cabeçalho fixo, clique em qualquer parte do bloco central de **Mês do lançamento** para escolher um dos 12 meses do ano exibido. As setas laterais avançam ou voltam um mês.
 
 > Revisão 3.4.0.159. Texto de compartilhamento da vitrine pública do Saldão Aline, sem impacto operacional.
 

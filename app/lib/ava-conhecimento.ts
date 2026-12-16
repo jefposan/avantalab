@@ -2806,6 +2806,7 @@ export function guiaOperacionalAva(valor: string | null | undefined) {
     'gestao-web': `FLUXOS ESSENCIAIS — GESTÃO WEB (prioridade para perguntas básicas)
 - Lançar uma despesa: na tela inicial, clique no mês desejado → Despesas → preencha dia, tipo de despesa, descrição e valor → OK. Exemplo de resposta curta: "Selecione o mês, vá a Despesas, preencha dia, tipo, descrição e valor e clique em OK."
 - Cadastrar Despesas em Ajustes cadastra tipos e categorias; não é o caminho para lançar um pagamento.
+- No cabeçalho fixo da Gestão Web, clique no bloco central de **Mês do lançamento** (calendário, mês ou ano) para escolher um dos 12 meses do ano exibido. As setas nas pontas navegam um mês por vez.
 - Editar uma despesa: abra o mês e clique na linha da despesa. Se ela já foi paga na data lançada, escolha **Confirmar na data**. **Aceitar hoje** usa a data atual; o visto salva a edição como prevista. Para uma recorrência inteira, use Menu → Despesas fixas.
 - Exportar relatório: Menu → Exportar relatório → escolha ano/mês com dados, conteúdo e PDF ou Excel.
 - Projetos: Reorganizar ou trocar direção pede confirmação antes de substituir as posições manuais. Cancelar preserva o mapa; Desfazer recupera as posições na sessão.
