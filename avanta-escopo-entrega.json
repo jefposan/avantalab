@@ -3,8 +3,8 @@
   "baseSha": "87133d41768d64d6222518ee38dc07d6fb61e513",
   "configuracoesAlteradas": [],
   "resumos": {
-    "gestao_mobile": "abrir a revisão de arquivos copiados na Gestão Mobile",
-    "avantavendas": "disponibilizar a revisão de arquivos copiados no Conteúdo da equipe aberto pela Gestão Mobile",
-    "gestao": "encaminhar a opção de colar para o Conteúdo da equipe incorporado na Gestão Mobile"
+    "avantavendas": "adicionar colagem de arquivos com cabeçalho na cor do perfil em Conteúdo para a equipe",
+    "gestao_mobile": "abrir a revisão de arquivos copiados pelo menu da pasta de Divulgação",
+    "gestao": "encaminhar a opção Colar para o Conteúdo da equipe incorporado na Gestão Mobile"
   }
 }

@@ -45,6 +45,8 @@ export function donosDoArquivo(file){
  if(['services/avantavendas/preview-cookie.mjs','services/avantavendas/management-routing.mjs','app/vendas/lib/server/local-commercial-read-proxy.mjs'].includes(file))return todos.filter(id=>!['saldao','gestao_mobile'].includes(id));
  if(file==='app/components/CustosProdutoRemoto.tsx')return ['vendas'];
  if(file==='app/components/ConteudoAvantaVendasRemoto.tsx')return ['gestao','gestao_mobile'];
+ if(file==='app/components/NovidadesVendasModal.tsx')return ['gestao','gestao_mobile','avantavendas'];
+ if(file==='app/conteudo-avantavendas/ConteudoAvantaVendas.tsx')return ['avantavendas'];
  if(/^app\/modules\/marketplaces\/services\/(?:local-products|local-price-consultation|mercadolivre-price-consultation)\.ts$/.test(file))return ['anuncios','avantaprecos'];
  if(/^app\/modules\/ofertas\//.test(file))return ['saldao','anuncios'];
  if(file==='app/components/ImportadorDespesasRemoto.tsx')return ['gestao'];

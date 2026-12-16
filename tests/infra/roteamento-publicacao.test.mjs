@@ -32,3 +32,15 @@ test('configurações públicas alteradas também exigem build do consumidor e l
 test('serviços compartilhados de preços compilam Anúncios e AvantaPreços sem Gestão',()=>{for(const service of ['local-products','local-price-consultation','mercadolivre-price-consultation'])assert.deepEqual(planejarArquivos(['app/modules/marketplaces/services/'+service+'.ts']).afetados,['anuncios','avantaprecos']);});
 
 test('candidato do lote não libera promoção nem destinos fora da preparação',()=>{const plan=planejarArquivos(['app/ponto/PontoTela.tsx']);const fila={validacaoConjuntaAutorizada:true,gestaoPublicacaoConjuntaLiberada:false};assert.doesNotThrow(()=>validarPlanoPublicacao(plan,{candidatoLote:true,fila}));assert.throws(()=>validarPlanoPublicacao(plan,{candidatoLote:true,producao:true,fila}));assert.throws(()=>validarPlanoPublicacao(planejarArquivos(['app/marketplaces/page.tsx']),{candidatoLote:true,fila}));});
+
+test('Conteúdo da equipe usa os projetos da rota e dos hospedeiros cadastrados', () => {
+ const plan = planejarArquivos([
+  'app/components/ConteudoAvantaVendasRemoto.tsx',
+  'app/components/NovidadesVendasModal.tsx',
+  'app/conteudo-avantavendas/ConteudoAvantaVendas.tsx',
+  'app/conteudo-avantavendas/page.tsx',
+ ]);
+ assert.deepEqual(plan.afetados, ['avantavendas', 'gestao_mobile', 'gestao']);
+ assert.deepEqual(plan.semDono, []);
+ assert.deepEqual(planejarArquivos(['app/conteudo-avantavendas/ConteudoAvantaVendas.tsx']).afetados, ['avantavendas']);
+});
