@@ -4,9 +4,10 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import * as jsx from 'react/jsx-runtime';
+import {integrarColagemMobile} from '../../services/gestao-mobile/integrar-colagem.mjs';
 const source=readFileSync('app/components/NovidadesVendasModal.tsx','utf8');
-const codigo=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-function montar({extras=[]}={}){
+const transpilar=source=>ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+function montar({extras=[], clipboard}={}){
  const pastas=[{id:'raiz',pasta_pai_id:null,nome:'Catálogos'},{id:'filha',pasta_pai_id:'raiz',nome:'2026'},{id:'outra',pasta_pai_id:null,nome:'Outros'}];
  const material={id:'pdf',pasta_id:'raiz',titulo:'Catálogo PDF',tipo:'pdf',arquivo_url:'https://pdf',miniatura_url:'https://capa'};
  const materiais=[material,...extras];
@@ -15,8 +16,11 @@ function montar({extras=[]}={}){
  let cursor=0,refCursor=0,falha=false,limiteSucessos=Infinity,rpcs=0;const states=[],refs=[],calls=[];
  const react={useState(v){const i=cursor++;if(!(i in states))states[i]=nomes[i] in presets?presets[nomes[i]]:v;return[states[i],n=>{states[i]=typeof n==='function'?n(states[i]):n;}];},useRef(v){return refs[refCursor++] ||= {current:v};},useEffect(){}};
  const supabase={rpc:async(nome,args)=>{calls.push({nome,args});rpcs++;return (falha||rpcs>limiteSucessos)?{error:{code:'P0001',message:'Não foi possível mover o material.'}}:{data:{material:{...materiais.find(m=>m.id===args.p_material_id),pasta_id:args.p_pasta_destino_id},capas_limpas:[]}};},storage:{from(){return{remove:async(paths)=>{calls.push({storage:paths});return{};}}}},from(tabela){return{update(payload){let id;const q={eq(chave,valor){if(chave==='id')id=valor;return q;},select(){return q;},async single(){calls.push({tabela,atualizar:id,payload});return falha?{error:{message:'Falha'}}:{data:{id,...payload}};}};return q;},delete(){let id;const q={eq(chave,valor){if(chave==='id')id=valor;return q;},select(){return q;},async single(){calls.push({tabela,excluir:id});return falha?{error:{message:'Falha'}}:{data:{id}};}};return q;},insert(payload){calls.push({tabela,payload});return{select(){return{single:async()=>({data:{id:'nova',...payload,pasta_pai_id:payload.pasta_pai_id,criado_em:''}})}}}}}}};
- const m={exports:{}};vm.runInNewContext(codigo,{exports:m.exports,module:m,require:n=>n==='react'?react:n==='react/jsx-runtime'?jsx:n.endsWith('/supabase')?{supabase}:{default:()=>null},process:{env:{}},console,window:{matchMedia:()=>({matches:false}),requestAnimationFrame:fn=>fn()},Set,Map});
- const render=()=>{cursor=0;refCursor=0;return m.exports.default({aberto:true,empresaId:'empresa',nomeEmpresa:'Empresa',darkMode:false,corPrimaria:'#009999',onFechar(){}});};
+ const colagem={exports:{}};
+ const vmBase={File,navigator:{clipboard}};
+ if(clipboard)vm.runInNewContext(transpilar(readFileSync('app/mobile/conteudo-vendas/colar-materiais.ts','utf8')),{...vmBase,exports:colagem.exports,module:colagem,require:()=>react});
+ const m={exports:{}};vm.runInNewContext(transpilar(clipboard?integrarColagemMobile(source):source),{exports:m.exports,module:m,require:n=>n==='react'?react:n==='react/jsx-runtime'?jsx:n.endsWith('/supabase')?{supabase}:n.endsWith('/colar-materiais')?colagem.exports:{default:()=>null},process:{env:{}},console,File,navigator:{clipboard},window:{matchMedia:()=>({matches:false}),requestAnimationFrame:fn=>fn()},Set,Map});
+ const render=()=>{cursor=0;refCursor=0;return m.exports.default({aberto:true,empresaId:'empresa',nomeEmpresa:'Empresa',darkMode:false,corPrimaria:'#009999',permitirColagem:Boolean(clipboard),onFechar(){}});};
  const nos=t=>!t||typeof t!=='object'?[]:Array.isArray(t)?t.flatMap(nos):(t.props?.hidden?[]:[t,...(t.props?.aberto===false?[]:nos(t.props?.children))]);
  const texto=t=>(typeof t==='string'||typeof t==='number')?String(t):Array.isArray(t)?t.map(texto).join(''):t?.props?texto(t.props.children):'';
  const find=fn=>nos(render()).find(fn);
@@ -107,4 +111,21 @@ test('renomear exige um item, rejeita vazio e preserva arquivo e localização; 
  assert.deepEqual({...c.calls[0].payload},{titulo:'Catálogo completo 2027'});assert.equal(c.calls[0].atualizar,'pdf');
  c.falhar(false);form().props.onSubmit({preventDefault(){}});await c.flush();assert.equal(modal().props.aberto,false);assert.ok(c.find(n=>n.props?.['aria-label']==='Selecionar arquivo Catálogo completo 2027'));
  const card=c.find(n=>n.type==='article');assert.match(c.texto(card),/Catálogo completo 2027/);assert.equal(c.nos(card).find(n=>n.type==='b').props.className.includes('truncate'),false);
+});
+
+test('Colar no menu inicia a leitura no próprio toque e entrega os arquivos à revisão', async () => {
+ let leituras = 0;
+ const clipboard = {read() {
+  leituras += 1;
+  return Promise.resolve([{types:['image/png'], getType: async () => new Blob(['imagem'], {type:'image/png'})}]);
+ }};
+ const c = montar({clipboard});
+ const colar = c.find(n => n.type === 'button' && c.texto(n) === 'Colar');
+ colar.props.onClick();
+ assert.equal(leituras, 1);
+ const revisao = c.find(n => n.props?.leituraInicial);
+ assert.equal(revisao.props.pasta.id, 'raiz');
+ const resultado = await revisao.props.leituraInicial;
+ assert.equal(resultado.arquivos[0].type, 'image/png');
+ assert.equal(c.calls.length, 0);
 });

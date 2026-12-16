@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "3.4.0.155",
+  "version": "3.4.0.156",
   "files": [
     ".gitignore",
     ".vercelignore",
@@ -904,6 +904,7 @@
     "app/mobile/ava/keyboard-viewport.ts",
     "app/mobile/ava/page.tsx",
     "app/mobile/conteudo-vendas/VendasMobileConteudoClient.tsx",
+    "app/mobile/conteudo-vendas/colar-materiais.ts",
     "app/mobile/conteudo-vendas/page.tsx",
     "app/mobile/layout.tsx",
     "app/mobile/oauth-nativo-controller.ts",
@@ -2277,6 +2278,7 @@
     "services/custos-web/product-bridge.mjs",
     "services/gestao-mobile/README.md",
     "services/gestao-mobile/avanta-entrega.json",
+    "services/gestao-mobile/integrar-colagem.mjs",
     "services/gestao-mobile/management-routing.mjs",
     "services/gestao-mobile/package-build.mjs",
     "services/gestao-mobile/recovery.mjs",

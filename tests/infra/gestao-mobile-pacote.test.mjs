@@ -14,7 +14,9 @@ test('pacote conserva contratos nativos e autorização própria sem precisar de
    assert.match(fonte,/from ['"].*NovidadesVendasModal/);
    assert.match(fonte,/permitirColagem/);
   }
-  await access(join(output,'app/components/NovidadesVendasModal.tsx'));
+  const divulgacao = await readFile(join(output,'app/components/NovidadesVendasModal.tsx'),'utf8');
+  assert.match(divulgacao,/leitura: lerArquivosCopiados\(TIPOS_ARQUIVO_DIVULGACAO\)/);
+  await access(join(output,'app/mobile/conteudo-vendas/colar-materiais.ts'));
   const pacoteNext = await readFile(join(output,'next.config.mjs'),'utf8');
   assert.match(pacoteNext, /"source":"\/api\/conteudo-vendas\/produtos\/indexar-voz","destination":"https:\/\/avantalab\.com\.br\/api\/conteudo-vendas\/produtos\/indexar-voz"/);
   for(const f of ['public/mobile-app.js','public/mobile-supabase.js','app/recebimentos/data/repo.ts'])for(const m of (await readFile(f,'utf8')).matchAll(/\/api\/[a-zA-Z0-9_/-]+/g))assert.ok(m[0]==='/api/mobile/preparar-recorrencias'||sharedManagementPaths.some(p=>p===m[0]||p.endsWith('/:path*')&&m[0].startsWith(p.slice(0,-7))),m[0]);

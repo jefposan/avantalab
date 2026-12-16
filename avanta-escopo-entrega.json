@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "e1cda701b63e748f1d4edefd916ddd4e8c74bdc6",
+  "baseSha": "416e5520301f9feb36efc81305b14ad59158a0df",
   "configuracoesAlteradas": [],
   "resumos": {
-    "gestao_mobile": "hospedar a administração da Divulgação e o fluxo Colar na Gestão Mobile"
+    "gestao_mobile": "ler a área de transferência ao tocar em Colar na pasta de Divulgação"
   }
 }

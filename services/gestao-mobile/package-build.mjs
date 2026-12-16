@@ -1,3 +1,4 @@
+import {integrarColagemMobile} from './integrar-colagem.mjs';
 import {listarFontesPublicacao} from '../../scripts/fontes-publicacao.mjs';
 import {cp,mkdir,mkdtemp,readFile,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -17,6 +18,8 @@ for(const file of tracked){
  await mkdir(dirname(join(output,file)),{recursive:true});await cp(join(root,file),join(output,file));
  if(own)entries.push(file);
 }
+const divulgacaoMobile = join(output, 'app/components/NovidadesVendasModal.tsx');
+await writeFile(divulgacaoMobile, integrarColagemMobile(await readFile(divulgacaoMobile, 'utf8')));
 if(process.env.CAMPO_WEB_INDEPENDENTE==='1'){const path=join(output,'app/mobile/page.tsx');const original=await readFile(path,'utf8');if(!original.includes("from './OperacoesCampoNativoBridge'"))throw Error('Contrato da ponte Campo mudou; revisar antes de empacotar.');await writeFile(path,original.replace("from './OperacoesCampoNativoBridge'","from './OperacoesCampoNativoRemotoBridge'"));}
 // URL relativa mantém a origem pública, inclusive atrás do encaminhamento.
 await writeFile(join(output,'app/mobile/recuperar/route.ts'),"import {recoveryResponse} from '../../../services/gestao-mobile/recovery.mjs';\nexport const dynamic='force-dynamic';\nexport async function GET(){return recoveryResponse();}\n");

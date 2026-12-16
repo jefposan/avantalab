@@ -1,3 +1,7 @@
+## 3.4.0.156 — Gestão Mobile: ler os arquivos copiados ao tocar em Colar
+
+- O primeiro toque em Colar já solicita a leitura e a revisão apresenta o resultado. Enviar continua explícito.
+
 ## 3.4.0.155 — Gestão Mobile: hospedar o envio de Conteúdo para a equipe no aplicativo
 
 - O pacote da Gestão Mobile inclui a tela de administração de Divulgação, com o fluxo de colagem e revisão de arquivos.
