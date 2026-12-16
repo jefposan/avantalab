@@ -1,10 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "87133d41768d64d6222518ee38dc07d6fb61e513",
+  "baseSha": "e1cda701b63e748f1d4edefd916ddd4e8c74bdc6",
   "configuracoesAlteradas": [],
   "resumos": {
-    "avantavendas": "adicionar colagem de arquivos com cabeçalho na cor do perfil em Conteúdo para a equipe",
-    "gestao_mobile": "abrir a revisão de arquivos copiados pelo menu da pasta de Divulgação",
-    "gestao": "encaminhar a opção Colar para o Conteúdo da equipe incorporado na Gestão Mobile"
+    "gestao_mobile": "hospedar a administração da Divulgação e o fluxo Colar na Gestão Mobile"
   }
 }

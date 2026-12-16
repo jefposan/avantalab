@@ -1,3 +1,7 @@
+## 3.4.0.155 — Gestão Mobile: hospedar o envio de Conteúdo para a equipe no aplicativo
+
+- O pacote da Gestão Mobile inclui a tela de administração de Divulgação, com o fluxo de colagem e revisão de arquivos.
+
 ## 3.4.0.154 — Gestão Mobile: aplicar a cor do perfil ao cabeçalho de Colar arquivos
 
 - Título e pasta de destino aparecem na faixa colorida do card.
