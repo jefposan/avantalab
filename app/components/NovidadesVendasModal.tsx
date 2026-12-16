@@ -215,98 +215,6 @@ async function uploadCancelavel(caminho: string, arquivo: Blob, nomeArquivo: str
   });
 }
 
-function ColarMateriais({ pasta, darkMode, corPrimaria, fundo, campo, suave, onFechar, onEnviar }: {
-  pasta: Pasta;
-  darkMode: boolean;
-  corPrimaria: string;
-  fundo: string;
-  campo: string;
-  suave: string;
-  onFechar: () => void;
-  onEnviar: (arquivos: File[]) => void;
-}) {
-  const [arquivos, setArquivos] = useState<{ arquivo: File }[]>([]);
-  const [lendo, setLendo] = useState(false);
-  const [aviso, setAviso] = useState('');
-  const seletor = useRef<HTMLInputElement>(null);
-
-  const preparar = (novos: File[]) => {
-    const aceitos = novos.filter((arquivo) =>
-      arquivo.size > 0 && arquivo.size <= LIMITE_ARQUIVO_DIVULGACAO_BYTES &&
-      (TIPOS_ARQUIVO_DIVULGACAO.includes(arquivo.type) || tipoMaterialArquivo(arquivo) === 'pdf'),
-    );
-    setArquivos((atuais) => [...atuais, ...aceitos.map((arquivo) => ({ arquivo }))]);
-    setAviso(!novos.length
-      ? 'Nenhum arquivo encontrado. Use Escolher arquivos se o aparelho não disponibilizar o conteúdo copiado.'
-      : aceitos.length < novos.length
-        ? 'Alguns arquivos foram ignorados. Use imagens, vídeos ou PDFs aceitos de até 100 MB.'
-        : '');
-  };
-
-  const colar = async () => {
-    setAviso('');
-    setLendo(true);
-    try {
-      const itens = await navigator.clipboard.read();
-      const arquivosLidos = await Promise.all(itens.map(async (item, indice) => {
-        const mime = item.types.find((tipo) => TIPOS_ARQUIVO_DIVULGACAO.includes(tipo));
-        if (!mime) return null;
-        const blob = await item.getType(mime);
-        const extensao = mime.split('/')[1].replace('quicktime', 'mov');
-        return new File([blob], `Material colado ${indice + 1}.${extensao}`, { type: mime });
-      }));
-      preparar(arquivosLidos.filter((arquivo): arquivo is File => arquivo !== null));
-    } catch {
-      setAviso('Use o comando Colar do aparelho no campo abaixo ou toque em Escolher arquivos.');
-    } finally {
-      setLendo(false);
-    }
-  };
-
-  return <CardExpandidoModal aberto rotulo="Colar arquivos" variante="compacto" darkMode={darkMode} onFechar={onFechar}>
-    <section className={`overflow-hidden rounded-2xl border ${fundo}`} style={{ '--brand': corPrimaria, '--av-action-on-brand': corTextoSobreFundo(corPrimaria) } as CSSProperties}>
-      <header className="px-5 py-3" style={{ backgroundColor: 'var(--brand)', color: 'var(--av-action-on-brand)' }}>
-        <h3 className="text-lg font-semibold">Colar arquivos</h3>
-        <p className="mt-1 break-words text-xs">Pasta de destino · {pasta.nome}</p>
-      </header>
-      <div className="p-5">
-        <div>
-          <label htmlFor="colar-material-copiado" className="block text-xs font-medium">Arquivos copiados</label>
-          <textarea id="colar-material-copiado" rows={2} inputMode="none" value="" onChange={() => {}}
-            placeholder="Toque e segure aqui para colar"
-            onPaste={(evento) => {
-              evento.preventDefault();
-              if (!lendo) preparar(Array.from(evento.clipboardData.files));
-            }}
-            className={`mt-1 min-h-12 w-full resize-none rounded-xl border px-3 py-2 text-sm ${campo}`}
-          />
-          <input ref={seletor} type="file" accept={ACEITE_ARQUIVO_DIVULGACAO} multiple hidden onChange={(evento) => {
-            preparar(Array.from(evento.currentTarget.files || []));
-            evento.currentTarget.value = '';
-          }} />
-          <div className="mt-2 flex flex-wrap gap-2">
-            <BotaoAcaoCompacto disabled={lendo} onClick={() => void colar()}>{lendo ? 'Lendo…' : 'Colar'}</BotaoAcaoCompacto>
-            <BotaoAcaoCompacto disabled={lendo} onClick={() => seletor.current?.click()}>Escolher arquivos</BotaoAcaoCompacto>
-          </div>
-          {aviso && <p role="status" className={`mt-2 text-xs ${suave}`}>{aviso}</p>}
-        </div>
-        {arquivos.length > 0 && <ul aria-label="Arquivos prontos para envio" className="mt-3 grid max-h-44 gap-1.5 overflow-y-auto">
-          {arquivos.map((item, indice) => <li key={indice} className={`flex min-w-0 items-center gap-2 rounded-lg border px-2.5 ${darkMode ? 'border-slate-700 bg-slate-800' : 'border-slate-200 bg-slate-50'}`}>
-            <span aria-hidden="true"><Icone tipo={tipoMaterialArquivo(item.arquivo) === 'imagem' ? 'image' : tipoMaterialArquivo(item.arquivo) || 'upload'} className="h-4 w-4" /></span>
-            <span className="min-w-0 flex-1 break-words text-sm">{item.arquivo.name}</span>
-            <BotaoAcaoCompacto somenteIcone variante="discreto" disabled={lendo} aria-label={`Remover ${item.arquivo.name}`} onClick={() => setArquivos((atuais) => atuais.filter((atual) => atual !== item))}>×</BotaoAcaoCompacto>
-          </li>)}
-        </ul>}
-        <p role="status" className="sr-only">{lendo ? 'Lendo arquivos copiados' : `${arquivos.length} arquivo(s) pronto(s) para envio`}</p>
-        <div className="mt-4 flex justify-end gap-2">
-          <BotaoAcaoCompacto onClick={onFechar}>Cancelar</BotaoAcaoCompacto>
-          <BotaoAcaoCompacto variante="primario" disabled={lendo || !arquivos.length} onClick={() => onEnviar(arquivos.map(({ arquivo }) => arquivo))}>Enviar</BotaoAcaoCompacto>
-        </div>
-      </div>
-    </section>
-  </CardExpandidoModal>;
-}
-
 export default function NovidadesVendasModal({ aberto, empresaId, nomeEmpresa, darkMode, corPrimaria, onFechar, rotuloFechar, permitirColagem, onAberturaConcluida }: Props) {
   const [aba, setAba] = useState<'novidades' | 'divulgacao' | 'produtos'>('divulgacao');
   const [tipo, setTipo] = useState('lancamento'); const [titulo, setTitulo] = useState(''); const [descricao, setDescricao] = useState('');
@@ -1274,4 +1182,96 @@ export default function NovidadesVendasModal({ aberto, empresaId, nomeEmpresa, d
       aoConfirmar={() => void executarExclusaoPendente()}
     />
   </div>;
+}
+
+function ColarMateriais({ pasta, darkMode, corPrimaria, fundo, campo, suave, onFechar, onEnviar }: {
+  pasta: Pasta;
+  darkMode: boolean;
+  corPrimaria: string;
+  fundo: string;
+  campo: string;
+  suave: string;
+  onFechar: () => void;
+  onEnviar: (arquivos: File[]) => void;
+}) {
+  const [arquivos, setArquivos] = useState<{ arquivo: File }[]>([]);
+  const [lendo, setLendo] = useState(false);
+  const [aviso, setAviso] = useState('');
+  const seletor = useRef<HTMLInputElement>(null);
+
+  const preparar = (novos: File[]) => {
+    const aceitos = novos.filter((arquivo) =>
+      arquivo.size > 0 && arquivo.size <= LIMITE_ARQUIVO_DIVULGACAO_BYTES &&
+      (TIPOS_ARQUIVO_DIVULGACAO.includes(arquivo.type) || tipoMaterialArquivo(arquivo) === 'pdf'),
+    );
+    setArquivos((atuais) => [...atuais, ...aceitos.map((arquivo) => ({ arquivo }))]);
+    setAviso(!novos.length
+      ? 'Nenhum arquivo encontrado. Use Escolher arquivos se o aparelho não disponibilizar o conteúdo copiado.'
+      : aceitos.length < novos.length
+        ? 'Alguns arquivos foram ignorados. Use imagens, vídeos ou PDFs aceitos de até 100 MB.'
+        : '');
+  };
+
+  const colar = async () => {
+    setAviso('');
+    setLendo(true);
+    try {
+      const itens = await navigator.clipboard.read();
+      const arquivosLidos = await Promise.all(itens.map(async (item, indice) => {
+        const mime = item.types.find((tipo) => TIPOS_ARQUIVO_DIVULGACAO.includes(tipo));
+        if (!mime) return null;
+        const blob = await item.getType(mime);
+        const extensao = mime.split('/')[1].replace('quicktime', 'mov');
+        return new File([blob], `Material colado ${indice + 1}.${extensao}`, { type: mime });
+      }));
+      preparar(arquivosLidos.filter((arquivo): arquivo is File => arquivo !== null));
+    } catch {
+      setAviso('Use o comando Colar do aparelho no campo abaixo ou toque em Escolher arquivos.');
+    } finally {
+      setLendo(false);
+    }
+  };
+
+  return <CardExpandidoModal aberto rotulo="Colar arquivos" variante="compacto" darkMode={darkMode} onFechar={onFechar}>
+    <section className={`overflow-hidden rounded-2xl border ${fundo}`} style={{ '--brand': corPrimaria, '--av-action-on-brand': corTextoSobreFundo(corPrimaria) } as CSSProperties}>
+      <header className="px-5 py-3" style={{ backgroundColor: 'var(--brand)', color: 'var(--av-action-on-brand)' }}>
+        <h3 className="text-lg font-semibold">Colar arquivos</h3>
+        <p className="mt-1 break-words text-xs">Pasta de destino · {pasta.nome}</p>
+      </header>
+      <div className="p-5">
+        <div>
+          <label htmlFor="colar-material-copiado" className="block text-xs font-medium">Arquivos copiados</label>
+          <textarea id="colar-material-copiado" rows={2} inputMode="none" value="" onChange={() => {}}
+            placeholder="Toque e segure aqui para colar"
+            onPaste={(evento) => {
+              evento.preventDefault();
+              if (!lendo) preparar(Array.from(evento.clipboardData.files));
+            }}
+            className={`mt-1 min-h-12 w-full resize-none rounded-xl border px-3 py-2 text-sm ${campo}`}
+          />
+          <input ref={seletor} type="file" accept={ACEITE_ARQUIVO_DIVULGACAO} multiple hidden onChange={(evento) => {
+            preparar(Array.from(evento.currentTarget.files || []));
+            evento.currentTarget.value = '';
+          }} />
+          <div className="mt-2 flex flex-wrap gap-2">
+            <BotaoAcaoCompacto disabled={lendo} onClick={() => void colar()}>{lendo ? 'Lendo…' : 'Colar'}</BotaoAcaoCompacto>
+            <BotaoAcaoCompacto disabled={lendo} onClick={() => seletor.current?.click()}>Escolher arquivos</BotaoAcaoCompacto>
+          </div>
+          {aviso && <p role="status" className={`mt-2 text-xs ${suave}`}>{aviso}</p>}
+        </div>
+        {arquivos.length > 0 && <ul aria-label="Arquivos prontos para envio" className="mt-3 grid max-h-44 gap-1.5 overflow-y-auto">
+          {arquivos.map((item, indice) => <li key={indice} className={`flex min-w-0 items-center gap-2 rounded-lg border px-2.5 ${darkMode ? 'border-slate-700 bg-slate-800' : 'border-slate-200 bg-slate-50'}`}>
+            <span aria-hidden="true"><Icone tipo={tipoMaterialArquivo(item.arquivo) === 'imagem' ? 'image' : tipoMaterialArquivo(item.arquivo) || 'upload'} className="h-4 w-4" /></span>
+            <span className="min-w-0 flex-1 break-words text-sm">{item.arquivo.name}</span>
+            <BotaoAcaoCompacto somenteIcone variante="discreto" disabled={lendo} aria-label={`Remover ${item.arquivo.name}`} onClick={() => setArquivos((atuais) => atuais.filter((atual) => atual !== item))}>×</BotaoAcaoCompacto>
+          </li>)}
+        </ul>}
+        <p role="status" className="sr-only">{lendo ? 'Lendo arquivos copiados' : `${arquivos.length} arquivo(s) pronto(s) para envio`}</p>
+        <div className="mt-4 flex justify-end gap-2">
+          <BotaoAcaoCompacto onClick={onFechar}>Cancelar</BotaoAcaoCompacto>
+          <BotaoAcaoCompacto variante="primario" disabled={lendo || !arquivos.length} onClick={() => onEnviar(arquivos.map(({ arquivo }) => arquivo))}>Enviar</BotaoAcaoCompacto>
+        </div>
+      </div>
+    </section>
+  </CardExpandidoModal>;
 }
