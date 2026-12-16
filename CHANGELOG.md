@@ -1,3 +1,7 @@
+## 3.4.0.153 — Gestão Mobile: colar e revisar arquivos em Divulgação
+
+- O menu + da pasta abre a revisão de materiais copiados. Enviar é liberado após a validação dos arquivos. O painel usa o card compacto das ações de Divulgação e oferece o seletor de arquivos.
+
 ## 3.4.0.152-av241 - AvantaVendas: compactar Top clientes e alinhar os cards expandidos
 
 - Usa a mesma altura de referência do Estoque consignado sem ocultar nomes, pedidos ou totais.

@@ -49,6 +49,7 @@ export default function VendasMobileConteudoBridge() {
   return (
     <NovidadesVendasModal
       aberto={Boolean(dados)}
+      permitirColagem
       empresaId={dados?.empresaId || null}
       nomeEmpresa={dados?.nomeEmpresa || ''}
       darkMode={Boolean(dados?.darkMode)}

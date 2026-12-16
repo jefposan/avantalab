@@ -1,8 +1,10 @@
 {
   "schemaVersion": 1,
-  "baseSha": "1b296843565e73dac2d6c822ae20659c5be5b8d8",
+  "baseSha": "87133d41768d64d6222518ee38dc07d6fb61e513",
   "configuracoesAlteradas": [],
   "resumos": {
-    "avantavendas": "ajustar a meta no Dashboard e compactar Top clientes com expansão alinhada ao topo"
+    "gestao_mobile": "abrir a revisão de arquivos copiados na Gestão Mobile",
+    "avantavendas": "disponibilizar a revisão de arquivos copiados no Conteúdo da equipe aberto pela Gestão Mobile",
+    "gestao": "encaminhar a opção de colar para o Conteúdo da equipe incorporado na Gestão Mobile"
   }
 }

@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.152 -->
+<!-- ava-version: 3.4.0.153 -->
+
+> Revisão 3.4.0.153. Sem impacto operacional.
 
 > Revisão 3.4.0.152-av241: Top clientes começa recolhido e usa o mesmo botão Expandir/Recolher do Estoque consignado. Ao expandir um dos dois, o Dashboard rola até o cabeçalho do card ficar abaixo dos filtros fixos. As linhas de Top clientes têm a altura de referência do Estoque consignado.
 

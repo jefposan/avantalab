@@ -1,7 +1,8 @@
 'use client';
 
-import { type DragEvent as ReactDragEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type DragEvent as ReactDragEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { corTextoSobreFundo } from '../lib/cores-avanta';
 import CatalogoProdutosVendas from './CatalogoProdutosVendas';
 import ModalConfirmacao from './ModalConfirmacao';
 import CardExpandidoModal from './CardExpandidoModal';
@@ -15,7 +16,7 @@ type Material = {
   miniatura_status: 'nao_aplicavel' | 'pendente' | 'processando' | 'pronta' | 'erro';
   arquivo_hash: string | null; tamanho_bytes: number | null; criado_em: string;
 };
-type Props = { aberto: boolean; empresaId: string | null; nomeEmpresa: string; darkMode: boolean; corPrimaria: string; onFechar: () => void; rotuloFechar?: string; onAberturaConcluida?: (empresaId: string) => void };
+type Props = { aberto: boolean; empresaId: string | null; nomeEmpresa: string; darkMode: boolean; corPrimaria: string; onFechar: () => void; rotuloFechar?: string; permitirColagem?: boolean; onAberturaConcluida?: (empresaId: string) => void };
 type ExclusaoPendente =
   | { tipo: 'novidade'; item: Novidade }
   | { tipo: 'material'; item: Material }
@@ -23,6 +24,8 @@ type ExclusaoPendente =
 
 const TIPOS = [['lancamento', 'Lançamento'], ['evento', 'Evento'], ['campanha', 'Campanha'], ['promocao', 'Promoção'], ['comunicado', 'Comunicado'], ['aviso', 'Aviso']] as const;
 const BUCKET = 'vendas-divulgacao';
+const TIPOS_ARQUIVO_DIVULGACAO = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm', 'video/quicktime', 'application/pdf'];
+const ACEITE_ARQUIVO_DIVULGACAO = [...TIPOS_ARQUIVO_DIVULGACAO, '.pdf'].join(',');
 const LIMITE_ARQUIVO_DIVULGACAO_BYTES = 100 * 1024 * 1024;
 const LIMITE_ARQUIVO_DIVULGACAO_MB = 100;
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -212,7 +215,95 @@ async function uploadCancelavel(caminho: string, arquivo: Blob, nomeArquivo: str
   });
 }
 
-export default function NovidadesVendasModal({ aberto, empresaId, nomeEmpresa, darkMode, corPrimaria, onFechar, rotuloFechar, onAberturaConcluida }: Props) {
+function ColarMateriais({ pasta, darkMode, corPrimaria, fundo, campo, suave, onFechar, onEnviar }: {
+  pasta: Pasta;
+  darkMode: boolean;
+  corPrimaria: string;
+  fundo: string;
+  campo: string;
+  suave: string;
+  onFechar: () => void;
+  onEnviar: (arquivos: File[]) => void;
+}) {
+  const [arquivos, setArquivos] = useState<{ arquivo: File }[]>([]);
+  const [lendo, setLendo] = useState(false);
+  const [aviso, setAviso] = useState('');
+  const seletor = useRef<HTMLInputElement>(null);
+
+  const preparar = (novos: File[]) => {
+    const aceitos = novos.filter((arquivo) =>
+      arquivo.size > 0 && arquivo.size <= LIMITE_ARQUIVO_DIVULGACAO_BYTES &&
+      (TIPOS_ARQUIVO_DIVULGACAO.includes(arquivo.type) || tipoMaterialArquivo(arquivo) === 'pdf'),
+    );
+    setArquivos((atuais) => [...atuais, ...aceitos.map((arquivo) => ({ arquivo }))]);
+    setAviso(!novos.length
+      ? 'Nenhum arquivo encontrado. Use Escolher arquivos se o aparelho não disponibilizar o conteúdo copiado.'
+      : aceitos.length < novos.length
+        ? 'Alguns arquivos foram ignorados. Use imagens, vídeos ou PDFs aceitos de até 100 MB.'
+        : '');
+  };
+
+  const colar = async () => {
+    setAviso('');
+    setLendo(true);
+    try {
+      const itens = await navigator.clipboard.read();
+      const arquivosLidos = await Promise.all(itens.map(async (item, indice) => {
+        const mime = item.types.find((tipo) => TIPOS_ARQUIVO_DIVULGACAO.includes(tipo));
+        if (!mime) return null;
+        const blob = await item.getType(mime);
+        const extensao = mime.split('/')[1].replace('quicktime', 'mov');
+        return new File([blob], `Material colado ${indice + 1}.${extensao}`, { type: mime });
+      }));
+      preparar(arquivosLidos.filter((arquivo): arquivo is File => arquivo !== null));
+    } catch {
+      setAviso('Use o comando Colar do aparelho no campo abaixo ou toque em Escolher arquivos.');
+    } finally {
+      setLendo(false);
+    }
+  };
+
+  return <CardExpandidoModal aberto rotulo="Colar arquivos" variante="compacto" darkMode={darkMode} onFechar={onFechar}>
+    <section className={`rounded-2xl border p-5 ${fundo}`} style={{ '--brand': corPrimaria, '--av-action-on-brand': corTextoSobreFundo(corPrimaria) } as CSSProperties}>
+      <h3 className="text-lg font-semibold">Colar arquivos</h3>
+      <p className={`mt-1 break-words text-xs ${suave}`}>Pasta de destino · {pasta.nome}</p>
+      <div className="mt-4">
+        <label htmlFor="colar-material-copiado" className="block text-xs font-medium">Arquivos copiados</label>
+        <textarea id="colar-material-copiado" rows={2} inputMode="none" value="" onChange={() => {}}
+          placeholder="Toque e segure aqui para colar"
+          onPaste={(evento) => {
+            evento.preventDefault();
+            if (!lendo) preparar(Array.from(evento.clipboardData.files));
+          }}
+          className={`mt-1 min-h-12 w-full resize-none rounded-xl border px-3 py-2 text-sm ${campo}`}
+        />
+        <input ref={seletor} type="file" accept={ACEITE_ARQUIVO_DIVULGACAO} multiple hidden onChange={(evento) => {
+          preparar(Array.from(evento.currentTarget.files || []));
+          evento.currentTarget.value = '';
+        }} />
+        <div className="mt-2 flex flex-wrap gap-2">
+          <BotaoAcaoCompacto disabled={lendo} onClick={() => void colar()}>{lendo ? 'Lendo…' : 'Colar'}</BotaoAcaoCompacto>
+          <BotaoAcaoCompacto disabled={lendo} onClick={() => seletor.current?.click()}>Escolher arquivos</BotaoAcaoCompacto>
+        </div>
+        {aviso && <p role="status" className={`mt-2 text-xs ${suave}`}>{aviso}</p>}
+      </div>
+      {arquivos.length > 0 && <ul aria-label="Arquivos prontos para envio" className="mt-3 grid max-h-44 gap-1.5 overflow-y-auto">
+        {arquivos.map((item, indice) => <li key={indice} className={`flex min-w-0 items-center gap-2 rounded-lg border px-2.5 ${darkMode ? 'border-slate-700 bg-slate-800' : 'border-slate-200 bg-slate-50'}`}>
+          <span aria-hidden="true"><Icone tipo={tipoMaterialArquivo(item.arquivo) === 'imagem' ? 'image' : tipoMaterialArquivo(item.arquivo) || 'upload'} className="h-4 w-4" /></span>
+          <span className="min-w-0 flex-1 break-words text-sm">{item.arquivo.name}</span>
+          <BotaoAcaoCompacto somenteIcone variante="discreto" disabled={lendo} aria-label={`Remover ${item.arquivo.name}`} onClick={() => setArquivos((atuais) => atuais.filter((atual) => atual !== item))}>×</BotaoAcaoCompacto>
+        </li>)}
+      </ul>}
+      <p role="status" className="sr-only">{lendo ? 'Lendo arquivos copiados' : `${arquivos.length} arquivo(s) pronto(s) para envio`}</p>
+      <div className="mt-4 flex justify-end gap-2">
+        <BotaoAcaoCompacto onClick={onFechar}>Cancelar</BotaoAcaoCompacto>
+        <BotaoAcaoCompacto variante="primario" disabled={lendo || !arquivos.length} onClick={() => onEnviar(arquivos.map(({ arquivo }) => arquivo))}>Enviar</BotaoAcaoCompacto>
+      </div>
+    </section>
+  </CardExpandidoModal>;
+}
+
+export default function NovidadesVendasModal({ aberto, empresaId, nomeEmpresa, darkMode, corPrimaria, onFechar, rotuloFechar, permitirColagem, onAberturaConcluida }: Props) {
   const [aba, setAba] = useState<'novidades' | 'divulgacao' | 'produtos'>('divulgacao');
   const [tipo, setTipo] = useState('lancamento'); const [titulo, setTitulo] = useState(''); const [descricao, setDescricao] = useState('');
   const [novidades, setNovidades] = useState<Novidade[]>([]); const [pastas, setPastas] = useState<Pasta[]>([]); const [materiais, setMateriais] = useState<Material[]>([]);
@@ -234,6 +325,7 @@ export default function NovidadesVendasModal({ aberto, empresaId, nomeEmpresa, d
   const [arrastandoMateriais, setArrastandoMateriais] = useState(false);
   const [arrastandoCapa, setArrastandoCapa] = useState(false);
   const menuMaisRef = useRef<HTMLDetailsElement>(null);
+  const [destinoColagem, setDestinoColagem] = useState<string | null>(null);
   const [menuMais, setMenuMais] = useState(false);
   useEffect(() => {
     if (!menuMais) return;
@@ -310,6 +402,7 @@ export default function NovidadesVendasModal({ aberto, empresaId, nomeEmpresa, d
     setMaterialParaMover(null); setSubpastaLocal(null); setMovendoMaterialId(null); setSalvando(false);
     movimentoAtivoRef.current = false; arrasteMaterialRef.current = null;
     setMaterialArrastadoId(null); setPastaDestinoArraste(null);
+    setDestinoColagem(null);
     setAba('divulgacao');
     setCriacaoPastaAberta(false);
     setPastaEmEdicao(null);
@@ -446,7 +539,7 @@ export default function NovidadesVendasModal({ aberto, empresaId, nomeEmpresa, d
   const destaqueDestino = (pastaId: string) => pastaDestinoArraste === pastaId ? 'ring-2 ring-inset ring-cyan-500 bg-cyan-500/10' : '';
 
   const enviarArquivos = async (files: FileList | File[] | null, pastaDestino = pastaAtiva, capaDaPasta: Pasta | null = null) => {
-    if (!empresaId || !pastaDestino || !files?.length) return;
+    if (!empresaId || !pastaDestino || !files?.length || controladorEnvio.current) return;
     const listaArquivos = Array.from(files);
     const controlador = new AbortController();
     const registrosCriados: Material[] = [];
@@ -1072,20 +1165,40 @@ export default function NovidadesVendasModal({ aberto, empresaId, nomeEmpresa, d
               <h3 className="min-w-0 truncate text-sm font-semibold"><span className={suave}>Divulgação</span>{pastaAtivaObjeto && <> / {pastaAtivaObjeto.nome}</>}</h3>
             </div>
             {pastaAtivaObjeto && <div className="flex items-center gap-2">
-              <details ref={menuMaisRef} open={menuMais} onToggle={(evento) => setMenuMais(evento.currentTarget.open)} className="relative">
-                <summary aria-label="Mais opções" className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full text-2xl text-white focus-visible:outline-2 focus-visible:outline-offset-2" style={{ backgroundColor: corPrimaria }}>+</summary>
+              <details ref={menuMaisRef} open={menuMais} className="relative">
+                <summary aria-label="Mais opções" onClick={(evento) => { evento.preventDefault(); setMenuMais((aberto) => !aberto); }} className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full text-2xl text-white focus-visible:outline-2 focus-visible:outline-offset-2" style={{ backgroundColor: corPrimaria }}>+</summary>
                 <div className={`absolute right-0 top-12 z-30 w-52 rounded-xl border p-1 shadow-lg ${darkMode ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white'}`}>
                   <button type="button" aria-label="Nova pasta dentro da pasta aberta" disabled={salvando || Boolean(acaoSelecao)} onClick={() => { setMenuMais(false); setSubpastaLocal({ paiId: pastaAtivaObjeto.id, nome: '' }); setErro(''); }} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-xs hover:bg-cyan-500/10"><Icone tipo="folder" className="h-4 w-4" />Nova pasta</button>
                   <button type="button" disabled={salvando} onClick={() => { setMenuMais(false); inputArquivos.current?.click(); }} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-xs hover:bg-cyan-500/10"><Icone tipo="upload" className="h-4 w-4" />Adicionar arquivo</button>
+                  {permitirColagem && <button type="button" disabled={salvando || modoSelecao} onClick={() => {
+                    menuMaisRef.current?.querySelector('summary')?.focus();
+                    setMenuMais(false);
+                    setDestinoColagem(pastaAtivaObjeto.id);
+                  }} className="flex min-h-12 w-full items-center rounded-lg px-3 text-left text-xs hover:bg-cyan-500/10 disabled:opacity-60">Colar</button>}
                   {pastaAtivaObjeto.pasta_pai_id === null && <button type="button" onClick={() => { setMenuMais(false); setPastaCapaEmEdicao(pastaAtivaObjeto); }} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-xs hover:bg-cyan-500/10"><Icone tipo="image" className="h-4 w-4" />Trocar capa</button>}
                   <button type="button" onClick={() => { setMenuMais(false); setModoSelecao(true); setItensSelecionados(new Set([`pasta:${pastaAtivaObjeto.id}`])); }} className="min-h-11 w-full rounded-lg px-3 text-left text-xs hover:bg-cyan-500/10">Selecionar esta pasta</button>
                 </div>
               </details>
-              <input ref={inputArquivos} type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,application/pdf,.pdf" multiple className="hidden" onChange={(e) => void enviarArquivos(e.target.files)} />
+              <input ref={inputArquivos} type="file" accept={ACEITE_ARQUIVO_DIVULGACAO} multiple className="hidden" onChange={(e) => void enviarArquivos(e.target.files)} />
               {!modoSelecao && <BotaoAcaoCompacto disabled={Boolean(movendoMaterialId) || salvando || excluindo} onClick={() => { limparArrasteMaterial(); setItensSelecionados(new Set()); setModoSelecao(true); }}>Selecionar</BotaoAcaoCompacto>}
             </div>}
 
           </header>
+          {permitirColagem && pastaAtivaObjeto && destinoColagem === pastaAtivaObjeto.id && <ColarMateriais
+            key={`${empresaId}:${destinoColagem}`}
+            pasta={pastaAtivaObjeto}
+            darkMode={darkMode}
+            corPrimaria={corPrimaria}
+            fundo={fundo}
+            campo={campo}
+            suave={suave}
+            onFechar={() => setDestinoColagem(null)}
+            onEnviar={(arquivos) => {
+              if (salvando || controladorEnvio.current) return;
+              setDestinoColagem(null);
+              void enviarArquivos(arquivos, pastaAtivaObjeto.id);
+            }}
+          />}
           {pastaAtivaObjeto && !modoSelecao && <button type="button" onClick={() => inputArquivos.current?.click()} onDragEnter={(e) => iniciarArrasteDeArquivo(e, 'materiais')} onDragOver={(e) => iniciarArrasteDeArquivo(e, 'materiais')} onDragLeave={(e) => sairDoArrasteDeArquivo(e, 'materiais')} onDrop={(e) => { e.preventDefault(); setArrastandoMateriais(false); void enviarArquivos(e.dataTransfer.files); }} disabled={salvando} className={`mt-3 hidden min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed px-3 text-center transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500 disabled:cursor-not-allowed disabled:opacity-60 lg:flex ${arrastandoMateriais ? 'border-cyan-500 bg-cyan-500/10 text-cyan-700' : darkMode ? 'border-slate-700 bg-slate-800/60 text-slate-200 hover:border-cyan-500/70' : 'border-cyan-200 bg-cyan-50/60 text-cyan-800 hover:border-cyan-500'}`}>
             <Icone tipo="upload" className="h-4 w-4" /><span className="text-xs">Arraste arquivos para enviar ou clique em <b>Adicionar arquivo</b></span>
           </button>}
