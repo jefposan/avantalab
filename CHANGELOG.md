@@ -1,3 +1,9 @@
+## 3.4.0.152-av241 - AvantaVendas: compactar Top clientes e alinhar os cards expandidos
+
+- Usa a mesma altura de referência do Estoque consignado sem ocultar nomes, pedidos ou totais.
+- Top clientes começa recolhido e usa o botão do Estoque consignado. Ao expandir qualquer um deles, o cabeçalho do card fica logo abaixo dos filtros fixos.
+- A engrenagem da Meta mensal abre o mesmo formulário de Meta do período em um popup. Salvar atualiza a meta sem sair do Dashboard ou mudar o período.
+
 ## 3.4.0.151 — Vendas e Serviços: corrigir a guarda de NF-e rejeitada, o aviso 217 e o campo de inscrição estadual
 
 - Guarda cada nova chave como revisão da mesma NF-e quando a chave anterior teve rejeição comprovada. Mantém o registro original e protege o número contra outra emissão.

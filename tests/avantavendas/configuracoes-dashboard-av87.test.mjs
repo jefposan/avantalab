@@ -64,8 +64,7 @@ test('Dashboard padroniza consignados e permite ordenar clientes pela última co
   );
   assert.match(dashboard, /dashboard-consignment-heading/);
   assert.match(dashboard, /consignados ativos.*unidades.*moeda\(consignados\.total\)/s);
-  assert.match(dashboard, /Expandir estoque consignado/);
-  assert.match(dashboard, /Recolher estoque consignado/);
+  assert.match(dashboard, /botaoExpandirCardDashboard\('consignado', Boolean\(state\.dashboardConsignadosExpandido\)\)/);
   assert.match(dashboard, /dashboard-inactive-sort/);
   assert.match(dashboard, /Antigas primeiro/);
   assert.match(dashboard, /Recentes primeiro/);

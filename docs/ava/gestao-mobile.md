@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.151 -->
+<!-- ava-version: 3.4.0.152 -->
+
+> Revisão 3.4.0.152: Sem impacto operacional na Gestão Mobile.
 
 > Revisão 3.4.0.151. Sem impacto operacional.
 

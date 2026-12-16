@@ -4,6 +4,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 const fonte = readFileSync(new URL('../../app/avantavendas/sistema/app.js', import.meta.url), 'utf8');
+const estilos = readFileSync(new URL('../../app/avantavendas/sistema/styles.css', import.meta.url), 'utf8');
 function trecho(inicio, fim) {
   const primeiro = fonte.indexOf(inicio);
   const ultimo = fonte.indexOf(fim, primeiro);
@@ -98,8 +99,94 @@ test('Top 10 Produtos continua limitado a dez produtos', () => {
 test('card usa o título aprovado e os resultados filtrados sem limitar a renderização', () => {
   const dashboard = trecho('function renderDashboard()', 'function kpi(');
   assert.match(dashboard, /rankingClientesDashboard\(t\.vendasMes\)/);
-  assert.match(dashboard, /dashboard-top-clients[\s\S]*?Top clientes<\/h3>/);
+  assert.match(dashboard, /dashboard-top-clients[\s\S]*?<span>Top clientes<\/span>/);
   assert.doesNotMatch(dashboard, /Top 10 Clientes/);
   assert.match(dashboard, /clientesTop\.map\(/);
   assert.match(dashboard, /Nenhuma venda no período/);
+});
+
+test('linhas de Top clientes usam a mesma altura de Estoque consignado sem fixar ou cortar o nome', () => {
+  assert.match(estilos, /\.dashboard-page \{[^}]*--dashboard-list-row-height: 44px/);
+  assert.match(estilos, /\.dashboard-top-clients td:not\(\[colspan\]\) \{[^}]*height: var\(--dashboard-list-row-height\); padding-block: 4px;/);
+  assert.match(estilos, /\.dashboard-consignment-products > \[role="button"\] \{[^}]*min-height: var\(--dashboard-list-row-height, 44px\)/);
+  assert.match(estilos, /\.dashboard-top-clients td:first-child b \{[^}]*overflow-wrap: anywhere/);
+  const dashboard = trecho('function renderDashboard()', 'function kpi(');
+  assert.match(dashboard, /<b>\$\{escapeHtml\(item\.nome\)\}<\/b><small>\$\{item\.pedidos\}.*?<\/small><\/td><td>\$\{moeda\(item\.total\)\}/);
+});
+
+function ambienteExpansao({ mobile = true, movimentoReduzido = false } = {}) {
+  const quadros = new Map();
+  const rolagens = [];
+  const foco = [];
+  const espacos = [];
+  const scroller = {
+    scrollHeight: 800, clientHeight: 700, getBoundingClientRect: () => ({ top: 70 }),
+  };
+  const header = { getBoundingClientRect: () => ({ top: 370 }) };
+  const pagina = {
+    querySelector: seletor => seletor === '.dashboard-sticky-head'
+      ? { getBoundingClientRect: () => ({ bottom: mobile ? 170 : 195 }) }
+      : { isConnected: true, focus: opcoes => foco.push(opcoes.preventScroll), closest: () => header },
+    style: { setProperty: (...args) => espacos.push(args) },
+  };
+  let proximoQuadro = 0;
+  const ctx = vm.createContext({
+    state: { aba: 'dashboard', dashboardConsignadosExpandido: false },
+    escapeAttr: String,
+    svgIconEstavel: nome => nome,
+    app: { querySelector: () => pagina },
+    document: { scrollingElement: mobile ? {} : scroller },
+    elementoRolagemPrincipalVendas: () => scroller,
+    posicaoRolagemPrincipalVendas: () => 80,
+    rolarConteudoPrincipalVendas: (...args) => rolagens.push(args),
+    window: { matchMedia: () => ({ matches: movimentoReduzido }) },
+    render() {},
+    requestAnimationFrame: callback => { quadros.set(++proximoQuadro, callback); return proximoQuadro; },
+    cancelAnimationFrame: id => quadros.delete(id),
+  });
+  vm.runInContext(trecho('const cardsExpansiveisDashboard =', 'let distribuicaoConsignadoDashboard'), ctx);
+  return { ctx, rolagens, foco, espacos, rodarQuadro: () => { for (const [id, callback] of quadros) { quadros.delete(id); callback(); } } };
+}
+
+test('Top clientes inicia recolhido e os dois cards usam o mesmo botão acessível', () => {
+  const { ctx } = ambienteExpansao();
+  assert.equal(vm.runInContext('dashboardTopClientesExpandido', ctx), false);
+  for (const [chave, titulo, id] of [
+    ['clientes', 'Top clientes', 'dashboardTopClientesConteudo'],
+    ['consignado', 'Estoque consignado', 'dashboardConsignadoConteudo'],
+  ]) {
+    for (const expandido of [false, true]) {
+      const html = ctx.botaoExpandirCardDashboard(chave, expandido);
+      assert.ok(html.includes('class="dashboard-consignment-toggle"'));
+      assert.ok(html.includes(`aria-expanded="${expandido}" aria-controls="${id}"`));
+      assert.ok(html.includes(`aria-label="${expandido ? 'Recolher' : 'Expandir'} ${titulo}"`));
+    }
+  }
+  const dashboard = trecho('function renderDashboard()', 'function kpi(');
+  assert.match(dashboard, /id="dashboardTopClientesConteudo"[^\n]+dashboardTopClientesExpandido \? '' : 'hidden'/);
+  assert.match(dashboard, /id="dashboardConsignadoConteudo"[^\n]+state\.dashboardConsignadosExpandido \? '' : 'hidden'/);
+});
+
+test('expandir cada card alinha o cabeçalho sob os filtros e recolher não rola a página', () => {
+  const { ctx, rolagens, foco, espacos, rodarQuadro } = ambienteExpansao();
+  for (const chave of ['clientes', 'consignado']) {
+    ctx.alternarCardDashboard(chave);
+    rodarQuadro();
+    ctx.alternarCardDashboard(chave);
+    rodarQuadro();
+  }
+  assert.deepEqual(rolagens, [[272, 'smooth'], [272, 'smooth']]);
+  assert.deepEqual(foco, [true, true, true, true]);
+  assert.deepEqual(espacos, Array(2).fill(['--dashboard-expansion-bottom-space', '172px']));
+});
+
+test('duplo acionamento cancela o alinhamento e movimento reduzido rola sem animação', () => {
+  const { ctx, rolagens, rodarQuadro } = ambienteExpansao({ mobile: false, movimentoReduzido: true });
+  ctx.alternarCardDashboard('clientes');
+  ctx.alternarCardDashboard('clientes');
+  rodarQuadro();
+  assert.deepEqual(rolagens, []);
+  ctx.alternarCardDashboard('consignado');
+  rodarQuadro();
+  assert.deepEqual(rolagens, [[247, 'instant']]);
 });

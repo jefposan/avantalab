@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "f1b092cfbad2951936ae12cf63d8b902c5de93e2",
+  "baseSha": "1b296843565e73dac2d6c822ae20659c5be5b8d8",
   "configuracoesAlteradas": [],
   "resumos": {
-    "vendas": "corrigir a guarda de NF-e rejeitada, o aviso 217 e o campo de inscrição estadual"
+    "avantavendas": "ajustar a meta no Dashboard e compactar Top clientes com expansão alinhada ao topo"
   }
 }

@@ -5188,9 +5188,49 @@ function resumoConsignadosDashboard() {
   };
 }
 
-function alternarConsignadosDashboard() {
-  state.dashboardConsignadosExpandido = !state.dashboardConsignadosExpandido;
+const cardsExpansiveisDashboard = {
+  consignado: { titulo: 'Estoque consignado', conteudo: 'dashboardConsignadoConteudo' },
+  clientes: { titulo: 'Top clientes', conteudo: 'dashboardTopClientesConteudo' },
+};
+let dashboardTopClientesExpandido = false;
+let quadroExpansaoCardDashboard = 0;
+
+function botaoExpandirCardDashboard(chave, expandido) {
+  const { titulo, conteudo } = cardsExpansiveisDashboard[chave];
+  const texto = expandido ? 'Recolher' : 'Expandir';
+  return `<button type="button" class="dashboard-consignment-toggle" onclick="alternarCardDashboard('${chave}')" aria-expanded="${expandido}" aria-controls="${conteudo}" aria-label="${escapeAttr(texto + ' ' + titulo)}"><span>${texto}</span>${svgIconEstavel(expandido ? 'chevron-up' : 'chevron-down')}</button>`;
+}
+
+function alinharCardExpandidoDashboard(pagina, cabecalho) {
+  const rolagem = elementoRolagemPrincipalVendas();
+  const topoArea = rolagem === document.scrollingElement || rolagem === document.documentElement
+    ? 0 : rolagem.getBoundingClientRect().top;
+  const filtros = pagina.querySelector('.dashboard-sticky-head');
+  const topo = Math.max(topoArea, filtros?.getBoundingClientRect().bottom || 0) + 8;
+  const destino = Math.max(0, posicaoRolagemPrincipalVendas(rolagem) + cabecalho.getBoundingClientRect().top - topo);
+  const limite = rolagem.scrollHeight - rolagem.clientHeight;
+  // Um card perto do fim também precisa ter espaço para alcançar o topo.
+  const folga = Math.max(0, Math.ceil(destino - limite));
+  if (folga) pagina.style.setProperty('--dashboard-expansion-bottom-space', `${folga}px`);
+  rolarConteudoPrincipalVendas(destino, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth');
+}
+
+function alternarCardDashboard(chave) {
+  if (state.aba !== 'dashboard' || (chave !== 'consignado' && chave !== 'clientes')) return;
+  const expandido = chave === 'consignado'
+    ? (state.dashboardConsignadosExpandido = !state.dashboardConsignadosExpandido)
+    : (dashboardTopClientesExpandido = !dashboardTopClientesExpandido);
+  cancelAnimationFrame(quadroExpansaoCardDashboard);
   render();
+  const pagina = app.querySelector('.dashboard-page');
+  const botao = pagina?.querySelector(`button[aria-controls="${cardsExpansiveisDashboard[chave].conteudo}"]`);
+  if (!botao) return;
+  // Executar depois da restauração da posição feita por render() no celular.
+  quadroExpansaoCardDashboard = requestAnimationFrame(() => {
+    if (!botao.isConnected || state.aba !== 'dashboard') return;
+    botao.focus({ preventScroll: true });
+    if (expandido) alinharCardExpandidoDashboard(pagina, botao.closest('h3'));
+  });
 }
 
 let distribuicaoConsignadoDashboard = null;
@@ -5377,6 +5417,37 @@ function abrirRecebimentosDashboard() {
   });
 }
 
+function abrirMetaDashboard() {
+  if (state.aba !== 'dashboard') return;
+  sheet(`<div class="sheet-header"><h2 id="dashboardMetaTitulo">${svgIcon('target')} Meta do período</h2><button type="button" class="close" onclick="fecharSheet()" aria-label="Fechar meta do período">${svgIcon('x')}</button></div>${conteudoMetaPeriodo(totaisPeriodo().total, 'dashboardMetaConfig')}`, 'sheet-backdrop-centered dashboard-goal-backdrop');
+  const wrap = document.getElementById('sheetBackdrop');
+  const card = wrap?.querySelector('.sheet');
+  if (!card) return;
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.setAttribute('aria-labelledby', 'dashboardMetaTitulo');
+  const fundoInerte = app.inert;
+  app.inert = true;
+  wrap.__aoFecharMetaDashboard = (descartarRetorno) => {
+    app.inert = fundoInerte;
+    if (!descartarRetorno) document.getElementById('dashboardMetaAbrir')?.focus({ preventScroll: true });
+  };
+  card.querySelector('.close')?.focus({ preventScroll: true });
+  wrap.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      fecharSheet(event);
+    } else if (event.key === 'Tab') {
+      const controles = card.querySelectorAll('button:not([disabled]), input:not([disabled])');
+      const primeiro = controles[0];
+      const ultimo = controles[controles.length - 1];
+      if (document.activeElement === (event.shiftKey ? primeiro : ultimo)) {
+        event.preventDefault();
+        (event.shiftKey ? ultimo : primeiro)?.focus({ preventScroll: true });
+      }
+    }
+  });
+}
+
 function renderDashboard() {
   const t = totaisPeriodo();
   const totalRecebido = resumoRecebimentosDashboard().total;
@@ -5431,7 +5502,7 @@ function renderDashboard() {
         <section class="month-switcher"><div><button aria-label="Mês anterior" onclick="mudarMes(-1)">${svgIcon('chevron-left')}</button><strong>${nomeMesReferencia()}</strong><button aria-label="Próximo mês" onclick="mudarMes(1)">${svgIcon('chevron-right')}</button></div></section>
       </div>
       <section class="goal-grid">
-        <article class="goal-card sales-goal ${metaAtingida ? 'goal-achieved' : ''}"><h3>${svgIcon('target')}<span>Meta Mensal</span><button type="button" onclick="setAba('configuracoes')" aria-label="Configurar metas">${svgIcon('settings')}</button></h3><div class="goal-card-body"><div class="goal-values"><b>Vendas <em>${moeda(t.total)}</em></b><b>Meta <em>${moeda(state.metaMensal)}</em></b></div><div class="progress"><i style="width:${Math.max(2, progressoMensal)}%"></i></div><p>${metaAtingida ? '<b>Meta atingida!</b> Parabéns pela conquista.' : `Faltam <b>${moeda(Math.max(0, state.metaMensal - t.total))}</b> para atingir a meta.`}</p></div></article>
+        <article class="goal-card sales-goal ${metaAtingida ? 'goal-achieved' : ''}"><h3>${svgIcon('target')}<span>Meta Mensal</span><button id="dashboardMetaAbrir" type="button" onclick="abrirMetaDashboard()" aria-label="Configurar metas" aria-haspopup="dialog">${svgIcon('settings')}</button></h3><div class="goal-card-body"><div class="goal-values"><b>Vendas <em>${moeda(t.total)}</em></b><b>Meta <em>${moeda(state.metaMensal)}</em></b></div><div class="progress"><i style="width:${Math.max(2, progressoMensal)}%"></i></div><p>${metaAtingida ? '<b>Meta atingida!</b> Parabéns pela conquista.' : `Faltam <b>${moeda(Math.max(0, state.metaMensal - t.total))}</b> para atingir a meta.`}</p></div></article>
       </section>
       <section class="dashboard-kpis">
         ${kpi('Total Vendido', moeda(t.total), '$')}
@@ -5463,14 +5534,14 @@ function renderDashboard() {
           <article class="dashboard-annual-profit"><span>Lucro anual</span><strong>${moeda(relatorioAnual.lucro)}</strong></article>
         </div>
       </section>
-      <article class="dashboard-panel dashboard-consignment-card ${state.dashboardConsignadosExpandido ? 'expanded' : ''}"><h3 class="dashboard-consignment-header"><span class="dashboard-consignment-heading"><span class="dashboard-consignment-title">${svgIcon('package')}<span>Estoque consignado</span></span><small>${consignados.pedidos.length} ${consignados.pedidos.length === 1 ? 'consignado ativo' : 'consignados ativos'} · ${consignados.quantidade.toLocaleString('pt-BR')} unidades · ${moeda(consignados.total)}</small></span><button type="button" class="dashboard-consignment-toggle" onclick="alternarConsignadosDashboard()" aria-expanded="${state.dashboardConsignadosExpandido}" aria-label="${state.dashboardConsignadosExpandido ? 'Recolher estoque consignado' : 'Expandir estoque consignado'}"><span>${state.dashboardConsignadosExpandido ? 'Recolher' : 'Expandir'}</span>${svgIconEstavel(state.dashboardConsignadosExpandido ? 'chevron-up' : 'chevron-down')}</button></h3>${state.dashboardConsignadosExpandido ? `<div class="dashboard-consignment-products">${listaConsignados}</div>` : ''}</article>
+      <article class="dashboard-panel dashboard-consignment-card ${state.dashboardConsignadosExpandido ? 'expanded' : ''}"><h3 class="dashboard-consignment-header"><span class="dashboard-consignment-heading"><span class="dashboard-consignment-title">${svgIcon('package')}<span>Estoque consignado</span></span><small>${consignados.pedidos.length} ${consignados.pedidos.length === 1 ? 'consignado ativo' : 'consignados ativos'} · ${consignados.quantidade.toLocaleString('pt-BR')} unidades · ${moeda(consignados.total)}</small></span>${botaoExpandirCardDashboard('consignado', Boolean(state.dashboardConsignadosExpandido))}</h3><div id="dashboardConsignadoConteudo" class="dashboard-consignment-products" ${state.dashboardConsignadosExpandido ? '' : 'hidden'}>${state.dashboardConsignadosExpandido ? listaConsignados : ''}</div></article>
       <section class="dashboard-tables">
         <article class="dashboard-panel dashboard-stock-panel ${estoqueExpandido ? 'is-expanded' : ''}">
           <h3>${svgIcon('package')}<span>Estoque atual</span><span class="dashboard-stock-actions">${estoqueExpandido && produtosEstoque.length > 3 ? `<button type="button" class="dashboard-stock-collapse" onclick="alternarEstoqueDashboard()" aria-expanded="true">Recolher</button>` : ''}<button type="button" class="dashboard-stock-search-toggle" onclick="alternarBuscaEstoqueDashboard()" aria-label="${estoquePesquisando ? 'Fechar busca de produtos' : 'Buscar produto no estoque'}" aria-expanded="${estoquePesquisando}" ${produtosEstoque.length ? '' : 'disabled'}>${svgIcon(estoquePesquisando ? 'x' : 'search')}</button></span></h3>
           ${estoquePesquisando ? `<div class="dashboard-stock-search"><div>${svgIcon('search')}<input id="dashboardEstoqueBusca" type="search" autocomplete="off" enterkeyhint="search" value="${escapeAttr(state.dashboardEstoqueBusca)}" placeholder="Buscar produto" oninput="atualizarBuscaEstoqueDashboard(this.value)"><button type="button" onclick="limparBuscaEstoqueDashboard()" aria-label="Limpar busca">×</button></div></div>` : ''}
           <div class="dashboard-panel-body"><table><thead><tr><th>Produto</th><th>Estoque atual</th></tr></thead><tbody>${linhasEstoque}</tbody></table><p id="dashboardEstoqueBuscaVazia" class="dashboard-stock-empty" hidden>Nenhum produto encontrado.</p>${!estoquePesquisando && !estoqueExpandido && produtosEstoque.length > 3 ? `<button type="button" class="dashboard-stock-expand" onclick="alternarEstoqueDashboard()" aria-expanded="false">Expandir estoque</button>` : ''}</div>
         </article>
-        <article class="dashboard-panel dashboard-top-clients"><h3>${svgIcon('users')} Top clientes</h3><div class="dashboard-panel-body"><table><thead><tr><th>Cliente</th><th>Total comprado</th></tr></thead><tbody>${tabelaClientes}</tbody></table></div></article>
+        <article class="dashboard-panel dashboard-top-clients ${dashboardTopClientesExpandido ? 'expanded' : ''}"><h3 class="dashboard-consignment-header"><span class="dashboard-consignment-title">${svgIcon('users')}<span>Top clientes</span></span>${botaoExpandirCardDashboard('clientes', dashboardTopClientesExpandido)}</h3><div id="dashboardTopClientesConteudo" class="dashboard-panel-body" ${dashboardTopClientesExpandido ? '' : 'hidden'}>${dashboardTopClientesExpandido ? `<table><thead><tr><th>Cliente</th><th>Total comprado</th></tr></thead><tbody>${tabelaClientes}</tbody></table>` : ''}</div></article>
         <article class="dashboard-panel dashboard-inactive-panel"><h3>${svgIcon('calendar')}<span>Clientes sem compra</span><span class="dashboard-inactive-actions"><button type="button" class="dashboard-inactive-sort" onclick="alternarOrdemClientesInativosDashboard()" aria-label="Ordenar última compra: ${proximaOrdemInativos}" title="${rotuloOrdemInativos}">${svgIcon(inativosMaisRecentesPrimeiro ? 'chevron-up' : 'chevron-down')}<span>${rotuloOrdemInativos}</span></button><span class="dashboard-days-control"><button type="button" onclick="ajustarDiasInativosDashboard(-5)" aria-label="Diminuir dias">−</button><b>${limiteInativos} dias</b><button type="button" onclick="ajustarDiasInativosDashboard(5)" aria-label="Aumentar dias">+</button></span></span></h3><p class="dashboard-inactive-help">Sem pedidos nos últimos ${limiteInativos} dias.</p><div class="dashboard-panel-body"><table><thead><tr><th>Cliente</th><th>Última compra</th><th>Dias</th></tr></thead><tbody>${tabelaInativos}</tbody></table></div></article>
         <article class="dashboard-panel"><h3>${svgIcon('package')} Top 10 Produtos</h3><div class="dashboard-panel-body dashboard-product-chart">${graficoProdutos}</div></article>
         <article class="dashboard-panel"><h3>${svgIcon('target')} Rentabilidade</h3><div class="dashboard-panel-body profitability-report"><div><span>Receita de vendas</span><b>${moeda(t.total)}</b></div><div><span>Custo dos produtos</span><b>${moeda(t.custo)}</b></div><div class="highlight"><span>Margem de contribuição</span><b>${moeda(t.margem)}</b></div><div><span>Margem sobre vendas</span><b>${margemPercentual.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</b></div><div class="${t.produtosSemCusto ? 'cost-warning' : 'cost-complete'}"><span>Cadastro de custos</span><b>${t.produtosSemCusto ? `${t.produtosSemCusto} ${t.produtosSemCusto === 1 ? 'produto sem custo' : 'produtos sem custo'}` : 'Completo no período'}</b></div></div></article>
@@ -8414,10 +8485,14 @@ function moverCardsConfiguracoesTeclado(event, id) {
   requestAnimationFrame(() => grid.querySelector(`[data-settings-card="${id}"] .settings-card-drag-handle`)?.focus?.({ preventScroll: true }));
 }
 
+function conteudoMetaPeriodo(totalVendas, idCampo) {
+  const progresso = state.metaMensal > 0 ? Math.min(100, totalVendas / state.metaMensal * 100) : 0;
+  const metaAtingida = state.metaMensal > 0 && totalVendas >= state.metaMensal;
+  return `<div class="settings-goal-summary"><div><span>Meta mensal</span><b>${moeda(state.metaMensal)}</b></div><div><span>Vendas mensais</span><b>${moeda(totalVendas)}</b></div></div><div class="progress"><i style="width:${Math.max(2, progresso)}%"></i></div><p class="settings-goal-status">${metaAtingida ? '<b>Meta atingida, parabéns!</b>' : `Faltam <b>${moeda(Math.max(0, state.metaMensal - totalVendas))}</b> para atingir sua meta.`}</p><form class="settings-form settings-goals-form" onsubmit="salvarMeta(event)"><label for="${idCampo}"><span>Definir meta mensal</span><input id="${idCampo}" name="metaMensal" type="text" inputmode="numeric" value="${numeroParaCampoMoeda(state.metaMensal)}" onfocus="posicionarCursorNoFimDoCampoVendas(event)" oninput="formatarCampoMoeda(this)" placeholder="0,00"></label><button type="submit" class="primary">${svgIcon('save')} Salvar meta</button></form>`;
+}
+
 function renderConfiguracoes() {
   const t = totaisPeriodo();
-  const progresso = state.metaMensal > 0 ? Math.min(100, t.total / state.metaMensal * 100) : 0;
-  const metaAtingida = state.metaMensal > 0 && t.total >= state.metaMensal;
   const telefone = String(state.usuario?.telefone || '');
   const empresa = String(state.vinculoComercialAtivo?.empresa_nome || state.acessoVendas?.empresa_nome || 'Não informada');
   const integracao = state.integracaoGestao || { base_receita: 'recebidos', pode_configurar: false };
@@ -8456,7 +8531,7 @@ function renderConfiguracoes() {
     <article class="settings-card settings-functions-card"><h3>${svgIcon('inbox')} Notificações</h3><label class="switch-line"><span><b>Receber avisos neste aparelho</b><small>Novidades e lembretes do AvantaVendas.</small></span><input type="checkbox" ${state.notificacoesAtivas ? 'checked' : ''} onchange="alternarNotificacoesVendas(this.checked,this)"><i></i></label><p>O navegador ou o sistema do aparelho solicitará sua autorização.</p></article>
     <article class="settings-card settings-functions-card"><h3>${svgIconEstavel('mic')} Funções</h3><label class="switch-line"><span><b>Solicitação por Voz</b><small>Mostra o botão de comandos por voz na Sala de Botões.</small></span><input type="checkbox" ${state.solicitacaoVozAtiva ? 'checked' : ''} onchange="alternarSolicitacaoVozVendas(this.checked,this)"><i></i></label><p>Recurso experimental. Toda inclusão exige sua confirmação e utiliza somente a conta de vendas ativa.</p></article>
     </div>
-    <article class="settings-card settings-goal"><h3>${svgIcon('target')} Meta do período</h3><div class="settings-goal-summary"><div><span>Meta mensal</span><b>${moeda(state.metaMensal)}</b></div><div><span>Vendas mensais</span><b>${moeda(t.total)}</b></div></div><div class="progress"><i style="width:${Math.max(2, progresso)}%"></i></div><p>${metaAtingida ? '<b>Meta atingida, parabéns!</b>' : `Faltam <b>${moeda(Math.max(0, state.metaMensal - t.total))}</b> para atingir sua meta.`}</p><div class="settings-form settings-goals-form"><label><span>Definir meta mensal</span><input id="metaConfig" type="text" inputmode="numeric" value="${numeroParaCampoMoeda(state.metaMensal)}" onfocus="this.select()" oninput="formatarCampoMoeda(this)" placeholder="0,00"></label><button class="primary" onclick="salvarMeta()">${svgIcon('save')} Salvar meta</button></div></article>
+    <article class="settings-card settings-goal"><h3>${svgIcon('target')} Meta do período</h3>${conteudoMetaPeriodo(t.total, 'metaConfig')}</article>
     <article class="settings-card"><h3>${svgIcon('settings')} Integração com Gestão</h3><p>O vínculo financeiro é opcional. Sem ele, clientes, pedidos, pagamentos e todo o histórico continuam funcionando normalmente apenas no Vendas.</p><div class="settings-integration"><span>Destino financeiro</span><button class="secondary" onclick="abrirPerfilFinanceiroVendas()">${svgIcon('settings')} ${escapeHtml(resumoDestinoFinanceiro)}</button><span>Enviar para o Gestão</span><div class="settings-segmented ${integracao.pode_configurar ? '' : 'is-disabled'}" role="group" aria-label="Base de receita enviada ao Gestão"><button type="button" class="${integracao.base_receita === 'recebidos' ? 'is-selected' : ''}" onclick="salvarIntegracaoGestao('recebidos')" ${integracao.pode_configurar ? '' : 'disabled'}>Recebidos</button><button type="button" class="${integracao.base_receita === 'vendidos' ? 'is-selected' : ''}" onclick="salvarIntegracaoGestao('vendidos')" ${integracao.pode_configurar ? '' : 'disabled'}>Vendidos</button></div></div>${avisoTrocaFinanceira}${integracao.vinculado ? '<div class="actions settings-financial-unlink"><button class="danger" onclick="abrirDesvincularPerfilFinanceiroVendas()">Desvincular perfil financeiro</button></div>' : '<small>Vincule apenas se quiser enviar seus resultados para um perfil da Gestão.</small>'}<small>Lançamentos sincronizados ficam protegidos. Se o perfil for desvinculado e o histórico mantido, eles voltam a ser editáveis e podem ser excluídos.</small></article>
     <article class="settings-card settings-commercial-links"><h3>${svgIcon('package')} Empresas e conteúdos</h3><p>O código da empresa solicita somente acesso ao conteúdo reservado da equipe. Ele nunca cria ou altera vínculo financeiro.</p><div class="commercial-links-hint">Após a aprovação do gestor, escolha o que deseja receber: Notícias, Divulgação ou Catálogo.</div><div class="commercial-links-list">${vinculos.length ? vinculos.map(renderVinculo).join('') : '<small>Nenhuma empresa de conteúdo vinculada.</small>'}</div><div class="actions"><button class="secondary" onclick="abrirNovoVinculoComercial()">${svgIcon('plus')} Vincular conteúdo de outra empresa</button></div><small>Clientes, pedidos, pagamentos e resultados permanecem particulares da sua conta do Vendas.</small></article>
     <article class="settings-card"><h3>${svgIcon('lock')} Senha da conta AvantaLab</h3><p>Esta senha pertence à sua conta principal. Ao alterá-la aqui, a nova senha passa a valer para o acesso ao Gestão e ao Vendas.</p><div class="password-form"><label>Nova senha (mín. 8 caracteres)<div class="password-control"><input id="senhaNova" type="password" autocomplete="new-password" minlength="8"><button type="button" class="password-toggle" onclick="alternarSenhaCampoVendas('senhaNova',this)" aria-label="Exibir senha">${svgIcon('eye')}</button></div></label><label>Confirme a nova senha<div class="password-control"><input id="senhaConfirma" type="password" autocomplete="new-password" minlength="8"><button type="button" class="password-toggle" onclick="alternarSenhaCampoVendas('senhaConfirma',this)" aria-label="Exibir senha">${svgIcon('eye')}</button></div></label><button class="password-button" onclick="alterarSenha()">${svgIcon('lock')} Atualizar senha da conta</button></div></article>
@@ -8469,9 +8544,18 @@ function renderConfiguracoes() {
   return prepararKanbanCardsConfiguracoes(markup);
 }
 
-function salvarMeta() {
-  state.metaMensal = Math.max(0, lerCampoMoeda('metaConfig'));
+function salvarMeta(evento) {
+  evento.preventDefault();
+  const campo = evento.currentTarget.elements.namedItem('metaMensal');
+  if (!campo) return;
+  const noDashboard = campo.id === 'dashboardMetaConfig';
+  if (noDashboard && state.aba !== 'dashboard') return;
+  state.metaMensal = Math.max(0, numeroCampoMoeda(campo.value));
+  if (noDashboard) fecharSheet(null, true);
   render();
+  if (noDashboard) requestAnimationFrame(() => {
+    if (!document.getElementById('sheetBackdrop')) document.getElementById('dashboardMetaAbrir')?.focus({ preventScroll: true });
+  });
   toast('Meta mensal salva.');
 }
 
@@ -13153,6 +13237,7 @@ function fecharSheet(evento = null, descartarRetorno = false) {
     }
   }
   elementoRolagemAnteriorSheet = null;
+  sheetAtual?.__aoFecharMetaDashboard?.(descartarRetorno);
   if (sheetAtual?.__recebimentosOrigem?.isConnected) sheetAtual.__recebimentosOrigem.focus({ preventScroll: true });
   if (!descartarRetorno && sheetAtual?.__origemAtalhoSala?.isConnected) sheetAtual.__origemAtalhoSala.focus({ preventScroll: true });
   if (sincronizacaoRetomadaAguardandoTela) agendarRetomadaVendas();
@@ -13472,6 +13557,7 @@ window.confirmarTelefoneVinculo = confirmarTelefoneVinculo;
 window.cancelarTelefoneVinculo = cancelarTelefoneVinculo;
 window.aplicarFiltroDashboard = aplicarFiltroDashboard;
 window.selecionarEvolucaoVendasDashboard = selecionarEvolucaoVendasDashboard;
+window.alternarCardDashboard = alternarCardDashboard;
 window.alternarEstoqueDashboard = alternarEstoqueDashboard;
 window.alternarBuscaEstoqueDashboard = alternarBuscaEstoqueDashboard;
 window.atualizarBuscaEstoqueDashboard = atualizarBuscaEstoqueDashboard;
@@ -13503,6 +13589,7 @@ window.excluirItemAgendaVendas = excluirItemAgendaVendas;
 window.abrirMoverAgendaVendas = abrirMoverAgendaVendas;
 window.cancelarMoverAgendaVendas = cancelarMoverAgendaVendas;
 window.salvarNovaDataAgendaVendas = salvarNovaDataAgendaVendas;
+window.abrirMetaDashboard = abrirMetaDashboard;
 window.salvarMeta = salvarMeta;
 window.formatarDataNascimentoCampo = formatarDataNascimentoCampo;
 window.salvarIntegracaoGestao = salvarIntegracaoGestao;

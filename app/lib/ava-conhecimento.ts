@@ -2735,6 +2735,8 @@ CLIENTES
 - Abaixo de **Movimento financeiro**, o **Relatório anual** permite escolher o ano. **Vendas anuais** e **Custo anual** usam os pedidos válidos do ano; **Recebido anual** reúne os pagamentos registrados no ano; e **Lucro anual** é Vendas menos Custo. Pedidos cancelados, consignados e somente bonificados não entram nas vendas, custos nem lucro.
 - O card **Estoque atual** do Dashboard lista produtos ativos acompanhados, com nome à esquerda e saldo à direita. Ele mostra três itens inicialmente, pode expandir/recolher toda a lista e abre a pesquisa interna pela lupa.
 - O card largo **Estoque consignado** mantém o resumo no cabeçalho institucional e lista nome do produto à esquerda e quantidade à direita. **Expandir** com seta para baixo abre a lista; **Recolher** com seta para cima fecha a lista.
+- **Top clientes** começa recolhido e usa o mesmo botão **Expandir** ou **Recolher**. Ao expandir qualquer um dos dois cards, o Dashboard rola até exibir o cabeçalho do card logo abaixo dos filtros fixos.
+- Para ajustar a meta sem sair do Dashboard, toque na engrenagem de **Meta mensal**. O popup **Meta do período** usa o mesmo formulário de Configurações. **Salvar meta** atualiza o card no período selecionado, e fechar sem salvar mantém o valor anterior.
 - Ao tocar em Pagamento no card da cliente, o foco ocorre no mesmo toque: o formulário permanece fixo, o campo Valor pago fica selecionado e o teclado numérico abre pronto para digitação.
 - Em novos pedidos e pagamentos, a lista de clientes mostra somente os nomes em fonte maior, embora a pesquisa também aceite telefone e e-mail.
 - Datas de pedidos, pagamentos e demais registros são exibidas apenas com dia, mês e ano, sem horário.

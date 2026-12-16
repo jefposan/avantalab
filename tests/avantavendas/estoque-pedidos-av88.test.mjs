@@ -62,7 +62,9 @@ test('Estoque consignado usa setas estáveis nos estados expandido e recolhido',
 
   assert.match(app, /'chevron-up': '<path d="m6 15 6-6 6 6"\/>/);
   assert.match(app, /'chevron-down': '<path d="m6 9 6 6 6-6"\/>/);
-  assert.match(app, /svgIconEstavel\(state\.dashboardConsignadosExpandido \? 'chevron-up' : 'chevron-down'\)/);
+  assert.match(app, /botaoExpandirCardDashboard\('consignado', Boolean\(state\.dashboardConsignadosExpandido\)\)/);
+  const botao = app.slice(app.indexOf('function botaoExpandirCardDashboard('), app.indexOf('function alinharCardExpandidoDashboard('));
+  assert.match(botao, /svgIconEstavel\(expandido \? 'chevron-up' : 'chevron-down'\)/);
 });
 
 test('revisão av88 documenta a atualização automática do estoque', async () => {

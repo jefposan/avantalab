@@ -1,4 +1,8 @@
-<!-- ava-version: 3.4.0.151 -->
+<!-- ava-version: 3.4.0.152 -->
+
+> Revisão 3.4.0.152-av241: Top clientes começa recolhido e usa o mesmo botão Expandir/Recolher do Estoque consignado. Ao expandir um dos dois, o Dashboard rola até o cabeçalho do card ficar abaixo dos filtros fixos. As linhas de Top clientes têm a altura de referência do Estoque consignado.
+
+> Na mesma revisão, a engrenagem da Meta mensal abre Meta do período no Dashboard. Defina o valor e toque em Salvar meta. O card é atualizado sem mudar de tela ou de período; fechar sem salvar mantém a meta anterior.
 
 > Revisão 3.4.0.151. O retorno 217 aparece como NF-e não localizada, com o motivo da consulta e a numeração preservada. O retorno corresponde à consulta pela chave de acesso. Se a SEFAZ rejeitar a NF-e e a correção mudar a chave, retome a mesma nota. A cópia fiscal registra a revisão com a prova da rejeição e preserva a série e o número.
 
@@ -226,7 +230,7 @@
 > Revisão 3.4.0.28: Revisão das tentativas de publicação em Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.26: Ajustes na publicação de Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
-<!-- avantavendas-asset-revision: 240 -->
+<!-- avantavendas-asset-revision: 241 -->
 
 > Revisão 3.4.0.25: Recarga da lista de Produtos cadastrados na Gestão Web, sem impacto operacional neste aplicativo.
 
