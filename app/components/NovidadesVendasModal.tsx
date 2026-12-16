@@ -264,40 +264,44 @@ function ColarMateriais({ pasta, darkMode, corPrimaria, fundo, campo, suave, onF
   };
 
   return <CardExpandidoModal aberto rotulo="Colar arquivos" variante="compacto" darkMode={darkMode} onFechar={onFechar}>
-    <section className={`rounded-2xl border p-5 ${fundo}`} style={{ '--brand': corPrimaria, '--av-action-on-brand': corTextoSobreFundo(corPrimaria) } as CSSProperties}>
-      <h3 className="text-lg font-semibold">Colar arquivos</h3>
-      <p className={`mt-1 break-words text-xs ${suave}`}>Pasta de destino · {pasta.nome}</p>
-      <div className="mt-4">
-        <label htmlFor="colar-material-copiado" className="block text-xs font-medium">Arquivos copiados</label>
-        <textarea id="colar-material-copiado" rows={2} inputMode="none" value="" onChange={() => {}}
-          placeholder="Toque e segure aqui para colar"
-          onPaste={(evento) => {
-            evento.preventDefault();
-            if (!lendo) preparar(Array.from(evento.clipboardData.files));
-          }}
-          className={`mt-1 min-h-12 w-full resize-none rounded-xl border px-3 py-2 text-sm ${campo}`}
-        />
-        <input ref={seletor} type="file" accept={ACEITE_ARQUIVO_DIVULGACAO} multiple hidden onChange={(evento) => {
-          preparar(Array.from(evento.currentTarget.files || []));
-          evento.currentTarget.value = '';
-        }} />
-        <div className="mt-2 flex flex-wrap gap-2">
-          <BotaoAcaoCompacto disabled={lendo} onClick={() => void colar()}>{lendo ? 'Lendo…' : 'Colar'}</BotaoAcaoCompacto>
-          <BotaoAcaoCompacto disabled={lendo} onClick={() => seletor.current?.click()}>Escolher arquivos</BotaoAcaoCompacto>
+    <section className={`overflow-hidden rounded-2xl border ${fundo}`} style={{ '--brand': corPrimaria, '--av-action-on-brand': corTextoSobreFundo(corPrimaria) } as CSSProperties}>
+      <header className="px-5 py-3" style={{ backgroundColor: 'var(--brand)', color: 'var(--av-action-on-brand)' }}>
+        <h3 className="text-lg font-semibold">Colar arquivos</h3>
+        <p className="mt-1 break-words text-xs">Pasta de destino · {pasta.nome}</p>
+      </header>
+      <div className="p-5">
+        <div>
+          <label htmlFor="colar-material-copiado" className="block text-xs font-medium">Arquivos copiados</label>
+          <textarea id="colar-material-copiado" rows={2} inputMode="none" value="" onChange={() => {}}
+            placeholder="Toque e segure aqui para colar"
+            onPaste={(evento) => {
+              evento.preventDefault();
+              if (!lendo) preparar(Array.from(evento.clipboardData.files));
+            }}
+            className={`mt-1 min-h-12 w-full resize-none rounded-xl border px-3 py-2 text-sm ${campo}`}
+          />
+          <input ref={seletor} type="file" accept={ACEITE_ARQUIVO_DIVULGACAO} multiple hidden onChange={(evento) => {
+            preparar(Array.from(evento.currentTarget.files || []));
+            evento.currentTarget.value = '';
+          }} />
+          <div className="mt-2 flex flex-wrap gap-2">
+            <BotaoAcaoCompacto disabled={lendo} onClick={() => void colar()}>{lendo ? 'Lendo…' : 'Colar'}</BotaoAcaoCompacto>
+            <BotaoAcaoCompacto disabled={lendo} onClick={() => seletor.current?.click()}>Escolher arquivos</BotaoAcaoCompacto>
+          </div>
+          {aviso && <p role="status" className={`mt-2 text-xs ${suave}`}>{aviso}</p>}
         </div>
-        {aviso && <p role="status" className={`mt-2 text-xs ${suave}`}>{aviso}</p>}
-      </div>
-      {arquivos.length > 0 && <ul aria-label="Arquivos prontos para envio" className="mt-3 grid max-h-44 gap-1.5 overflow-y-auto">
-        {arquivos.map((item, indice) => <li key={indice} className={`flex min-w-0 items-center gap-2 rounded-lg border px-2.5 ${darkMode ? 'border-slate-700 bg-slate-800' : 'border-slate-200 bg-slate-50'}`}>
-          <span aria-hidden="true"><Icone tipo={tipoMaterialArquivo(item.arquivo) === 'imagem' ? 'image' : tipoMaterialArquivo(item.arquivo) || 'upload'} className="h-4 w-4" /></span>
-          <span className="min-w-0 flex-1 break-words text-sm">{item.arquivo.name}</span>
-          <BotaoAcaoCompacto somenteIcone variante="discreto" disabled={lendo} aria-label={`Remover ${item.arquivo.name}`} onClick={() => setArquivos((atuais) => atuais.filter((atual) => atual !== item))}>×</BotaoAcaoCompacto>
-        </li>)}
-      </ul>}
-      <p role="status" className="sr-only">{lendo ? 'Lendo arquivos copiados' : `${arquivos.length} arquivo(s) pronto(s) para envio`}</p>
-      <div className="mt-4 flex justify-end gap-2">
-        <BotaoAcaoCompacto onClick={onFechar}>Cancelar</BotaoAcaoCompacto>
-        <BotaoAcaoCompacto variante="primario" disabled={lendo || !arquivos.length} onClick={() => onEnviar(arquivos.map(({ arquivo }) => arquivo))}>Enviar</BotaoAcaoCompacto>
+        {arquivos.length > 0 && <ul aria-label="Arquivos prontos para envio" className="mt-3 grid max-h-44 gap-1.5 overflow-y-auto">
+          {arquivos.map((item, indice) => <li key={indice} className={`flex min-w-0 items-center gap-2 rounded-lg border px-2.5 ${darkMode ? 'border-slate-700 bg-slate-800' : 'border-slate-200 bg-slate-50'}`}>
+            <span aria-hidden="true"><Icone tipo={tipoMaterialArquivo(item.arquivo) === 'imagem' ? 'image' : tipoMaterialArquivo(item.arquivo) || 'upload'} className="h-4 w-4" /></span>
+            <span className="min-w-0 flex-1 break-words text-sm">{item.arquivo.name}</span>
+            <BotaoAcaoCompacto somenteIcone variante="discreto" disabled={lendo} aria-label={`Remover ${item.arquivo.name}`} onClick={() => setArquivos((atuais) => atuais.filter((atual) => atual !== item))}>×</BotaoAcaoCompacto>
+          </li>)}
+        </ul>}
+        <p role="status" className="sr-only">{lendo ? 'Lendo arquivos copiados' : `${arquivos.length} arquivo(s) pronto(s) para envio`}</p>
+        <div className="mt-4 flex justify-end gap-2">
+          <BotaoAcaoCompacto onClick={onFechar}>Cancelar</BotaoAcaoCompacto>
+          <BotaoAcaoCompacto variante="primario" disabled={lendo || !arquivos.length} onClick={() => onEnviar(arquivos.map(({ arquivo }) => arquivo))}>Enviar</BotaoAcaoCompacto>
+        </div>
       </div>
     </section>
   </CardExpandidoModal>;

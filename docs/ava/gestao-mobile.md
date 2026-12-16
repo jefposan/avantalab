@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.153 -->
+<!-- ava-version: 3.4.0.154 -->
+
+> Revisão 3.4.0.154. Sem impacto operacional.
 
 > Revisão 3.4.0.153. Em **Conteúdo para a equipe > Divulgação**, abra a pasta e toque em **+ > Colar**. Cole pelo botão ou pelo comando do aparelho. Revise os arquivos e toque em **Enviar** quando estiver disponível. Use **Escolher arquivos** quando o aparelho não disponibilizar o material copiado.
 

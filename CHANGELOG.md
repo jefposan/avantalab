@@ -1,3 +1,7 @@
+## 3.4.0.154 — Gestão Mobile: aplicar a cor do perfil ao cabeçalho de Colar arquivos
+
+- Título e pasta de destino aparecem na faixa colorida do card.
+
 ## 3.4.0.153 — Gestão Mobile: colar e revisar arquivos em Divulgação
 
 - O menu + da pasta abre a revisão de materiais copiados. Enviar é liberado após a validação dos arquivos. O painel usa o card compacto das ações de Divulgação e oferece o seletor de arquivos.
