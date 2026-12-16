@@ -30,6 +30,22 @@
     overflow: hidden;
   }
 
+  [data-conteudo-mobile] [data-divulgacao-fixed-header] > div:has(> details) {
+    flex-shrink: 0;
+    margin-inline-start: auto;
+  }
+
+  /* O cabeçalho é a referência do menu, mesmo quando os botões mudam de linha. */
+  [data-conteudo-mobile] [data-divulgacao-fixed-header] > div > details {
+    position: static;
+  }
+
+  [data-conteudo-mobile] [data-divulgacao-fixed-header] > div > details > div {
+    inset-inline-end: 0;
+    inset-block-start: calc(100% - 0.5rem);
+    max-inline-size: 100%;
+  }
+
   [data-conteudo-mobile] [role="alertdialog"] {
     transform: none !important;
   }
