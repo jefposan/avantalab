@@ -223,3 +223,23 @@ test('NF-e abre o editor pelo tipo de rascunho e consulta o resultado quando já
  ]) scope.exports.open(draft);
  assert.deepEqual(events,[['link','pedido-sem-vinculo'],['link','pedido-ja-salvo'],['avulsa','avulsa'],['emission','pedido-editavel'],['emission','pedido-autorizado'],['emission','pedido-confirmado-por-consulta','danfe_ready'],['emission','pedido-com-consulta-antiga'],['details','servico']]);
 });
+
+test('restrições de destinatário aparecem sem código no envio e na consulta, com indicação de correção', async () => {
+  const { fiscalValidationIssue, fiscalRecipientCorrectionField } = await import('../../app/vendas/lib/fiscal-validation.mjs');
+  for (const [statusCode, campo, texto] of [
+    ['696', 'consumerFinal', /Consumidor final/],
+    ['805', 'stateRegistrationIndicator', /situação da inscrição estadual/],
+    ['232', 'stateRegistration', /Inscrição estadual/],
+  ]) {
+    const original = { statusCode, code: 'AV-FISCAL-CHECKOUT-REJECTED', message: 'Retorno original da SEFAZ' };
+    const aviso = fiscalValidationIssue(original);
+    assert.equal(aviso.statusCode, statusCode);
+    assert.equal(aviso.code, original.code);
+    assert.equal(fiscalRecipientCorrectionField(aviso), campo);
+    assert.match(aviso.message, texto);
+    assert.match(aviso.message, /Destinatário → Editar cliente/);
+    assert.ok(!aviso.message.includes(statusCode));
+    assert.equal(fiscalConsultationFeedback({ state:'rejected', statusCode }).message, aviso.message);
+    assert.equal(original.message, 'Retorno original da SEFAZ');
+  }
+});

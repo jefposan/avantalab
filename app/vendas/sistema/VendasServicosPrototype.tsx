@@ -1642,10 +1642,9 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
     actionNotice = pendingFiscalConsultation ? consultationFeedback : fiscalConsultationFeedback({state:'processing'});
   } else if (fiscalSaveError) {
     const rejected = fiscalSaveIssue?.code === 'AV-FISCAL-CHECKOUT-REJECTED';
-    const statusCode = fiscalSaveIssue?.statusCode || (rejected ? rejectedStatus?.statusCode : '');
     actionNotice = {
       title: rejected ? 'NF-e rejeitada pela SEFAZ' : fiscalSaveTitle,
-      message: [statusCode, fiscalSaveError].filter(Boolean).join(' · '),
+      message: fiscalSaveError,
       error: true,
     };
   } else if (consultationFeedback) {
@@ -1953,7 +1952,7 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
           >
             {canCorrectRecipient && selectedClient && <span data-fiscal-recipient-correction>
               <BotaoAcaoCompacto onClick={() => openCustomerForm(selectedClient, recipientField)}>
-                {recipientField === 'document' ? 'Editar CPF/CNPJ' : recipientField === 'stateRegistration' ? 'Editar inscrição estadual' : 'Revisar situação da inscrição estadual'}
+                {recipientField === 'consumerFinal' ? 'Editar Consumidor final' : recipientField === 'document' ? 'Editar CPF/CNPJ' : recipientField === 'stateRegistration' ? 'Editar inscrição estadual' : 'Revisar situação da inscrição estadual'}
               </BotaoAcaoCompacto>
             </span>}
             {!fiscalAuthorized && fiscalSaveError && fiscalSaveCorrection && fiscalSaveIssue && onFiscalCorrection &&

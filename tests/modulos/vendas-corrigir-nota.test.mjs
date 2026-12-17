@@ -129,7 +129,7 @@ test('correção usa a página real de emissão, sem Dialog e sem gravar pedido;
  await new Promise(resolve=>setImmediate(resolve));
  props.correction.status={state:'rejected',environment:'producao',statusCode:'210',statusReason:'Inscrição estadual do destinatário inválida.'};
  tree=fiscalNotice('alert','NF-e rejeitada pela SEFAZ');
- assert.ok(tree.some(n=>n.type==='p'&&String(n.props.children).includes('210 · Inscrição estadual do destinatário inválida.')));
+ assert.ok(tree.some(n=>n.type==='p'&&String(n.props.children).includes('Abra Destinatário → Editar cliente → Inscrição estadual')));
  tree.find(n=>n.type==='Button'&&n.props.children==='Editar inscrição estadual').props.onClick();
  tree=render();
  assert.equal(tree.find(n=>n.type==='ClientFormDialog').props.focusField,'stateRegistration');

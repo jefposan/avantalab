@@ -1,3 +1,4 @@
+import { fiscalRecipientNotice } from './fiscal-validation.mjs';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export const FISCAL_STATUS_REQUEST_TYPE = 'AVANTALAB_VENDAS_FISCAL_STATUS_REQUEST_V1';
@@ -584,7 +585,7 @@ export function fiscalConsultationFeedback(status, requestError) {
   }
   if (status?.state === 'rejected') return {
     title: 'NF-e rejeitada',
-    message: [text(status.statusCode), text(status.statusReason) || 'Revise os dados fiscais da nota antes de uma nova tentativa.'].filter(Boolean).join(' · '),
+    message: fiscalRecipientNotice(status.statusCode) || [text(status.statusCode), text(status.statusReason) || 'Revise os dados fiscais da nota antes de uma nova tentativa.'].filter(Boolean).join(' · '),
     error: true,
   };
   if (status?.state === 'signed') {

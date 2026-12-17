@@ -363,7 +363,7 @@ export function createCommercialFiscalRuleResolver({ repository, issuerResolver 
       if (difference?.[0] === 'recipientProfile' || difference?.[0] === 'consumerFinal') {
         return { valid: false, errors: [issue(
           'AV-FISCAL-RULES-NO-MATCH', 'operationNature',
-          `A matriz fiscal publicada da empresa não tem regra revisada para ${context.destination}, destinatário ${context.recipientProfile} e Consumidor final = ${context.consumerFinal}. Selecione uma natureza compatível ou revise as regras fiscais da empresa.`,
+          `A matriz fiscal publicada da empresa não tem regra revisada para ${context.destination}, destinatário ${context.recipientProfile} e Consumidor final = ${context.consumerFinal}. Confira Natureza da operação. Para revisar a regra, abra Configurações → Empresa e notas → Regras fiscais avançadas.`,
         )] };
       }
       const message=natureDestinationMismatch?`A natureza da operação selecionada está vinculada à regra ${closest.rule.name||closest.rule.operationNature}, que exige ${closest.rule.destination}. Para o destino ${context.destination}, selecione uma natureza compatível no campo Natureza da operação.`:difference?`${difference[2]} informado: ${context[difference[0]]}. A regra ${closest.rule.name||closest.rule.operationNature} exige ${closest.rule[difference[0]]}. Corrija esse campo ou selecione uma natureza compatível.`:'A natureza selecionada não possui regra fiscal revisada. Revise e publique a regra nos ajustes fiscais antes de emitir.';

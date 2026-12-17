@@ -1,5 +1,6 @@
 ## 3.4.0.164 — Vendas e Serviços: validar perfil e inscrição estadual do destinatário na NF-e
 
+- Os avisos de IE e consumidor final mostram o motivo e onde corrigir, com os códigos preservados no diagnóstico.
 - Distingue falta de regra na matriz da empresa, indicação de consumidor final e restrição de isento por UF. Respeita a situação de IE declarada no destinatário.
 - O XML aceita CSOSN 103, 300 e 400 no grupo do Simples Nacional sem destaque, permitindo as exceções da regra 805 que o gerador suporta.
 

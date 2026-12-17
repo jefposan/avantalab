@@ -43,8 +43,23 @@ export function fiscalValidationTarget(issue={}){
  return rules.find(([pattern])=>pattern.test(m))?.[1]||'';
 }
 
+const avisosIeSefaz = new Map([
+  ['210', 'A inscrição estadual do destinatário está inválida. Abra Destinatário → Editar cliente → Inscrição estadual e confira o número.'],
+  ['696', 'Esta nota de saída para um não contribuinte precisa indicar consumo final. Abra Destinatário → Editar cliente → Consumidor final e marque Sim se a compra for para uso ou consumo.'],
+  ['805', 'A SEFAZ de destino não aceita Contribuinte isento nesta operação. Abra Destinatário → Editar cliente e confira a situação da inscrição estadual. Se a operação tiver uma exceção fiscal, confira a tributação em Itens da nota.'],
+  ['232', 'Faltou informar a inscrição estadual do destinatário. Abra Destinatário → Editar cliente → Inscrição estadual e informe o número confirmado no cadastro oficial.'],
+  ['233', 'A SEFAZ não localizou essa inscrição estadual. Abra Destinatário → Editar cliente → Inscrição estadual e confira o número com o cliente.'],
+  ['234', 'A inscrição estadual informada não corresponde ao documento do destinatário. Confira CPF/CNPJ e Inscrição estadual em Destinatário → Editar cliente.'],
+]);
+
+export function fiscalRecipientNotice(statusCode) {
+  return avisosIeSefaz.get(String(statusCode ?? ''));
+}
+
 /** Explica o retorno fiscal pelo campo realmente diferente, sem alterar o histórico da SEFAZ. */
 export function fiscalValidationIssue(issue, form={}) {
+ const aviso = fiscalRecipientNotice(issue?.statusCode);
+ if (aviso) return {...issue, field: fiscalSefazRejectionField(issue.statusCode), message: aviso};
  if(/^\d{4}-\d{2}-\d{2}$/.test(form.issueDate||'') && form.issueDate===form.exitDate && /data de sa[ií]da menor que a data de emiss[aã]o/i.test(issue?.message||''))return {...issue,field:'exitTime',message:'A hora de saída está anterior à hora de emissão no mesmo dia. Corrija a hora de saída ou deixe-a em branco para usar o horário da emissão.'};
  return issue;
 }

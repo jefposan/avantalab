@@ -16,7 +16,7 @@ export function validarConsumidorFinalNfe({ indicador, consumidorFinal, destino,
   if (indicador === '9' && !consumidorFinal && direcao === '1' && ['1', '2'].includes(destino)) {
     return {
       code: 'NFE-E16a-40', field: 'recipient.consumerFinal',
-      message: 'A NF-e de saída nacional para destinatário não contribuinte exige Consumidor final = Sim (regra 696). Confira a finalidade da compra e os dados do destinatário.',
+      message: 'Esta nota de saída para um não contribuinte precisa indicar consumo final. Abra Destinatário → Editar cliente → Consumidor final e marque Sim se a compra for para uso ou consumo.',
     };
   }
   return null;
@@ -38,7 +38,7 @@ export function validarIsentoNoXmlNfe({ indicador, uf, destino, dataEmissao, amb
   if (!simplesNacional || !itens.length || itens.some((item) => item.icmsCode !== '102')) return null;
   return {
     code: 'NFE-E16a-30', field: 'recipient.stateRegistrationIndicator',
-    message: `A SEFAZ de ${uf} restringe Contribuinte isento nesta operação ${destino === '1' ? 'interna' : 'interestadual'} (regra 805). Os itens desta nota não se enquadram nas exceções emitidas pelo sistema. Confira o perfil na SEFAZ de destino. Se o destinatário for contribuinte com IE, informe a inscrição estadual. Se a operação tiver uma exceção fiscal, revise a tributação dos itens.`,
+    message: `A SEFAZ de ${uf} restringe o uso de Contribuinte isento nesta operação ${destino === '1' ? 'interna' : 'interestadual'}. Abra Destinatário → Editar cliente e confira a situação da inscrição estadual. Se a operação tiver uma exceção fiscal, confira a tributação em Itens da nota.`,
   };
 }
 
