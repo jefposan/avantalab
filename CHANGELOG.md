@@ -1,3 +1,8 @@
+## 3.4.0.168 — Saldão Ofertas: mostrar a voltagem nos detalhes do anúncio
+
+- A página da oferta exibe a voltagem registrada na postagem.
+- Nos detalhes, a pílula de saldo aparece à direita do título Oferta Saldão.
+
 ## 3.4.0.167 — Vendas e Serviços: recuperar o vínculo fiscal de pedidos restaurados
 
 - Ao abrir a NF-e de um pedido restaurado, refaz o retrato fiscal a partir do pedido atual quando o rascunho anterior ainda não iniciou o ciclo fiscal. Preserva o histórico e abre o editor sem numerar ou transmitir.

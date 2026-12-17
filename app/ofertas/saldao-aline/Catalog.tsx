@@ -229,8 +229,8 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
     }}>
      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M6 11H4v10h16V11h-2"/></svg>
     </BotaoAcaoCompacto>
-   </div><div className={styles.badges}>{o.online&&<span className={styles.online}>Produto novo · {o.online.quantity} un.</span>}{o.clearance&&<span>Produto de saldo · {o.clearance.quantity} un.</span>}</div>
-   <p className={styles.description}>{o.description!==o.name?o.description:''}</p><p className={styles.detail}><strong>Condição:</strong> {o.condition}{o.details&&<><br/><strong>Detalhe:</strong> {o.details}</>}</p>
+   </div>{o.online&&<div className={styles.badges}><span className={styles.online}>Produto novo · {o.online.quantity} un.</span></div>}
+   <p className={styles.description}>{o.description!==o.name?o.description:''}</p><p className={styles.detail}><strong>Condição:</strong> {o.condition}{o.voltage&&o.voltage!=='Não se aplica'&&<><br/><strong>Voltagem:</strong> {o.voltage}</>}{o.details&&<><br/><strong>Detalhe:</strong> {o.details}</>}</p>
    {o.online&&<div className={styles.offer}>
     <h3 className={styles.offerLabel}>Produto novo</h3>
     <Price reference={o.referenceCents} value={o.online.links.length?Math.min(...o.online.links.map(l=>l.priceCents)):null} range={new Set(o.online.links.map(l=>l.priceCents)).size>1}/>
@@ -249,7 +249,10 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
     </div>}
    </div>}
    {o.clearance&&<div className={styles.offer}>
-    <h3 className={styles.offerLabel}>Oferta Saldão</h3>
+    <div className={styles.clearanceHeader}>
+     <h3 className={styles.offerLabel}>Oferta Saldão</h3>
+     <div className={styles.badges}><span>Produto de saldo · {o.clearance.quantity} un.</span></div>
+    </div>
     <Price reference={o.referenceCents} value={o.clearance.priceCents}/>
     <div className={styles.offerActions} role="group" aria-label="Opções de compra no Saldão">
      {checkoutVisivel?<div className={styles.purchaseOption}><BotaoAcaoCompacto variante="primario" className={styles.checkoutButton} disabled={!checkoutAtivo||!!error||!o.clearance.priceCents} onClick={()=>abrirCompra(o,'saldao',o.clearance!.priceCents!)}>Comprar aqui</BotaoAcaoCompacto><small>{formasDisponiveis}</small></div>:<button className={styles.whatsapp} disabled={!!error} onClick={()=>setContacts({offerId:o.id})}>Falar pelo WhatsApp ↗</button>}

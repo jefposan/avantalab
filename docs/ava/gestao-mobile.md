@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.167 -->
+<!-- ava-version: 3.4.0.168 -->
+
+> Revisão 3.4.0.168. Voltagem na vitrine pública do Saldão. Sem impacto operacional.
 
 > Revisão 3.4.0.167. Sem impacto operacional.
 

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "8df7a34bac22825a10cbf01828a37ce1426ee036",
+  "baseSha": "3dde3d4b37d23e8f76e3104161435f9f44521a93",
   "configuracoesAlteradas": [],
   "resumos": {
-    "vendas": "recuperar o vínculo fiscal de pedidos restaurados"
+    "saldao": "mostrar voltagem nos detalhes e deixar a pílula de saldo mais discreta"
   }
 }
