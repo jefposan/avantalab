@@ -1,18 +1,37 @@
 import {PDFDocument} from 'pdf-lib';
 import sharp from 'sharp';
-import {buildNfeDanfe} from './nfe-danfe.mjs';
-export const DANFE_LAYOUT_VERSION='2026-11-18.2';
-export async function buildPresentedNfeDanfe({logoBytes,...source}={}){
- const result=buildNfeDanfe(source);if(!result.valid)return result;
- const pdf=await PDFDocument.load(result.pdf);pdf.setCreationDate(new Date(0));pdf.setModificationDate(new Date(0));pdf.setSubject(`DANFE AvantaLab ${DANFE_LAYOUT_VERSION}`);
- if(logoBytes?.length){
-  if(logoBytes.length>2*1024*1024)throw Error('O logo excede 2 MB.');
-  const pipeline=sharp(logoBytes,{limitInputPixels:16_000_000});const meta=await pipeline.metadata();if(!['png','jpeg','webp'].includes(meta.format))throw Error('Formato de logo inválido.');
-  const image=await pdf.embedPng(await pipeline.resize({width:900,height:600,fit:'inside',withoutEnlargement:true}).png().toBuffer());const mm=72/25.4;
-  const scale=Math.min(23*mm/image.width,17*mm/image.height);const w=image.width*scale,h=image.height*scale;
-  pdf.getPages().forEach((page,index)=>page.drawImage(image,{x:9*mm+(23*mm-w)/2,y:841.89-(46-(index?17:0))*mm+(17*mm-h)/2,width:w,height:h}));
- }
- return {...result,pdf:await pdf.save({useObjectStreams:false}),layoutVersion:DANFE_LAYOUT_VERSION};
+import {buildNfeDanfe,nfeDanfeLogoPlacement} from './nfe-danfe.mjs';
+
+export const DANFE_LAYOUT_VERSION='2026-12-17.2';
+
+export async function buildPresentedNfeDanfe({ logoBytes, ...source } = {}) {
+  let logo;
+  let placement;
+  if (logoBytes?.length) {
+    if (logoBytes.length > 2 * 1024 * 1024) throw Error('O logo excede 2 MB.');
+    const pipeline = sharp(logoBytes, { limitInputPixels: 16_000_000 });
+    const meta = await pipeline.metadata();
+    if (!['png', 'jpeg', 'webp'].includes(meta.format)) throw Error('Formato de logo inválido.');
+    const { data, info } = await pipeline.resize({ width: 900, height: 600, fit: 'inside', withoutEnlargement: true })
+      .png().toBuffer({ resolveWithObject: true });
+    logo = data;
+    placement = nfeDanfeLogoPlacement(info.width, info.height);
+  }
+
+  const result = buildNfeDanfe({ ...source, logoBottomMm: placement?.bottomMm ?? null });
+  if (!result.valid) return result;
+  const pdf = await PDFDocument.load(result.pdf);
+  pdf.setCreationDate(new Date(0));
+  pdf.setModificationDate(new Date(0));
+  pdf.setSubject(`DANFE AvantaLab ${DANFE_LAYOUT_VERSION}`);
+  if (placement) {
+    const image = await pdf.embedPng(logo);
+    const { x, y, continuationY, width, height } = placement;
+    pdf.getPages().forEach((page, index) => {
+      page.drawImage(image, { x, y: index ? continuationY : y, width, height });
+    });
+  }
+  return { ...result, pdf: await pdf.save({ useObjectStreams: false }), layoutVersion: DANFE_LAYOUT_VERSION };
 }
 /** Resolve only the company-provided image; never an arbitrary server-side URL. */
 export async function loadDanfeLogo(value,{supabaseUrl='',fetcher=fetch}={}){

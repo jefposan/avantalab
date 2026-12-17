@@ -10,6 +10,16 @@ const PAGE_WIDTH = 595.28;
 const PAGE_HEIGHT = 841.89;
 const MARGIN = 14.17;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
+
+// MOC 7.0, Anexo II, seção 3.1.10. Rótulos curtos para o quadro do transportador.
+const FREIGHT_MODE_LABELS = new Map([
+  ['0', 'Remetente (CIF)'],
+  ['1', 'Destinatário (FOB)'],
+  ['2', 'Terceiros'],
+  ['3', 'Remetente (transporte próprio)'],
+  ['4', 'Destinatário (transporte próprio)'],
+  ['9', 'Sem transporte'],
+]);
 const CODE_128_PATTERNS = [
   '212222','222122','222221','121223','121322','131222','122213','122312','132212','221213','221312','231212','112232','122132','122231','113222','123122','123221','223211','221132','221231','213212','223112','312131','311222','321122','321221','312212','322112','322211','212123','212321','232121','111323','131123','131321','112313','132113','132311','211313','231113','231311','112133','112331','132131','113123','113321','133121','313121','211331','231131','213113','213311','213131','311123','311321','331121','312113','312311','332111','314111','221411','431111','111224','111422','121124','121421','141122','141221','112214','112412','122114','122411','142112','142211','241211','221114','413111','241112','134111','111242','121142','121241','114212','124112','124211','411212','421112','421211','212141','214121','412121','111143','111341','131141','114113','114311','411113','411311','113141','114131','311141','411131','211412','211214','211232','2331112',
 ];
@@ -209,21 +219,92 @@ function barcodeCommands(accessKey, x, y, maxWidth, height) {
 
 const MM=72/25.4;
 const at=y=>PAGE_HEIGHT-y*MM;
+const CONTINUATION_HEADER_SHIFT_MM = 17;
+
+export function nfeDanfeLogoPlacement(imageWidth, imageHeight) {
+  const box = { left: 9, bottom: 46, width: 23, height: 17 };
+  const scale = Math.min(box.width / imageWidth, box.height / imageHeight);
+  const width = imageWidth * scale;
+  const height = imageHeight * scale;
+  const bottomMm = box.bottom - (box.height - height) / 2;
+  return {
+    bottomMm,
+    x: (box.left + (box.width - width) / 2) * MM,
+    y: at(bottomMm),
+    continuationY: at(bottomMm - CONTINUATION_HEADER_SHIFT_MM),
+    width: width * MM,
+    height: height * MM,
+  };
+}
+
 function frame(commands,x,y,w,h,fill=''){rect(commands,x*MM,at(y+h),w*MM,h*MM,fill);}
 function labelCell(commands,label,value,x,y,w,h=12,options={}){labeledValue(commands,label,value,x*MM,at(y+h),w*MM,h*MM,{size:8,maxChars:Math.max(5,Math.floor((w*MM-9)/4.2)),maxLines:Math.max(1,Math.floor((h*MM-22)/9)),...options});}
 function sectionBand(commands,label,y){frame(commands,5,y,200,5,'0.95 0.95 0.95');text(commands,label,6.5*MM,at(y+3.6),7,true);}
+function drawIssuerIdentity(commands, issuer, y, logoBottomMm) {
+  // Só a apresentação de download usa o novo espaçamento. O PDF de guarda
+  // conserva a composição original para reproduzir o artefato pelo XML.
+  const presented = logoBottomMm !== undefined;
+  const legalName = ascii(issuer.name);
+  const tradeName = ascii(issuer.tradeName);
+  const hasTradeName = tradeName && tradeName.toLowerCase() !== legalName.toLowerCase();
+  const nameWidth = 47 * MM;
+  let primarySize = 9;
+  let legalSize = 6.8;
+  let primaryLines = fitLines(hasTradeName ? tradeName : legalName, nameWidth, primarySize, true);
+  let legalLines = hasTradeName ? fitLines(legalName, nameWidth, legalSize) : [];
+  let lineScale = 1;
+  const nameBottom = logoBottomMm ?? 46;
+  while (presented && nameBottom - (3.5 * (primaryLines.length - 1) + 3 * legalLines.length) * lineScale < 29
+    && primarySize > 5.5) {
+    primarySize -= 0.25;
+    lineScale = primarySize / 9;
+    legalSize = 6.8 * lineScale;
+    primaryLines = fitLines(hasTradeName ? tradeName : legalName, nameWidth, primarySize, true);
+    legalLines = hasTradeName ? fitLines(legalName, nameWidth, legalSize) : [];
+  }
+  const alignToBase = presented && (logoBottomMm !== null
+    || 33 + 3.5 * (primaryLines.length - 1) >= 40
+    || legalLines.length > 3);
+  const firstPrimary = alignToBase
+    ? nameBottom - (3.5 * (primaryLines.length - 1) + 3 * legalLines.length) * lineScale
+    : 33;
+  const firstLegal = alignToBase ? nameBottom - (legalLines.length - 1) * 3 * lineScale : 43;
+  primaryLines.forEach((entry,i)=>text(commands,entry,35*MM,at(y(firstPrimary+i*3.5*lineScale)),primarySize,true));
+  legalLines.forEach((entry,i)=>text(commands,entry,35*MM,at(y(firstLegal+i*3*lineScale)),legalSize));
+
+  const address = `${issuer.address.street}, ${issuer.address.number}${issuer.address.complement ? ` - ${issuer.address.complement}` : ''} - ${issuer.address.district}`;
+  const location = `${issuer.address.city}/${issuer.address.state} - CEP ${cepMask(issuer.address.cep)}${issuer.address.phone ? ` - Fone ${issuer.address.phone}` : ''}`;
+  const width = 74 * MM;
+  let addressSize = 7;
+  let locationSize = 6.5;
+  let lineStep = presented ? 2.6 : 3;
+  let addressLines = fitLines(address, width, addressSize);
+  let locationLines = fitLines(location, width, locationSize);
+  let wrappedLines = addressLines.length + locationLines.length - 2;
+  // Preserva a folga aprovada e mantém cadastros longos dentro do quadro.
+  while (presented && wrappedLines * lineStep > 9 && addressSize > 5) {
+    addressSize -= 0.25;
+    locationSize = Math.min(6.5, addressSize);
+    lineStep = (addressSize + 0.5) / MM;
+    addressLines = fitLines(address, width, addressSize);
+    locationLines = fitLines(location, width, locationSize);
+    wrappedLines = addressLines.length + locationLines.length - 2;
+  }
+  const registrationLimit = 63.5;
+  const groupGap = Math.min(4.5, Math.max(2.5, (registrationLimit - 52 - wrappedLines * lineStep) / 2));
+  const addressTop = presented ? Math.min(52, registrationLimit - wrappedLines * lineStep - 2 * groupGap) : 49;
+  const locationTop = presented ? addressTop + (addressLines.length - 1) * lineStep + groupGap : 56;
+  const registrationTop = presented ? locationTop + (locationLines.length - 1) * lineStep + groupGap : 63;
+  addressLines.forEach((entry,i)=>text(commands,entry,8*MM,at(y(addressTop+i*lineStep)),addressSize));
+  locationLines.forEach((entry,i)=>text(commands,entry,8*MM,at(y(locationTop+i*lineStep)),locationSize));
+  text(commands,`CNPJ ${documentMask(issuer.document)} - IE ${issuer.stateRegistration || '-'}`,8*MM,at(y(registrationTop)),6.5,true);
+}
+
 function commonHeader(commands, data, pageNumber, pageCount, firstPage) {
- const offset=firstPage?0:-17;const y=value=>value+offset;
+ const offset=firstPage?0:-CONTINUATION_HEADER_SHIFT_MM;const y=value=>value+offset;
  if(firstPage){frame(commands,5,5,165,14);wrap(`RECEBEMOS DE ${data.issuer.name} OS PRODUTOS CONSTANTES DA NOTA FISCAL INDICADA AO LADO.`,115,2).forEach((entry,i)=>text(commands,entry,7*MM,at(8.5+i*2.8),5.7));text(commands,'DATA DE RECEBIMENTO',7*MM,at(17),5.3);text(commands,'IDENTIFICACAO E ASSINATURA DO RECEBEDOR',55*MM,at(17),5.3);frame(commands,170,5,35,14);text(commands,`NF-e N. ${String(data.number).padStart(9,'0')}`,172*MM,at(11),8,true);text(commands,`SERIE ${String(data.series).padStart(3,'0')}`,180*MM,at(16),7,true);}
  frame(commands,5,y(22),80,43);text(commands,'IDENTIFICACAO DO EMITENTE',7*MM,at(y(26)),5.5);
- // Logo occupies a separate proportional area; all fiscal identity stays from XML.
- const trade=ascii(data.issuer.tradeName);const legal=ascii(data.issuer.name);const distinct=trade&&trade.toLowerCase()!==legal.toLowerCase();
- const names=fitLines(distinct?trade:legal,47*MM,9,true);names.forEach((entry,i)=>text(commands,entry,35*MM,at(y(33+i*3.5)),9,true));
- if(distinct)fitLines(legal,47*MM,6.8).forEach((entry,i)=>text(commands,entry,35*MM,at(y(43+i*3)),6.8));
- const issuerAddress=`${data.issuer.address.street}, ${data.issuer.address.number}${data.issuer.address.complement?` - ${data.issuer.address.complement}`:''} - ${data.issuer.address.district}`;
- fitLines(issuerAddress,74*MM,7).forEach((entry,i)=>text(commands,entry,8*MM,at(y(49+i*3)),7));
- fitLines(`${data.issuer.address.city}/${data.issuer.address.state} - CEP ${cepMask(data.issuer.address.cep)}${data.issuer.address.phone?` - Fone ${data.issuer.address.phone}`:''}`,74*MM,6.5).forEach((entry,i)=>text(commands,entry,8*MM,at(y(56+i*3)),6.5));
- text(commands,`CNPJ ${documentMask(data.issuer.document)} - IE ${data.issuer.stateRegistration||'-'}`,8*MM,at(y(63)),6.5,true);
+ drawIssuerIdentity(commands, data.issuer, y, data.logoBottomMm);
  frame(commands,85,y(22),26,43);text(commands,'DANFE',87*MM,at(y(30)),15,true);['Documento Auxiliar','da Nota Fiscal','Eletronica'].forEach((v,i)=>text(commands,v,87*MM,at(y(35+i*3)),6));text(commands,data.operationType==='0'?'0 - ENTRADA':'1 - SAIDA',89*MM,at(y(46)),7,true);text(commands,`N. ${String(data.number).padStart(9,'0')}`,87*MM,at(y(52)),8,true);text(commands,`SERIE ${String(data.series).padStart(3,'0')}`,90*MM,at(y(57)),7,true);text(commands,`FOLHA ${pageNumber}/${pageCount}`,90*MM,at(y(62)),6.5);
  frame(commands,111,y(22),94,43);commands.push(...barcodeCommands(data.accessKey,116*MM,at(y(37)),84*MM,10*MM));text(commands,'CHAVE DE ACESSO',113*MM,at(y(41)),5.5,true);text(commands,accessKeyMask(data.accessKey),113*MM,at(y(46)),6.4,true);text(commands,'Consulta de autenticidade no portal nacional da NF-e',115*MM,at(y(51)),5.8);text(commands,'www.nfe.fazenda.gov.br/portal ou no site da Sefaz autorizadora',113*MM,at(y(55)),5.4);text(commands,'PROTOCOLO DE AUTORIZACAO DE USO',113*MM,at(y(59)),5.5);text(commands,`${data.protocolNumber} - ${dateTime(data.protocolReceivedAt)}`,117*MM,at(y(63)),6.5,true);
  return at(y(65));
@@ -274,7 +355,9 @@ function drawFirstPage(commands, data, items, pageNumber, pageCount, sampleMode)
  ['Base de calculo do ICMS','Valor do ICMS','Base de calculo do ICMS ST','Valor do ICMS ST','Valor total dos produtos'].forEach((label,i)=>labelCell(commands,label,money(data.totals[['vBC','vICMS','vBCST','vST','vProd'][i]]),5+i*40,y(139),40,12,{bold:i===4}));
  ['Valor do frete','Valor do seguro','Desconto','Outras despesas','Valor do IPI','Valor total da nota'].forEach((label,i)=>labelCell(commands,label,money(data.totals[['vFrete','vSeg','vDesc','vOutro','vIPI','vNF'][i]]),5+i*200/6,y(151),200/6,12,{bold:i===5}));
  sectionBand(commands,'TRANSPORTADOR / VOLUMES TRANSPORTADOS',y(167));const v=data.transport.volume[0]||{};
- [['Nome / razao social',data.transport.carrier,5,85],['Frete por conta',data.transport.freightMode==='9'?'9 - Sem transporte':data.transport.freightMode,90,50],['Placa / UF',[data.transport.vehiclePlate,data.transport.vehicleState].filter(Boolean).join('/'),140,25],['CNPJ / CPF',documentMask(data.transport.document),165,40]].forEach(([l,value,x,w])=>labelCell(commands,l,value,x,y(172),w,11,{size:7}));
+ const freightMode = data.transport.freightMode;
+ const freightLabel = FREIGHT_MODE_LABELS.get(freightMode);
+ [['Nome / razao social',data.transport.carrier,5,85],['Frete por conta',freightLabel ? `${freightMode} - ${freightLabel}` : freightMode,90,50],['Placa / UF',[data.transport.vehiclePlate,data.transport.vehicleState].filter(Boolean).join('/'),140,25],['CNPJ / CPF',documentMask(data.transport.document),165,40]].forEach(([l,value,x,w])=>labelCell(commands,l,value,x,y(172),w,11,{size:7}));
  ['Quantidade','Especie','Marca','Numeracao','Peso bruto','Peso liquido'].forEach((label,i)=>labelCell(commands,label,[v.quantity,v.species,v.brand,v.numbering,v.grossWeight,v.netWeight][i],5+i*200/6,y(183),200/6,11));
  sectionBand(commands,'DADOS DOS PRODUTOS / SERVICOS',y(198));const bottom=drawItemTable(commands,items,at(y(203)),120);
  sectionBand(commands,'DADOS ADICIONAIS',(PAGE_HEIGHT-bottom+5)/MM);
@@ -331,11 +414,12 @@ export function nfeDanfeFileName(accessKey) {
   return /^[0-9]{6}[A-Z0-9]{12}[0-9]{26}$/.test(normalized) ? `danfe-nfe-${normalized}.pdf` : 'danfe-nfe.pdf';
 }
 
-export function buildNfeDanfe({ processedXml, expectedAccessKey, expectedEnvironment, sampleMode = false } = {}) {
+export function buildNfeDanfe({ processedXml, expectedAccessKey, expectedEnvironment, sampleMode = false, logoBottomMm } = {}) {
   const parsed = parseProcessedNfe(processedXml, expectedEnvironment);
   const errors = [...parsed.errors];
   if (expectedAccessKey && parsed.data.accessKey && normalizeNfeAccessKey(expectedAccessKey) !== parsed.data.accessKey) errors.push(error('AV-NFE-DANFE-EXPECTED-KEY', 'expectedAccessKey', 'O procNFe não corresponde à chave esperada.'));
   if (errors.length) return { valid: false, errors, pdf: new Uint8Array(), fileName: '', pageCount: 0, accessKey: parsed.data.accessKey || '', sampleMode: Boolean(sampleMode), xmlReturned: false };
+  const data = { ...parsed.data, logoBottomMm };
   const natureHeight=Math.max(15,8+3.2*fitLines(parsed.data.nature,120*MM-8,7.3,true).length);
   const firstPageCapacity = Math.max(1,Math.min(5,Math.floor((at(203+natureHeight-15)-120-22)/27)));
   const continuationCapacity = 20;
@@ -346,10 +430,10 @@ export function buildNfeDanfe({ processedXml, expectedAccessKey, expectedEnviron
   const pageCount = chunks.length+extraChunks.length;
   const pageCommands = chunks.map((items, index) => {
     const commands = [];
-    if (index === 0) drawFirstPage(commands, parsed.data, items, index + 1, pageCount, Boolean(sampleMode));
-    else drawContinuationPage(commands, parsed.data, items, index + 1, pageCount, Boolean(sampleMode));
+    if (index === 0) drawFirstPage(commands, data, items, index + 1, pageCount, Boolean(sampleMode));
+    else drawContinuationPage(commands, data, items, index + 1, pageCount, Boolean(sampleMode));
     return commands;
   });
-  extraChunks.forEach((lines,index)=>{const commands=[];drawAdditionalPage(commands,parsed.data,lines,chunks.length+index+1,pageCount,Boolean(sampleMode));pageCommands.push(commands);});
+  extraChunks.forEach((lines,index)=>{const commands=[];drawAdditionalPage(commands,data,lines,chunks.length+index+1,pageCount,Boolean(sampleMode));pageCommands.push(commands);});
   return { valid: true, errors: [], pdf: buildPdf(pageCommands), fileName: nfeDanfeFileName(parsed.data.accessKey), pageCount, accessKey: parsed.data.accessKey, protocolNumber: parsed.data.protocolNumber, environment: parsed.data.environment === '1' ? 'producao' : 'homologacao', sampleMode: Boolean(sampleMode), xmlReturned: false };
 }

@@ -1,3 +1,8 @@
+## 3.4.0.169 — Vendas e Serviços: ajustar o cabeçalho e descrever a modalidade de frete no DANFE
+
+- O campo **Frete por conta** mostra o código do XML e sua descrição para todas as modalidades. Um novo download usa a apresentação atualizada e conserva os documentos fiscais armazenados.
+- O bloco do nome do emitente se alinha pela base do logo. O endereço ganha espaço acima e fica mais próximo dos demais dados cadastrais.
+
 ## 3.4.0.168 — Saldão Ofertas: mostrar a voltagem nos detalhes do anúncio
 
 - A página da oferta exibe a voltagem registrada na postagem.
