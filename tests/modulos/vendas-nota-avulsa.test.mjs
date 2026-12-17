@@ -7,7 +7,7 @@ import { createStandaloneFiscalService, createPostgresStandaloneFiscalRepository
 import { handleStandaloneFiscalRequest } from '../../app/vendas/lib/server/standalone-fiscal-http.mjs';
 import { createCommercialFiscalEmissionBridge, createPostgresCommercialFiscalDraftRepository } from '../../app/vendas/lib/server/commercial-fiscal-emission-bridge.mjs';
 import { createPostgresCommercialFiscalCenterRepository } from '../../app/vendas/lib/server/commercial-fiscal-center.mjs';
-import { parseFiscalDocumentsMessage, FISCAL_DOCUMENTS_MESSAGE_TYPE } from '../../app/vendas/lib/fiscal-documents-bridge.mjs';
+import { parseFiscalDocumentsMessage, FISCAL_DOCUMENTS_MESSAGE_TYPE, resolveFiscalPreviewIssuer } from '../../app/vendas/lib/fiscal-documents-bridge.mjs';
 import { newFiscalNoteFields } from '../../app/vendas/lib/fiscal-note-editor.mjs';
 import { fiscalDraftOriginReady } from '../../app/vendas/lib/server/fiscal-draft-origin.mjs';
 import { createCommercialNfePreparationService, buildCommercialNfePreparationInput } from '../../app/vendas/lib/server/commercial-nfe-preparation.mjs';
@@ -20,7 +20,7 @@ const draftId = '66666666-6666-4666-8666-666666666666';
 const context = { companyId, actorId, moduleId: 'vendas', active: true, moduleActive: true, effectivePermissions: { 'fiscal.prepare': true } };
 const input = { draftId, customerId, fiscalDocument: 'nfe', fiscalForm: { ...newFiscalNoteFields(), series: '1', number: '1' }, additionalInfo: 'Referência comercial externa 123', items: [{ catalogItemId: productId, quantity: 2, unitPrice: 99 }], payment: { method: 'PIX estático', installments: 1, firstDueDate: '2026-11-05' } };
 const customer = { id: customerId, status: 'ativo', document: '12345678901', legalName: 'Cliente de teste', displayName: 'Cliente de teste' };
-const issuer = { establishmentId: companyId, document: '12345678000190', legalName: 'Empresa do perfil', state: 'SP', cityCode: '3550308' };
+const issuer = { establishmentId: companyId, document: '12345678000190', legalName: 'Empresa do perfil', state: 'SP', cityCode: '3550308', street: 'Rua Fiscal', postalCode: '01001000', privateToken: 'privado' };
 const product = { id: productId, sku: 'T01', name: 'Produto', type: 'produto', unit: 'UN', salePrice: 99, controlsStock: true, active: true, published: true, fiscalReady: true, fiscal: { ncm: '96032900', taxableUnit: 'UN' } };
 
 test('PostgreSQL: nota avulsa usa somente registro fiscal e chega à preparação sem faturar ou baixar estoque', async () => {
@@ -62,7 +62,13 @@ test('PostgreSQL: nota avulsa usa somente registro fiscal e chega à preparaçã
     assert.equal(listed.length, 1);
     assert.equal(listed[0].originType, 'avulsa');
     assert.equal(listed[0].originId, draftId);
-    assert.equal(parseFiscalDocumentsMessage({ type: FISCAL_DOCUMENTS_MESSAGE_TYPE, companyId, documents: listed }).documents.length, 1);
+    const [parsed] = parseFiscalDocumentsMessage({ type: FISCAL_DOCUMENTS_MESSAGE_TYPE, companyId, documents: listed }).documents;
+    assert.equal(parsed.issuer.street, 'Rua Fiscal');
+    assert.equal(parsed.issuer.cep, '01001000');
+    assert.equal(parsed.issuer.privateToken, undefined);
+    assert.equal(parsed.recipient.document, customer.document);
+    assert.equal(resolveFiscalPreviewIssuer(parsed.issuer, { document: '41883671000108', district: 'Outro perfil' }).district, '');
+    assert.equal(resolveFiscalPreviewIssuer(parsed.issuer, { document: issuer.document, district: 'Centro' }).district, 'Centro');
     const draftRepository = createPostgresCommercialFiscalDraftRepository({ pool });
     const draft = await draftRepository.get({ companyId, draftId });
     assert.equal(fiscalDraftOriginReady(draft), true);

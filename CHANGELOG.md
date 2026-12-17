@@ -1,3 +1,9 @@
+## 3.4.0.172 — Vendas e Serviços: simular tributos e completar os dados da prévia da NF-e
+
+- A prévia apresenta o emitente, o destinatário, a operação, o transporte e os itens do rascunho com os dados disponíveis no perfil e no documento. Usa a mesma área do emitente do DANFE autorizado, com o logo configurado, a razão social e a série vigente.
+- A simulação reaproveita a preparação da NF-e para valores, rateio de descontos e tributos que podem ser apurados pelo emissor. Indica pendências quando faltam dados ou suporte à apuração e omite IBS/CBS quando não se aplicam.
+- O quadro DANFE ficou mais largo, com o título, a direção, a numeração, a série e a folha centralizados. Todas as páginas da prévia recebem a marca d’água diagonal **Nota simulada — sem valor fiscal**. A prévia funciona sem reservar número, assinar ou transmitir.
+
 ## 3.4.0.171 — Vendas e Serviços: pré-visualizar NF-e antes da emissão e detalhar os tributos no DANFE
 
 - **Pré-visualizar NF-e** abre o PDF do rascunho com a marca **Sem valor fiscal** no editor ou em **Notas Fiscais → Ações**. A prévia usa os dados da tela e não salva nem transmite a nota. Após a autorização, a ação do menu exibe o DANFE com a permissão de acesso ao documento.

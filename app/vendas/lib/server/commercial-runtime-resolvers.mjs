@@ -76,7 +76,7 @@ export function createPostgresCommercialCatalogResolver({ pool } = {}) {
 
 export function createPostgresCommercialIssuerResolver({ pool } = {}) {
   if (!pool?.query) throw new TypeError('Informe o pool PostgreSQL server-side.');
-  return async ({ companyId } = {}) => {
+  return async ({ companyId, includeDanfeLogo = false } = {}) => {
     const result = await pool.query(`
       select cadastro.*,empresa.nome as empresa_nome
       from public.cadastros_perfil cadastro
@@ -86,6 +86,7 @@ export function createPostgresCommercialIssuerResolver({ pool } = {}) {
     const row = result.rows?.[0];
     if (!row) return {};
     return {
+      ...(includeDanfeLogo ? { danfeLogo: clean(row.configuracao_fiscal?.danfe_logo) } : {}),
       establishmentId: companyId,
       document: clean(row.documento), legalName: clean(row.razao_social), tradeName: clean(row.nome_fantasia || row.empresa_nome),
       stateRegistration: row.inscricao_estadual_isento ? 'ISENTO' : clean(row.inscricao_estadual),

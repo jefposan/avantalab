@@ -193,10 +193,16 @@ test('prévia do rascunho usa dados atuais e sinaliza sem valor fiscal em cada p
  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
  const input = {
   nature: 'Venda de mercadoria', recipientName: 'Cliente fictício',
+  issuer: {
+   legalName: 'Comércio Exemplo Ltda.', tradeName: 'Avanta Exemplo', document: '12345678000190',
+   stateRegistration: '123456789110', street: 'Rua das Flores', number: '42', district: 'Centro',
+   city: 'São Paulo', state: 'SP', cep: '01001000', taxRegime: 'Simples Nacional',
+  },
+  simulationDate: '2026-12-17',
   note: { ...newFiscalNoteFields(), series: '2', number: '8675309', freightMode: '1', carrierName: 'Transportadora fictícia', fiscalNotes: 'Observação fiscal' },
   items: Array.from({ length: 20 }, (_, index) => ({
    sku: `PV-${index + 1}`, name: 'Produto teste com alteração pendente', unit: 'UN', quantity: 2,
-   unitPrice: 19.9, unitDiscount: 1, ncm: '33049990', cfop: '5102', icmsCode: '102',
+   unitPrice: 19.9, unitDiscount: 1, ncm: '33049990', cfop: '5102', icmsCode: '102', originCode: '0', pisCst: '99', cofinsCst: '99',
   })),
   totals: { products: 796, discount: 40, freight: 20, insurance: 0, other: 0, invoice: 776 },
   notes: 'Observação do cliente',
@@ -211,17 +217,52 @@ test('prévia do rascunho usa dados atuais e sinaliza sem valor fiscal em cada p
    const page = await doc.getPage(i);
    const content = (await page.getTextContent()).items.map(item => item.str).join(' ');
    pages.push(content);
-   assert.match(content, /SEM VALOR FISCAL/);
-   assert.doesNotMatch(content, /PROTOCOLO DE AUTORIZACAO|CHAVE DE ACESSO|8675309|TOTAL DO IBS \/ CBS \/ IS|IBS UF|IBS Mun\.|CBS 0,00%/);
+   assert.match(content, /NOTA SIMULADA - SEM VALOR FISCAL/);
+   assert.doesNotMatch(content, /undefined|PROTOCOLO DE AUTORIZACAO|CHAVE DE ACESSO|8675309|TOTAL DO IBS \/ CBS \/ IS|IBS UF|IBS Mun\.|CBS 0,00%/);
   }
   const all = pages.join(' ');
+  assert.doesNotMatch(all, /Avanta Exemplo/);
   for (const value of ['Cliente ficticio', 'Produto teste', 'CSOSN 102', 'N. A emitir', 'CFOP 5102', '776,00',
-   '1 - Destinatario (FOB)', 'Desc. 2,00', 'Observacao do cliente', 'Observacao fiscal', 'PV-20']) {
+   '1 - Destinatario (FOB)', 'Desc. 2,00', 'SERIE 002', 'Comercio Exemplo Ltda.', 'Rua das Flores, 42 - Centro', 'CRT 1', '17/12/2026', 'Observacao do cliente', 'Observacao fiscal', 'PV-20']) {
    assert.ok(all.includes(value), value);
   }
  } finally {
   await doc.destroy();
  }
+});
+
+test('prévia rateia descontos como a emissão e preserva os avisos de tributos sem cálculo', async () => {
+ const { buildNfeDraftPreview } = await import('../../app/vendas/lib/nfe-draft-preview.ts');
+ const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+ const input = {
+  series: 'Não atribuída', issuer: { taxRegime: 'Simples Nacional' }, simulationDate: '2026-12-17',
+  items: [
+   { sku: 'A', name: 'Item A', unit: 'UN', quantity: 2, unitPrice: 30, unitDiscount: 5, originCode: '0', icmsCode: '102', pisCst: '99', cofinsCst: '99' },
+   { sku: 'B', name: 'Item B', unit: 'UN', quantity: 1, unitPrice: 50, unitDiscount: 0, originCode: '0', icmsCode: '102', pisCst: '01', cofinsCst: '99' },
+  ],
+  totals: { products: 110, discount: 30, orderDiscount: 20, freight: 7, insurance: 3, other: 2, invoice: 92 },
+ };
+ const doc = await getDocument({ data: buildNfeDraftPreview(input).pdf, isEvalSupported: false }).promise;
+ try {
+  const page = await doc.getPage(1);
+  const items = (await page.getTextContent()).items;
+  const content = items.map(item => item.str).join(' ');
+  const series = items.find(item => item.str === 'SERIE -' && item.transform[4] < 117 * 72 / 25.4);
+  assert.ok(series);
+  assert.ok(series.transform[4] >= 85 * 72 / 25.4 && series.transform[4] + series.width < 117 * 72 / 25.4);
+  const headerCenter = 101 * 72 / 25.4;
+  for (const label of ['DANFE', 'Documento Auxiliar da', 'Nota Fiscal Eletronica', '1 - SAIDA', 'N. A emitir', 'SERIE -', 'FOLHA 1/1']) {
+   const entry = items.find(item => item.str === label && item.transform[4] < 117 * 72 / 25.4);
+   assert.ok(entry, label);
+   assert.ok(Math.abs(entry.transform[4] + entry.width / 2 - headerCenter) < 1, label);
+  }
+  assert.match(content, /Desc\. 20,00/);
+  assert.match(content, /Desc\. 10,00/);
+  assert.match(content, /Apuracao pendente: PIS/);
+  assert.match(content, /Valor do PIS\s+-/i);
+  assert.match(content, /92,00/);
+  assert.doesNotMatch(content, /undefined|Nao atribuida|IBS UF|CBS 0,00%/);
+ } finally { await doc.destroy(); }
 });
 
 test('DANFE apresenta CRT, totais RTC do XML e separa apuração do Simples de tributos regulares', async () => {
@@ -273,6 +314,7 @@ test('DANFE apresenta CRT, totais RTC do XML e separa apuração do Simples de t
 
 test('Simples de 2026 distingue alíquota de teste não aplicável de apuração ainda indisponível', async () => {
  const { nfeRtcDraftStatus } = await import('../../app/vendas/lib/nfe-rtc-status.mjs');
+ assert.equal(nfeRtcDraftStatus({ taxRegime: 'simples_nacional', issueDate: '2026-12-17' }), 'Não se aplica nesta emissão');
  assert.equal(nfeRtcDraftStatus({ taxRegime: 'Simples Nacional', issueDate: '2026-12-31' }), 'Não se aplica nesta emissão');
  assert.equal(nfeRtcDraftStatus({ taxRegime: 'Simples Nacional', issueDate: '2027-01-01' }), 'Sem apuração disponível no rascunho');
  assert.equal(nfeRtcDraftStatus({ taxRegime: 'Lucro Presumido', issueDate: '2026-12-31' }), 'Sem apuração disponível no rascunho');

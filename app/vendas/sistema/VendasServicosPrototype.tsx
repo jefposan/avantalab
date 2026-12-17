@@ -143,7 +143,7 @@ import { evaluateNfeCertificateInstallationReadiness } from '../lib/nfe-certific
 import { configureFiscalSequence, createFiscalNumberingLedger, normalizeFiscalNumberingLedger, requestFiscalNumberVoid, validateFiscalNumberingLedger, type FiscalNumberingLedger, type FiscalNumberingSequence } from '../lib/fiscal-numbering.mjs';
 import { isAllowedLocalManagementOrigin, MANAGEMENT_CATALOG_READY_TYPE, parseManagementCatalogMessage, type ManagementCatalogBridge } from '../lib/management-catalog-bridge.mjs';
 import { createFiscalCancellationRequest, createFiscalCertificateActivateRequest, createFiscalCertificateInstallRequest, createFiscalCertificateStatusRequest, createFiscalCorrectionRequest, createFiscalDownloadRequest, createFiscalIssueRequest, createFiscalNumberRequest, createFiscalPrepareRequest, createFiscalStatusRequest, createFiscalValidateRequest, fiscalConsultationFeedback, fiscalStatusPresentation, isNfeAuthorizedState, parseFiscalCancellationResponse, parseFiscalCertificateActivateResponse, parseFiscalCertificateInstallResponse, parseFiscalCertificateStatusResponse, parseFiscalCorrectionResponse, parseFiscalDownloadResponse, parseFiscalIssueResponse, parseFiscalNumberResponse, parseFiscalPrepareResponse, parseFiscalStatusResponse, parseFiscalValidateResponse, type FiscalArtifactType, type FiscalCertificateStatus, type FiscalConsultationFeedback, type FiscalEmissionStatus, type FiscalExecutionReadiness, type FiscalPreparedEmission } from '../lib/fiscal-status-bridge.mjs';
-import { parseFiscalDocumentsMessage, STANDALONE_FISCAL_SAVE_REQUEST_TYPE, STANDALONE_FISCAL_SAVE_RESPONSE_TYPE, type PersistedFiscalDocument } from '../lib/fiscal-documents-bridge.mjs';
+import { parseFiscalDocumentsMessage, fiscalPreviewIssuer, fiscalPreviewRecipient, resolveFiscalPreviewIssuer, type FiscalPreviewIssuer, type FiscalPreviewRecipient, STANDALONE_FISCAL_SAVE_REQUEST_TYPE, STANDALONE_FISCAL_SAVE_RESPONSE_TYPE, type PersistedFiscalDocument } from '../lib/fiscal-documents-bridge.mjs';
 import { createCommercialOrderWorkflowRequest, isCommercialOrderVersionConflict, parseCommercialOrderWorkflowResponse } from '../lib/commercial-order-bridge.mjs';
 import { createCommercialServiceWorkflowRequest, parseCommercialServiceWorkflowResponse } from '../lib/commercial-service-workflow-bridge.mjs';
 import { createServiceAttachmentOpenRequest, createServiceAttachmentUploadRequest, parseServiceAttachmentResponse } from '../lib/commercial-service-attachment-bridge.mjs';
@@ -367,6 +367,7 @@ type FiscalDraftItem = {
   issRate: number;
   serviceIncidenceMode: string;
   fiscalOriginCode: string;
+  gtin?: string;
   noteItemOverrides?:NoteItemOverrides;
   noteCfopOverride?: string;
   cfopInternal: string;
@@ -424,6 +425,8 @@ type FiscalDraftRecord = {
   number: string;
   key: string;
   issuer?: FiscalIssuerSelectionSnapshot;
+  previewIssuer?: FiscalPreviewIssuer;
+  previewRecipient?: FiscalPreviewRecipient;
   schemaReference?: string;
   authorityRoute?: string;
   fiscalResponsible?: string;
@@ -460,6 +463,7 @@ function persistedFiscalItem(item: Record<string, any>): FiscalDraftItem {
     nbs: String(fiscal.nbs || ''), issRate: Number(fiscal.issRate || fiscal.aliquotaIss || 0),
     serviceIncidenceMode: String(fiscal.serviceIncidenceMode || fiscal.municipioPrestacao || ''),
     fiscalOriginCode: String(fiscal.fiscalOriginCode || fiscal.originCode || fiscal.origemMercadoria || ''),
+    gtin: String(fiscal.gtin || ''),
     noteItemOverrides: fiscal.noteItemOverrides,
     noteCfopOverride: String(fiscal.noteCfopOverride || ''),
     cfopInternal: String(fiscal.cfopInternal || fiscal.cfop || fiscal.cfopPadrao || ''),
@@ -603,6 +607,8 @@ function mapPersistedFiscalDocument(document: PersistedFiscalDocument): FiscalDr
     remoteState: document.emission?.state || undefined,
     remoteVersion: document.emission?.version || undefined,
     persistenceSource: 'server',
+    previewIssuer: document.issuer,
+    previewRecipient: document.recipient,
     originId: originDisplay,
     sourceLabel,
     documentType: document.documentType,
@@ -1420,9 +1426,10 @@ function DraftNfePreview({ input, onClose }: { input: NfeDraftPreviewInput; onCl
   useEffect(() => {
     let active = true;
     let url: string | undefined;
-    void import('../lib/nfe-draft-preview').then(({ buildNfeDraftPreview }) => {
+    void import('../lib/nfe-draft-preview').then(async ({ buildNfeDraftPreviewWithLogo }) => {
       if (!active) return;
-      const { pdf } = buildNfeDraftPreview(input);
+      const { pdf } = await buildNfeDraftPreviewWithLogo(input);
+      if (!active) return;
       url = URL.createObjectURL(new Blob([new Uint8Array(pdf)], { type: 'application/pdf' }));
       setResult({ url });
     }).catch(error => {
@@ -1436,7 +1443,7 @@ function DraftNfePreview({ input, onClose }: { input: NfeDraftPreviewInput; onCl
   return <DanfePreviewDialog {...result} draft onClose={onClose}/>;
 }
 
-function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEditor, commercialPricing, companyFiscalDefaults, stockControlEnabled = true, correction, onSaveClient, clientPriceTables, clientRecords, customerOptionsState, catalogRecords, settings, issuerRegistry, connected, initialClient = '', initialSku = '', initialRecord = null, fiscalOnly = false, standaloneAuthorization, onFiscalCreated, onFiscalCorrection, onOpenFiscalDocuments, findSavedOrder, onCancel, onCreated }: { navigationRef?: { current: EditorNavigation | null }; onBusyChange?: (busy:boolean)=>void; companyId?: string; fiscalEditor?: FiscalNoteEditorOptions; commercialPricing?:Pick<FiscalNoteEditorOptions,'priceTables'|'clientPriceTables'|'defaultPriceTableId'|'primaryColor'|'dark'>; companyFiscalDefaults?: Pick<FiscalNoteEditorOptions, 'companyCfops' | 'companyTaxes'>; stockControlEnabled?:boolean; correction?: NoteCorrection; onSaveClient?: (client: ClientRecord) => Promise<ConfirmedSave>; clientPriceTables?: FiscalNoteEditorOptions['priceTables']; clientRecords: ClientRecord[]; customerOptionsState?: EstadoOpcoesPesquisaveis; catalogRecords: CatalogItem[]; settings: ModuleSettings; issuerRegistry: FiscalIssuerRegistry; connected: boolean; initialClient?: string; initialSku?: string; initialRecord?: CreatedRecord | null; fiscalOnly?: boolean; standaloneAuthorization?: StandaloneAuthorization; onFiscalCreated?: (record: CreatedRecord, issue: boolean, keepOpen: boolean, onRequestAuthorization: () => void) => Promise<ConfirmedSave>; onFiscalCorrection?: (result: ConfirmedSave) => void; onOpenFiscalDocuments?: (draftId: string) => void; findSavedOrder?: (operationId: string) => CreatedRecord | undefined; onCancel: () => void; onCreated: CreatedRecordHandler }) {
+function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, companyId = '', fiscalEditor, commercialPricing, companyFiscalDefaults, stockControlEnabled = true, correction, onSaveClient, clientPriceTables, clientRecords, customerOptionsState, catalogRecords, settings, issuerRegistry, connected, initialClient = '', initialSku = '', initialRecord = null, fiscalOnly = false, standaloneAuthorization, onFiscalCreated, onFiscalCorrection, onOpenFiscalDocuments, findSavedOrder, onCancel, onCreated }: { companyLogoUrl?: string; navigationRef?: { current: EditorNavigation | null }; onBusyChange?: (busy:boolean)=>void; companyId?: string; fiscalEditor?: FiscalNoteEditorOptions; commercialPricing?:Pick<FiscalNoteEditorOptions,'priceTables'|'clientPriceTables'|'defaultPriceTableId'|'primaryColor'|'dark'>; companyFiscalDefaults?: Pick<FiscalNoteEditorOptions, 'companyCfops' | 'companyTaxes'>; stockControlEnabled?:boolean; correction?: NoteCorrection; onSaveClient?: (client: ClientRecord) => Promise<ConfirmedSave>; clientPriceTables?: FiscalNoteEditorOptions['priceTables']; clientRecords: ClientRecord[]; customerOptionsState?: EstadoOpcoesPesquisaveis; catalogRecords: CatalogItem[]; settings: ModuleSettings; issuerRegistry: FiscalIssuerRegistry; connected: boolean; initialClient?: string; initialSku?: string; initialRecord?: CreatedRecord | null; fiscalOnly?: boolean; standaloneAuthorization?: StandaloneAuthorization; onFiscalCreated?: (record: CreatedRecord, issue: boolean, keepOpen: boolean, onRequestAuthorization: () => void) => Promise<ConfirmedSave>; onFiscalCorrection?: (result: ConfirmedSave) => void; onOpenFiscalDocuments?: (draftId: string) => void; findSavedOrder?: (operationId: string) => CreatedRecord | undefined; onCancel: () => void; onCreated: CreatedRecordHandler }) {
   const pricing=fiscalEditor||commercialPricing;
   const [draftIdentity,setDraftIdentity]=useState(()=>({id:initialRecord?.id||`PED-${Date.now().toString().slice(-6)}`,persistenceKey:initialRecord?.persistenceKey||crypto.randomUUID()}));
   const savedRecordRef=useRef<CreatedRecord|null>(initialRecord);
@@ -1648,20 +1655,32 @@ function NewOrderView({ navigationRef, onBusyChange, companyId = '', fiscalEdito
   const productsTotal = lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
   const lineDiscountTotal = lines.reduce((sum, line) => sum + line.quantity * Math.min(line.unitPrice, Math.max(0, line.unitDiscount)), 0);
   const commercialTotals: CommercialTotals = { products: productsTotal, lineDiscount: lineDiscountTotal, orderDiscount: totals.discount, discount: lineDiscountTotal + totals.discount, freight: commercialNumber(freight), insurance: (correction || fiscalEditor) ? commercialNumber(insurance) : 0, other: (correction || fiscalEditor) ? commercialNumber(otherExpenses) : 0, invoice: totals.total };
-  const openDraftNfePreview = () => setDraftNfePreview({
-    issuer: correction?.draft.issuer || issuerSelection?.snapshot,
-    recipient: selectedClient, recipientName: clientName, recipientDocument: correction?.draft.clientDocument,
-    nature: operationNature, note: noteFields, notes, totals: commercialTotals,
-    items: lines.map(line => {
-      const { product, tax, cfop, code, override } = taxForLine(line);
-      return {
-        ...line, ncm: override?.ncm || tax?.ncm, cfop, icmsCode: code('icmsCode'),
-        taxableUnit: override?.noteItem?.taxableUnit || tax?.taxableUnit,
-        originCode: override?.noteItem?.originCode || (tax?.useCompanyFiscal ? fiscalDefaults?.companyTaxes?.originCode : undefined)
-          || product?.fiscalOriginCode || correction?.draft.items.find(item => item.sku === line.sku)?.fiscalOriginCode,
-      };
-    }),
-  });
+  const openDraftNfePreview = () => {
+    const issuer = resolveFiscalPreviewIssuer(
+      correction?.draft.previewIssuer || correction?.draft.issuer || (!fiscalEditor?.previewIssuer?.document ? issuerSelection?.snapshot : undefined),
+      fiscalEditor?.previewIssuer,
+    );
+    setDraftNfePreview({
+      issuer,
+      recipient: selectedClient ? fiscalPreviewRecipient(selectedClient) : correction?.draft.previewRecipient,
+      recipientName: clientName, recipientDocument: correction?.draft.clientDocument,
+      nature: operationNature, series: fiscalEditor?.series, note: noteFields, notes, totals: commercialTotals,
+      simulationDate: todayIso(), logoUrl: fiscalEditor?.danfeLogo === '__blank__' ? '' : fiscalEditor?.danfeLogo || companyLogoUrl,
+      items: lines.map(line => {
+        const { product, tax, cfop, code, override } = taxForLine(line);
+        return {
+          ...line, ncm: override?.ncm || tax?.ncm, cfop, icmsCode: code('icmsCode'),
+          cest: tax?.cest,
+          pisCst: code('pisCst'), cofinsCst: code('cofinsCst'),
+          ipiCst: override?.noteItem?.ipiCst ?? (tax?.useCompanyFiscal ? fiscalDefaults?.companyTaxes?.ipiCst : tax?.ipiCst),
+          ipiLegalCode: override?.noteItem?.ipiLegalCode ?? (tax?.useCompanyFiscal ? fiscalDefaults?.companyTaxes?.ipiLegalCode : tax?.ipiLegalCode),
+          taxableUnit: override?.noteItem?.taxableUnit || tax?.taxableUnit,
+          originCode: override?.noteItem?.originCode || (tax?.useCompanyFiscal ? fiscalDefaults?.companyTaxes?.originCode : undefined)
+            || product?.fiscalOriginCode || correction?.draft.items.find(item => item.sku === line.sku)?.fiscalOriginCode,
+        };
+      }),
+    });
+  };
   const totalCost = lines.reduce((sum, line) => sum + line.quantity * line.cost, 0);
   const physicalProductCount = lines.filter((line) => line.kind === 'produto').length;
   const estimatedMargin = totals.total > 0 ? ((totals.total - totalCost) / totals.total) * 100 : 0;
@@ -5325,7 +5344,7 @@ function FiscalNumberingDialog({ open, ledger, documentScope, actor, readOnly, o
   </Dialog>;
 }
 
-function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEditor,editorError,onReloadEditor,companyId, catalogRecords, clientRecords, issuerRegistry, records, origin, drafts: receivedDrafts, fiscalPrepareState, config, execution, company, settings, numberingLedger, activeUserName, onClearOrigin, onPrepare, onValidate, onReserveNumber, onContinueIssuance, onRevalidate, onCancel, onOpenCertificate, onNavigate, onSaveNumbering, onNewFiscal, onResumeStandalone, onPreviewDraft, onResolveIssue, onCheckout, onOpenNumbering, resultRequest, onOpenRequestHandled, onReturnFromEditor, onEditorSaved }: { brand?:string; onStatusesChange?: (statuses:Record<string,FiscalEmissionStatus>)=>void; onSaveClient: (client: ClientRecord) => Promise<ConfirmedSave>; fiscalEditor?:FiscalNoteEditorOptions;editorError?:string;onReloadEditor?:(refreshNumbering?:boolean)=>void;companyId: string; catalogRecords: CatalogItem[]; clientRecords: ClientRecord[]; issuerRegistry: FiscalIssuerRegistry; records: CreatedRecord[]; origin: FiscalOrigin | null; drafts: FiscalDraftRecord[]; fiscalPrepareState: Record<string, { loading: boolean; message: string }>; config: FiscalConfig; execution: FiscalExecutionReadiness | null; company: CompanyProfile; settings: ModuleSettings; numberingLedger: FiscalNumberingLedger; activeUserName: string; onClearOrigin: () => void; onPrepare: (draft: FiscalDraftRecord) => void; onValidate: (draft: FiscalDraftRecord) => void; onReserveNumber: (draft: FiscalDraftRecord, expectedVersion: number) => void; onContinueIssuance: (draft: FiscalDraftRecord, expectedVersion: number) => void; onRevalidate: (draft: FiscalDraftRecord) => void; onCancel: (draft: FiscalDraftRecord) => void; onOpenCertificate: () => void; onNavigate: (view: View) => void; onSaveNumbering: (ledger: FiscalNumberingLedger, message: string) => boolean; onNewFiscal: () => void; onResumeStandalone?: (draft:FiscalDraftRecord)=>void; onPreviewDraft?: (draft: FiscalDraftRecord) => FiscalDraftRecord; onResolveIssue?: (draft: FiscalDraftRecord, key: string, productTarget?: string) => void; onCheckout?: (draft: FiscalDraftRecord, action: FiscalCheckoutAction) => Promise<FiscalCheckoutResult>; onOpenNumbering?: () => void; resultRequest?: {draftId: string; requestId: string}; onOpenRequestHandled: (requestId: string) => void; onReturnFromEditor?: () => void; onEditorSaved?: () => void }) {
+function FiscalView({ companyLogoUrl='', brand='#003e73', onStatusesChange, onSaveClient, fiscalEditor,editorError,onReloadEditor,companyId, catalogRecords, clientRecords, issuerRegistry, records, origin, drafts: receivedDrafts, fiscalPrepareState, config, execution, company, settings, numberingLedger, activeUserName, onClearOrigin, onPrepare, onValidate, onReserveNumber, onContinueIssuance, onRevalidate, onCancel, onOpenCertificate, onNavigate, onSaveNumbering, onNewFiscal, onResumeStandalone, onPreviewDraft, onResolveIssue, onCheckout, onOpenNumbering, resultRequest, onOpenRequestHandled, onReturnFromEditor, onEditorSaved }: { companyLogoUrl?:string; brand?:string; onStatusesChange?: (statuses:Record<string,FiscalEmissionStatus>)=>void; onSaveClient: (client: ClientRecord) => Promise<ConfirmedSave>; fiscalEditor?:FiscalNoteEditorOptions;editorError?:string;onReloadEditor?:(refreshNumbering?:boolean)=>void;companyId: string; catalogRecords: CatalogItem[]; clientRecords: ClientRecord[]; issuerRegistry: FiscalIssuerRegistry; records: CreatedRecord[]; origin: FiscalOrigin | null; drafts: FiscalDraftRecord[]; fiscalPrepareState: Record<string, { loading: boolean; message: string }>; config: FiscalConfig; execution: FiscalExecutionReadiness | null; company: CompanyProfile; settings: ModuleSettings; numberingLedger: FiscalNumberingLedger; activeUserName: string; onClearOrigin: () => void; onPrepare: (draft: FiscalDraftRecord) => void; onValidate: (draft: FiscalDraftRecord) => void; onReserveNumber: (draft: FiscalDraftRecord, expectedVersion: number) => void; onContinueIssuance: (draft: FiscalDraftRecord, expectedVersion: number) => void; onRevalidate: (draft: FiscalDraftRecord) => void; onCancel: (draft: FiscalDraftRecord) => void; onOpenCertificate: () => void; onNavigate: (view: View) => void; onSaveNumbering: (ledger: FiscalNumberingLedger, message: string) => boolean; onNewFiscal: () => void; onResumeStandalone?: (draft:FiscalDraftRecord)=>void; onPreviewDraft?: (draft: FiscalDraftRecord) => FiscalDraftRecord; onResolveIssue?: (draft: FiscalDraftRecord, key: string, productTarget?: string) => void; onCheckout?: (draft: FiscalDraftRecord, action: FiscalCheckoutAction) => Promise<FiscalCheckoutResult>; onOpenNumbering?: () => void; resultRequest?: {draftId: string; requestId: string}; onOpenRequestHandled: (requestId: string) => void; onReturnFromEditor?: () => void; onEditorSaved?: () => void }) {
   const actionFlow = useContext(RecordActionFlowContext);
   const completeActions = actionFlow?.complete;
   const [period,setPeriod]=useState<SalePeriod>(monthPeriod(new Date().getFullYear(),new Date().getMonth()));
@@ -5858,7 +5877,7 @@ function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEdi
       if (isNfeAuthorizedState(status.state)) { completeActions?.(); onEditorSaved?.(); }
       closeFiscalEditor();
     };
-    return <NewOrderView onSaveClient={onSaveClient} fiscalEditor={fiscalEditor} companyId={companyId} key={`correct-note-${rejectedDraft.id}`} clientRecords={clientRecords} catalogRecords={catalogRecords.filter(item=>item.category!=='Serviço')} settings={settings} issuerRegistry={issuerRegistry} connected={Boolean(fiscalBridgeOrigin)} initialRecord={initialRecord} fiscalOnly correction={{draft:rejectedDraft,status,consultation:{run:()=>requestFiscalStatus(rejectedDraft,true),loading:statusSync[status.id]?.loading === true,feedback:statusSync[status.id]?.feedback},onOpenDocuments:()=>{completeActions?.();onEditorSaved?.();openFiscalResult(rejectedDraft,status);},onSave:async(note,issue,onRequestAuthorization)=>{
+    return <NewOrderView companyLogoUrl={companyLogoUrl} onSaveClient={onSaveClient} fiscalEditor={fiscalEditor} companyId={companyId} key={`correct-note-${rejectedDraft.id}`} clientRecords={clientRecords} catalogRecords={catalogRecords.filter(item=>item.category!=='Serviço')} settings={settings} issuerRegistry={issuerRegistry} connected={Boolean(fiscalBridgeOrigin)} initialRecord={initialRecord} fiscalOnly correction={{draft:rejectedDraft,status,consultation:{run:()=>requestFiscalStatus(rejectedDraft,true),loading:statusSync[status.id]?.loading === true,feedback:statusSync[status.id]?.feedback},onOpenDocuments:()=>{completeActions?.();onEditorSaved?.();openFiscalResult(rejectedDraft,status);},onSave:async(note,issue,onRequestAuthorization)=>{
       if (['submitted', 'processing'].includes(status.state)) return { ok:false, message:'Use Consultar situação para conferir o resultado desta nota.' };
       if (status.state === 'signed' && (status.environment === 'producao' || status.statusCode !== '217')) {
         if (!issue) return { ok: false, message: 'Os dados da tentativa assinada estão preservados. Conclua a emissão antes de alterar a nota.' };
@@ -5906,16 +5925,51 @@ function FiscalView({ brand='#003e73', onStatusesChange, onSaveClient, fiscalEdi
           onPreview={fiscalBridgeOrigin ? id => requestFiscalDownload(id, 'danfe_pdf', 'preview') : undefined}
           onPreviewDraft={() => {
             const document = sanitizarCnpj(draft.clientDocument);
+            const contact = document ? clientRecords.find(client => sanitizarCnpj(client.document) === document) : undefined;
+            const savedRecipient = draft.previewRecipient;
+            const recipient = {
+              ...fiscalPreviewRecipient(contact),
+              ...Object.fromEntries(Object.entries(savedRecipient || {}).filter(([, value]) => value)),
+            };
+            const issuer = resolveFiscalPreviewIssuer(draft.previewIssuer || draft.issuer, fiscalEditor?.previewIssuer);
+            const sameIssuer = Boolean(issuer.document) && sanitizarCnpj(issuer.document) === sanitizarCnpj(fiscalEditor?.previewIssuer?.document || '');
+            const note = draft.fiscalForm;
+            const date = note?.issueDate || todayIso();
+            const context = fiscalOperationContext({id: draft.originId, client: draft.client, item: '', total: draft.total, documentType: draft.documentType, sourceLabel: draft.sourceLabel}, contact, company);
+            const destination = recipient.state === 'EX' ? 'Exterior'
+              : issuer.state && recipient.state ? issuer.state === recipient.state ? 'Dentro da UF' : 'Fora da UF'
+              : context.destination;
+            const selectedNature = officialCfop(draft.operationNature, date);
+            const ruleContext = {
+              ...context, destination,
+              operation: selectedNature ? cfopOperation(selectedNature) : context.operation,
+              issuePurpose: ({'1':'Normal','2':'Complementar','3':'Ajuste','4':'Devolução'} as Record<string,string>)[note?.purpose || '1'] || 'Normal',
+              presence: note?.presence === '1' || note?.presence === '5' ? 'Presencial' : note?.presence === '2' ? 'Internet' : note?.presence === '0' ? 'Não aplicável' : context.presence,
+            };
+            const match = resolveFiscalMatrixRule({ matrix: settings.fiscal.matrix, documentType: draft.documentType, ...ruleContext });
+            const defaults = sameIssuer ? fiscalEditor?.companyCfops : undefined;
+            const operationCfop = configuredNoteCfop({matrix: settings.fiscal.matrix, context: ruleContext, nature: draft.operationNature, direction: note?.direction, date, defaults});
+            const operationEntry = officialCfop(operationCfop, date);
+            const nature = draft.operationNature || (match.reviewed ? match.rule?.operationNature : undefined) || (operationEntry ? cfopNature(operationEntry) : '');
+            const taxes = sameIssuer ? fiscalEditor?.companyTaxes : undefined;
             setDraftNfePreview({
-              issuer: draft.issuer,
-              recipient: document ? clientRecords.find(client => sanitizarCnpj(client.document) === document) : undefined,
-              recipientName: draft.client, recipientDocument: draft.clientDocument,
-              nature: draft.operationNature, series: draft.series, note: draft.fiscalForm, notes: draft.additionalInfo,
+              issuer, recipient, recipientName: draft.client, recipientDocument: draft.clientDocument,
+              nature, series: /^\d{1,3}$/.test(draft.series) ? draft.series : sameIssuer ? fiscalEditor?.series : undefined,
+              note, notes: draft.additionalInfo, simulationDate: date,
+              logoUrl: fiscalEditor?.danfeLogo === '__blank__' ? '' : fiscalEditor?.danfeLogo || companyLogoUrl,
               totals: draft.commercialTotals,
-              items: draft.items.map(item => ({
-                ...item, originCode: item.fiscalOriginCode,
-                cfop: item.noteCfopOverride || (draft.operationContext?.destination === 'Fora da UF' ? item.cfopInterstate || item.cfopInternal : item.cfopInternal),
-              })),
+              items: draft.items.map(item => {
+                const override = item.noteItemOverrides;
+                const code = (key: 'icmsCode' | 'pisCst' | 'cofinsCst' | 'ipiCst' | 'ipiLegalCode') =>
+                  override?.[key] || (item.useCompanyFiscal ? taxes?.[key] || item[key] : item[key]);
+                return {
+                  ...item, ncm: override?.ncm || item.ncm, taxableUnit: override?.taxableUnit || item.taxableUnit,
+                  originCode: override?.originCode || (item.useCompanyFiscal ? taxes?.originCode : undefined) || item.fiscalOriginCode,
+                  cfop: noteItemCfop({manual: item.noteCfopOverride || override?.cfop || undefined, product: item, operationCfop, destination}),
+                  icmsCode: code('icmsCode'), pisCst: code('pisCst'), cofinsCst: code('cofinsCst'),
+                  ipiCst: code('ipiCst'), ipiLegalCode: code('ipiLegalCode'),
+                };
+              }),
             });
           }}
           onPrint={fiscalBridgeOrigin ? id => requestFiscalDownload(id, 'danfe_pdf', 'print') : undefined}
@@ -9883,7 +9937,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
           onRestoreOrder={restoreCanceledOrder}
         />}
         {view==='novo_pedido'&&standaloneFiscal&&!realFiscalEditor&&<section role="alert"><p>{editorError||'Carregando dados do perfil para a emissão…'}</p><BotaoAcaoCompacto onClick={()=>void loadRealFiscalEditor()}>Tentar novamente</BotaoAcaoCompacto></section>}
-        {view === 'novo_pedido' && (!standaloneFiscal||realFiscalEditor) && <NewOrderView findSavedOrder={operationId => created.find(record => record.type === 'pedido' && record.persistence?.operationId === operationId)} navigationRef={editorNavigationRef} onBusyChange={setEditorSaving} onSaveClient={saveClient} clientPriceTables={realFiscalEditor?.priceTables} companyFiscalDefaults={realFiscalEditor} stockControlEnabled={stockControls.enabled} commercialPricing={quotePricing} fiscalEditor={standaloneFiscal?realFiscalEditor:undefined} companyId={managementCatalogBridge?.companyId || ''} key={standaloneFiscal ? 'nova-nota-avulsa' : editingOrder?.persistence?.operationId || editingOrder?.id || 'novo-pedido'} clientRecords={clientRecords} customerOptionsState={customerOptionsState} catalogRecords={standaloneFiscal ? catalogRecords.filter((item) => item.category !== 'Serviço') : catalogRecords} settings={moduleSettings} issuerRegistry={fiscalIssuerRegistry} connected={Boolean(managementCatalogBridge)} initialClient={commercialClient} initialSku={commercialSku} initialRecord={editingOrder} fiscalOnly={standaloneFiscal} standaloneAuthorization={standaloneFiscal ? standaloneAuthorization : undefined} onFiscalCreated={saveStandaloneFiscal} onOpenFiscalDocuments={draftId=>{setFiscalResultRequest({draftId,requestId:crypto.randomUUID()});leaveStandaloneFiscal();}} onFiscalCorrection={result=>{const key=fiscalCheckoutCorrection(result);if(!key||!authorize(fiscalCorrectionAction(key).permission,'corrigir a configuração fiscal'))return;if(key==='numbering'){fiscalNumberingTargetRef.current=result.draftId;setFiscalNumberingOpen(true);}else if(key==='certificado')setCertificateOpen(true);else if(key==='submission-status'&&result.draftId){setFiscalResultRequest({draftId:result.draftId,requestId:crypto.randomUUID()});setStandaloneFiscal(false);setView('fiscal');}}} onCancel={() => { if(standaloneFiscal && standaloneAuthorization){leaveStandaloneFiscal();return;} setStandaloneFiscal(false); setEditingOrder(null); navigate(commercialReturnView, true); }} onCreated={createRecord}/>}
+        {view === 'novo_pedido' && (!standaloneFiscal||realFiscalEditor) && <NewOrderView companyLogoUrl={companyLogoUrl} findSavedOrder={operationId => created.find(record => record.type === 'pedido' && record.persistence?.operationId === operationId)} navigationRef={editorNavigationRef} onBusyChange={setEditorSaving} onSaveClient={saveClient} clientPriceTables={realFiscalEditor?.priceTables} companyFiscalDefaults={realFiscalEditor} stockControlEnabled={stockControls.enabled} commercialPricing={quotePricing} fiscalEditor={standaloneFiscal?realFiscalEditor:undefined} companyId={managementCatalogBridge?.companyId || ''} key={standaloneFiscal ? 'nova-nota-avulsa' : editingOrder?.persistence?.operationId || editingOrder?.id || 'novo-pedido'} clientRecords={clientRecords} customerOptionsState={customerOptionsState} catalogRecords={standaloneFiscal ? catalogRecords.filter((item) => item.category !== 'Serviço') : catalogRecords} settings={moduleSettings} issuerRegistry={fiscalIssuerRegistry} connected={Boolean(managementCatalogBridge)} initialClient={commercialClient} initialSku={commercialSku} initialRecord={editingOrder} fiscalOnly={standaloneFiscal} standaloneAuthorization={standaloneFiscal ? standaloneAuthorization : undefined} onFiscalCreated={saveStandaloneFiscal} onOpenFiscalDocuments={draftId=>{setFiscalResultRequest({draftId,requestId:crypto.randomUUID()});leaveStandaloneFiscal();}} onFiscalCorrection={result=>{const key=fiscalCheckoutCorrection(result);if(!key||!authorize(fiscalCorrectionAction(key).permission,'corrigir a configuração fiscal'))return;if(key==='numbering'){fiscalNumberingTargetRef.current=result.draftId;setFiscalNumberingOpen(true);}else if(key==='certificado')setCertificateOpen(true);else if(key==='submission-status'&&result.draftId){setFiscalResultRequest({draftId:result.draftId,requestId:crypto.randomUUID()});setStandaloneFiscal(false);setView('fiscal');}}} onCancel={() => { if(standaloneFiscal && standaloneAuthorization){leaveStandaloneFiscal();return;} setStandaloneFiscal(false); setEditingOrder(null); navigate(commercialReturnView, true); }} onCreated={createRecord}/>}
         {view === 'novo_orcamento' && (managementCatalogBridge && !quotePricing
           ? <>
             {currentQuotePricing?.error
@@ -9911,7 +9965,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
             controls={stockControls} alertTarget={stockAlertTarget}
           />
         )}
-        {view === 'fiscal' && <FiscalView brand={profileColor} onSaveClient={saveClient} fiscalEditor={realFiscalEditor} editorError={editorError} onReloadEditor={refreshNumbering=>void loadRealFiscalEditor(refreshNumbering)}
+        {view === 'fiscal' && <FiscalView companyLogoUrl={companyLogoUrl} brand={profileColor} onSaveClient={saveClient} fiscalEditor={realFiscalEditor} editorError={editorError} onReloadEditor={refreshNumbering=>void loadRealFiscalEditor(refreshNumbering)}
           companyId={managementCatalogBridge?.companyId || ''}
           catalogRecords={catalogRecords} clientRecords={clientRecords} issuerRegistry={fiscalIssuerRegistry} records={created}
           origin={fiscalOrigin}

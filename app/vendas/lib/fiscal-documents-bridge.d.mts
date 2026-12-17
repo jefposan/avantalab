@@ -3,3 +3,8 @@ export const STANDALONE_FISCAL_SAVE_REQUEST_TYPE: 'AVANTALAB_VENDAS_FISCAL_AVULS
 export const STANDALONE_FISCAL_SAVE_RESPONSE_TYPE: 'AVANTALAB_VENDAS_FISCAL_AVULSA_SAVED_V1';
 export type PersistedFiscalDocument = Readonly<Record<string, any>>;
 export function parseFiscalDocumentsMessage(data: unknown): Readonly<{ companyId: string; documents: readonly PersistedFiscalDocument[] }> | null;
+export type FiscalPreviewIssuer = Readonly<{ establishmentId: string; document: string; legalName: string; tradeName: string; state: string; city: string; cityCode: string; cep: string; street: string; number: string; complement: string; district: string; phone: string; stateRegistration: string; taxRegime: string }>;
+export type FiscalPreviewRecipient = Readonly<{ document: string; legalName: string; fiscal: string; stateRegistration: string; street: string; number: string; complement: string; district: string; cityName: string; state: string; cep: string; phone: string }>;
+export function fiscalPreviewIssuer(value: unknown): FiscalPreviewIssuer;
+export function fiscalPreviewRecipient(value: unknown): FiscalPreviewRecipient;
+export function resolveFiscalPreviewIssuer(value: unknown, candidate: unknown): FiscalPreviewIssuer;

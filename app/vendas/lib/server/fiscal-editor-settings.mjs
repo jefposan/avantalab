@@ -1,3 +1,4 @@
+import {fiscalPreviewIssuer} from '../fiscal-documents-bridge.mjs';
 import {padroesFiscaisEmpresa} from '../../../lib/fiscal-produto.mjs';
 import {createCompanyFiscalDefaultsRepository,validateCompanyFiscalDefaults} from '../fiscal-company-defaults.mjs';
 import {evaluateAccessDecision} from '../access-control.mjs';
@@ -18,7 +19,7 @@ export function createFiscalEditorSettingsRepository({pool,issuerResolver,enviro
  }
  return {loadDefaults:defaults.load,loadPricing,
  async load(companyId){
-  const issuer=await issuerResolver?.({companyId});
+  const issuer=await issuerResolver?.({companyId,includeDanfeLogo:true});
   const [pricing,messages,numbering]=await Promise.all([
    loadPricing(companyId),
  pool.query('select id,titulo,destino,mensagem from public.vendas_fiscal_mensagens where empresa_id=$1 order by titulo,id',[companyId]),
@@ -27,7 +28,7 @@ export function createFiscalEditorSettingsRepository({pool,issuerResolver,enviro
     order by updated_at desc limit 1`,[companyId,issuer?.establishmentId||companyId,environment]),
   ]);
   const fiscal=issuer?.fiscalConfiguration||{};
-  return {...pricing,companyTaxes:padroesFiscaisEmpresa(issuer),
+  return {...pricing,previewIssuer:fiscalPreviewIssuer(issuer),danfeLogo:issuer?.danfeLogo || '',companyTaxes:padroesFiscaisEmpresa(issuer),
    companyCfops:{internal:String(fiscal.cfopInternal||''),interstate:String(fiscal.cfopInterstate||'')},
    series:numbering.rows[0]?.series == null ? '' : String(Number(numbering.rows[0].series)),number:'',
    messages:messages.rows.map(m=>({id:m.id,title:m.titulo,target:m.destino,text:m.mensagem}))};

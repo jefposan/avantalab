@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "04cbb895e1df7fab94deb1cd3a8c412364a1f313",
+  "baseSha": "893fd05493d7dbbcebb3781ad16b9ebe5fdd2102",
   "configuracoesAlteradas": [],
   "resumos": {
-    "vendas": "pré-visualizar NF-e antes da emissão e detalhar os tributos no DANFE"
+    "vendas": "simular tributos e completar os dados da prévia da NF-e"
   }
 }

@@ -1,3 +1,5 @@
+import { fiscalPreviewIssuer, fiscalPreviewRecipient } from '../fiscal-documents-bridge.mjs';
+import { NOTE_ITEM_KEYS } from '../fiscal-note-item.mjs';
 import { evaluateAccessDecision } from '../access-control.mjs';
 
 export const COMMERCIAL_FISCAL_CENTER_REFERENCE = '2026-09-04';
@@ -10,6 +12,10 @@ const timestamp = (value) => value instanceof Date ? value.toISOString() : text(
 function mapFiscalItem(value) {
   const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const fiscal = source.fiscal && typeof source.fiscal === 'object' && !Array.isArray(source.fiscal) ? source.fiscal : {};
+  const overrides = fiscal.noteItemOverrides && typeof fiscal.noteItemOverrides === 'object'
+    ? Object.fromEntries(NOTE_ITEM_KEYS.filter(key => typeof fiscal.noteItemOverrides[key] === 'string')
+      .map(key => [key, text(fiscal.noteItemOverrides[key], key === 'name' ? 120 : 20)]))
+    : undefined;
   return Object.freeze({
     productId: text(source.productId, 80), itemType: source.itemType === 'servico' ? 'servico' : 'produto',
     sku: text(source.sku, 80), name: text(source.name, 180), description: text(source.description, 500),
@@ -18,6 +24,7 @@ function mapFiscalItem(value) {
     fiscalReady: source.fiscalReady === true,
     fiscal: Object.freeze({
       ...(typeof fiscal.useCompanyFiscal === 'boolean' ? { useCompanyFiscal: fiscal.useCompanyFiscal } : {}),
+      noteItemOverrides: overrides, noteCfopOverride: text(fiscal.noteCfopOverride, 4), gtin: text(fiscal.gtin, 14),
       ncm: text(fiscal.ncm, 8), cest: text(fiscal.cest, 7), taxableUnit: text(fiscal.taxableUnit || fiscal.unidadeTributavel, 20),
       municipalServiceCode: text(fiscal.municipalServiceCode || fiscal.codigoTributacaoMunicipal, 40),
       nationalServiceCode: text(fiscal.nationalServiceCode || fiscal.codigoTributacaoNacional, 40),
@@ -27,7 +34,7 @@ function mapFiscalItem(value) {
       cfopInternal: text(fiscal.cfopInternal || fiscal.cfop || fiscal.cfopPadrao, 10),
       cfopInterstate: text(fiscal.cfopInterstate, 10), icmsCode: text(fiscal.icmsCode || fiscal.csosn || fiscal.cst, 10),
       pisCst: text(fiscal.pisCst || fiscal.cstPis, 10), cofinsCst: text(fiscal.cofinsCst || fiscal.cstCofins, 10),
-      ipiCst: text(fiscal.ipiCst || fiscal.cstIpi, 10), ibsCbsCst: text(fiscal.ibsCbsCst || fiscal.cstIbsCbs, 10),
+      ipiCst: text(fiscal.ipiCst || fiscal.cstIpi, 10), ipiLegalCode: text(fiscal.ipiLegalCode || fiscal.enquadramentoIpi, 3), ibsCbsCst: text(fiscal.ibsCbsCst || fiscal.cstIbsCbs, 10),
       ibsCbsClassification: text(fiscal.ibsCbsClassification || fiscal.classificacaoIbsCbs, 40),
     }),
   });
@@ -66,14 +73,8 @@ function mapDocument(row) {
     paymentDetails: payment.details ? {integrationType:text(payment.details.integrationType,1),institutionDocument:text(payment.details.institutionDocument,14),authorizationCode:text(payment.details.authorizationCode,128)} : undefined,
     paymentInstallments: number(payment.installments),
     paymentFirstDueDate: text(payment.firstDueDate,10),
-    issuer: Object.freeze({
-      establishmentId: text(issuer.establishmentId, 80),
-      document: text(issuer.document, 20),
-      legalName: text(issuer.legalName, 180),
-      tradeName: text(issuer.tradeName, 180),
-      city: text(issuer.city, 120),
-      state: text(issuer.state, 2),
-    }),
+    issuer: fiscalPreviewIssuer(issuer),
+    recipient: fiscalPreviewRecipient(customer),
     items: Object.freeze((Array.isArray(row.itens_retrato) ? row.itens_retrato : []).slice(0, 500).map(mapFiscalItem)),
     totals: Object.freeze({
       additionalInfo: text(totals.additionalInfo, 5000),

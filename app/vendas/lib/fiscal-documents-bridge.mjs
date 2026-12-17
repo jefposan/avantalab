@@ -11,6 +11,43 @@ const text = (value, max = 1000) => String(value ?? '').trim().slice(0, max);
 const number = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
 const object = (value) => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
 
+export function fiscalPreviewIssuer(value) {
+  const source = object(value);
+  return Object.freeze({
+    establishmentId: text(source.establishmentId, 80),
+    document: text(source.document, 20), legalName: text(source.legalName, 180), tradeName: text(source.tradeName, 180),
+    state: text(source.state || source.uf, 2), city: text(source.city, 120), cityCode: text(source.cityCode, 7),
+    cep: text(source.cep || source.postalCode, 12), street: text(source.street, 120), number: text(source.number, 60),
+    complement: text(source.complement, 120), district: text(source.district, 120), phone: text(source.phone, 24),
+    stateRegistration: text(source.stateRegistration, 25), taxRegime: text(source.taxRegime, 60),
+  });
+}
+
+export function resolveFiscalPreviewIssuer(value, candidate) {
+  const saved = fiscalPreviewIssuer(value);
+  const current = fiscalPreviewIssuer(candidate);
+  const documentKey = value => value.replace(/[^A-Z0-9]/gi, '').toUpperCase();
+  const savedDocument = documentKey(saved.document);
+  const matches = savedDocument
+    ? savedDocument === documentKey(current.document)
+    : !saved.establishmentId || saved.establishmentId === current.establishmentId;
+  if (!matches) return saved;
+  return Object.freeze({ ...current, ...Object.fromEntries(Object.entries(saved).filter(([, field]) => field)) });
+}
+
+export function fiscalPreviewRecipient(value) {
+  const source = object(value);
+  const address = object(source.address);
+  return Object.freeze({
+    document: text(source.document, 20), legalName: text(source.legalName || source.name || source.displayName, 180),
+    fiscal: text(source.stateRegistrationIndicator || source.fiscal, 40), stateRegistration: text(source.stateRegistration, 25),
+    street: text(address.street || source.street, 120), number: text(address.number || source.number, 60),
+    complement: text(address.complement || source.complement, 120), district: text(address.district || source.district, 120),
+    cityName: text(address.city || source.cityName || source.city, 120), state: text(address.state || source.state, 2),
+    cep: text(address.postalCode || source.cep, 12), phone: text(source.phone, 24),
+  });
+}
+
 function item(value) {
   const source = object(value);
   return Object.freeze({
@@ -50,7 +87,6 @@ function document(value) {
     accessKey: /^[0-9]{6}[A-Z0-9]{12}[0-9]{26}$/.test(text(rawEmission.accessKey, 44)) ? text(rawEmission.accessKey, 44) : '',
     updatedAt: text(rawEmission.updatedAt, 40),
   }) : null;
-  const issuer = object(source.issuer);
   const totals = object(source.totals);
   return Object.freeze({
     draftId,
@@ -69,11 +105,8 @@ function document(value) {
     paymentDetails: source.paymentDetails ? {integrationType:text(source.paymentDetails.integrationType,1),institutionDocument:text(source.paymentDetails.institutionDocument,14),authorizationCode:text(source.paymentDetails.authorizationCode,128)} : undefined,
     paymentInstallments: number(source.paymentInstallments),
     paymentFirstDueDate: text(source.paymentFirstDueDate,10),
-    issuer: Object.freeze({
-      establishmentId: text(issuer.establishmentId, 80), document: text(issuer.document, 20),
-      legalName: text(issuer.legalName, 180), tradeName: text(issuer.tradeName, 180),
-      city: text(issuer.city, 120), state: text(issuer.state, 2),
-    }),
+    issuer: fiscalPreviewIssuer(source.issuer),
+    recipient: fiscalPreviewRecipient(source.recipient),
     items: Object.freeze((Array.isArray(source.items) ? source.items : []).slice(0, 500).map(item).filter((entry) => entry.name)),
     totals: Object.freeze({
       additionalInfo: text(totals.additionalInfo, 5000),

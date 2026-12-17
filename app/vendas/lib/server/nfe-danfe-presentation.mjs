@@ -2,7 +2,7 @@ import {PDFDocument} from 'pdf-lib';
 import sharp from 'sharp';
 import {buildNfeDanfe,nfeDanfeLogoPlacement} from './nfe-danfe.mjs';
 
-export const DANFE_LAYOUT_VERSION='2026-12-17.4';
+export const DANFE_LAYOUT_VERSION='2026-12-17.5';
 
 export async function buildPresentedNfeDanfe({ logoBytes, ...source } = {}) {
   let logo;

@@ -164,6 +164,7 @@ function drawIssuerIdentity(commands, issuer, y, logoBottomMm) {
   const tradeName = ascii(issuer.tradeName);
   const hasTradeName = tradeName && tradeName.toLowerCase() !== legalName.toLowerCase();
   const nameWidth = 47 * MM;
+  const nameX = 35 * MM;
   let primarySize = 9;
   let legalSize = 6.8;
   let primaryLines = fitLines(hasTradeName ? tradeName : legalName, nameWidth, primarySize, true);
@@ -185,11 +186,15 @@ function drawIssuerIdentity(commands, issuer, y, logoBottomMm) {
     ? nameBottom - (3.5 * (primaryLines.length - 1) + 3 * legalLines.length) * lineScale
     : 33;
   const firstLegal = alignToBase ? nameBottom - (legalLines.length - 1) * 3 * lineScale : 43;
-  primaryLines.forEach((entry,i)=>text(commands,entry,35*MM,at(y(firstPrimary+i*3.5*lineScale)),primarySize,true));
-  legalLines.forEach((entry,i)=>text(commands,entry,35*MM,at(y(firstLegal+i*3*lineScale)),legalSize));
+  primaryLines.forEach((entry,i)=>text(commands,entry,nameX,at(y(firstPrimary+i*3.5*lineScale)),primarySize,true));
+  legalLines.forEach((entry,i)=>text(commands,entry,nameX,at(y(firstLegal+i*3*lineScale)),legalSize));
 
-  const address = `${issuer.address.street}, ${issuer.address.number}${issuer.address.complement ? ` - ${issuer.address.complement}` : ''} - ${issuer.address.district}`;
-  const location = `${issuer.address.city}/${issuer.address.state} - CEP ${cepMask(issuer.address.cep)}${issuer.address.phone ? ` - Fone ${issuer.address.phone}` : ''}`;
+  const address = presented
+    ? [[issuer.address.street, issuer.address.number].filter(Boolean).join(', '), issuer.address.complement, issuer.address.district].filter(Boolean).join(' - ')
+    : `${issuer.address.street}, ${issuer.address.number}${issuer.address.complement ? ` - ${issuer.address.complement}` : ''} - ${issuer.address.district}`;
+  const location = presented
+    ? [[issuer.address.city, issuer.address.state].filter(Boolean).join('/'), issuer.address.cep && `CEP ${cepMask(issuer.address.cep)}`, issuer.address.phone && `Fone ${issuer.address.phone}`].filter(Boolean).join(' - ')
+    : `${issuer.address.city}/${issuer.address.state} - CEP ${cepMask(issuer.address.cep)}${issuer.address.phone ? ` - Fone ${issuer.address.phone}` : ''}`;
   const width = 74 * MM;
   let addressSize = 7;
   let locationSize = 6.5;
@@ -218,22 +223,64 @@ function drawIssuerIdentity(commands, issuer, y, logoBottomMm) {
 
 function commonHeader(commands, data, pageNumber, pageCount, firstPage) {
  const offset=firstPage?0:-CONTINUATION_HEADER_SHIFT_MM;const y=value=>value+offset;
- if(firstPage && data.preview){
-   frame(commands,5,5,200,14,'0.95 0.95 0.95');
-   text(commands,'PRE-VISUALIZACAO DA NF-e - SEM VALOR FISCAL',MARGIN,at(13.4),13,true,'center',CONTENT_WIDTH);
- }else if(firstPage){frame(commands,5,5,165,14);wrap(`RECEBEMOS DE ${data.issuer.name} OS PRODUTOS CONSTANTES DA NOTA FISCAL INDICADA AO LADO.`,115,2).forEach((entry,i)=>text(commands,entry,7*MM,at(8.5+i*2.8),5.7));text(commands,'DATA DE RECEBIMENTO',7*MM,at(17),5.3);text(commands,'IDENTIFICACAO E ASSINATURA DO RECEBEDOR',55*MM,at(17),5.3);frame(commands,170,5,35,14);text(commands,`NF-e N. ${String(data.number).padStart(9,'0')}`,172*MM,at(11),8,true);text(commands,`SERIE ${String(data.series).padStart(3,'0')}`,180*MM,at(16),7,true);}
+ const series = data.preview && !/^\d{1,3}$/.test(data.series ?? '') ? '-' : String(data.series).padStart(3,'0');
+ if(firstPage){
+   frame(commands,5,5,165,14);
+   if(data.preview){
+     text(commands,'PRE-VISUALIZACAO DA NF-e - SEM VALOR FISCAL',7*MM,at(11),8,true);
+     text(commands,'NOTA SIMULADA PARA CONFERENCIA',7*MM,at(16),6);
+   }else{
+     wrap(`RECEBEMOS DE ${data.issuer.name} OS PRODUTOS CONSTANTES DA NOTA FISCAL INDICADA AO LADO.`,115,2)
+       .forEach((entry,index)=>text(commands,entry,7*MM,at(8.5+index*2.8),5.7));
+     text(commands,'DATA DE RECEBIMENTO',7*MM,at(17),5.3);
+     text(commands,'IDENTIFICACAO E ASSINATURA DO RECEBEDOR',55*MM,at(17),5.3);
+   }
+   frame(commands,170,5,35,14);
+   text(commands,data.preview ? 'NF-e A emitir' : `NF-e N. ${String(data.number).padStart(9,'0')}`,172*MM,at(11),8,true);
+   text(commands,`SERIE ${series}`,180*MM,at(16),7,true);
+ }
  frame(commands,5,y(22),80,43);text(commands,'IDENTIFICACAO DO EMITENTE',7*MM,at(y(26)),5.5);
  if(data.issuer.taxRegimeCode) {
    const regime = data.issuer.reformRegime ? `  |  Apuracao IBS/CBS ${data.issuer.reformRegime}` : '';
    text(commands,`CRT ${data.issuer.taxRegimeCode}${regime}`,43*MM,at(y(26)),6.1,true,'right',39*MM);
  }
  drawIssuerIdentity(commands, data.issuer, y, data.logoBottomMm);
- frame(commands,85,y(22),26,43);text(commands,'DANFE',87*MM,at(y(30)),15,true);['Documento Auxiliar','da Nota Fiscal','Eletronica'].forEach((v,i)=>text(commands,v,87*MM,at(y(35+i*3)),6));text(commands,data.operationType==='0'?'0 - ENTRADA':'1 - SAIDA',89*MM,at(y(46)),7,true);text(commands,data.preview?'N. A emitir':`N. ${String(data.number).padStart(9,'0')}`,87*MM,at(y(52)),8,true);text(commands,data.preview?`SERIE ${data.series || '-'}`:`SERIE ${String(data.series).padStart(3,'0')}`,90*MM,at(y(57)),7,true);text(commands,`FOLHA ${pageNumber}/${pageCount}`,90*MM,at(y(62)),6.5);
- frame(commands,111,y(22),94,43);
+ const centered = data.presented || data.preview;
+ const right = centered ? 117 : 111;
+ const direction = data.operationType === '0' ? '0 - ENTRADA' : '1 - SAIDA';
+ const invoiceNumber = data.preview ? 'N. A emitir' : `N. ${String(data.number).padStart(9,'0')}`;
+ frame(commands,85,y(22),right-85,43);
+ if(centered){
+   const centerLine = (value, top, size, bold = false) =>
+     text(commands,value,87*MM,at(y(top)),size,bold,'center',(right-89)*MM);
+   centerLine('DANFE',29.5,14.5,true);
+   centerLine('Documento Auxiliar da',34,6);
+   centerLine('Nota Fiscal Eletronica',37.2,6);
+   centerLine(direction,44.4,7,true);
+   centerLine(invoiceNumber,51,8,true);
+   centerLine(`SERIE ${series}`,56.4,7,true);
+   centerLine(`FOLHA ${pageNumber}/${pageCount}`,61.8,6.5);
+ }else{
+   text(commands,'DANFE',87*MM,at(y(30)),15,true);
+   ['Documento Auxiliar','da Nota Fiscal','Eletronica'].forEach((value,index)=>text(commands,value,87*MM,at(y(35+index*3)),6));
+   text(commands,direction,89*MM,at(y(46)),7,true);
+   text(commands,invoiceNumber,87*MM,at(y(52)),8,true);
+   text(commands,`SERIE ${series}`,90*MM,at(y(57)),7,true);
+   text(commands,`FOLHA ${pageNumber}/${pageCount}`,90*MM,at(y(62)),6.5);
+ }
+ frame(commands,right,y(22),205-right,43);
  if(data.preview){
-   text(commands,'SEM VALOR FISCAL',113*MM,at(y(39)),12,true,'center',90*MM);
-   text(commands,'PREVIA PARA CONFERENCIA',113*MM,at(y(48)),8,true,'center',90*MM);
- }else{commands.push(...barcodeCommands(data.accessKey,116*MM,at(y(37)),84*MM,10*MM));text(commands,'CHAVE DE ACESSO',113*MM,at(y(41)),5.5,true);text(commands,accessKeyMask(data.accessKey),113*MM,at(y(46)),6.4,true);text(commands,'Consulta de autenticidade no portal nacional da NF-e',115*MM,at(y(51)),5.8);text(commands,'www.nfe.fazenda.gov.br/portal ou no site da Sefaz autorizadora',113*MM,at(y(55)),5.4);text(commands,'PROTOCOLO DE AUTORIZACAO DE USO',113*MM,at(y(59)),5.5);text(commands,`${data.protocolNumber} - ${dateTime(data.protocolReceivedAt)}`,117*MM,at(y(63)),6.5,true);
+   text(commands,'SEM VALOR FISCAL',(right+2)*MM,at(y(39)),12,true,'center',(201-right)*MM);
+   text(commands,'PREVIA PARA CONFERENCIA',(right+2)*MM,at(y(48)),8,true,'center',(201-right)*MM);
+ }else{
+   const labelX = (right+2)*MM;
+   commands.push(...barcodeCommands(data.accessKey,(centered ? right+2 : 116)*MM,at(y(37)),84*MM,10*MM));
+   text(commands,'CHAVE DE ACESSO',labelX,at(y(41)),5.5,true);
+   text(commands,accessKeyMask(data.accessKey),labelX,at(y(46)),6.4,true);
+   text(commands,'Consulta de autenticidade no portal nacional da NF-e',(centered ? right+2 : 115)*MM,at(y(51)),5.8);
+   text(commands,'www.nfe.fazenda.gov.br/portal ou no site da Sefaz autorizadora',labelX,at(y(55)),5.4);
+   text(commands,'PROTOCOLO DE AUTORIZACAO DE USO',labelX,at(y(59)),5.5);
+   text(commands,`${data.protocolNumber} - ${dateTime(data.protocolReceivedAt)}`,(centered ? right+2 : 117)*MM,at(y(63)),6.5,true);
  }
  return at(y(65));
 }
@@ -295,8 +342,8 @@ function fiscalItemRow(item) {
   const showTaxableQuantity = taxableQuantity && (differentTaxableUnit || taxableQuantity !== commercialQuantity);
   const details = [
     [item.code, item.ncm && `NCM ${item.ncm}`, item.cest && `CEST ${item.cest}`, /^\d+$/.test(item.gtin || '') && `GTIN ${item.gtin}`],
-    [item.description, item.additionalInfo, item.taxes.classification && `cClassTrib ${item.taxes.classification}`, item.simpleActivity && `Ativ. Simples ${item.simpleActivity}`],
-    [item.taxClassification, item.cfop && `CFOP ${item.cfop}`, item.taxes.situation && `CST IBS/CBS ${item.taxes.situation}`],
+    [item.description, item.additionalInfo, item.pendingTaxes?.length && `Apuracao pendente: ${item.pendingTaxes.join(', ')}`, item.taxes.classification && `cClassTrib ${item.taxes.classification}`, item.simpleActivity && `Ativ. Simples ${item.simpleActivity}`],
+    [item.taxClassification, item.cfop && `CFOP ${item.cfop}`, ...(item.contributionCodes || []), item.taxes.situation && `CST IBS/CBS ${item.taxes.situation}`],
     [commercialQuantity, item.unit, showTaxableQuantity && `Trib. ${taxableQuantity} ${item.taxableUnit}`],
     [commercialUnitPrice, showTaxablePrice && `Trib. ${taxableUnitPrice}/${item.taxableUnit}`,
       item.netUnitValue && `Liq. ${fiscalDecimal(item.netUnitValue)}`],
@@ -379,7 +426,7 @@ function drawFirstPage(commands, data, items, pageNumber, pageCount, sampleMode)
  const natureLines=fitLines(data.nature,120*MM-8,7.3,true);const natureHeight=Math.max(15,8+3.2*natureLines.length);const delta=natureHeight-15;
  labelCell(commands,'Natureza da operacao',data.nature,5,67,120,natureHeight,{bold:true,maxChars:82,maxLines:natureLines.length,size:7.3});labelCell(commands,'Inscricao estadual',data.issuer.stateRegistration,125,67,40,natureHeight);labelCell(commands,'IE do substituto tributario',data.issuer.substituteRegistration,165,67,40,natureHeight);
  const y=v=>v+delta;sectionBand(commands,'DESTINATARIO / REMETENTE',y(86));
- labelCell(commands,'Nome / razao social',data.recipient.name,5,y(91),116,13,{bold:true,maxLines:2});labelCell(commands,'CNPJ / CPF',documentMask(data.recipient.document),121,y(91),43,13);labelCell(commands,'Data da emissao',dateTime(data.issueDate),164,y(91),41,13,{size:7.2,maxChars:24});
+ labelCell(commands,'Nome / razao social',data.recipient.name,5,y(91),116,13,{bold:true,maxLines:2});labelCell(commands,'CNPJ / CPF',documentMask(data.recipient.document),121,y(91),43,13);labelCell(commands,data.preview ? 'Data simulada' : 'Data da emissao',dateTime(data.issueDate),164,y(91),41,13,{size:7.2,maxChars:24});
  const address = data.preview
    ? [data.recipient.address.street, data.recipient.address.number, data.recipient.address.complement].filter(Boolean).join(', ')
    : `${data.recipient.address.street}, ${data.recipient.address.number}${data.recipient.address.complement?` - ${data.recipient.address.complement}`:''}`;
@@ -391,7 +438,11 @@ function drawFirstPage(commands, data, items, pageNumber, pageCount, sampleMode)
    return data.preview && value == null ? '-' : money(value);
  };
  ['Base de calculo do ICMS','Valor do ICMS','Base de calculo do ICMS ST','Valor do ICMS ST','Valor total dos produtos'].forEach((label,i)=>labelCell(commands,label,totalAmount(['vBC','vICMS','vBCST','vST','vProd'][i]),5+i*40,y(139),40,12,{bold:i===4}));
- ['Valor do frete','Valor do seguro','Desconto','Outras despesas','Valor do IPI','Valor total da nota'].forEach((label,i)=>labelCell(commands,label,totalAmount(['vFrete','vSeg','vDesc','vOutro','vIPI','vNF'][i]),5+i*200/6,y(151),200/6,12,{bold:i===5}));
+ const expenses = [['Valor do frete', 'vFrete'], ['Valor do seguro', 'vSeg'], ['Desconto', 'vDesc'], ['Outras despesas', 'vOutro'], ['Valor do IPI', 'vIPI']];
+ if (data.preview) expenses.push(['Valor do PIS', 'vPIS'], ['Valor da COFINS', 'vCOFINS']);
+ expenses.push(['Valor total da nota', 'vNF']);
+ const expenseCellWidth = 200 / expenses.length;
+ expenses.forEach(([label,key],index)=>labelCell(commands,label,totalAmount(key),5+index*200/expenses.length,y(151),expenseCellWidth,12,{bold:key==='vNF'}));
  drawReformTotals(commands, data.reformTotals, y(163));
  const offset = delta + reformTotalHeight(data.reformTotals);
  const belowTotals = value => value + offset;
@@ -423,7 +474,7 @@ function drawContinuationPage(commands, data, items, pageNumber, pageCount, samp
   }
 }
 
-function buildPdf(pageCommands) {
+function buildPdf(pageCommands, preview) {
   const encoder = new TextEncoder();
   const pageCount = pageCommands.length;
   const pageObjectStart = 5;
@@ -435,7 +486,7 @@ function buildPdf(pageCommands) {
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
   ];
-  pageCommands.forEach((_, index) => objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentObjectStart + index} 0 R >>`));
+  pageCommands.forEach((_, index) => objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${preview ? ' /ExtGState << /GSPreview << /Type /ExtGState /ca 0.20 >> >>' : ''} >> /Contents ${contentObjectStart + index} 0 R >>`));
   pageCommands.forEach((commands) => {
     const stream = commands.join('\n');
     objects.push(`<< /Length ${encoder.encode(stream).length} >>\nstream\n${stream}\nendstream`);
@@ -479,5 +530,14 @@ export function renderNfeDanfe(data, sampleMode = false) {
     return commands;
   });
   extraChunks.forEach((lines,index)=>{const commands=[];drawAdditionalPage(commands,data,lines,chunks.length+index+1,pageCount,Boolean(sampleMode));pageCommands.push(commands);});
-  return { pdf: buildPdf(pageCommands), pageCount };
+  if (data.preview) {
+    const watermark = 'NOTA SIMULADA - SEM VALOR FISCAL';
+    const width = textWidth(watermark, 27, true);
+    const x = (PAGE_WIDTH - width * 0.866) / 2;
+    const y = (PAGE_HEIGHT - width * 0.5) / 2;
+    for (const commands of pageCommands) {
+      commands.push(`q /GSPreview gs 0.58 g BT /F2 27 Tf 0.866 0.5 -0.5 0.866 ${x.toFixed(2)} ${y.toFixed(2)} Tm (${watermark}) Tj ET Q`);
+    }
+  }
+  return { pdf: buildPdf(pageCommands, data.preview), pageCount };
 }

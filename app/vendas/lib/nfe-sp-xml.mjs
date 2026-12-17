@@ -316,7 +316,7 @@ function contributionXml(name,cst){
  if(cst==='03')return `<${name}><${name}Qtde>${xmlTag('CST',cst,0)}<qBCProd>0.0000</qBCProd><vAliqProd>0.0000</vAliqProd><v${name}>0.00</v${name}></${name}Qtde></${name}>`;
  return `<${name}><${name}Outr>${xmlTag('CST',cst,0)}<vBC>0.00</vBC><p${name}>0.0000</p${name}><v${name}>0.00</v${name}></${name}Outr></${name}>`;
 }
-function itemXml(item, index, crt) {
+function itemXml(item, index, crt, { pis = true, cofins = true } = {}) {
   const icms = crt === '1'
     ? [`          <ICMSSN102>`, xmlTag('orig', item.origin, 6), xmlTag('CSOSN', item.icmsCode, 6), `          </ICMSSN102>`].join('\n')
     : '';
@@ -345,8 +345,8 @@ function itemXml(item, index, crt) {
     icms,
     '        </ICMS>',
     item.ipiCst?`<IPI>${xmlTag('cEnq',item.ipiLegalCode,0)}<IPINT>${xmlTag('CST',item.ipiCst,0)}</IPINT></IPI>`:'',
-    contributionXml('PIS',item.pisCst),
-    contributionXml('COFINS',item.cofinsCst),
+    pis ? contributionXml('PIS',item.pisCst) : '',
+    cofins ? contributionXml('COFINS',item.cofinsCst) : '',
     '      </imposto>',
     '    </det>',
   ].filter(Boolean).join('').replace(/>[ \r\n\t]+</g, '><');
@@ -368,6 +368,52 @@ function addressXml(tagName, address, level) {
     xmlTag('fone', address.phone, level + 1),
     `${'  '.repeat(level)}</${tagName}>`,
   ].filter(Boolean).join('\n');
+}
+
+function icmsTotalsXml(totals) {
+  return [
+    '      <ICMSTot>',
+    xmlTag('vBC', '0.00', 4),
+    xmlTag('vICMS', '0.00', 4),
+    xmlTag('vICMSDeson', '0.00', 4),
+    xmlTag('vFCP', '0.00', 4),
+    xmlTag('vBCST', '0.00', 4),
+    xmlTag('vST', '0.00', 4),
+    xmlTag('vFCPST', '0.00', 4),
+    xmlTag('vFCPSTRet', '0.00', 4),
+    xmlTag('vProd', formatDecimal(totals.products, 2), 4),
+    xmlTag('vFrete', formatDecimal(totals.freight, 2), 4),
+    xmlTag('vSeg', formatDecimal(totals.insurance, 2), 4),
+    xmlTag('vDesc', formatDecimal(totals.discount, 2), 4),
+    xmlTag('vII', '0.00', 4),
+    xmlTag('vIPI', '0.00', 4),
+    xmlTag('vIPIDevol', '0.00', 4),
+    xmlTag('vPIS', '0.00', 4),
+    xmlTag('vCOFINS', '0.00', 4),
+    xmlTag('vOutro', formatDecimal(totals.other, 2), 4),
+    xmlTag('vNF', formatDecimal(totals.invoice, 2), 4),
+    '      </ICMSTot>',
+  ].join('');
+}
+
+export function simulateNfeFiscalValues(input) {
+  const crt = input.issuer.taxRegime ? taxRegimeCode(input.issuer.taxRegime) : '';
+  const items = input.items.map((item, index) => {
+    const icmsReady = crt === '1' && csosnSemDestaqueSuportado(item.icmsCode) && Boolean(item.origin);
+    const contributionReady = cst => Boolean(cst) && !['01', '02', '03'].includes(cst);
+    const pisReady = contributionReady(item.pisCst);
+    const cofinsReady = contributionReady(item.cofinsCst);
+    const ipiReady = !item.ipiCst || (
+      ['01','02','03','04','05','51','52','53','54','55'].includes(item.ipiCst)
+      && /^\d{3}$/.test(item.ipiLegalCode) && !validateIpiClassification(item.ipiCst, item.ipiLegalCode)
+    );
+    const pending = [!icmsReady && 'ICMS', !pisReady && 'PIS', !cofinsReady && 'COFINS', !ipiReady && 'IPI'].filter(Boolean);
+    const xml = itemXml({ ...item, ipiCst: ipiReady ? item.ipiCst : '' }, index, icmsReady ? crt : '', {
+      pis: pisReady, cofins: cofinsReady,
+    });
+    return { pending, xml };
+  });
+  return { crt, items, totalsXml: icmsTotalsXml(input.totals) };
 }
 
 export function buildUnsignedNfeSpXml(inputValue, options) {
@@ -425,27 +471,7 @@ export function buildUnsignedNfeSpXml(inputValue, options) {
     '    </dest>',
     input.items.map((item, index) => itemXml(item, index, crt)).join('\n'),
     '    <total>',
-    '      <ICMSTot>',
-    xmlTag('vBC', '0.00', 4),
-    xmlTag('vICMS', '0.00', 4),
-    xmlTag('vICMSDeson', '0.00', 4),
-    xmlTag('vFCP', '0.00', 4),
-    xmlTag('vBCST', '0.00', 4),
-    xmlTag('vST', '0.00', 4),
-    xmlTag('vFCPST', '0.00', 4),
-    xmlTag('vFCPSTRet', '0.00', 4),
-    xmlTag('vProd', formatDecimal(input.totals.products, 2), 4),
-    xmlTag('vFrete', formatDecimal(input.totals.freight, 2), 4),
-    xmlTag('vSeg', formatDecimal(input.totals.insurance, 2), 4),
-    xmlTag('vDesc', formatDecimal(input.totals.discount, 2), 4),
-    xmlTag('vII', '0.00', 4),
-    xmlTag('vIPI', '0.00', 4),
-    xmlTag('vIPIDevol', '0.00', 4),
-    xmlTag('vPIS', '0.00', 4),
-    xmlTag('vCOFINS', '0.00', 4),
-    xmlTag('vOutro', formatDecimal(input.totals.other, 2), 4),
-    xmlTag('vNF', formatDecimal(input.totals.invoice, 2), 4),
-    '      </ICMSTot>',
+    icmsTotalsXml(input.totals),
     retentionXml(input.fiscalForm),
     '    </total>',
     transportXml(input.fiscalForm),

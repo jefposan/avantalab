@@ -11,3 +11,4 @@ export function buildNfeAccessKey(input: unknown): string;
 export function validateNfeSpXmlInput(input: unknown): { input: NfeSpXmlInput; valid: boolean; errors: NfeSpXmlValidationMessage[]; warnings: string[]; accessKey: string; schemaValidationExecuted: false; schemaPackage: string };
 export function buildUnsignedNfeSpXml(input: unknown): ReturnType<typeof validateNfeSpXmlInput> & { xml: string };
 export function prototypeDraftToNfeSpXmlInput(value: { draft?: Record<string, any>; client?: Record<string, any>; config?: Record<string, any>; issuedAt?: string }): NfeSpXmlInput;
+export function simulateNfeFiscalValues(input: NfeSpXmlInput): { crt: string; items: { pending: string[]; xml: string }[]; totalsXml: string };
