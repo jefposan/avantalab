@@ -515,6 +515,7 @@ export function parseFiscalPrepareResponse(data) {
   if (data.ok !== true) return Object.freeze({ requestId: id, ok: false, message: text(data.message) || 'Não foi possível preparar a emissão fiscal.' });
   const emissionId = text(data.emission?.emissionId);
   const draftId = text(data.emission?.draftId);
+  const replacedDraftId = text(data.emission?.replacedDraftId);
   const orderId = text(data.emission?.orderId);
   const documentType = text(data.emission?.documentType);
   const model = text(data.emission?.model);
@@ -522,12 +523,13 @@ export function parseFiscalPrepareResponse(data) {
   const state = text(data.emission?.state);
   const version = Number(data.emission?.version);
   if (![emissionId, draftId, orderId].every((value) => UUID_PATTERN.test(value))
+    || (replacedDraftId && (!UUID_PATTERN.test(replacedDraftId) || replacedDraftId === draftId))
     || emissionId !== draftId || documentType !== 'nfe' || model !== '55'
     || !['homologacao', 'producao'].includes(environment) || !state || !Number.isSafeInteger(version) || version < 1) return null;
   return Object.freeze({
     requestId: id,
     ok: true,
-    emission: Object.freeze({ emissionId, draftId, orderId, documentType, model, environment, state, version, reused: data.emission?.reused === true }),
+    emission: Object.freeze({ emissionId, draftId, orderId, documentType, model, environment, state, version, ...(replacedDraftId ? { replacedDraftId } : {}), reused: data.emission?.reused === true }),
   });
 }
 

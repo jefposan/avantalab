@@ -8,6 +8,10 @@ import { createPostgresCommercialOperationRepository } from '../../app/vendas/li
 import { createPostgresCommercialSalesOrderLifecycleRepository } from '../../app/vendas/lib/server/commercial-sales-order-lifecycle.mjs';
 import { createPostgresCommercialSalesOrderBillingRepository } from '../../app/vendas/lib/server/commercial-sales-order-billing.mjs';
 import { createOrderFiscalDraftService, createPostgresOrderFiscalDraftRepository } from '../../app/vendas/lib/server/order-fiscal-draft.mjs';
+import { createCommercialFiscalEmissionBridge, createPostgresCommercialFiscalDraftRepository } from '../../app/vendas/lib/server/commercial-fiscal-emission-bridge.mjs';
+import { handleCommercialFiscalEmissionPrepareRequest } from '../../app/vendas/lib/server/commercial-fiscal-emission-http.mjs';
+import { FISCAL_PREPARE_RESPONSE_TYPE, parseFiscalPrepareResponse } from '../../app/vendas/lib/fiscal-status-bridge.mjs';
+import { runFiscalCheckout } from '../../app/vendas/lib/server/fiscal-checkout.mjs';
 import { fiscalDraftOriginReady } from '../../app/vendas/lib/server/fiscal-draft-origin.mjs';
 
 const companyId='11111111-1111-4111-8111-111111111111', actorId='22222222-2222-4222-8222-222222222222', customerId='33333333-3333-4333-8333-333333333333', productId='55555555-5555-4555-8555-555555555555', catalogId='66666666-6666-4666-8666-666666666666';
@@ -136,6 +140,124 @@ test('NF-e posterior de pedido faturado preserva o pedido, contas abertas, baixa
       operationFiscalStatus: before.order.situacao_fiscal, totalsSnapshot: drafts[0].totais_retrato,
     }), true);
     assert.deepEqual(await snapshot(), before);
+  } finally {
+    await db.close();
+  }
+});
+
+test('pedido restaurado abre um novo retrato no editor e só numera e envia na emissão simulada', async () => {
+  const db = new PGlite();
+  try {
+    const { pool, resolvers } = await setupFiscalOrders(db);
+    await db.exec('drop table fiscal_private.draft_deletions; create role avanta_vendas_runtime;');
+    for (const migration of [
+      '20260905153000_vendas_fiscal_privado',
+      '20260905154000_vendas_fiscal_recuperacao',
+      '20261106031000_vendas_exclusao_rascunho',
+      '20261110180200_vendas_emissao_ambiente',
+    ]) await db.exec(readFileSync(`supabase/migrations/${migration}.sql`, 'utf8'));
+    await db.exec('create function public.vendas_runtime_empresa_liberada(uuid) returns boolean language sql as $$select true$$');
+    await db.exec(readFileSync('supabase/migrations/20261201163000_vendas_trava_exclusao_rascunho.sql', 'utf8'));
+
+    const session = { ...context, effectivePermissions: { ...context.effectivePermissions, 'fiscal.issue': true, 'sales.edit': true } };
+    const orders = createCommercialOperationService({ repository: createPostgresCommercialOperationRepository({ pool }), ...resolvers });
+    const orderInput = {
+      type: 'pedido', channel: 'vendas', customerId, fiscalDocument: 'nfe', reserveStock: false,
+      idempotencyKey: 'teste:pedido:restaurado', items: [{ catalogItemId: productId, quantity: 2, unitPrice: 99 }],
+      payment: { method: 'pix', installments: 1, firstDueDate: '2026-12-17' },
+    };
+    const saved = await orders.create({ context: session, input: orderInput });
+    assert.equal(saved.ok, true, JSON.stringify(saved.errors));
+    const orderId = saved.operation.id;
+    const loadOrder = async () => (await db.query('select * from vendas_operacoes where id=$1', [orderId])).rows[0];
+    const command = async action => ({ companyId, actorId, orderId, expectedVersion: (await loadOrder()).versao, idempotencyKey: `teste:restaurado:${action}` });
+    const lifecycle = createPostgresCommercialSalesOrderLifecycleRepository({ pool });
+    const billing = createPostgresCommercialSalesOrderBillingRepository({ pool });
+    await lifecycle.confirm(await command('confirmar'));
+    await lifecycle.startSeparation(await command('separar'));
+    const invoice = await billing.invoice({ ...await command('faturar'), issuerSnapshot: issuer, moveStock: false });
+    const originalId = invoice.fiscalDraftId;
+    assert.ok(originalId);
+    await lifecycle.cancelInvoiced(await command('cancelar'));
+    await lifecycle.restoreCanceled(await command('restaurar'));
+    const edited = await orders.update({ context: session, operationId: orderId, expectedVersion: (await loadOrder()).versao,
+      input: { ...orderInput, items: [{ ...orderInput.items[0], quantity: 3 }] } });
+    assert.equal(edited.ok, true, JSON.stringify(edited.errors));
+    await lifecycle.confirm(await command('reconfirmar'));
+
+    const orderFiscalDraftService = createOrderFiscalDraftService({ repository: createPostgresOrderFiscalDraftRepository({ pool }), ...resolvers });
+    const fiscalDraftRepository = createPostgresCommercialFiscalDraftRepository({ pool });
+    const original = await fiscalDraftRepository.get({ companyId, draftId: originalId });
+    assert.equal(fiscalDraftOriginReady(original), false);
+    const emissionLifecycle = { async create(emission) {
+      await db.query(`insert into fiscal_private.emissions(id,company_id,establishment_id,draft_id,origin_id,document_type,model,environment,state)
+        values($1,$2,$3,$4,$5,'nfe','55','producao','draft')`, [emission.id, companyId, emission.establishmentId, emission.draftId, orderId]);
+      return { ok: true, emission: { ...emission, state: 'draft', version: 1 } };
+    } };
+    const emissionBridge = createCommercialFiscalEmissionBridge({
+      draftRepository: fiscalDraftRepository, restoreOrderDraft: orderFiscalDraftService.restoreLink, environment: 'producao', emissionLifecycle,
+    });
+    const runtime = {
+      configured: true, emissionBridge, fiscalDraftRepository, orderFiscalDraftService,
+      accessResolver: { resolve: async () => ({ authenticated: true, boundary: {
+        companyId, userId: actorId, moduleId: 'vendas', userActive: true, membershipActive: true, companyActive: true, moduleActive: true,
+      }, effectivePermissions: session.effectivePermissions }) },
+      fiscalExecution: { environment: 'producao', transmissionAllowed: true, productionTransmissionAllowed: true },
+    };
+    const before = await loadOrder();
+    const issue = (draftId) => runFiscalCheckout({ runtime, context: session, input: { action: 'issue', draftId, idempotencyKey: 'teste:emissao:simulada' } });
+    assert.match((await issue(originalId)).message, /conferir os dados atuais/);
+    assert.equal((await db.query('select * from fiscal_private.draft_deletions')).rows.length, 0);
+
+    const prepare = () => handleCommercialFiscalEmissionPrepareRequest({ runtime, companyId, draftId: originalId, request: new Request('https://avanta.invalid/prepare', {
+      method: 'POST', body: JSON.stringify({ idempotencyKey: 'teste:abertura:restaurado', openEditor: true }),
+    }) });
+    const prepared = await (await prepare()).json();
+    assert.equal(prepared.ok, true, JSON.stringify(prepared));
+    const parsed = parseFiscalPrepareResponse({ ...prepared, type: FISCAL_PREPARE_RESPONSE_TYPE, requestId: 'prepare:restaurado' });
+    const { draftId, replacedDraftId } = parsed.emission;
+    assert.notEqual(draftId, originalId);
+    assert.equal(replacedDraftId, originalId);
+    assert.equal((await (await prepare()).json()).emission.draftId, draftId);
+    assert.deepEqual(await loadOrder(), before);
+    assert.deepEqual(await fiscalDraftRepository.get({ companyId, draftId: originalId }), original);
+    assert.equal((await db.query('select draft_id from fiscal_private.draft_deletions')).rows[0].draft_id, originalId);
+    assert.equal((await db.query('select * from fiscal_private.number_reservations')).rows.length, 0);
+    const rebuilt = await fiscalDraftRepository.get({ companyId, draftId });
+    assert.equal(rebuilt.totalsSnapshot.total, 297);
+    assert.equal(rebuilt.itemsSnapshot[0].quantity, 3);
+    assert.equal(fiscalDraftOriginReady(rebuilt), true);
+    assert.equal(rebuilt.emission.number, 0);
+    assert.equal(rebuilt.emission.state, 'draft');
+
+    const steps = [];
+    const update = (columns, parameters = []) => db.query(`update fiscal_private.emissions set version=version+1,${columns} where id=$1`, [draftId, ...parameters]);
+    runtime.nfePreparationService = { prepare: async args => {
+      assert.equal(args.draftId, draftId);
+      steps.push('validar');
+      await update("state='prepared'");
+      return { ok: true };
+    } };
+    runtime.nfeNumberReservationService = { reserve: async args => {
+      assert.equal(args.emissionId, draftId);
+      steps.push('numerar');
+      await update("state='number_reserved',series='1',number=500,reservation_id=$2", [catalogId]);
+      return { ok: true };
+    } };
+    runtime.nfeAutomaticIssuanceService = { continue: async args => {
+      assert.equal(args.emissionId, draftId);
+      steps.push('transporte simulado');
+      await update("state='authorized',status_code='100',protocol_number='123456789012345',authorized_at=now(),access_key=$2", ['1'.repeat(44)]);
+      const { emission } = await fiscalDraftRepository.get({ companyId, draftId });
+      return { ok: true, result: { ...emission, emissionId: draftId, signed: true, persisted: true, submitted: true, transmitted: true } };
+    } };
+    const issued = await issue(draftId);
+    assert.equal(issued.ok, true, JSON.stringify(issued));
+    assert.equal(issued.emission.authorized, true);
+    assert.equal((await issue(draftId)).ok, true);
+    assert.deepEqual(steps, ['validar', 'numerar', 'transporte simulado']);
+    assert.deepEqual(await loadOrder(), before);
+    assert.equal((await db.query('select count(*)::int n from vendas_fiscal_rascunhos')).rows[0].n, 2);
   } finally {
     await db.close();
   }

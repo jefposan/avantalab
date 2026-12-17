@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.166 -->
+<!-- ava-version: 3.4.0.167 -->
+
+> Revisão 3.4.0.167. Após restaurar e confirmar um pedido cancelado, abra a NF-e para conferir os dados atuais. Se o rascunho anterior à restauração ainda não iniciou o ciclo fiscal, o sistema refaz o vínculo e guarda o retrato antigo no histórico. A abertura do editor ocorre antes da numeração e do envio.
 
 > Revisão 3.4.0.166. Sem impacto operacional.
 

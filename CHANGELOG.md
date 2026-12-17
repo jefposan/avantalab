@@ -1,3 +1,7 @@
+## 3.4.0.167 — Vendas e Serviços: recuperar o vínculo fiscal de pedidos restaurados
+
+- Ao abrir a NF-e de um pedido restaurado, refaz o retrato fiscal a partir do pedido atual quando o rascunho anterior ainda não iniciou o ciclo fiscal. Preserva o histórico e abre o editor sem numerar ou transmitir.
+
 ## 3.4.0.166 — Anúncios Marketplace: preparar ofertas distintas na mesma conta
 
 - Produtos anunciados ganham a ação **Preparar outra oferta**. A publicação bloqueia uma oferta idêntica na conta e informa o código do anúncio existente. Ofertas com condições comerciais diferentes compartilham o estoque do cadastro correspondente.

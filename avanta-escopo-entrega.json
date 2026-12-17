@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "a4080e4489b6174c96836c4005e05a778396ac94",
+  "baseSha": "8df7a34bac22825a10cbf01828a37ce1426ee036",
   "configuracoesAlteradas": [],
   "resumos": {
-    "anuncios": "preparar ofertas distintas na mesma conta e bloquear duplicações"
+    "vendas": "recuperar o vínculo fiscal de pedidos restaurados"
   }
 }

@@ -384,6 +384,12 @@ export async function createFiscalStatusRuntimeFromEnvironment(environment = pro
       catalogResolver: createPostgresCommercialCatalogResolver({ pool }),
     });
     const serviceCatalogResolver = createPostgresCommercialCatalogResolver({ pool });
+    const orderFiscalDraftService = createOrderFiscalDraftService({
+      repository: createPostgresOrderFiscalDraftRepository({ pool }),
+      customerResolver: ({ companyId, customerId }) => customerRepository.get({ companyId, customerId }),
+      catalogResolver: serviceCatalogResolver,
+      issuerResolver,
+    });
     const serviceOrderService = createCommercialServiceOrderService({
       repository: createPostgresCommercialServiceOrderRepository({ pool }),
       materialResolver: async ({ companyId, itemIds }) => (await serviceCatalogResolver({ companyId, priceTableId: '', itemIds })).items,
@@ -437,6 +443,7 @@ export async function createFiscalStatusRuntimeFromEnvironment(environment = pro
       centerService: createCommercialFiscalCenterService({ repository: centerRepository }),
       emissionBridge: createCommercialFiscalEmissionBridge({
         draftRepository: commercialDraftRepository,
+        restoreOrderDraft: orderFiscalDraftService.restoreLink,
         environment: fiscalEnvironment,
         emissionLifecycle: fiscalLifecycle,
       }),
@@ -502,12 +509,7 @@ export async function createFiscalStatusRuntimeFromEnvironment(environment = pro
       operationService,
       customerImportService: createCommercialCustomerImportService({repository:customerRepository}),
       commercialPolicyRepository,
-      orderFiscalDraftService: createOrderFiscalDraftService({
-        repository: createPostgresOrderFiscalDraftRepository({ pool }),
-        customerResolver: ({ companyId, customerId }) => customerRepository.get({ companyId, customerId }),
-        catalogResolver: serviceCatalogResolver,
-        issuerResolver,
-      }),
+      orderFiscalDraftService,
       standaloneFiscalService: createStandaloneFiscalService({ pendingRepository:pendingFiscalRepository,
         repository: createPostgresStandaloneFiscalRepository({ pool }),
         customerResolver: ({ companyId, customerId }) => customerRepository.get({ companyId, customerId }),

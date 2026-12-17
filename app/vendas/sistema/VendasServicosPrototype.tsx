@@ -7596,14 +7596,15 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
           setToast(prepared.message);
           return;
         }
-        if (prepared.emission.draftId !== pending.draftId) {
+        const replaced = prepared.emission.replacedDraftId === pending.draftId;
+        if (prepared.emission.draftId !== pending.draftId && !replaced) {
           const message = 'A resposta fiscal não corresponde ao documento selecionado.';
           setFiscalPrepareState((current) => ({ ...current, [pending.draftId]: { loading: false, message } }));
           setToast(message);
           return;
         }
         const now = new Date().toISOString();
-        setFiscalDraftRecords((current) => current.map((draft) => draft.id === pending.draftId ? {
+        setFiscalDraftRecords((current) => replaced ? current.filter((draft) => draft.id !== pending.draftId) : current.map((draft) => draft.id === pending.draftId ? {
           ...draft,
           emissionId: prepared.emission.emissionId,
           remoteState: prepared.emission.state,
@@ -7615,7 +7616,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
         const message = prepared.emission.reused ? `Emissão já existente localizada em ${environmentLabel}.` : `Editor fiscal aberto em ${environmentLabel}.`;
         setFiscalPrepareState((current) => ({ ...current, [pending.draftId]: { loading: false, message } }));
         setToast(message);
-        setFiscalResultRequest({draftId:pending.draftId,requestId:crypto.randomUUID()});
+        setFiscalResultRequest({draftId:prepared.emission.draftId,requestId:crypto.randomUUID()});
         setView('fiscal');
         return;
       }

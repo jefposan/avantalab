@@ -162,7 +162,7 @@ export function createPostgresCommercialFiscalDraftRepository({ pool } = {}) {
   });
 }
 
-export function createCommercialFiscalEmissionBridge({ draftRepository, emissionLifecycle, environment = 'homologacao' } = {}) {
+export function createCommercialFiscalEmissionBridge({ draftRepository, emissionLifecycle, restoreOrderDraft, environment = 'homologacao' } = {}) {
   if (!draftRepository?.get) throw new TypeError('Informe o repositório server-side de rascunhos fiscais.');
   if (!emissionLifecycle?.create) throw new TypeError('Informe o ciclo transacional privado de emissão.');
   return Object.freeze({
@@ -173,13 +173,24 @@ export function createCommercialFiscalEmissionBridge({ draftRepository, emission
         return { ok: false, errors: [issue('AV-COMMERCIAL-FISCAL-INPUT', 'draft', 'Atualize a Central Fiscal e tente novamente.') ] };
       }
       try {
-        const draft = await draftRepository.get({ companyId: context.companyId, draftId: clean(draftId) });
+        const scope = { companyId: context.companyId, draftId: clean(draftId) };
+        let draft = await draftRepository.get(scope);
+        let replacedDraftId;
+        if (restoreOrderDraft && draft?.originType === 'pedido' && draft.documentType === 'nfe' && !draft.emission) {
+          const restored = await restoreOrderDraft({ context, draft, openEditor });
+          if (!restored.ok) return restored;
+          if (restored.document) {
+            if (restored.document.draftId !== draft.id) replacedDraftId = draft.id;
+            draft = await draftRepository.get({ ...scope, draftId: restored.document.draftId });
+          }
+        }
+        const resultFor = result => ({ ...publicEmission(result, draft), ...(replacedDraftId ? { replacedDraftId } : {}) });
         const invalid = validateDraft(draft, openEditor);
         if (invalid) return { ok: false, errors: [invalid] };
         const invalidLink = existingEmissionError(draft);
         if (invalidLink) return { ok: false, errors: [invalidLink] };
         if (draft.emission) {
-          return { ok: true, result: publicEmission({ emission: draft.emission, reused: true }, draft), errors: [] };
+          return { ok: true, result: resultFor({ emission: draft.emission, reused: true }), errors: [] };
         }
         const lifecycle = await emissionLifecycle.create({
           id: draft.id,
@@ -206,7 +217,7 @@ export function createCommercialFiscalEmissionBridge({ draftRepository, emission
               : [issue('AV-COMMERCIAL-FISCAL-LIFECYCLE', 'fiscal', 'Não foi possível abrir o ciclo fiscal em homologação.')],
           };
         }
-        return { ok: true, result: publicEmission(lifecycle, draft), errors: [] };
+        return { ok: true, result: resultFor(lifecycle), errors: [] };
       } catch {
         return { ok: false, errors: [issue('AV-COMMERCIAL-FISCAL-STORAGE', 'storage', 'Não foi possível preparar a emissão fiscal. Tente novamente.')] };
       }

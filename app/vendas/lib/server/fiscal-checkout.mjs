@@ -46,7 +46,7 @@ export async function runFiscalCheckout({ runtime, context, input }) {
   try {
     let draftId = input.draftId;
     if (!draftId) {
-      const saved = await runtime.orderFiscalDraftService.create({ context, input: { originOrderId: input.originOrderId, expectedVersion: input.expectedVersion } });
+      const saved = await runtime.orderFiscalDraftService.create({ context, requireReview: issue, input: { originOrderId: input.originOrderId, expectedVersion: input.expectedVersion } });
       if (!saved?.ok) return errorOf(saved);
       draftId = saved.document?.draftId;
     }

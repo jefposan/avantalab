@@ -41,6 +41,7 @@ export type FiscalPreparedEmission = {
   state: string;
   version: number;
   reused: boolean;
+  replacedDraftId?: string;
 };
 export type FiscalCertificateStatus = Readonly<{
   status: 'unavailable' | 'pending_validation' | 'active';
