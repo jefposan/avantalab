@@ -3,6 +3,6 @@
   "baseSha": "0ea1e8202559ff984c3b93444cd83feb25dac50e",
   "configuracoesAlteradas": [],
   "resumos": {
-    "vendas": "validar inscrição estadual e perfil do destinatário na NF-e"
+    "vendas": "validar o destinatário da NF-e e explicar onde corrigir os avisos"
   }
 }
