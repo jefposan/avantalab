@@ -1,3 +1,8 @@
+## 3.4.0.165 — Saldão Aline: impedir links duplicados e escolher o anúncio para compartilhar
+
+- Cada produto mostra até um anúncio comprável por conta do Mercado Livre, priorizando o vínculo mais antigo entre os anúncios válidos. Isso impede a duplicação pública quando um anúncio de catálogo associado é reativado.
+- A seleção destaca o que fazer ao comprar ou compartilhar. O compartilhamento online leva somente o link escolhido.
+
 ## 3.4.0.164 — Vendas e Serviços: validar perfil e inscrição estadual do destinatário na NF-e
 
 - Os avisos de IE e consumidor final mostram o motivo e onde corrigir, com os códigos preservados no diagnóstico.

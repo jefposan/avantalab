@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.164 -->
+<!-- ava-version: 3.4.0.165 -->
+
+> Revisão 3.4.0.165. Sem impacto operacional.
 
 > Revisão 3.4.0.164. Na NF-e, mantenha a situação real de IE do destinatário. Para saída nacional a **Não contribuinte**, confira **Consumidor final** (regra 696). **Contribuinte isento** tem restrições por UF nas operações internas e interestaduais (regra 805) e exceções fiscais. Um aviso de **matriz publicada sem regra compatível** pede revisão de Natureza/Regras fiscais, sem orientar troca do cadastro. O gerador do Simples aceita 102, 103, 300 e 400 sem destaque. ICMS-ST, CST do regime normal e demais grupos de tributação continuam dependentes de suporte próprio. Os avisos mostram o motivo em linguagem simples e indicam o campo ou as regras fiscais a revisar.
 

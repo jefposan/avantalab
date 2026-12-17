@@ -391,3 +391,13 @@
 .promoOfferLink:focus-visible { outline:2px solid #8a0004; outline-offset:3px; }
 .promoNavigation { display:flex; align-items:center; justify-content:center; gap:12px; color:#fff; font-size:.875rem; }
 .promoNavigation button[data-av-action] > span { color:#fff; background:transparent; border-color:#ffffff66; border-radius:50%; }
+
+
+.listingChoices { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.dialog .listingInstruction { box-sizing: border-box; width: 100%; margin: 0 0 12px; padding: 9px 10px; border-inline-start: 3px solid var(--brand); border-radius: 8px; background: color-mix(in srgb, var(--brand) 7%, white); color: color-mix(in srgb, var(--brand) 72%, black); font-weight: 700; }
+.listingChoices label { min-height: 44px; cursor: pointer; }
+.listingChoices label > span { display: flex; align-items: center; gap: 8px; }
+.listingChoices input { flex: none; margin: 0; accent-color: var(--brand); }
+.listingChoices label:has(input:checked) { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 4%, white); }
+.listingChoices label:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }
+.shareListingButton { width: 100%; margin-top: 4px; }

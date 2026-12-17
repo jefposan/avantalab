@@ -45,7 +45,13 @@ export function projectOffers(rows:CatalogRows,percentages:PricePercentages=DEFA
   const reference=positiveCents(product.price_cents)||positiveCents(draft.originalPriceCents);
   const suggested=suggestedPriceCents(reference,percentages);
   const choices:OfferLink[]=[];
-  for(const link of links.filter(l=>l.product_id===id&&l.status==='active'&&(!l.stock_warehouse_id||warehouses.some(w=>w.id===l.stock_warehouse_id&&w.is_online===true)))){
+  // Um anúncio comprável por conta do Mercado Livre, priorizando o vínculo mais antigo.
+  const onlineLinks=links.filter(l=>l.product_id===id&&l.status==='active'&&(!l.stock_warehouse_id||warehouses.some(w=>w.id===l.stock_warehouse_id&&w.is_online===true)));
+  const linkedAt=(link:Record<string,unknown>)=>Date.parse(String(link.created_at??''))||Number.MAX_SAFE_INTEGER;
+  onlineLinks.sort((a,b)=>linkedAt(a)-linkedAt(b)||String(a.provider_listing_id).localeCompare(String(b.provider_listing_id)));
+  const usedMercadoLivreAccounts=new Set<unknown>();
+  for(const link of onlineLinks){
+   if(link.provider==='mercado_livre'&&usedMercadoLivreAccounts.has(link.connection_id))continue;
    const account=accounts.find(a=>a.id===link.connection_id&&a.provider===link.provider&&a.status==='connected');
    const listing=listings.find(l=>l.connection_id===link.connection_id&&l.provider===link.provider&&l.provider_listing_id===link.provider_listing_id&&l.status==='active');
    const snap=obj(listing?.snapshot),price=typeof snap.price==='number'?positiveCents(Math.round(snap.price*100)):null;
@@ -54,6 +60,7 @@ export function projectOffers(rows:CatalogRows,percentages:PricePercentages=DEFA
    const url=typeof snap.permalink==='string'?snap.permalink:'';
    try{const u=new URL(url);const host=u.hostname;const valid=link.provider==='mercado_livre'?(host==='mercadolivre.com.br'||host.endsWith('.mercadolivre.com.br')):link.provider==='magalu'&&(host==='magazineluiza.com.br'||host.endsWith('.magazineluiza.com.br')||host==='magalu.com');if(u.protocol!=='https:'||u.username||u.password||!valid)continue;}catch{continue;}
    if(choices.some(c=>c.url===url))continue;
+   if(link.provider==='mercado_livre')usedMercadoLivreAccounts.add(link.connection_id);
    choices.push({marketplace:link.provider==='mercado_livre'?'Mercado Livre':'Magalu',url,priceCents:price});
   }
   choices.sort((a,b)=>a.marketplace.localeCompare(b.marketplace,'pt-BR')||a.priceCents-b.priceCents||a.url.localeCompare(b.url));

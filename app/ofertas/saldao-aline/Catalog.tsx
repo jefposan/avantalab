@@ -22,7 +22,7 @@ type Metodo = 'PIX' | 'CREDIT_CARD';
 type Compra = {oferta: Offer; canal: 'online' | 'saldao'; total: number};
 type Data={offers:Offer[];updatedAt:string;pixAtivo?:boolean;pagamentoOficial?:boolean;pagamentoTeste?:boolean;faturaCartao?:boolean;pagamentoIndisponivel?:boolean;taxasCartao?:{ateSeis: TaxaCartao; ateDez: TaxaCartao};taxasCartaoTeste?:{ateSeis: TaxaCartao; ateDez: TaxaCartao}};
 export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: VendedorPublico | null; ofertaInicial?: string}){
- const [data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState('all'),[sort,setSort]=useState('name'),[limit,setLimit]=useState(12),[selected,setSelected]=useState<{id:string;name:string;marketplace:string}|null>(null),[contacts,setContacts]=useState<{offerId?:string}|null>(null);
+ const [data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState('all'),[sort,setSort]=useState('name'),[limit,setLimit]=useState(12),[selected,setSelected]=useState<{id:string;name:string;marketplace:string;shareUrl?:string}|null>(null),[contacts,setContacts]=useState<{offerId?:string}|null>(null);
  const seenFeatured=useRef(new Set<string>());
  const featuredSnapshotSeen=useRef(false);
  const [promoId,setPromoId]=useState<string>();
@@ -101,7 +101,10 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
  },[data,error,featuredOffers,focusId,pedidoRetorno,promoId,promoOpen]);
  const shown=useMemo(()=>{const q=normalizarTexto(query);const entries=data?.offers||[];if(focusId)return entries.filter(o=>o.id===focusId);const offers=entries.filter(o=>(filter==='all'||filter==='online'&&o.online||filter==='clearance'&&o.clearance||filter==='promo'&&!error&&ofertaEmDestaque(o))&&normalizarTexto([o.name,o.description,o.condition,o.details,o.clearance?.priceCents?offerMoney(o.clearance.priceCents):'',...(o.online?.links.map(l=>offerMoney(l.priceCents))||[])].join(' ')).includes(q));return sort==='name'?offers:[...offers].sort((a,b)=>price(a)-price(b));},[data,query,filter,sort,focusId,error]);
  const contactOffer=contacts?.offerId?data?.offers.find(offer=>offer.id===contacts.offerId&&offer.clearance):undefined;
- const selectedLinks=selected?data?.offers.find(o=>o.id===selected.id)?.online?.links.filter(link=>link.marketplace===selected.marketplace):null;
+ const selectedOffer=selected?data?.offers.find(offer=>offer.id===selected.id):undefined;
+ const selectingToShare=selected?.shareUrl!==undefined;
+ const selectedLinks=selectedOffer?.online?.links.filter(link=>selectingToShare||link.marketplace===selected?.marketplace);
+ const selectedShareLink=selectingToShare?selectedLinks?.find(link=>link.url===selected?.shareUrl):undefined;
  function price(o:Offer){return Math.min(...(filter!=='clearance'&&filter!=='promo'?o.online?.links.map(l=>l.priceCents)||[]:[]),...(filter!=='online'&&o.clearance?.priceCents?[o.clearance.priceCents]:[]),Infinity);}
  const shareLock=useRef(false),preparedArt=useRef<{key:string;file:File}|null>(null);
  const [settledArtKey,setSettledArtKey]=useState('');
@@ -132,12 +135,12 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[artKey]);
  const preparingArt=Boolean(focusedOffer?.image)&&typeof navigator!=='undefined'&&Boolean(navigator.canShare)&&settledArtKey!==artKey;
- async function share(o:Offer){
+ async function share(o:Offer,includeArt=true){
   if(shareLock.current)return;shareLock.current=true;
   const text=offerShareCaption(o).replaceAll('*Link da oferta:*\n', '*Link da oferta em até 3 vezes sem juros:*\n');setShareMessage('Preparando compartilhamento…');
   try{
    if(navigator.share){
-    const file=preparedArt.current?.key===artKey?preparedArt.current.file:null;
+    const file=includeArt&&preparedArt.current?.key===artKey?preparedArt.current.file:null;
     const payload={title:o.name,text};
     const withArt=file?{...payload,files:[file]}:null;
     await navigator.share(withArt&&navigator.canShare?.(withArt)?withArt:payload);setShareMessage('');return;
@@ -219,7 +222,11 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
   {focusId&&<section className={styles.list} aria-label="Produtos disponíveis">{shown.slice(0,limit).map(o=><article key={o.id} className={styles.card}>
    <GaleriaProduto onPronta={confirmarFoto} nome={o.name} imagens={o.images?.length?o.images:o.image?[o.image]:[]}/>
    <div className={styles.content}><div className={styles.offerTitle}><h2>{o.name}</h2>
-    <BotaoAcaoCompacto somenteIcone variante="discreto" className={styles.shareIcon} aria-label="Compartilhar oferta" title="Compartilhar oferta" aria-busy={preparingArt} disabled={preparingArt} onClick={()=>void share(o)}>
+    <BotaoAcaoCompacto somenteIcone variante="discreto" className={styles.shareIcon} aria-label="Compartilhar oferta" title="Compartilhar oferta" aria-busy={preparingArt} disabled={preparingArt} onClick={()=>{
+      if (!o.online?.links.length) { void share(o); return; }
+      const marketplaces=[...new Set(o.online.links.map(link=>link.marketplace))];
+      setSelected({id:o.id,name:o.name,marketplace:marketplaces.length===1?marketplaces[0]:'Anúncios online',shareUrl:''});
+    }}>
      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M6 11H4v10h16V11h-2"/></svg>
     </BotaoAcaoCompacto>
    </div><div className={styles.badges}>{o.online&&<span className={styles.online}>Produto novo · {o.online.quantity} un.</span>}{o.clearance&&<span>Produto de saldo · {o.clearance.quantity} un.</span>}</div>
@@ -272,7 +279,30 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
    </section>
   </CardExpandidoModal>}
   {pix&&<PixModal teste={data?.pagamentoTeste} oferta={pix.oferta.id} nome={pix.oferta.name} valorCentavos={pix.total} faturaCartao={data?.faturaCartao} taxasCartao={data?.taxasCartao ?? data?.taxasCartaoTeste} canal={pix.canal} oficial={data?.pagamentoOficial} metodo={pix.metodo} onFechar={()=>setPix(null)}/>}
-  {selected&&<CardExpandidoModal aberto rotulo="Escolher anúncio para comprar" onFechar={()=>setSelected(null)} variante="compacto"><section className={styles.dialog}><header><h2>{selected.marketplace}</h2><button aria-label="Fechar seleção de anúncio" onClick={()=>setSelected(null)}>×</button></header><p>{selected.name}</p>{selectedLinks?.length&&!error?selectedLinks.map(l=><a className={styles.account} key={l.url} href={l.url} target="_blank" rel="noopener noreferrer"><span>{l.marketplace}</span><strong>{offerMoney(l.priceCents)} ↗</strong></a>):<p role="status">Oferta indisponível. Atualize o catálogo antes de comprar.</p>}</section></CardExpandidoModal>}
+  {selected&&<CardExpandidoModal aberto rotulo={selectingToShare?'Escolher anúncio para compartilhar':'Escolher anúncio para comprar'} onFechar={()=>setSelected(null)} variante="compacto">
+   <section className={styles.dialog}>
+    <header><h2>{selected.marketplace}</h2><button type="button" aria-label="Fechar seleção de anúncio" onClick={()=>setSelected(null)}>×</button></header>
+    <p>{selected.name}</p>
+    {selectedLinks?.length&&!error ? selectingToShare ? <>
+     <fieldset className={styles.listingChoices}>
+      <legend className={styles.listingInstruction}>Selecione qual anúncio compartilhar</legend>
+      {selectedLinks.map((link,index)=><label className={styles.account} key={link.url}>
+       <span><input type="radio" name="anuncio-compartilhar" checked={selected.shareUrl===link.url} onChange={()=>setSelected({...selected,shareUrl:link.url})}/>{link.marketplace} · Anúncio {index+1}</span>
+       <strong>{offerMoney(link.priceCents)}</strong>
+      </label>)}
+     </fieldset>
+     <BotaoAcaoCompacto variante="primario" className={styles.shareListingButton} disabled={!selectedShareLink} onClick={()=>{
+      if(!selectedOffer?.online||!selectedShareLink)return;
+      const ofertaAnuncio={...selectedOffer,clearance:null,online:{...selectedOffer.online,links:[selectedShareLink]}};
+      setSelected(null);
+      void share(ofertaAnuncio,offerSharePrice(selectedOffer)===selectedShareLink.priceCents);
+     }}>Compartilhar</BotaoAcaoCompacto>
+    </> : <>
+     <p className={styles.listingInstruction}>Selecione qual anúncio acessar para compra</p>
+     {selectedLinks.map((link,index)=><a className={styles.account} key={link.url} href={link.url} target="_blank" rel="noopener noreferrer"><span>{link.marketplace} · Anúncio {index+1}</span><strong>{offerMoney(link.priceCents)} ↗</strong></a>)}
+    </> : <p role="status">Oferta indisponível. Atualize o catálogo para tentar novamente.</p>}
+   </section>
+  </CardExpandidoModal>}
   {shareFallback&&<CardExpandidoModal aberto rotulo="Compartilhar esta oferta" onFechar={()=>setShareFallback('')} variante="compacto"><section className={styles.dialog}><header><h2>Compartilhar esta oferta</h2><button aria-label="Fechar compartilhamento" onClick={()=>setShareFallback('')}>×</button></header><p>Copie o texto abaixo e envie para quem quiser:</p><textarea id="texto-compartilhamento" className={styles.shareLink} rows={6} readOnly aria-label="Link e descrição desta oferta" value={shareFallback} onFocus={e=>e.currentTarget.select()}/><BotaoAcaoCompacto onClick={()=>void copiarCompartilhamento()}>Copiar link e descrição</BotaoAcaoCompacto></section></CardExpandidoModal>}
   {contacts&&<CardExpandidoModal aberto rotulo="Falar pelo WhatsApp" onFechar={()=>setContacts(null)} variante="compacto">
    <section className={`${styles.dialog} ${contacts.offerId?styles.offerContactsDialog:''}`}>

@@ -25,7 +25,7 @@ async function load(){
   read('marketplace_warehouses','id,empresa_id,is_online,archived_at'),
   read('marketplace_warehouse_balances','empresa_id,warehouse_id,product_id,quantity','product_id'),
   read('marketplace_product_posts','id,empresa_id,product_id,revision,draft'),
-  read('marketplace_product_links','id,empresa_id,product_id,connection_id,provider,provider_listing_id,status,stock_warehouse_id'),
+  read('marketplace_product_links','id,empresa_id,product_id,connection_id,provider,provider_listing_id,status,stock_warehouse_id,created_at'),
   read('marketplace_listings','id,empresa_id,connection_id,provider,provider_listing_id,status,snapshot'),
   read('marketplace_connections','id,empresa_id,provider,status'),
   readPriceSettings(db,OFFERS_COMPANY),

@@ -114,3 +114,16 @@ test('edição da oferta do Saldão prevalece no catálogo sem alterar o post or
  f.balances[1].quantity=0;
  assert.equal(projectOffers(f)[0].description,'Cafeteira');
 });
+
+test('a vitrine preserva um anúncio válido por conta após a reativação de um associado',()=>{
+ const f=fixture();
+ const [original]=f.links;
+ original.created_at='2026-11-20T15:00:00Z';
+ const duplicate={...original,provider_listing_id:'MLB3',created_at:'2026-12-15T15:00:00Z'};
+ f.links.unshift(duplicate);
+ f.listings.unshift({...f.listings[0],provider_listing_id:'MLB3',snapshot:{...f.listings[0].snapshot,id:'MLB3',price:400,permalink:'https://produto.mercadolivre.com.br/MLB-3-produto-_JM'}});
+ const urls=()=>projectOffers(f)[0].online.links.map(link=>link.url);
+ assert.deepEqual(urls().map(url=>url.match(/MLB-(\d+)/)[1]),['1','2']);
+ original.status='paused';
+ assert.deepEqual(urls().map(url=>url.match(/MLB-(\d+)/)[1]),['3','2']);
+});
