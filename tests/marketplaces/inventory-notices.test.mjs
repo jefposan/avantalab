@@ -108,6 +108,14 @@ test('estoque ambíguo mantém aviso e candidatos locais; ação ainda não conf
  }
  f.tables.marketplace_listing_actions[0].status='succeeded';assert.ok(!(await readInventoryNotices(f,company)).some(n=>n.code==='listing_pause_unconfirmed'));
 });
+test('retira aviso de encerramento incerto se o anúncio já consta como excluído',async()=>{
+ const f=fixture();
+ const link=f.tables.marketplace_product_links[0];
+ f.tables.marketplace_listing_actions=[{empresa_id:company,id:'close',connection_id:link.connection_id,provider_listing_id:link.provider_listing_id,action:'close',status:'uncertain'}];
+ assert.ok((await readInventoryNotices(f,company)).some(n=>n.code==='listing_close_unconfirmed'));
+ link.status='deleted';
+ assert.ok(!(await readInventoryNotices(f,company)).some(n=>n.code==='listing_close_unconfirmed'));
+});
 test('confirmação posterior troca aviso de falta por conciliação e não grava nova baixa',async()=>{
   const f=fixture();Object.assign(f.tables.marketplace_products[1],{stock_quantity:0,stock_confirmed_at:'2026-10-19T16:00:00Z',stock_baseline_at:'2026-10-19T16:00:00Z'});
   assert.equal((await readInventoryNotices(f,company))[0].code,'baseline_reconciliation');
@@ -238,7 +246,7 @@ test('área usa todo retorno novo, monitor agrupa refresh e GET não modifica es
   const route=read('app/api/modulos/marketplaces/avisos/route.ts').split('export async function POST')[0];assert.match(route,/await authorizeMarketplace/);assert.match(route,/readInventoryNotices\(db, empresaId\)/);assert.doesNotMatch(route,/runMarketplaceWorker|apply_inventory|\.update\(|\.insert\(/);
 });
 
-test('dispensa persiste por usuário, preserva eventos e mantém correções abertas', async()=>{
+test('dispensa vale para toda a empresa, preserva eventos e mantém correções abertas', async()=>{
   const db=fixture(), original=db.tables.marketplace_inventory_events[0];
   original.issue='cancelled_requires_manual_return';
   db.tables.marketplace_inventory_events.push({...original,id:'foreign',empresa_id:'empresa-b'});
@@ -264,7 +272,10 @@ test('dispensa persiste por usuário, preserva eventos e mantém correções abe
     assert.equal(after.pendingStock,1);
     assert.equal(inventoryNoticeCount(after),2);
     assert.deepEqual(after.notices.map(n=>n.code),['pending_product_sales','provider_not_supported']);
-    assert.equal(inventoryNoticeCount(await get('colleague')),3);
+    assert.equal(inventoryNoticeCount(await get('colleague')),2);
+    assert.equal((await post('notification:unsupported','provider_not_supported')).status,200);
+    assert.equal(inventoryNoticeCount(await get('colleague')),1);
+    db.tables.marketplace_inventory_notice_dismissals.pop();
     assert.equal(db.tables.marketplace_inventory_notice_dismissals.length,1);
     assert.deepEqual(db.tables.marketplace_inventory_events,originalEvents);
     original.issue='cancelled_stock_review';

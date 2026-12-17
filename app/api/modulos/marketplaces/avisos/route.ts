@@ -18,7 +18,7 @@ export async function GET(request: Request) {
     let details;
     try {
       const raw = await readInventoryNotices(db, empresaId);
-      const visible = await visibleInventoryNotices(db, empresaId, usuario.id, raw);
+      const visible = await visibleInventoryNotices(db, empresaId, raw);
       // Total público acompanha os avisos aplicáveis, não itens de fila ignorados por estado.
       details = { ...visible, noticesUnavailable: false, pendingStock: visible.notices.filter(notice=>notice.source==='stock').length };
     }

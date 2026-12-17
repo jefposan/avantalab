@@ -5,19 +5,24 @@ import { MarketplaceError } from './management-access';
 
 const table = 'marketplace_inventory_notice_dismissals';
 
-export async function visibleInventoryNotices(db: SupabaseClient, empresaId: string, userId: string, notices: InventoryNotice[]) {
+export async function visibleInventoryNotices(db: SupabaseClient, empresaId: string, notices: InventoryNotice[]) {
   const ids = [...new Set(notices.filter(inventoryNoticeDismissAction).map(notice => notice.id))];
   const dismissed = new Set<string>();
   const signal = AbortSignal.timeout(4000);
   for (let offset = 0; offset < ids.length; offset += 50) {
-    const { data, error } = await db.from(table)
-      .select('notice_id,issue_code').eq('empresa_id', empresaId).eq('user_id', userId)
-      .in('notice_id', ids.slice(offset, offset + 50)).abortSignal(signal);
-    if (error || !data) {
-      // Sem consultar o histórico, não é seguro reapresentar avisos dispensáveis.
-      return { notices: notices.filter(notice => !inventoryNoticeDismissAction(notice)), noticeDismissalsUnavailable: true };
+    const batch = ids.slice(offset, offset + 50);
+    const pageSize = 500;
+    for (let start = 0; ; start += pageSize) {
+      const { data, error } = await db.from(table)
+        .select('notice_id,issue_code').eq('empresa_id', empresaId)
+        .in('notice_id', batch).order('notice_id').order('issue_code').order('user_id')
+        .range(start, start + pageSize - 1).abortSignal(signal);
+      if (error || !data) {
+        return { notices: notices.filter(notice => !inventoryNoticeDismissAction(notice)), noticeDismissalsUnavailable: true };
+      }
+      for (const row of data) dismissed.add(inventoryNoticeDismissKey({ id: row.notice_id, code: row.issue_code }));
+      if (data.length < pageSize) break;
     }
-    for (const row of data) dismissed.add(inventoryNoticeDismissKey({ id: row.notice_id, code: row.issue_code }));
   }
   return { notices: notices.filter(notice => !inventoryNoticeDismissAction(notice) || !dismissed.has(inventoryNoticeDismissKey(notice))), noticeDismissalsUnavailable: false };
 }

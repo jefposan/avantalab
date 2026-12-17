@@ -1,3 +1,9 @@
+## 3.4.0.173 — Anúncios Marketplace: compartilhar baixas de pendências na equipe
+
+- Confirmações de cancelamento e dispensas de avisos valem para todos os usuários da empresa.
+- Pendências com anúncio indisponível abrem o pedido quando identificado. Avisos de ações cuja situação já foi confirmada saem da lista.
+- Conferir e ajustar abre o produto em Todos os estoques se o Online estiver indisponível.
+
 ## 3.4.0.172 — Vendas e Serviços: simular tributos e completar os dados da prévia da NF-e
 
 - A prévia apresenta o emitente, o destinatário, a operação, o transporte e os itens do rascunho com os dados disponíveis no perfil e no documento. Usa a mesma área do emitente do DANFE autorizado, com o logo configurado, a razão social e a série vigente.

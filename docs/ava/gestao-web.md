@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.172 -->
+<!-- ava-version: 3.4.0.173 -->
+
+> Revisão 3.4.0.173: Em Pendências de Anúncios Marketplace, OK nos cancelamentos e Dispensar aviso baixam o item para toda a equipe da empresa. Se o anúncio estiver indisponível, Conferir abre o pedido quando identificado. Ações de anúncio já confirmadas saem da lista. Se o Online estiver indisponível, Conferir e ajustar abre a ficha em Todos os estoques.
 
 > Revisão 3.4.0.172. A ação **Pré-visualizar NF-e** usa os dados do emitente e do rascunho para simular valores, descontos e os tributos apuráveis. Confira a série e corrija os itens com apuração pendente antes de emitir. Todas as páginas têm a marca **Nota simulada — sem valor fiscal**. A prévia não reserva número, assina ou transmite. Para notas autorizadas, a mesma ação em **Notas Fiscais → Ações** abre o DANFE.
 

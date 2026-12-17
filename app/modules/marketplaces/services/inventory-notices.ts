@@ -61,7 +61,14 @@ export async function readInventoryNotices(db: SupabaseClient, company: string):
   const actions=await inventoryRows((from,to)=>read('marketplace_listing_actions','id,connection_id,provider_listing_id,action,status').in('status',['requested','uncertain']).order('id').range(from,to));
   for(const action of actions){
     const link=links.find(l=>l.connection_id===action.connection_id&&l.provider_listing_id===action.provider_listing_id);
-    if(action.action==='pause'&&link&&listingStockSyncTerminated(link.status))continue;
+    const status = String(link?.status ?? '').trim().toLowerCase();
+    const terminated = listingStockSyncTerminated(status);
+    if (
+      (action.action === 'close' && terminated) ||
+      (action.action === 'pause' && (terminated || status === 'paused')) ||
+      (action.action === 'resume' && status === 'active') ||
+      (action.action === 'delete' && status === 'deleted')
+    ) continue;
     notices.push({id:`listing-action:${action.id}`,source:'account',code:`listing_${action.action}_unconfirmed`,...identity({...action,listing_id:action.provider_listing_id},link)});
   }
   for(const product of products){
@@ -94,6 +101,9 @@ export async function readInventoryNotices(db: SupabaseClient, company: string):
     let code = String(event.issue);
     if (code==='stock_not_confirmed' && product?.stock_quantity!=null && product?.stock_confirmed_at) code=historical?'baseline_reconciliation':'sale_reconciliation';
     const notice: InventoryNotice = {id:`sale:${event.id}`,source:'sale',code,...identity(event,link)};
+    if (!link && !product && notice.listingId) {
+      notice.listingUnavailable = !listingNames.has(`${notice.provider}:${notice.connectionId}:${notice.listingId}`);
+    }
     if (isCancellationInventoryNotice(notice)) {
       notice.cancelledAt = cancellationDates.get(JSON.stringify([notice.provider, notice.connectionId, notice.orderId]));
     }

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "893fd05493d7dbbcebb3781ad16b9ebe5fdd2102",
+  "baseSha": "1ec224348336158eee62da38f4841ee218e278ac",
   "configuracoesAlteradas": [],
   "resumos": {
-    "vendas": "simular tributos e completar os dados da prévia da NF-e"
+    "anuncios": "compartilhar baixas, retirar avisos resolvidos e corrigir Conferir"
   }
 }

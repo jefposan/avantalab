@@ -16,6 +16,11 @@ test('pedido e anúncio respeitam plataforma/conta e não escolhem item desconhe
  assert.equal(inventoryNoticeTarget({...notice,source:'account',productId:null,connectionId:null}),null);
  assert.equal(inventoryNoticeTarget({...notice,source:'account',productId:null,listingId:null,orderId:null}),null);
 });
+test('sem anúncio na base, o aviso abre o pedido correto',()=>{
+ const missing={...notice,source:'sale',code:'product_not_linked',productId:null,listingUnavailable:true};
+ assert.equal(inventoryNoticeTarget(missing).panel,'sale');
+ assert.equal(inventoryNoticeTarget({...missing,orderId:null}),null);
+});
 test('falha de conferência aponta a conta ou o anúncio identificado',()=>{
  const base={...notice,source:'account',code:'listing_refresh_partial',productId:null,listingId:null,orderId:null};
  assert.deepEqual(inventoryNoticeTarget(base),{key:'notice',provider:'mercado_livre',connectionId:'account',panel:'listing'});

@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.172 -->
+<!-- ava-version: 3.4.0.173 -->
+
+> Revisão 3.4.0.173: Sem impacto operacional neste ambiente.
 
 > Revisão 3.4.0.172. A ação **Pré-visualizar NF-e** usa os dados do emitente e do rascunho para simular valores, descontos e os tributos apuráveis. Confira a série e corrija os itens com apuração pendente antes de emitir. Todas as páginas têm a marca **Nota simulada — sem valor fiscal**. A prévia não reserva número, assina ou transmite. Para notas autorizadas, a mesma ação em **Notas Fiscais → Ações** abre o DANFE.
 

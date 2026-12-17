@@ -148,7 +148,6 @@ export default function WarehousesPanel({ noticeTarget, companyId, canManage, da
   const consumedNotice=useRef('');
   const noticeReloadAttempt=useRef('');
   const [activeNotice,setActiveNotice]=useState<NoticeTarget>();
-  const [noticeFailure,setNoticeFailure]=useState<{key:string;error:string}>();
   const [noticeNavigationHost,setNoticeNavigationHost]=useState<HTMLDivElement|null>(null);
   const dismissNotice=useCallback(()=>setActiveNotice(undefined),[]);
   useEffect(()=>{
@@ -158,16 +157,14 @@ export default function WarehousesPanel({ noticeTarget, companyId, canManage, da
       noticeReloadAttempt.current=noticeTarget.key;
       setOpen(true);void load();return;
     }
-    if(!online){const message=error||'Estoque Online não encontrado neste perfil. Atualize os estoques e tente novamente.';setOpen(true);setNoticeFailure({key:noticeTarget.key,error:message});return;}
     consumedNotice.current=noticeTarget.key;
-    setNoticeFailure(undefined);
     setActiveNotice(noticeTarget);
-    setSelected(online.id);setPublicationFilter('all');setAccountSelection({companyId,value:''});setOpen(true);
-  },[noticeTarget,warehouses,loading,saving,listLocked,companyId,error,load]);
+    setSelected(online?.id ?? 'all');setPublicationFilter('all');setAccountSelection({companyId,value:''});setOpen(true);
+  },[noticeTarget,warehouses,loading,saving,listLocked,companyId,load]);
   const currentCount = listCount?.warehouseId === selected && listCount.scope===countScope ? listCount : null;
   const currentWarehouseCount = warehouseCount?.scope === stockScope ? warehouseCount : null;
   const stockCount = panelCountText(currentWarehouseCount?.total ?? (!warehouses.length && !loading ? 0 : null), loading || (!!selected && (!currentWarehouseCount || currentWarehouseCount.loading)), !!error || (!!currentWarehouseCount && !currentWarehouseCount.loading && currentWarehouseCount.total == null));
-  return <section data-marketplace-notice-result={noticeFailure?.key} data-marketplace-notice-error={noticeFailure?.error} data-marketplace-page-card="" className={`${styles.panel} ${styles.listingsPanel}`} aria-labelledby="warehouses-title" style={{ '--brand': brand, '--av-action-on-brand': corTextoSobreFundo(brand) } as CSSProperties}>
+  return <section data-marketplace-page-card="" className={`${styles.panel} ${styles.listingsPanel}`} aria-labelledby="warehouses-title" style={{ '--brand': brand, '--av-action-on-brand': corTextoSobreFundo(brand) } as CSSProperties}>
     <div ref={header} className={`${styles.panelHeading} ${!open ? styles.panelHeadingCollapsed : ''}`}>
       <div className={styles.salesTitleAndView}>
         <h2 id="warehouses-title" tabIndex={-1}>Estoques · <span className={styles.panelHeadingCount}>{stockCount}</span></h2>
@@ -200,7 +197,7 @@ export default function WarehousesPanel({ noticeTarget, companyId, canManage, da
       </div>
       {listLocked && <p className={styles.help}>Conclua a operação em andamento antes de trocar de estoque.</p>}
       {canListStock && <p className={styles.help} role="status">Produtos listados · {panelCountText(currentCount?.total ?? null, !currentCount || currentCount.loading, !!currentCount && !currentCount.loading && currentCount.total == null)}</p>}
-      {canListStock && <ProductsStock key={`${selected}-${publicationFilter}-${accountId}`} {...productContext} noticeTarget={selectedWarehouse?.is_online ? activeNotice : undefined} noticeNavigationHost={noticeNavigationHost} searchNavigationHost={searchNavigationHost} onNoticeDismiss={dismissNotice} stockAccountId={accountId} listVisible={open} publicationFilter={publicationFilter} companyId={companyId} warehouse={selectedWarehouse} allWarehouses={selected === 'all'} canManage={canManage} dark={dark} brand={brand} refreshKey={catalogRefresh} request={request} onInteractionLockChange={setListLocked} onCountChange={receiveCount} />}
+      {canListStock && <ProductsStock key={`${selected}-${publicationFilter}-${accountId}`} {...productContext} noticeTarget={selected === 'all' || selectedWarehouse?.is_online ? activeNotice : undefined} noticeNavigationHost={noticeNavigationHost} searchNavigationHost={searchNavigationHost} onNoticeDismiss={dismissNotice} stockAccountId={accountId} listVisible={open} publicationFilter={publicationFilter} companyId={companyId} warehouse={selectedWarehouse} allWarehouses={selected === 'all'} canManage={canManage} dark={dark} brand={brand} refreshKey={catalogRefresh} request={request} onInteractionLockChange={setListLocked} onCountChange={receiveCount} />}
       {!loading && !error && !warehouses.length && <p>Nenhum estoque criado. Clique em Criar estoque para cadastrar o primeiro.</p>}
     </div>
     {error && <p className={styles.connectionMessage} role="alert">{error}</p>}

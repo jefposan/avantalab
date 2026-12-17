@@ -3610,3 +3610,5 @@ GUIAS['vendas'] += ' O aviso da NF-e identifica a rejeição pelo código da SEF
 GUIAS['gestao-mobile'] += ' Em Conteúdo para a equipe → Divulgação, abra uma pasta e toque em + → Colar. Toque e segure o campo e use Colar do aparelho. Revise a lista e toque em Enviar quando estiver habilitado.';
 
 GUIAS['vendas'] += '\nNF-e: mantenha a situação real de IE. Não contribuinte em saída nacional exige Consumidor final (696). Isento segue a UF e exceções da regra 805. Ausência de regra na matriz publicada pede revisão da Natureza/Regras fiscais com o responsável. O gerador sem destaque do Simples aceita CSOSN 102, 103, 300 e 400. O aviso mostra onde corrigir e mantém o código apenas no diagnóstico.\n';
+
+GUIAS['gestao-web'] += '\nRevisão 3.4.0.173: em Pendências de Anúncios Marketplace, confirmar um cancelamento ou dispensar um aviso baixa o item para toda a equipe da empresa. Se o anúncio estiver indisponível, Conferir abre o pedido quando identificado. Ações confirmadas saem da lista. Se o Online estiver indisponível, Conferir e ajustar abre a ficha em Todos os estoques.';
