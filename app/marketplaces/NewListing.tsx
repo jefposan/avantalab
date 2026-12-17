@@ -29,7 +29,7 @@ import styles from './marketplaces.module.css';
 import { accountDisplayName, accountReferenceDetail } from './account-identification';
 import type { LocalProduct } from '@/app/modules/marketplaces/services/local-product-model';
 
-export type ListingCopyRequest = { id: string; targetConnectionId: string; publicationReview?:boolean; newAccountsOnly?:boolean; reviewField?:string|null } & ({ sourceConnectionId: string; listingId: string; localProductId?: never } | { localProductId: string; sourceConnectionId?: never; listingId?: never });
+export type ListingCopyRequest = { id: string; targetConnectionId: string; publicationReview?:boolean; newAccountsOnly?:boolean; additionalOffer?:boolean; reviewField?:string|null } & ({ sourceConnectionId: string; listingId: string; localProductId?: never } | { localProductId: string; sourceConnectionId?: never; listingId?: never });
 type Props = { preparationScope?: string; multiAccountEnabled?: boolean; companyId: string; brand?: string; dark?: boolean; marketplaceName?: string; marketplaceAvailable?: boolean; accountId: string; accounts: MarketplaceAccount[]; accountSelectionLocked: boolean; onSelectAccount: (id: string) => void; onBusyChange: (busy: boolean) => void; onPriceReferenceChange?: (reference: number | null | undefined) => void; canManage: boolean; onPublished: () => void; copyRequest: ListingCopyRequest | null; onCopyHandled: () => void; onClosePreparation?: () => void; simulation?: { request: typeof marketplaceClientRequest } };
 const initial = (): PublicationForm => ({ ean: '', productId: '', categoryId: '', price: 0, stock: -1, listingType: '', shippingMode: '', condition: '', warrantyType: '', description: '', attributes: {} });
 const routineLocalNotices = new Set([
@@ -58,10 +58,10 @@ function PublicationInfo({ id, title, buttonLabel, message, messageId }: {
   </>;
 }
 
-function fichaAlterada(form: PublicationForm, name: string) {
+function fichaAlterada(form: PublicationForm, name: string, additionalOffer=false) {
   return JSON.stringify([name.trim(), form.categoryId, form.description || '',
     Object.entries(form.attributes || {}).filter(([, value]) => value).sort(([a], [b]) => a.localeCompare(b)),
-    form.pictureUrl, form.additionalPictures || [], form.packageDimensions, form.listingType, form.shippingMode, form.condition, form.warrantyType, form.warrantyTime]);
+    form.pictureUrl, form.additionalPictures || [], form.packageDimensions, ...(additionalOffer ? [] : [form.listingType, form.shippingMode, form.condition, form.warrantyType, form.warrantyTime])]);
 }
 
 export default function NewListing({ multiAccountEnabled=false, preparationScope, companyId, brand, dark = false, marketplaceName = 'Mercado Livre', marketplaceAvailable = true, accountId: selectedAccountId, accounts, accountSelectionLocked, onSelectAccount, onBusyChange, onPriceReferenceChange, canManage, onPublished, copyRequest, onCopyHandled, onClosePreparation, simulation }: Props) {
@@ -73,7 +73,10 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
   const multiRef=useRef<MultiAccountPublicationHandle>(null);
   const activeRef = useRef(true);
   const [form, setForm] = useState<PublicationForm>(initial);
-  const multiAccount=multiAccountEnabled&&!!form.localProductId;
+  const [additionalOfferProduct,setAdditionalOfferProduct]=useState<string>();
+  const additionalOffer=!!additionalOfferProduct&&additionalOfferProduct===form.localProductId;
+  const draftScope=preparationScope&&additionalOffer?`${preparationScope}:offer:${accountId}`:preparationScope;
+  const multiAccount=multiAccountEnabled&&!!form.localProductId&&!additionalOffer;
   const [searchDescription, setSearchDescription] = useState('');
   const [priceText, setPriceText] = useState('');
   const [stockText, setStockText] = useState('');
@@ -157,21 +160,21 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
   useEffect(() => {
     if (!savedContentKey) { setSavedContent(undefined); return; }
     setSavedContent(current => current?.key === savedContentKey ? current : {
-      key: savedContentKey, value: fichaAlterada(form, nameDraft), attributes: form.attributes,
+      key: savedContentKey, value: fichaAlterada(form, nameDraft, additionalOffer), attributes: form.attributes,
     });
-  }, [savedContentKey, form, nameDraft]);
+  }, [savedContentKey, form, nameDraft, additionalOffer]);
   const hasLocalChanges = !!savedContentKey && savedContent?.key === savedContentKey
-    && (savedContent.value !== fichaAlterada(form, nameDraft) || (multiAccount && packageDraftChanged));
+    && (savedContent.value !== fichaAlterada(form, nameDraft, additionalOffer) || (multiAccount && packageDraftChanged));
 
   useEffect(() => {
-    if (!preparationScope || !canManage || resumedAccountId !== accountId || !form.localProductId || !prepared?.localProductRevision
+    if (!draftScope || !canManage || resumedAccountId !== accountId || !form.localProductId || !prepared?.localProductRevision
         || prepared.localProductId !== form.localProductId) return;
     const fields = preparationDraftFields(form);
     if (sharedDraft) fields.packageDimensions = sharedDraft.dimensions;
-    writePreparationResume(preparationScope, form.localProductId, {
+    writePreparationResume(draftScope, form.localProductId, {
       draft: { accountId, revision: prepared.localProductRevision, categoryId: form.categoryId, name: nameDraft, fields },
     });
-  }, [preparationScope, canManage, form, prepared, accountId, resumedAccountId, nameDraft, sharedDraft]);
+  }, [draftScope, canManage, form, prepared, accountId, resumedAccountId, nameDraft, sharedDraft]);
 
   const [shippingCostUnavailable, setShippingCostUnavailable] = useState(true);
   const [photoUploading,setPhotoUploading]=useState(false);
@@ -235,9 +238,10 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
     setRequestKey(crypto.randomUUID());
   }
 
-  function openPreparation(result: CatalogPreparation, base: PublicationForm, connectionId: string) {
+  function openPreparation(result: CatalogPreparation, base: PublicationForm, connectionId: string, separateTerms=additionalOffer) {
     const productId = base.localProductId;
-    const saved = preparationScope && productId ? readPreparationResume(preparationScope, productId) : {};
+    const scope = preparationScope&&separateTerms?`${preparationScope}:offer:${connectionId}`:preparationScope;
+    const saved = scope && productId ? readPreparationResume(scope, productId) : {};
     const restored = restorePreparationDraft(saved, result, base, connectionId);
     applyPreparation(result, base);
     setResumedAccountId(connectionId);
@@ -250,7 +254,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
       const baselineForm = { ...base, packageDimensions: base.packageDimensions ?? productPackageDimensions(result) };
       setSavedContent({
         key: productId + ':' + result.localProductRevision,
-        value: fichaAlterada(baselineForm, result.product?.name || ''),
+        value: fichaAlterada(baselineForm, result.product?.name || '', separateTerms),
         attributes: base.attributes,
       });
     }
@@ -265,12 +269,12 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
     setLastAttempt(attempt);
     setPublicationNeedsReview(true);
     setPublicationSucceeded(true);
-    if (preparationScope) writePreparationResume(preparationScope, productId, { result: { attempt, outcomes } });
+    if (draftScope) writePreparationResume(draftScope, productId, { result: { attempt, outcomes } });
   }
 
   function completePreparation() {
-    if (preparationScope && form.localProductId) {
-      writePreparationResume(preparationScope, form.localProductId, { draft: undefined, result: undefined });
+    if (draftScope && form.localProductId) {
+      writePreparationResume(draftScope, form.localProductId, { draft: undefined, result: undefined });
     }
     clearPreparation();
   }
@@ -304,7 +308,8 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
           ? request('produtos/preparar', { empresaId: companyId, connectionId: currentCopy.targetConnectionId, productId: currentCopy.localProductId }, signal)
           : request('preparar-copia', { empresaId: companyId, sourceConnectionId: currentCopy.sourceConnectionId, targetConnectionId: currentCopy.targetConnectionId, listingId: currentCopy.listingId, multiAccount:true }, signal), 'prepare') as { result: CatalogPreparation; form: PublicationForm; sourceTitle: string };
         if (!activeRef.current) return;
-        openPreparation(response.result, response.form, currentCopy.targetConnectionId);
+        openPreparation(response.result, response.form, currentCopy.targetConnectionId, currentCopy.additionalOffer === true);
+        setAdditionalOfferProduct(currentCopy.additionalOffer ? currentCopy.localProductId : undefined);
         setNewAccountsProduct(currentCopy.newAccountsOnly ? currentCopy.localProductId : undefined);
         setReviewDestination(currentCopy.publicationReview&&currentCopy.localProductId?
           {productId:currentCopy.localProductId,accountId:currentCopy.targetConnectionId}:undefined);
@@ -353,7 +358,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
         ? shippingDraft : Object.values(dimensionsFromFields).some(value => value != null) ? dimensionsFromFields : undefined;
       const editedAttributes = Object.fromEntries(Object.entries(form.attributes || {}).filter(([id, value]) =>
         value !== savedContent?.attributes?.[id] && (!packageDimensions || !packageDimensionFields.some(([, packageId]) => packageId === id))));
-      const response=await request('preparar/conteudo',{empresaId:companyId,connectionId:accountId,productId:form.localProductId,revision:prepared.localProductRevision,requestKey:crypto.randomUUID(),form:{...(prepared.product?.source==='local_product'?{name:nameDraft}:{}),categoryId:form.categoryId,description:form.description||'',attributes:editedAttributes,additionalPictures:form.additionalPictures||[],pictureUrl:form.pictureUrl||undefined,commercialTerms:{listingType:form.listingType,shippingMode:form.shippingMode,condition:form.condition,warrantyType:form.warrantyType,warrantyTime:form.warrantyTime},packageDimensions}},AbortSignal.timeout(60_000));
+      const response=await request('preparar/conteudo',{empresaId:companyId,connectionId:accountId,productId:form.localProductId,revision:prepared.localProductRevision,requestKey:crypto.randomUUID(),form:{...(prepared.product?.source==='local_product'?{name:nameDraft}:{}),categoryId:form.categoryId,description:form.description||'',attributes:editedAttributes,additionalPictures:form.additionalPictures||[],pictureUrl:form.pictureUrl||undefined,...(!additionalOffer?{commercialTerms:{listingType:form.listingType,shippingMode:form.shippingMode,condition:form.condition,warrantyType:form.warrantyType,warrantyTime:form.warrantyTime}}:{}),packageDimensions}},AbortSignal.timeout(60_000));
       if(activeRef.current){applyPreparation(response.result,{...form,attributes:response.form?.attributes ?? form.attributes,additionalPictures:[],packageDimensions:response.form?.packageDimensions ?? packageDimensions ?? form.packageDimensions});setErrors(current=>({...current,title:''}));if(!forPublication)setMatched(false);setContentSaved(true);if(forPublication)setMessage('Alterações salvas no cadastro. Confira o frete e clique em Publicar para enviar.');setPackageDraftChanged(false);setSharedDraft(undefined);}
     }catch(error){if(activeRef.current){
       setMessage(error instanceof Error?error.message:'Não foi possível salvar a ficha.');
@@ -401,7 +406,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
       setMessage(detail.message || 'Não foi possível confirmar a publicação. Confira a lista antes de tentar novamente.');
       // Só recusa explícita permite nova tentativa. Timeout, resultado parcial ou erro
       // desconhecido mantêm a chave: uma resposta perdida pode ter criado o anúncio.
-      if (detail.code === 'invalid_fields') setRequestKey(crypto.randomUUID());
+      if (['invalid_fields', 'identical_offer', 'inventory_disabled', 'publication_links'].includes(detail.code || '')) setRequestKey(crypto.randomUUID());
     } finally { setPublishing(false); }
   }
 
@@ -418,6 +423,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
     }),
   ]).values());
   function clearPreparation() {
+    setAdditionalOfferProduct(undefined);
     setNewAccountsProduct(undefined);
     setResumedAccountId('');
     setLastAttempt(undefined);setPublicationOutcomes([]);
@@ -496,7 +502,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
       const response = await publicationRequest(signal => request('produtos/preparar', {empresaId:companyId, connectionId:accountId, productId}, signal), 'prepare') as {result:CatalogPreparation; form:PublicationForm};
       if (!activeRef.current) return;
       if (response.result.localProductId !== productId || response.form.localProductId !== productId) throw new Error('Não foi possível confirmar o cadastro selecionado.');
-      setNewAccountsProduct(undefined); setReviewDestination(undefined); setProductResults(undefined);
+      setAdditionalOfferProduct(undefined); setNewAccountsProduct(undefined); setReviewDestination(undefined); setProductResults(undefined);
       openPreparation(response.result,response.form,accountId);
     } catch (error) {
       if (activeRef.current) setMessage(error instanceof Error ? error.message : 'Não foi possível preparar este cadastro.');
@@ -707,7 +713,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
       {(prepared.ean || prepared.copySource || prepared.localProductId) && <><div className={styles.catalogFields}>
         {prepared.localProductId && !product.pictures.length && <div className={styles.catalogField}><label htmlFor="new-pictureUrl">Foto do produto (URL HTTPS)<input id="new-pictureUrl" type="url" value={form.pictureUrl || ''} aria-invalid={!!fieldErrors.pictureUrl} onChange={event => change('pictureUrl', event.target.value)} placeholder="https://…" /></label><BotaoAcaoCompacto disabled={preparing || publishing || !form.pictureUrl} onClick={() => void prepare(form.ean, product.id, form.categoryId)}>Validar foto</BotaoAcaoCompacto>{fieldErrors.pictureUrl && <small>{fieldErrors.pictureUrl}</small>}</div>}
         {showEanInput && <div className={styles.catalogField} data-validation-error={!!errors.ean}>
-          <label htmlFor="new-local-ean">EAN do produto no anúncio<input id="new-local-ean" inputMode="numeric" value={form.ean} readOnly={multiAccount||!prepared.localProductId} disabled={preparing || publishing} aria-invalid={!!errors.ean} aria-describedby={[eanHelp ? 'new-local-ean-help' : '', errors.ean ? 'new-local-ean-error' : ''].filter(Boolean).join(' ') || undefined} onChange={event => change('ean', event.target.value.replace(/\D/g, '').slice(0, 14))} /></label>
+          <label htmlFor="new-local-ean">EAN do produto no anúncio<input id="new-local-ean" inputMode="numeric" value={form.ean} readOnly={multiAccount||additionalOffer||!prepared.localProductId} disabled={preparing || publishing} aria-invalid={!!errors.ean} aria-describedby={[eanHelp ? 'new-local-ean-help' : '', errors.ean ? 'new-local-ean-error' : ''].filter(Boolean).join(' ') || undefined} onChange={event => change('ean', event.target.value.replace(/\D/g, '').slice(0, 14))} /></label>
           {eanHelp && <small id="new-local-ean-help">{eanHelp}</small>}
           {errors.ean && <small id="new-local-ean-error" role="alert">{errors.ean}</small>}
           {prepared.localProductId && form.ean && (form.ean !== prepared.ean || errors.ean) && <BotaoAcaoCompacto disabled={preparing || publishing} onClick={() => void prepare(form.ean, product.id, form.categoryId)}>Validar EAN</BotaoAcaoCompacto>}
@@ -724,7 +730,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
         <div className={`${styles.catalogWide} ${styles.preparationSaleFields}`}>
           <div className={`${styles.preparationInlineFields} ${styles.preparationSaleGrid}`}>
             <label className={styles.catalogField} htmlFor="new-price">Preço de venda<input id="new-price" className={styles.preparationPriceInput} aria-invalid={!!errors.price} inputMode="decimal" value={priceText} onChange={(event) => { const text = formatarMoedaDigitada(event.target.value); setPriceText(text); change('price', moedaDigitadaParaNumero(text) ?? 0); }} placeholder="R$ 0,00" />{errors.price && <small role="alert">{errors.price}</small>}</label>
-            <label className={styles.catalogField} htmlFor="new-stock">{form.condition==='open_box'?'Saldo Saldão disponível':'Saldo disponível'}<input id="new-stock" className={styles.preparationStockInput} readOnly={multiAccount||form.condition==='open_box'} aria-invalid={!!errors.stock} inputMode="numeric" value={stockText} onChange={(event) => { const text = event.target.value.replace(/\D/g, '').slice(0, 5); setStockText(text); change('stock', text ? Number(text) : -1); }} placeholder="Quantidade" />{errors.stock && <small role="alert">{errors.stock}{prepared.localProductId ? " Ajuste o saldo no cadastro/estoque antes de publicar; preencher este anúncio não cria saldo." : ""}</small>}</label>
+            <label className={styles.catalogField} htmlFor="new-stock">{form.condition==='open_box'?'Saldo Saldão disponível':'Saldo disponível'}<input id="new-stock" className={styles.preparationStockInput} readOnly={multiAccount||additionalOffer||form.condition==='open_box'} aria-invalid={!!errors.stock} inputMode="numeric" value={stockText} onChange={(event) => { const text = event.target.value.replace(/\D/g, '').slice(0, 5); setStockText(text); change('stock', text ? Number(text) : -1); }} placeholder="Quantidade" />{errors.stock && <small role="alert">{errors.stock}{prepared.localProductId ? " Ajuste o saldo no cadastro/estoque antes de publicar; preencher este anúncio não cria saldo." : ""}</small>}</label>
             <MarketplaceSelect id="new-listingType" className={styles.catalogField} label="Tipo de anúncio" value={form.listingType} options={copiedSelectionOptions(prepared.listingTypes,form.listingType,({gold_special:'Clássico',gold_pro:'Premium',free:'Grátis'} as Record<string,string>)[form.listingType]||form.listingType,!!form.copySource).map((option) => ({ value: option.id, label: option.name }))} placeholder="Selecione" error={errors.listingType} onChange={(value) => change('listingType', value)} />
             <MarketplaceSelect id="new-shippingMode" className={styles.catalogField} label="Forma de envio" value={form.shippingMode} options={copiedSelectionOptions(prepared.shippingModes,form.shippingMode,({me2:'Mercado Envios',me1:'Mercado Envios 1',custom:'Envio personalizado',not_specified:'A combinar'} as Record<string,string>)[form.shippingMode]||form.shippingMode,!!form.copySource).map((option) => ({ value: option.id, label: option.name }))} placeholder="Selecione" error={errors.shippingMode} onChange={(value) => change('shippingMode', value)} />
           </div>

@@ -675,6 +675,54 @@ export async function validateMercadoLivrePublication(db: SupabaseClient, connec
   return {form,prepared:{...prepared,product:prepared.product},body};
 }
 
+export function sameMercadoLivreOffer(form: PublicationForm, item: Record<string, unknown>) {
+  const shipping = objectValue(item.shipping);
+  const warranty = copiedWarranty(safeArray(item.sale_terms));
+  const duration = (type: string, time: unknown) => type === 'none' ? '' : warrantyDuration(time)?.text;
+  return typeof item.price === 'number' && Math.round(item.price * 100) === Math.round(form.price * 100)
+    && mercadoLivreItemCondition(item) === form.condition
+    && item.listing_type_id === form.listingType
+    && shipping.mode === form.shippingMode
+    && (shipping.free_shipping === true) === (form.freeShipping === true)
+    && warranty.warrantyType === form.warrantyType
+    && duration(warranty.warrantyType, warranty.warrantyTime) === duration(form.warrantyType, form.warrantyTime);
+}
+
+async function checkExistingMercadoLivreOffers(db: SupabaseClient, connection: SellerConnection, productId: string, form: PublicationForm) {
+  const scope = { local_product_id: productId };
+  const previous = await db.from('marketplace_publications').select('response_summary,provider_listing_id')
+    .eq('empresa_id', connection.empresa_id).eq('connection_id', connection.id).eq('provider', 'mercado_livre')
+    .eq('status', 'failed').contains('response_summary', scope);
+  if (previous.error) throw new MarketplaceError(503, 'publication_audit', 'Não foi possível conferir tentativas anteriores.');
+  if (previous.data?.some(row => !row.provider_listing_id && !['provider_400', 'provider_403', 'invalid_fields'].includes(String(objectValue(row.response_summary).error_code)))) {
+    throw new MarketplaceError(409, 'publication_uncertain', 'Há um envio anterior sem confirmação. Confira os anúncios desta conta antes de publicar novamente.');
+  }
+  const { data, error } = await db.from('marketplace_product_links').select('provider_listing_id,status')
+    .eq('empresa_id', connection.empresa_id).eq('connection_id', connection.id).eq('product_id', productId).eq('provider', 'mercado_livre')
+    .limit(101);
+  if (error || !data || data.length > 100) throw new MarketplaceError(503, 'publication_links', 'Não foi possível conferir todos os anúncios existentes deste produto.');
+  const ids = new Set([...data.filter(row => !['closed', 'deleted'].includes(row.status)).map(row => row.provider_listing_id),
+    ...(previous.data || []).flatMap(row => row.provider_listing_id ? [row.provider_listing_id] : [])]);
+  let openOffer = false;
+  for (const id of ids) {
+    if (!listingIdIsValid(id)) throw new MarketplaceError(503, 'publication_links', 'Há um vínculo com código inválido. Confira os anúncios da conta.');
+    const item = await mlRequest(db, connection, `/items/${id}`).then(objectValue).catch(() => {
+      throw new MarketplaceError(503, 'publication_links', `Não foi possível conferir o anúncio ${id} no Mercado Livre. Tente novamente antes de publicar.`);
+    });
+    if (item.id !== id || String(item.seller_id) !== connection.seller_reference) throw new MarketplaceError(503, 'publication_links', 'O Mercado Livre não confirmou um dos anúncios existentes.');
+    if (item.status === 'closed' || safeArray(item.sub_status).includes('deleted')) continue;
+    if (typeof item.price !== 'number' || !mercadoLivreItemCondition(item) || !item.listing_type_id || !objectValue(item.shipping).mode) {
+      throw new MarketplaceError(503, 'publication_links', `O Mercado Livre retornou as condições do anúncio ${id} incompletas. Confira o anúncio antes de tentar novamente.`);
+    }
+    openOffer = true;
+    if (sameMercadoLivreOffer(form, item)) throw new MarketplaceError(409, 'identical_offer', `Já existe uma oferta com estas condições nesta conta (${id}). Abra o anúncio em Anunciados ou altere as condições da nova oferta.`);
+  }
+  if (openOffer) {
+    const sync = await db.from('marketplace_inventory_settings').select('enabled').eq('empresa_id', connection.empresa_id).maybeSingle();
+    if (sync.error || !sync.data?.enabled) throw new MarketplaceError(409, 'inventory_disabled', 'Ative a sincronização de estoque antes de publicar outra oferta com saldo compartilhado.');
+  }
+}
+
 export async function publishMercadoLivreCatalog(db: SupabaseClient, connection: SellerConnection, actor: string, requestKey: unknown, raw: unknown) {
   if (!uuidIsValid(requestKey)) throw new MarketplaceError(400, 'invalid_request', 'Tentativa de publicação inválida. Recarregue o formulário.');
   const {form,prepared,body} = await validateMercadoLivrePublication(db,connection,raw);
@@ -730,6 +778,16 @@ export async function publishMercadoLivreCatalog(db: SupabaseClient, connection:
   }).select('id').single();
   if (insertError || !draft) throw new MarketplaceError(insertError?.code === '23505' ? 409 : 503, insertError?.code === '23505' ? 'duplicate_publish' : 'publication_audit_unavailable',
     insertError?.code === '23505' ? 'Esta publicação já foi solicitada. Confira “Anunciados” antes de tentar novamente.' : 'Não foi possível registrar a publicação. Nada foi enviado ao Mercado Livre.');
+
+  try {
+    await checkExistingMercadoLivreOffers(db, connection, localProductId, form);
+  } catch (error) {
+    // This attempt stopped before sending anything to Mercado Livre.
+    const cancelled = await db.from('marketplace_publications').update({ status: 'cancelled' })
+      .eq('id', draft.id).eq('empresa_id', connection.empresa_id);
+    if (cancelled.error) throw new MarketplaceError(503, 'publication_audit', 'Não foi possível encerrar a conferência da oferta. Nenhum anúncio foi enviado.');
+    throw error;
+  }
 
   let itemId = '';
   try {

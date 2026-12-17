@@ -1,9 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "dc548218977efe788026520ab480e39fd4518d0e",
+  "baseSha": "a4080e4489b6174c96836c4005e05a778396ac94",
   "configuracoesAlteradas": [],
   "resumos": {
-    "saldao": "impedir links duplicados e escolher o anúncio para compartilhar",
-    "anuncios": "limitar os links da vitrine a um anúncio do Mercado Livre por conta"
+    "anuncios": "preparar ofertas distintas na mesma conta e bloquear duplicações"
   }
 }

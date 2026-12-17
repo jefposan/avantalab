@@ -24,6 +24,10 @@ test('preparar é compartilhado entre estoque e produtos; atalho aparece para pr
   assert.match(source, /\{showPrepareAnnouncement && <BotaoAcaoCompacto className=\{styles\.localProductPrepareButton\} variante="primario" disabled=\{busy \|\| preparationDisabled\} onClick=\{onPrepareAnnouncement\}>Preparar anúncio<\/BotaoAcaoCompacto>\}/);
   assert.match(source, /onPrepareAnnouncement=\{\(\) => prepareFromProduct\(product\.id, publicationAccountId\)\}/);
   assert.match(source, /canManage && !visibleLinks\.length && \(product\.stock_quantity != null \|\| product\.allocations/);
+  const header = source.slice(source.indexOf('const showPrepareAnnouncement'), source.indexOf('export function ProductDetail'));
+  assert.doesNotMatch(header, /Preparar outra oferta/);
+  assert.match(source, /canManage && visibleLinks.length > 0 && historyLoaded && selectedOfferAccount[\s\S]*?>Preparar outra oferta<\/BotaoAcaoCompacto>/);
+  assert.match(source, /detailId === product.id && <DetalhesRolaveis[^>]*><ProductDetail/);
   const client = readFileSync('app/marketplaces/MarketplacesClient.tsx', 'utf8');
   assert.match(client, /openPreparation\(\{ id: crypto.randomUUID\(\), localProductId, targetConnectionId/);
   assert.match(client, /getElementById\('new-listing-title'\)/);
@@ -67,7 +71,7 @@ test('produto sem anúncio prepara com Online ou Saldão confirmado; anúncio vi
 
 test('Novo anúncio recebe os dados locais e destaca pendências antes do primeiro envio', () => {
   const source = readFileSync('app/marketplaces/NewListing.tsx', 'utf8');
-  assert.match(source, /openPreparation\(response.result, response.form, currentCopy.targetConnectionId\)/);
+  assert.match(source, /openPreparation\(response.result, response.form, currentCopy.targetConnectionId, currentCopy.additionalOffer === true\)/);
   assert.match(source, /prepared\?\.localProductId \? publicationErrors\(form,/);
   assert.match(source, /product:\{\.\.\.prepared\.product,name:nameDraft\.trim\(\)\}/);
   assert.match(source, /data-local-draft/);

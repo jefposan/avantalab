@@ -134,6 +134,7 @@ class Query {
   constructor(db, table) { this.db = db; this.table = table; this.filters = []; this.mode = 'select'; this.one = false; }
   select() { return this; }
   eq(key, value) { this.filters.push((row) => row[key] === value); return this; }
+  contains(key, value) { this.filters.push(row => Object.entries(value).every(([field, expected]) => row[key]?.[field] === expected)); return this; }
   is(key, value) { this.filters.push((row) => (row[key] ?? null) === value); return this; }
   in(key, values) { this.filters.push((row) => values.includes(row[key])); return this; }
   order() { return this; }
@@ -192,7 +193,7 @@ function database(overrides = {}) {
         return { data: { product_id: row.id, created: false }, error: null };
       }
       assert.equal(args.p_action, 'link');
-      this.tables.marketplace_product_links.push(data);
+      this.tables.marketplace_product_links.push({empresa_id:args.p_empresa_id,...data});
       return { data: { product_id: data.product_id, created: false }, error: null };
     } };
 }
@@ -522,6 +523,41 @@ test('fluxo completo valida antes de criar e registra o anúncio confirmado', ()
   assert.equal(db.tables.marketplace_listings[0].provider_listing_id, itemId);
   assert.equal(db.tables.marketplace_products[0].stock_quantity, 1);
   assert.equal(db.tables.marketplace_publications[0].response_summary.local_product_id, result.localProductId);
+}));
+
+test('oferta idêntica na mesma conta é bloqueada e um preço diferente reaproveita o produto', () => environment(async () => {
+  const mock = provider();
+  const nextId = 'MLB5999999998';
+  const form = { ...shippingForm(), categoryId, publicationFormat: 'catalog', warrantyType: 'seller', warrantyTime: '12 meses' };
+  const db = database({marketplace_inventory_settings:[{empresa_id:company,enabled:true}]});
+  globalThis.fetch = mock.fetch;
+  const initial = await publishMercadoLivreCatalog(db, connection(), 'actor', crypto.randomUUID(), form);
+
+  let creates = 0;
+  globalThis.fetch = async (input, options = {}) => {
+    const url = new URL(input);
+    if (url.pathname === '/items' && options.method === 'POST') {
+      creates++;
+      return Response.json({id:nextId,seller_id:230210240,status:'active'}, {status:201});
+    }
+    if (url.pathname === `/items/${nextId}`) {
+      url.pathname = `/items/${itemId}`;
+      return Response.json({...await (await mock.fetch(url, options)).json(),id:nextId,price:180});
+    }
+    return mock.fetch(input, options);
+  };
+  const same = {...form,localProductId:initial.localProductId,description:'Descrição diferente'};
+  await assert.rejects(publishMercadoLivreCatalog(db, connection(), 'actor', crypto.randomUUID(), same), error =>
+    error.code === 'identical_offer' && error.message.includes(itemId));
+  assert.equal(creates,0);
+  assert.equal(db.tables.marketplace_publications.at(-1).status,'cancelled');
+
+  const another = await publishMercadoLivreCatalog(db, connection(), 'actor', crypto.randomUUID(), {...same,price:180});
+  assert.equal(creates,1);
+  assert.equal(another.listing.id,nextId);
+  assert.equal(another.localProductId,initial.localProductId);
+  assert.equal(db.tables.marketplace_products.length,1);
+  assert.equal(db.tables.marketplace_products[0].stock_quantity,1);
 }));
 
 test('anúncio existente é relido e preparado como rascunho em outra conta, sem publicar', () => environment(async () => {

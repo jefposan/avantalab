@@ -37,7 +37,7 @@ for (const simulated of [false, true]) test(`formulário ${simulated ? 'simulado
       if(name.endsWith('/Tooltip'))return {default:'tooltip'};
       if(name==='./preparation-resume')return resumeModule;
       if(name==='./publication-attempt-report')return publicationAttemptReport;
-      if(name==='react')return{useCallback:fn=>fn,useState(initial){const i=cursor++;if(!(i in states))states[i]=typeof initial==='function'?initial():initial;return[states[i],value=>states[i]=typeof value==='function'?value(states[i]):value];},useRef(initial){return refs[refCursor++] ||= {current:initial};},useEffect(fn){if(first)effects.push(fn);else if(['fichaAlterada(form, nameDraft)','draft: { accountId','void copyListing()'].some(part=>fn.toString().includes(part)))fn();}};
+      if(name==='react')return{useCallback:fn=>fn,useState(initial){const i=cursor++;if(!(i in states))states[i]=typeof initial==='function'?initial():initial;return[states[i],value=>states[i]=typeof value==='function'?value(states[i]):value];},useRef(initial){return refs[refCursor++] ||= {current:initial};},useEffect(fn){if(first)effects.push(fn);else if(['fichaAlterada(form, nameDraft, additionalOffer)','draft: { accountId','void copyListing()'].some(part=>fn.toString().includes(part)))fn();}};
       if(name.endsWith('/listing-sale-state'))return {listingSaleState};
       if(name==='./PublicationOptionalAttributes')return {default:'optional-attributes'};
       if(name==='./ProductPhotoInput')return {default:'photo-input'};

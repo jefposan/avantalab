@@ -1,3 +1,7 @@
+## 3.4.0.166 — Anúncios Marketplace: preparar ofertas distintas na mesma conta
+
+- Produtos anunciados ganham a ação **Preparar outra oferta**. A publicação bloqueia uma oferta idêntica na conta e informa o código do anúncio existente. Ofertas com condições comerciais diferentes compartilham o estoque do cadastro correspondente.
+
 ## 3.4.0.165 — Saldão Aline: impedir links duplicados e escolher o anúncio para compartilhar
 
 - Cada produto mostra até um anúncio comprável por conta do Mercado Livre, priorizando o vínculo mais antigo entre os anúncios válidos. Isso impede a duplicação pública quando um anúncio de catálogo associado é reativado.

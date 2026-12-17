@@ -104,7 +104,7 @@ test('interface mantém dados, destaca erros e oferece foco no campo ou caracter
   assert.match(source,/new-publication-error/);
   const failure=source.slice(source.indexOf('const detail = failure as Error'),source.indexOf('const product = prepared'));
   assert.doesNotMatch(failure,/setForm\(|setPrepared\(|void publish\(/);
-  assert.match(failure,/if \(detail.code === 'invalid_fields'\) setRequestKey\(crypto.randomUUID\(\)\)/);
+  assert.match(failure,/\['invalid_fields', 'identical_offer', 'inventory_disabled', 'publication_links'\]\.includes\(detail.code \|\| ''\)\) setRequestKey\(crypto.randomUUID\(\)\)/);
   assert.equal((failure.match(/setRequestKey\(/g)||[]).length,1,'só a recusa explícita pode renovar a tentativa');
 });
 

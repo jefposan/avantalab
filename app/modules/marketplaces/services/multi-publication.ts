@@ -101,9 +101,9 @@ export async function publishMultiDestination(db:SupabaseClient,company:string,a
  try{const w=form.condition==='open_box'?await saldaoPublicationStock(db,company,context.product.id):null;const product=w?{...context.product,stock_quantity:w.quantity,listing_stock_review_at:null,publication_form:{...context.product.publication_form,condition:'open_box'}}:context.product;sharedPublicationIdentity(form,product);sharedPublicationContent(form,product);}catch(error){if (!(error instanceof SharedPublicationFieldError)) throw error; throw new MarketplaceError(409,'shared_identity',error.message,{[error.field]:error.message});}
  try{return await publishMercadoLivreCatalog(db,connection,actor,key,form);}
  catch(error){
-  // Apenas recusa explícita, sem item criado, libera uma nova tentativa.
+  // Libera apenas tentativas canceladas antes do envio ou recusadas sem item criado.
   const rejected=await previousAttempt(db,company,connection.id,key);
-  if(rejected?.status==='failed'&&!rejected.provider_listing_id&&['provider_400','provider_403','invalid_fields'].includes(String(objectValue(rejected.response_summary).error_code)))await db.from('marketplace_multi_publication_targets').update({request_key:crypto.randomUUID()}).eq('empresa_id',company).eq('product_id',context.product.id).eq('connection_id',connection.id).eq('request_key',key);
+  if(rejected&&!rejected.provider_listing_id&&(rejected.status==='cancelled'||rejected.status==='failed'&&['provider_400','provider_403','invalid_fields'].includes(String(objectValue(rejected.response_summary).error_code))))await db.from('marketplace_multi_publication_targets').update({request_key:crypto.randomUUID()}).eq('empresa_id',company).eq('product_id',context.product.id).eq('connection_id',connection.id).eq('request_key',key);
   throw error;
  }
 }

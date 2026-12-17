@@ -13,6 +13,7 @@ import CatalogFullReview from './CatalogFullReview';
 import {changedProductListingFields,type ListingUpdateRequest} from '@/app/modules/marketplaces/product-listing-update';
 import {stockDivergence} from '@/app/modules/marketplaces/stock-reconciliation';
 
+import MarketplaceAccountPicker from './MarketplaceAccountPicker';
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import ProductThumbnail from './ProductThumbnail';
@@ -38,7 +39,7 @@ import type { ProductSearchHandle } from './ProductSearchShortcut';
 import { scrollMarketplaceRow, scrollMarketplacePageTop, scrollExpandedMarketplaceProduct, keepExpandedProductHeaderVisible } from './scroll-panel-row';
 import type { LocalProduct } from '@/app/modules/marketplaces/services/local-product-model';
 import { marketplaceClientRequest, type MarketplaceAccount } from './Anunciados';
-import {accountDisplayName} from './account-identification';
+import {accountDisplayName,accountReferenceDetail} from './account-identification';
 import {existingDestination} from '@/app/modules/marketplaces/multi-publication';
 import MarketplaceSelect from './MarketplaceSelect';
 import { publicationAccountAvailable } from './marketplace-scope';
@@ -50,7 +51,7 @@ import PriceResearchDetails from './PriceResearchDetails';
 import type { Warehouse } from '@/app/modules/marketplaces/warehouses';
 import styles from './marketplaces.module.css';
 
-type Props = { companyId: string; dark: boolean; brand: string; canManage: boolean; canCleanup?: boolean; accounts: MarketplaceAccount[]; publicationAccounts?: MarketplaceAccount[]; refreshKey: number; preparationLocked: boolean; onPrepare: (productId: string, connectionId: string, reviewField?: string | null, newAccountsOnly?: boolean) => void; reorderHandle?: ReactNode; searchRef?: Ref<ProductSearchHandle>; request?: typeof marketplaceClientRequest; percentages?: PricePercentages | null };
+type Props = { companyId: string; dark: boolean; brand: string; canManage: boolean; canCleanup?: boolean; accounts: MarketplaceAccount[]; publicationAccounts?: MarketplaceAccount[]; refreshKey: number; preparationLocked: boolean; onPrepare: (productId: string, connectionId: string, reviewField?: string | null, newAccountsOnly?: boolean, additionalOffer?: boolean) => void; reorderHandle?: ReactNode; searchRef?: Ref<ProductSearchHandle>; request?: typeof marketplaceClientRequest; percentages?: PricePercentages | null };
 export type ProductListContext = Pick<Props, 'accounts' | 'publicationAccounts' | 'preparationLocked' | 'onPrepare' | 'percentages'>;
 export type ProductListCount = { total: number | null; loading: boolean };
 type ListProps = Props & PanelExpansionProps & { noticeTarget?: { key:string; productId?:string; origin?:'announced' }; noticeNavigationHost?: HTMLElement | null; searchNavigationHost?: HTMLElement | null; onNoticeDismiss?: () => void; warehouse?: Warehouse; allWarehouses?: boolean; stockAccountId?: string; listVisible?: boolean; publicationFilter?: ProductPublicationFilter; onInteractionLockChange?: (locked: boolean) => void; onCountChange?: (count: ProductListCount) => void };
@@ -186,6 +187,11 @@ export function ProductDetail({ product, props, busy, onCommand, onStockBusy, on
     account.provider === 'mercado_livre' && publicationAccountAvailable(account) &&
     !existingDestination(linkedMercadoLivre, account.id),
   );
+  const existingAccounts = publicationAccounts.filter(account =>
+    account.provider === 'mercado_livre' && publicationAccountAvailable(account) && existingDestination(linkedMercadoLivre, account.id),
+  );
+  const [offerAccount, setOfferAccount] = useState('');
+  const selectedOfferAccount = existingAccounts.find(account => account.id === offerAccount) ?? existingAccounts[0];
   function prepareAnnouncement() {
     if (busy || preparationLocked || !validTargetAccount) return;
     onPrepare(product.id, validTargetAccount);
@@ -263,6 +269,10 @@ export function ProductDetail({ product, props, busy, onCommand, onStockBusy, on
     </>}
     <section className={`${styles.productDetailSection} ${styles.productDetailCard} ${styles.productPublicationCard}`} aria-label="Publicação do produto"><header className={styles.productSectionHeader}><h3>Publicação</h3><span>{visibleLinks.length} {visibleLinks.length === 1 ? 'anúncio vinculado' : 'anúncios vinculados'}</span></header>
       {canManage && !visibleLinks.length && (product.stock_quantity != null || product.allocations?.some(w=>!w.online&&(w.quantity??0)>0)) && <><div className={styles.productPublishRow}><div className={styles.productPrepareAction}><BotaoAcaoCompacto variante="primario" disabled={busy || preparationLocked || !validTargetAccount} onClick={prepareAnnouncement}>Preparar anúncio</BotaoAcaoCompacto></div></div><p className={styles.help}>{preparationLocked ? 'Conclua ou limpe a preparação aberta antes de iniciar outra.' : 'Abre Novo anúncio com os dados cadastrados. Escolha uma ou mais contas ao final da preparação.'}</p></>}
+      {canManage && visibleLinks.length > 0 && historyLoaded && selectedOfferAccount && <div className={styles.productPublishRow}>
+        {existingAccounts.length > 1 && <MarketplaceAccountPicker label="Conta para a nova oferta" value={selectedOfferAccount.id} options={existingAccounts.map(account=>({id:account.id,name:accountDisplayName(account),detail:accountReferenceDetail(account)}))} placeholder="Selecione a conta" disabled={busy || preparationLocked} onChange={setOfferAccount}/>}
+        <BotaoAcaoCompacto variante="primario" disabled={busy || preparationLocked} onClick={()=>onPrepare(product.id, selectedOfferAccount.id, undefined, false, true)}>Preparar outra oferta</BotaoAcaoCompacto>
+      </div>}
       <StockSync companyId={companyId} productId={product.id} dark={props.dark} brand={props.brand} request={stockRequest} hint={stockDivergence(product.stock_quantity,product.links.filter(link=>!link.stock_warehouse_id))} onUpdated={onStockUpdated} onBusyChange={onStockBusy}/>
       <ProductLinkedListings showQuality={false} product={linkedProduct||product} accounts={accounts} canManage={canManage} busy={busy} dark={props.dark} brand={props.brand} request={request} onBusy={onStockBusy} onUpdated={onStockUpdated}/>
       {canManage && visibleLinks.length > 0 && remainingAccounts.length > 0 && <div className={`${styles.listingModeration} ${styles.productPublicationDestinations}`}>
@@ -271,6 +281,7 @@ export function ProductDetail({ product, props, busy, onCommand, onStockBusy, on
         </div>
         <BotaoAcaoCompacto variante="primario" disabled={busy || preparationLocked || !historyLoaded} onClick={() => onPrepare(product.id, remainingAccounts[0].id, undefined, true)}>Preparar nas demais contas</BotaoAcaoCompacto>
       </div>}
+
       {canManage&&<footer className={styles.productPublicationFooter}><ProductRemoval preserveProduct onListingsRemoved={onStockUpdated} companyId={companyId} productId={product.id} request={stockRequest} disabled={busy} dark={props.dark} brand={props.brand} onBusyChange={onStockBusy} onRemoved={result=>{if(onProductRemoved)onProductRemoved(result.mode);else onStockUpdated();}}/></footer>}
     </section>
     <section className={`${styles.productDetailSection} ${styles.productDetailCard}`} aria-label="Históricos do produto"><header className={styles.productSectionHeader}><h3>Históricos</h3></header><div className={`${styles.productDetailDisclosures} ${styles.productHistoryGrid}`}>
@@ -565,10 +576,10 @@ export default function ProductsStock(props: ListProps) {
     return prompt ? setConfirmation({ command, message: prompt }) : void execute(command);
   };
   const noticeNavigation = noticeProduct ? <div className={styles.productNoticeNavigation} role="group" aria-label="Navegação do produto"><span role="status">{props.noticeTarget?.origin==='announced'?'Produto selecionado':'Produto da pendência'}</span><BotaoAcaoCompacto disabled={busy || creating} onClick={()=>changeSearch('')}>Voltar à lista</BotaoAcaoCompacto></div> : null;
-  function prepareFromProduct(productId:string,connectionId:string,reviewField?:string|null,newAccountsOnly?:boolean){
+  function prepareFromProduct(productId:string,connectionId:string,reviewField?:string|null,newAccountsOnly?:boolean,additionalOffer?:boolean){
     if(busy||mutationInFlight.current||!recolherProdutoEmFoco(panel.current?.ownerDocument))return;
     setDetailId('');
-    requestAnimationFrame(()=>props.onPrepare(productId,connectionId,reviewField,newAccountsOnly));
+    requestAnimationFrame(()=>props.onPrepare(productId,connectionId,reviewField,newAccountsOnly,additionalOffer));
   }
   const registeredActions=canManage&&!warehouseId&&expanded&&!creating?<div className={styles.registeredProductActions} role="group" aria-label="Ações dos produtos cadastrados">
     <Tooltip texto="Criar um cadastro local sem publicar"><BotaoAcaoCompacto disabled={busy} onClick={()=>{setCreating(true);setReaderArmed(false);setDetailId('');setActionError('');}} aria-expanded={creating}>Novo produto</BotaoAcaoCompacto></Tooltip>

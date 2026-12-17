@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.165 -->
+<!-- ava-version: 3.4.0.166 -->
+
+> Revisão 3.4.0.166. Em Anúncios Marketplace → Produtos cadastrados, expanda o produto e use **Preparar outra oferta** na seção Publicação. Se houver mais de uma conta já anunciada, escolha a conta antes de preparar. Altere as condições comerciais da oferta. Se o sistema apontar uma oferta idêntica, use o código informado para abrir o anúncio existente em Anunciados.
 
 > Revisão 3.4.0.165. Sem impacto operacional.
 
