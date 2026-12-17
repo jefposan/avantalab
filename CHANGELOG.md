@@ -1,3 +1,8 @@
+## 3.4.0.164 — Vendas e Serviços: validar perfil e inscrição estadual do destinatário na NF-e
+
+- Distingue falta de regra na matriz da empresa, indicação de consumidor final e restrição de isento por UF. Respeita a situação de IE declarada no destinatário.
+- O XML aceita CSOSN 103, 300 e 400 no grupo do Simples Nacional sem destaque, permitindo as exceções da regra 805 que o gerador suporta.
+
 ## 3.4.0.161 — Gestão Web: selecionar o mês diretamente no cabeçalho
 
 - O bloco central do seletor abre a lista dos 12 meses do ano exibido. O mês selecionado fica sinalizado e as setas laterais continuam navegando um mês por vez.

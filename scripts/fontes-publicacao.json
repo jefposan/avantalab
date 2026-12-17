@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "3.4.0.161",
+  "version": "3.4.0.164",
   "files": [
     ".gitignore",
     ".vercelignore",
@@ -1431,6 +1431,7 @@
     "app/vendas/lib/nfe-barcode.mjs",
     "app/vendas/lib/nfe-certificate-installation.d.mts",
     "app/vendas/lib/nfe-certificate-installation.mjs",
+    "app/vendas/lib/nfe-recipient-ie.mjs",
     "app/vendas/lib/nfe-sp-homologation.d.mts",
     "app/vendas/lib/nfe-sp-homologation.mjs",
     "app/vendas/lib/nfe-sp-xml.d.mts",

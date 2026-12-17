@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.161 -->
+<!-- ava-version: 3.4.0.164 -->
+
+> Revisão 3.4.0.164. Sem impacto operacional.
 
 > Revisão 3.4.0.161. No cabeçalho fixo, clique em qualquer parte do bloco central de **Mês do lançamento** para escolher um dos 12 meses do ano exibido. As setas laterais avançam ou voltam um mês.
 

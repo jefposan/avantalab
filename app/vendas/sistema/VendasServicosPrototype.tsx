@@ -3627,7 +3627,7 @@ function ClientFormDialog({ priceTables=[], focusField, open, client, clientReco
           <label className={`field${isIndividual ? ' client-individual-name' : ' field-wide'}`}><span>{isIndividual ? 'Nome completo' : 'Razão social'} *</span><input value={form.legalName} onChange={(event) => update('legalName', formatName(event.target.value))} placeholder={isIndividual ? 'Nome civil completo' : 'Nome empresarial registrado'}/></label>
           {!isIndividual && <label className="field"><span>Nome fantasia</span><input value={form.tradeName} onChange={(event) => update('tradeName', formatName(event.target.value))} placeholder="Nome usado comercialmente"/></label>}
           {!isIndividual && <label className="field"><span>Situação da inscrição estadual *</span><select data-dialog-initial-focus={focusField === "stateRegistrationIndicator" ? "" : undefined} value={form.fiscal} onChange={(event) => update('fiscal', event.target.value as ClientRecord['fiscal'])}><option>Contribuinte ICMS</option><option>Contribuinte isento</option><option>Não contribuinte</option></select></label>}
-          <label className="field client-consumer-final"><span>Consumidor final *</span><select value={form.consumerFinal ? 'Sim' : 'Não'} onChange={(event) => update('consumerFinal', event.target.value === 'Sim')}><option>Sim</option><option>Não</option></select></label>
+          <label className="field client-consumer-final"><span>Consumidor final *</span><select data-dialog-initial-focus={focusField === "consumerFinal" ? "" : undefined} value={form.consumerFinal ? 'Sim' : 'Não'} onChange={(event) => update('consumerFinal', event.target.value === 'Sim')}><option>Sim</option><option>Não</option></select></label>
           {!isIndividual && <label className="field client-state-registration"><span>Inscrição estadual</span><input data-dialog-initial-focus={focusField === "stateRegistration" ? "" : undefined} value={form.stateRegistration} onChange={(event) => update('stateRegistration', event.target.value)} maxLength={40} size={22} spellCheck={false} placeholder="Número ou Isento"/></label>}
           {!isIndividual && <label className="field client-municipal-registration"><span>Inscrição municipal</span><input value={form.municipalRegistration} onChange={(event) => update('municipalRegistration', event.target.value)} placeholder="Quando aplicável"/></label>}
         </div>
@@ -9141,8 +9141,8 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     const customer = client ? {
       documentType: client.profile === 'Pessoa física' ? 'cpf' : 'cnpj', document: client.document, legalName: client.legalName, tradeName: client.tradeName,
       displayName: client.name, stateRegistration: client.stateRegistration === 'Isento' ? '' : client.stateRegistration,
-      municipalRegistration: client.municipalRegistration,
-      stateRegistrationIndicator: client.fiscal === 'Contribuinte ICMS' ? 'contribuinte_icms' : client.stateRegistration === 'Isento' ? 'contribuinte_isento' : 'nao_contribuinte',
+      municipalRegistration: client.municipalRegistration, consumerFinal: client.consumerFinal,
+      stateRegistrationIndicator: client.fiscal === 'Contribuinte ICMS' ? 'contribuinte_icms' : client.fiscal === 'Contribuinte isento' ? 'contribuinte_isento' : 'nao_contribuinte',
       email: client.email, phone: client.phone, primaryContact: client.contactName, postalCode: client.cep,
       street: client.street, number: client.number, complement: client.complement, district: client.district,
       city: client.cityName || client.city, cityCode: client.cityCode, state: client.state,

@@ -1,4 +1,11 @@
-<!-- ava-version: 3.4.0.161 -->
+<!-- ava-version: 3.4.0.164 -->
+
+> Revisão 3.4.0.164. Na NF-e, mantenha a situação real de IE do destinatário. Para saída nacional a **Não contribuinte**, confira **Consumidor final** (regra 696). **Contribuinte isento** tem restrições por UF nas operações internas e interestaduais (regra 805) e exceções fiscais. Um aviso de **matriz publicada sem regra compatível** pede revisão de Natureza/Regras fiscais, sem orientar troca do cadastro. O gerador do Simples aceita 102, 103, 300 e 400 sem destaque. ICMS-ST, CST do regime normal e demais grupos de tributação continuam dependentes de suporte próprio.
+
+A NT 2025.001 v1.03 lista AL, AM, BA, CE, DF, ES, GO, MG, MS, MT, PB, PE, RJ, RN, RS, SE e SP para a validação 805, conforme a configuração da UF destinatária. A regra abrange operações internas e interestaduais. A lista nacional não determina a situação cadastral individual das empresas nas demais UFs. No Simples, operações sem destaque com CSOSN 103, 300 ou 400 têm tratamento de exceção. O gerador ainda não escreve ICMS-ST próprio ou retido, nem os grupos do regime normal.
+
+Referências [NT 2025.001 v1.03, regra 805](https://www.nfe.fazenda.gov.br/PORTAL/exibirArquivo.aspx?AspxAutoDetectCookieSupport=1&conteudo=NvuzQGYd6E8%3D#page=10) e [NT 2019.001 v1.61, regra 696](https://www.nfe.fazenda.gov.br/PORTAL/exibirArquivo.aspx?AspxAutoDetectCookieSupport=1&conteudo=GCguA5ZEWjM%3D#page=16).
+
 
 > Revisão 3.4.0.161. Sem impacto operacional.
 

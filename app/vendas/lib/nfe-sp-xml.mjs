@@ -1,9 +1,10 @@
+import { csosnSemDestaqueSuportado, situacaoIeDestinatario, validarConsumidorFinalNfe, validarIsentoNoXmlNfe } from './nfe-recipient-ie.mjs';
 import {nfeAccessKeyDigit,CNPJ_FISCAL_RE} from './fiscal-identifiers.mjs';
 import {sanitizarCnpj} from '../../../lib/consultas/validators/cnpj.ts';
 import {isValidCpf} from './domain.mjs';
 import {validateIpiClassification} from './fiscal-ipi.mjs';
 import {newFiscalNoteFields,deliveryForecastAllowed} from './fiscal-note-editor.mjs';
-export const NFE_SP_XML_REFERENCE = '2026-09-05';
+export const NFE_SP_XML_REFERENCE = '2026-12-17';
 export const NFE_SP_SCHEMA_PACKAGE = 'PL_010e_v1.02';
 export const NFE_SP_SCHEMA_VERSION = '4.00';
 export const NFE_NAMESPACE = 'http://www.portalfiscal.inf.br/nfe';
@@ -75,12 +76,8 @@ function destinationCode(issuerUf, recipientUf) {
   return issuerUf === recipientUf ? '1' : '2';
 }
 
-function recipientStateRegistrationIndicator(profile, stateRegistration) {
-  const normalizedProfile = text(profile).toLocaleLowerCase('pt-BR');
-  const normalizedRegistration = text(stateRegistration).toLocaleLowerCase('pt-BR');
-  if (normalizedProfile.includes('isento') || normalizedRegistration === 'isento') return '2';
-  if (normalizedProfile.includes('contribuinte') && !normalizedProfile.includes('não')) return '1';
-  return '9';
+function indicadorIeComNumero(indicador, destino) {
+  return indicador === '1' || (indicador === '9' && destino !== '3');
 }
 
 function normalizeAddress(value = {}) {
@@ -259,9 +256,20 @@ export function validateNfeSpXmlInput(inputValue, options) {
   }
   if (!['1', '2', '9'].includes(input.recipient.stateRegistrationIndicator)) errors.push(validationError('NFE-E16a', 'recipient.stateRegistrationIndicator', 'Defina o indicador de inscrição estadual do destinatário.'));
   if (input.recipient.stateRegistrationIndicator === '1' && !/^\d{2,14}$/.test(input.recipient.stateRegistration)) errors.push(validationError('NFE-E17', 'recipient.stateRegistration', 'Informe a inscrição estadual do destinatário contribuinte com 2 a 14 dígitos.'));
+  if (input.recipient.stateRegistrationIndicator === '9' && input.recipient.stateRegistration && !/^\d{2,14}$/.test(input.recipient.stateRegistration)) errors.push(validationError('NFE-E17', 'recipient.stateRegistration', 'Confira o número da inscrição estadual informada para o destinatário.'));
   if (input.recipient.address.cityCode.length !== 7) errors.push(validationError('NFE-E10', 'recipient.address.cityCode', 'Não foi possível identificar o município fiscal do destinatário. Revise CEP, município e UF.'));
   [['street', 'logradouro'], ['number', 'número'], ['district', 'bairro'], ['city', 'município'], ['uf', 'UF'], ['cep', 'CEP']].forEach(([field, label]) => requiredText(input.recipient.address[field], `NFE-E-${field}`, `recipient.address.${field}`, `Informe ${label} do endereço do destinatário.`));
   if (input.recipient.address.cep && input.recipient.address.cep.length !== 8) errors.push(validationError('NFE-E13', 'recipient.address.cep', 'O CEP do destinatário deve possuir oito dígitos.'));
+
+  const destino = destinationCode(input.issuer.address.uf, input.recipient.address.uf);
+  const indicador = input.recipient.stateRegistrationIndicator;
+  const consumidorInvalido = validarConsumidorFinalNfe({ indicador, consumidorFinal: input.consumerFinal, destino, direcao: input.direction });
+  if (consumidorInvalido) errors.push(consumidorInvalido);
+  const isentoInvalido = validarIsentoNoXmlNfe({
+    indicador, uf: input.recipient.address.uf, destino, dataEmissao: input.issuedAt.slice(0, 10),
+    ambiente: input.environment, itens: input.items, simplesNacional: taxRegimeCode(input.issuer.taxRegime) === '1',
+  });
+  if (isentoInvalido) errors.push(isentoInvalido);
 
   if (!input.items.length) errors.push(validationError('NFE-H01', 'items', 'Inclua ao menos um produto na NF-e.'));
   input.items.forEach((item, index) => {
@@ -274,7 +282,7 @@ export function validateNfeSpXmlInput(inputValue, options) {
     if (!(item.quantity > 0)) errors.push(validationError('NFE-I10', `${prefix}.quantity`, `Item ${index + 1}: a quantidade deve ser maior que zero.`));
     if (!(item.unitValue >= 0)) errors.push(validationError('NFE-I10a', `${prefix}.unitValue`, `Item ${index + 1}: o valor unitário não pode ser negativo.`));
     if (!item.origin) errors.push(validationError('NFE-N11', `${prefix}.origin`, `Item ${index + 1}: informe a origem fiscal da mercadoria.`));
-    if (item.icmsCode !== '102') errors.push(validationError('AV-NFE-ICMS', `${prefix}.icmsCode`, `Item ${index + 1}: o primeiro gerador suporta somente CSOSN 102; outros regimes permanecem bloqueados.`));
+    if (!csosnSemDestaqueSuportado(item.icmsCode)) errors.push(validationError('AV-NFE-ICMS', `${prefix}.icmsCode`, `Item ${index + 1}: o gerador aceita CSOSN 102, 103, 300 ou 400. Para outro código, a emissão exige suporte à tributação correspondente.`));
     if(item.ipiCst&&(!['01','02','03','04','05','51','52','53','54','55'].includes(item.ipiCst)||!/^\d{3}$/.test(item.ipiLegalCode)))errors.push(validationError('AV-NFE-IPI',`${prefix}.ipiCst`,`Item ${index+1}: revise o IPI. Apuração com destaque exige suporte específico e não será omitida silenciosamente.`));
     if (['01','02','03'].includes(item.pisCst)||['01','02','03'].includes(item.cofinsCst)) errors.push(validationError('AV-NFE-CONTRIBUTION-RATE',prefix,`Item ${index+1}: PIS/COFINS tributados exigem base e alíquota apuradas; este gerador não assume valores zero.`));
     const ipiError=validateIpiClassification(item.ipiCst,item.ipiLegalCode);if(ipiError)errors.push(validationError('AV-NFE-IPI-ENQUADRAMENTO',`${prefix}.ipiLegalCode`,`Item ${index+1}: ${ipiError}`));
@@ -411,7 +419,7 @@ export function buildUnsignedNfeSpXml(inputValue, options) {
     xmlTag('xNome', input.environment === 'producao' ? input.recipient.originalName : HOMOLOGATION_RECIPIENT_NAME, 3),
     addressXml('enderDest', input.recipient.address, 3),
     xmlTag('indIEDest', input.recipient.stateRegistrationIndicator, 3),
-    xmlTag('IE', input.recipient.stateRegistrationIndicator === '1' ? input.recipient.stateRegistration : '', 3),
+    xmlTag('IE', indicadorIeComNumero(input.recipient.stateRegistrationIndicator, idDest) ? input.recipient.stateRegistration : '', 3),
     xmlTag('ISUF',input.fiscalForm?.suframa,3),
     xmlTag('email', input.recipient.email, 3),
     '    </dest>',
@@ -489,7 +497,7 @@ export function prototypeDraftToNfeSpXmlInput({ draft, client, config, issuedAt 
   const normalizedInsurance = Math.max(0, decimal(storedTotals.insurance));
   const normalizedOther = Math.max(0, decimal(storedTotals.other));
   const normalizedInvoice = decimal(storedTotals.invoice, draft?.total);
-  const recipientIndicator = recipientStateRegistrationIndicator(client?.fiscal, client?.stateRegistration);
+  const recipientIndicator = situacaoIeDestinatario(client?.fiscal, client?.stateRegistration);
   return normalizeNfeSpXmlInput({
     documentStage: config?.documentStage,
     issuedAt:draft?.fiscalForm?.issueDate?`${draft.fiscalForm.issueDate}${issuedAt.slice(10)}`:issuedAt,

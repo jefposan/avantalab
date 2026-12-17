@@ -1,3 +1,4 @@
+import { situacaoIeDestinatario, validarConsumidorFinalNfe, validarIsentoNoXmlNfe } from '../nfe-recipient-ie.mjs';
 import {applyNoteItemFiscal,validateNoteItem} from '../fiscal-note-item.mjs';
 import {officialCfop,cfopNature,cfopOperation,cfopPrefix} from '../fiscal-cfop.mjs';
 import { createHash } from 'node:crypto';
@@ -256,10 +257,8 @@ export function createCommercialFiscalRulesPublicationService({ repository } = {
 }
 
 function recipientProfile(customer = {}) {
-  const indicator = clean(customer.stateRegistrationIndicator).toLowerCase();
-  if (['contribuinte', 'contribuinte_icms'].includes(indicator)) return 'Contribuinte ICMS';
-  if (['isento', 'contribuinte_isento'].includes(indicator)) return 'Contribuinte isento';
-  return 'Não contribuinte';
+  const indicador = situacaoIeDestinatario(customer.stateRegistrationIndicator, customer.stateRegistration);
+  return indicador === '1' ? 'Contribuinte ICMS' : indicador === '2' ? 'Contribuinte isento' : 'Não contribuinte';
 }
 
 function consumerFinal(customer = {}) {
@@ -336,18 +335,47 @@ export function createCommercialFiscalRuleResolver({ repository, issuerResolver 
       if(fiscalForm.destination!=='auto'&&fiscalForm.destination!==destinationCode)return{valid:false,errors:[issue('AV-FISCAL-RULES-DESTINATION','destination','O destino selecionado não corresponde ao endereço do destinatário.')]};
     }
     if(selectedCfop&&(!cfopPrefix(context.destination,fiscalForm.direction)||!selectedCfop.code.startsWith(cfopPrefix(context.destination,fiscalForm.direction))))return{valid:false,errors:[issue('AV-FISCAL-RULES-CFOP-DESTINATION','operationNature','O CFOP selecionado na Natureza da operação não corresponde ao destino ou ao tipo de operação. Selecione um código compatível.')]};
+    if (fiscalForm) {
+      const indicador = situacaoIeDestinatario(customer?.stateRegistrationIndicator, customer?.stateRegistration);
+      const destino = context.destination === 'Dentro da UF' ? '1' : context.destination === 'Fora da UF' ? '2' : '3';
+      const consumidorInvalido = validarConsumidorFinalNfe({
+        indicador, consumidorFinal: context.consumerFinal === 'Sim', destino, direcao: fiscalForm.direction || '1',
+      });
+      if (consumidorInvalido) return { valid: false, errors: [consumidorInvalido] };
+      // ICMS vem dos dados/ajustes dos itens, não do CFOP da regra concorrente.
+      // A partir desta data o cronograma da 805 coincide nos dois ambientes.
+      if (indicador === '2' && fiscalForm.issueDate >= '2025-11-03' && Array.isArray(items)) {
+        const itens = items.map(item => itemRule(item, {}, issuer, context.destination, fiscalForm.direction, fiscalForm.issueDate).applied);
+        const isentoInvalido = validarIsentoNoXmlNfe({
+          indicador, uf: customerState, destino, dataEmissao: fiscalForm.issueDate, ambiente: 'producao',
+          itens, simplesNacional: /simples/i.test(issuer?.taxRegime || ''),
+        });
+        if (isentoInvalido) return { valid: false, errors: [isentoInvalido] };
+      }
+    }
     const resolution = resolveFiscalMatrixRule({ matrix, documentType: 'nfe', ...context });
     if (!resolution.matched || !resolution.reviewed || !resolution.rule) {
       const dimensions=[['presence','presence','Atendimento'],['issuePurpose','purpose','Finalidade'],['destination','destination','Destino'],['recipientProfile','customerId','Perfil fiscal do destinatário'],['consumerFinal','customerId','Consumidor final'],['operation','operationNature','Operação']];
-      const candidates=matrix.rules.filter(rule=>rule.active&&rule.reviewed&&rule.documentType==='nfe').map(rule=>({rule,differences:dimensions.filter(([key])=>rule[key]&&rule[key]!=='Qualquer'&&rule[key]!==context[key])})).sort((a,b)=>a.differences.length-b.differences.length);
+      const candidates=matrix.rules.filter(rule=>rule.active&&rule.reviewed&&rule.documentType==='nfe').map(rule=>({rule,differences:dimensions.filter(([key])=>rule[key]&&rule[key]!=='Qualquer'&&rule[key]!==context[key])})).sort((a,b)=>a.differences.length-b.differences.length ||
+        Number(b.rule.destination === context.destination) - Number(a.rule.destination === context.destination));
       const closest=candidates[0];const difference=closest?.differences[0];
-      const natureDestinationMismatch=Boolean(fiscalForm && difference?.[0]==='destination');
+      const natureDestinationMismatch=Boolean(fiscalForm && !selectedCfop && difference?.[0]==='destination');
+      if (difference?.[0] === 'recipientProfile' || difference?.[0] === 'consumerFinal') {
+        return { valid: false, errors: [issue(
+          'AV-FISCAL-RULES-NO-MATCH', 'operationNature',
+          `A matriz fiscal publicada da empresa não tem regra revisada para ${context.destination}, destinatário ${context.recipientProfile} e Consumidor final = ${context.consumerFinal}. Selecione uma natureza compatível ou revise as regras fiscais da empresa.`,
+        )] };
+      }
       const message=natureDestinationMismatch?`A natureza da operação selecionada está vinculada à regra ${closest.rule.name||closest.rule.operationNature}, que exige ${closest.rule.destination}. Para o destino ${context.destination}, selecione uma natureza compatível no campo Natureza da operação.`:difference?`${difference[2]} informado: ${context[difference[0]]}. A regra ${closest.rule.name||closest.rule.operationNature} exige ${closest.rule[difference[0]]}. Corrija esse campo ou selecione uma natureza compatível.`:'A natureza selecionada não possui regra fiscal revisada. Revise e publique a regra nos ajustes fiscais antes de emitir.';
       return { valid:false,errors:[issue('AV-FISCAL-RULES-NO-MATCH',natureDestinationMismatch?'operationNature':difference?.[1]||'operationNature',message)] };
     }
+    if (resolution.rule.requiresStateRegistration && context.recipientProfile === 'Contribuinte isento') {
+      return { valid: false, errors: [issue('AV-FISCAL-RULES-STATE-REGISTRATION', 'operationNature',
+        'A regra fiscal publicada exige número de inscrição estadual para um destinatário isento. Escolha uma natureza compatível ou ajuste a regra fiscal da empresa.')] };
+    }
     const customerStateRegistration = clean(customer.stateRegistration, 40);
     if (resolution.rule.requiresStateRegistration && (!customerStateRegistration || customerStateRegistration.toLocaleLowerCase('pt-BR') === 'isento')) {
-      return { valid: false, errors: [issue('AV-FISCAL-RULES-STATE-REGISTRATION', 'customer', 'A regra fiscal exige a inscrição estadual do destinatário. Complete o cadastro do cliente.')] };
+      return { valid: false, errors: [issue('AV-FISCAL-RULES-STATE-REGISTRATION', 'customer', 'A regra fiscal publicada selecionada exige inscrição estadual. Confira a IE se o destinatário for contribuinte ou use uma regra compatível com o perfil fiscal dele.')] };
     }
     const itemEntries = [];
     const errors = [];

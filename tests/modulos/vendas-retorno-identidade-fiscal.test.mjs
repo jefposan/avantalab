@@ -24,6 +24,7 @@ test('XML preserva todos os dígitos das inscrições estaduais com máscara', (
 
 test('valida CPF com e sem máscara e impede reserva ou envio quando inválido', async () => {
   const input = structuredClone(nota);
+  input.consumerFinal = true;
   input.recipient.stateRegistrationIndicator = '9';
   input.recipient.stateRegistration = '';
   for (const cpf of ['529.982.247-25', '52998224725']) {

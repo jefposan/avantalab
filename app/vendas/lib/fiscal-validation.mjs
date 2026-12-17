@@ -4,7 +4,7 @@ const sefazFields = new Map([
   ['208', 'recipient.document'], ['237', 'recipient.document'], ['246', 'recipient.document'], ['623', 'recipient.document'],
   ['210', 'recipient.stateRegistration'], ['232', 'recipient.stateRegistration'], ['233', 'recipient.stateRegistration'],
   ['234', 'recipient.stateRegistration'], ['306', 'recipient.stateRegistration'], ['624', 'recipient.stateRegistration'],
-  ['728', 'recipient.stateRegistration'], ['791', 'recipient.stateRegistrationIndicator'], ['805', 'recipient.stateRegistrationIndicator'],
+  ['696', 'recipient.consumerFinal'], ['728', 'recipient.stateRegistration'], ['791', 'recipient.stateRegistrationIndicator'], ['805', 'recipient.stateRegistrationIndicator'],
   ['269', 'referenceKey'], ['552', 'referenceKey'],
   ['542', 'carrierDocument'], ['543', 'carrierDocument'], ['544', 'carrierRegistration'], ['559', 'carrierState'],
   ['846', 'carrierDocument'], ['847', 'freightMode'], ['848', 'carrierDocument'], ['849', 'freightMode'],
@@ -21,6 +21,7 @@ export function fiscalRecipientCorrectionField(issue = {}) {
   const field = issue.field || fiscalSefazRejectionField(issue.statusCode);
   if (field === 'recipient.document') return 'document';
   if (field === 'recipient.stateRegistration') return 'stateRegistration';
+  if (field === 'recipient.consumerFinal') return 'consumerFinal';
   if (field === 'recipient.stateRegistrationIndicator') return 'stateRegistrationIndicator';
   return '';
 }
@@ -32,7 +33,7 @@ export function fiscalValidationTarget(issue={}){
  if(/^AV-NFE-SIGNING-(?:RULES|RULE-CHANGE|PREPARATION|GENERATOR)$/.test(String(issue.code||'')))return 'operationNature';
  const field=String(issue.field || fiscalSefazRejectionField(issue.statusCode)).replace(/^(?:note\.|fiscalForm\.|totalsSnapshot\.fiscalForm\.)/,'');
  if(fields.has(field))return field;
- const aliases={customer:'customerId',client:'customerId',payment:'paymentMethod','payment.method':'paymentMethod','payment.details.integrationType':'integrationType','payment.details.institutionDocument':'institutionDocument','payment.details.authorizationCode':'authorizationCode','numbering.sequence':'series','numbering':'series',reference:'referenceKey','recipient.document':'customerId','recipient.stateRegistration':'customerId','recipient.stateRegistrationIndicator':'customerId'};
+ const aliases={customer:'customerId',client:'customerId',payment:'paymentMethod','payment.method':'paymentMethod','payment.details.integrationType':'integrationType','payment.details.institutionDocument':'institutionDocument','payment.details.authorizationCode':'authorizationCode','numbering.sequence':'series','numbering':'series',reference:'referenceKey','recipient.consumerFinal':'customerId','recipient.document':'customerId','recipient.stateRegistration':'customerId','recipient.stateRegistrationIndicator':'customerId'};
  if(aliases[field])return aliases[field];
  if(/^(?:items|item)(?:\b|\[)/.test(field))return 'items';
  if(issue.code === 'AV-FISCAL-CHECKOUT-REJECTED' || /^\d{3,4}$/.test(String(issue.statusCode || '')))return '';

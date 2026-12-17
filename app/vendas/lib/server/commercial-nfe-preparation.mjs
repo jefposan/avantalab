@@ -1,3 +1,4 @@
+import { situacaoIeDestinatario } from '../nfe-recipient-ie.mjs';
 import {fiscalFormForXml} from './fiscal-note-fields.mjs';
 import { createHash } from 'node:crypto';
 import { fiscalDraftOriginReady, fiscalDraftReadyForIssue } from './fiscal-draft-origin.mjs';
@@ -110,9 +111,8 @@ function validateContext(data, environment) {
 }
 
 function recipientProfile(snapshot = {}) {
-  if (['contribuinte', 'contribuinte_icms'].includes(snapshot.stateRegistrationIndicator)) return 'Contribuinte ICMS';
-  if (['isento', 'contribuinte_isento'].includes(snapshot.stateRegistrationIndicator)) return 'Isento';
-  return 'Não contribuinte';
+  const indicador = situacaoIeDestinatario(snapshot.stateRegistrationIndicator, snapshot.stateRegistration);
+  return indicador === '1' ? 'Contribuinte ICMS' : indicador === '2' ? 'Isento' : 'Não contribuinte';
 }
 
 function recipientConsumerFinal(snapshot = {}) {

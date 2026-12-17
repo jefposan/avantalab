@@ -13,6 +13,8 @@ test('DANFE imprime inscrição real, isenção ou vazio, nunca o código indIED
  const {getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs');
  for(const [indicator,registration,expected] of [['9','','-'],['2','','ISENTO'],['1','669327441110','669327441110']]){
   const source=input(newFiscalNoteFields());source.recipient.stateRegistrationIndicator=indicator;source.recipient.stateRegistration=registration;
+  if (indicator === '9') source.consumerFinal = true;
+  if (indicator === '2') source.items[0].icmsCode = '103';
   const built=buildUnsignedNfeSpXml(source);assert.equal(built.valid,true,JSON.stringify(built.errors));
   const signed=await createEphemeralLabSignedNfeXml(built.xml);
   const protocol=`<protNFe xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00"><infProt><tpAmb>2</tpAmb><verAplic>TESTE</verAplic><chNFe>${built.accessKey}</chNFe><dhRecbto>2026-11-06T12:00:01-03:00</dhRecbto><nProt>135260000000001</nProt><digVal>SINTETICO</digVal><cStat>100</cStat><xMotivo>Autorizado sintético sem transmissão</xMotivo></infProt></protNFe>`;
@@ -160,4 +162,50 @@ test('produção preserva destinatário entre mapeamento, normalização repetid
  const processed=buildProcessedNfeArtifact({signedXml:signed.signedXml,protocolXml,expectedEnvironment:'producao'});assert.equal(processed.valid,true,JSON.stringify(processed.errors));const danfe=buildNfeDanfe({processedXml:processed.processedXml,expectedEnvironment:'producao'});assert.equal(danfe.valid,true,JSON.stringify(danfe.errors));
  const missing=buildUnsignedNfeSpXml({...source,recipient:{...source.recipient,name:''}},options);assert.equal(missing.valid,false);assert.ok(missing.errors.some(e=>e.code==='NFE-E04'));
  const homolog=buildUnsignedNfeSpXml(normalizeNfeSpXmlInput(source));assert.equal(homolog.valid,true);assert.match(homolog.xml,/SEM VALOR FISCAL/);
+});
+
+test('NF-e nacional preserva o perfil declarado e aponta o motivo fiscal antes de transmitir', async () => {
+  const { fiscalRecipientCorrectionField, fiscalValidationTarget } = await import('../../app/vendas/lib/fiscal-validation.mjs');
+  const source = input(newFiscalNoteFields());
+  source.recipient.stateRegistrationIndicator = '9';
+  source.recipient.stateRegistration = '';
+  const rejeicao696 = buildUnsignedNfeSpXml(source).errors.find((erro) => erro.code === 'NFE-E16a-40');
+  assert.ok(rejeicao696);
+  assert.equal(fiscalRecipientCorrectionField(rejeicao696), 'consumerFinal');
+  assert.equal(fiscalValidationTarget(rejeicao696), 'customerId');
+  source.consumerFinal = true;
+  assert.match(buildUnsignedNfeSpXml(source).xml, /<indFinal>1<\/indFinal>.*<indIEDest>9<\/indIEDest>/);
+
+  source.recipient.stateRegistrationIndicator = '2';
+  assert.ok(buildUnsignedNfeSpXml(source).errors.some((erro) => erro.code === 'NFE-E16a-30' && erro.message.includes('SP')));
+  Object.assign(source.recipient.address, { uf: 'CE', city: 'Fortaleza', cityCode: '2304400', cep: '60000000' });
+  source.items[0].cfop = '6102';
+  assert.ok(buildUnsignedNfeSpXml(source).errors.some((erro) => erro.code === 'NFE-E16a-30' && erro.message.includes('CE')));
+  for (const codigo of ['103', '300', '400']) {
+    source.items[0].icmsCode = codigo;
+    const xml = buildUnsignedNfeSpXml(source);
+    assert.equal(xml.valid, true, JSON.stringify(xml.errors));
+    assert.match(xml.xml, /<indIEDest>2<\/indIEDest>/);
+    assert.doesNotMatch(xml.xml.match(/<dest>.*?<\/dest>/)?.[0] || '', /<IE>/);
+    assert.equal((await validateNfeXmlAgainstXsd(xml.xml)).valid, true);
+  }
+  Object.assign(source.recipient.address, { uf: 'PR', city: 'Curitiba', cityCode: '4106902', cep: '80010000' });
+  source.items[0].icmsCode = '102';
+  assert.equal(buildUnsignedNfeSpXml(source).valid, true);
+});
+
+test('805 cobre as UFs da NT vigente e respeita os marcos de operações internas, ES e RJ', async () => {
+  const { validarIsentoNoXmlNfe, situacaoIeDestinatario } = await import('../../app/vendas/lib/nfe-recipient-ie.mjs');
+  const contexto = { indicador: '2', destino: '2', dataEmissao: '2026-12-17', ambiente: 'producao', itens: [{icmsCode:'102'}], simplesNacional: true };
+  for (const uf of 'AL AM BA CE DF ES GO MG MS MT PB PE RJ RN RS SE SP'.split(' ')) {
+    assert.equal(validarIsentoNoXmlNfe({...contexto,uf})?.code, 'NFE-E16a-30', uf);
+    assert.equal(validarIsentoNoXmlNfe({...contexto,uf,destino:'1'})?.code, 'NFE-E16a-30', uf);
+  }
+  for (const uf of 'AC AP MA PA PR PI RO RR SC TO'.split(' ')) assert.equal(validarIsentoNoXmlNfe({...contexto,uf}), null, uf);
+  assert.equal(validarIsentoNoXmlNfe({...contexto,uf:'CE',destino:'1',dataEmissao:'2025-10-12'}), null);
+  assert.equal(validarIsentoNoXmlNfe({...contexto,uf:'CE',destino:'1',dataEmissao:'2025-10-13'})?.code,'NFE-E16a-30');
+  assert.equal(validarIsentoNoXmlNfe({...contexto,uf:'RJ',dataEmissao:'2025-11-02'}), null);
+  assert.equal(validarIsentoNoXmlNfe({...contexto,uf:'RJ',dataEmissao:'2025-11-03'})?.code,'NFE-E16a-30');
+  assert.equal(situacaoIeDestinatario('Não contribuinte','Isento'),'9');
+  assert.equal(situacaoIeDestinatario('Contribuinte isento',''),'2');
 });

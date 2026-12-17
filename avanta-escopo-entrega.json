@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "b4f97de83e24269fa1fd89b185e2fe659906da74",
+  "baseSha": "0ea1e8202559ff984c3b93444cd83feb25dac50e",
   "configuracoesAlteradas": [],
   "resumos": {
-    "gestao": "selecionar o mês diretamente no cabeçalho"
+    "vendas": "validar inscrição estadual e perfil do destinatário na NF-e"
   }
 }
