@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.170 -->
+<!-- ava-version: 3.4.0.171 -->
+
+> Revisão 3.4.0.171. Use **Pré-visualizar NF-e** no editor ou em **Notas Fiscais → Ações** para conferir um rascunho com itens. O PDF sai com a marca **Sem valor fiscal** e usa os dados exibidos, inclusive as alterações ainda abertas no editor. A prévia não salva, numera nem transmite. Após a autorização, use a mesma ação em Notas Fiscais para abrir o DANFE, sujeito à permissão do documento. O DANFE mostra o CRT, os tributos por item e os totais de IBS, CBS e IS presentes no XML autorizado. No editor, a seção **Totais dos tributos** informa quando IBS/CBS não se aplicam no Simples Nacional em 2026 e quando o rascunho está sem apuração.
 
 > Revisão 3.4.0.170. Compartilhamento da vitrine pública do Saldão Aline. Sem impacto operacional.
 

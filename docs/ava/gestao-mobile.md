@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.170 -->
+<!-- ava-version: 3.4.0.171 -->
+
+> Revisão 3.4.0.171. Sem impacto operacional.
 
 > Revisão 3.4.0.170. Compartilhamento da vitrine pública do Saldão Aline. Sem impacto operacional.
 

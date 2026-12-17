@@ -1,3 +1,9 @@
+## 3.4.0.171 — Vendas e Serviços: pré-visualizar NF-e antes da emissão e detalhar os tributos no DANFE
+
+- **Pré-visualizar NF-e** abre o PDF do rascunho com a marca **Sem valor fiscal** no editor ou em **Notas Fiscais → Ações**. A prévia usa os dados da tela e não salva nem transmite a nota. Após a autorização, a ação do menu exibe o DANFE com a permissão de acesso ao documento.
+- O DANFE apresenta o CRT do emitente, o detalhamento por item e o quadro de totais de IBS, CBS e Imposto Seletivo a partir do XML autorizado. Usa o valor total da NF-e com IBS/CBS/IS quando o XML o informa. Campos de ICMS ausentes aparecem com um traço. O DANFE e a prévia omitem IBS/CBS sem dados aplicáveis. O DANFE exibe zero apenas quando declarado no XML autorizado.
+- No editor da NF-e, o status do IBS/CBS distingue a não aplicação das alíquotas do Simples Nacional em 2026 da ausência de apuração no rascunho.
+
 ## 3.4.0.170 — Saldão Ofertas: incluir compra direta com link curto no compartilhamento
 
 - A mensagem de uma oferta Online mantém o endereço completo do anúncio escolhido e inclui o link curto da mesma oferta no Saldão Aline. A mensagem de ofertas do Saldão usa o mesmo link curto.

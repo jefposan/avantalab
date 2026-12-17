@@ -132,9 +132,11 @@ test('menu fiscal confirma o rascunho no servidor e troca as ações ao receber 
   const id = '30000000-0000-4000-8000-000000000001';
   const calls = [];
   const props = {
-    draft: { id, documentType: 'nfe', persistenceSource: 'server', status: 'Pronto para homologação' },
+    draft: { id, documentType: 'nfe', persistenceSource: 'server', status: 'Pronto para homologação', items: [{}] },
     canEdit: true,
     onVerify: () => calls.push('consultar'),
+    onPreview: artifactId => calls.push(['prévia', artifactId]),
+    onPreviewDraft: () => calls.push(['prévia do rascunho']),
     onPrint: artifactId => calls.push(['imprimir', artifactId]),
     onDownload: (artifactId, type) => calls.push([type, artifactId]),
   };
@@ -147,7 +149,15 @@ test('menu fiscal confirma o rascunho no servidor e troca as ações ao receber 
   assert.deepEqual(calls, ['consultar']);
 
   assert.equal(parseFiscalStatusResponse({ type: FISCAL_STATUS_RESPONSE_TYPE, requestId: 'status:example', ok: false, code: 'AV-FISCAL-STATUS-NOT-FOUND' })?.emissionNotFound, true);
-  assert.deepEqual(labels(menuFor({ verifiedDraft: true })), ['Preparar NF', 'Excluir rascunho']);
+  const draftMenu = menuFor({ verifiedDraft: true });
+  assert.deepEqual(labels(draftMenu), ['Preparar NF', 'Excluir rascunho', 'Pré-visualizar NF-e']);
+  const draftPreview = draftMenu.actions.find(action => action.label === 'Pré-visualizar NF-e');
+  assert.equal(draftPreview.permission, 'fiscal.view');
+  assert.equal(draftPreview.keepsMenu, true);
+  draftPreview.onSelect();
+  assert.deepEqual(calls.splice(1), [['prévia do rascunho']]);
+  const withoutItems = menuFor({ verifiedDraft: true, draft: { ...props.draft, items: [] } });
+  assert.ok(!labels(withoutItems).includes('Pré-visualizar NF-e'));
   assert.deepEqual(labels(menuFor({})), ['Consultar situação da NF']);
   assert.deepEqual(labels(menuFor({ remoteStatus: { state: 'draft', artifacts: [] }, statusError: 'Consulta indisponível' })), ['Consultar situação da NF']);
 
@@ -158,10 +168,23 @@ test('menu fiscal confirma o rascunho no servidor e troca as ações ao receber 
     ] },
   });
   assert.equal(confirmed.recordKey, checking.recordKey, 'o mesmo menu aberto acompanha o retorno');
-  assert.deepEqual(labels(confirmed), ['Ver NF autorizada', 'Cancelar NF-e', 'Baixar XML autorizado', 'Imprimir DANFE', 'Baixar DANFE']);
+  assert.deepEqual(labels(confirmed), ['Ver NF autorizada', 'Cancelar NF-e', 'Baixar XML autorizado', 'Pré-visualizar NF-e', 'Imprimir DANFE', 'Baixar DANFE']);
+  const preview = confirmed.actions.find(action => action.label === 'Pré-visualizar NF-e');
+  assert.equal(preview.permission, 'fiscal.documents.danfe.download');
+  assert.equal(preview.keepsMenu, true);
+  preview.onSelect();
+  assert.deepEqual(calls.slice(1), [['prévia', 'danfe']]);
+  for (const [state, authorized, available] of [
+    ['processing', false, true], ['canceled', true, true], ['authorized', true, false],
+  ]) {
+    const restricted = menuFor({ remoteStatus: { state, authorized, artifacts: [
+      { id: 'danfe', available, artifactType: 'danfe_pdf' },
+    ] } });
+    assert.ok(!labels(restricted).includes('Pré-visualizar NF-e'), `${state}/${available}`);
+  }
   const print = confirmed.actions.find(action => action.label === 'Imprimir DANFE');
   assert.equal(print.permission, 'fiscal.documents.danfe.download');
   print.onSelect();
   confirmed.actions.find(action => action.label === 'Baixar XML autorizado').onSelect();
-  assert.deepEqual(calls.slice(1), [['imprimir', 'danfe'], ['processed_xml', 'xml']]);
+  assert.deepEqual(calls.slice(1), [['prévia', 'danfe'], ['imprimir', 'danfe'], ['processed_xml', 'xml']]);
 });

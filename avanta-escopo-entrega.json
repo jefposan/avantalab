@@ -1,9 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "4a03bcdcef5aac0846ee7711ce02629e582a43c0",
+  "baseSha": "04cbb895e1df7fab94deb1cd3a8c412364a1f313",
   "configuracoesAlteradas": [],
   "resumos": {
-    "saldao": "compartilhar ofertas com link curto de compra direta e manter o endereço completo do marketplace",
-    "gestao": "resolver no domínio AvantaLab o link curto das ofertas do Saldão"
+    "vendas": "pré-visualizar NF-e antes da emissão e detalhar os tributos no DANFE"
   }
 }
