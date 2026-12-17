@@ -1,3 +1,4 @@
+import {legendaCompartilhamento} from '../../app/ofertas/saldao-aline/compartilhar-oferta.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 import {OFFERS_COMPANY as company,projectOffers,publicImage,OFFERS_CONTACTS,offerPermalink,offerShareCaption} from '../../app/modules/ofertas/catalog.ts';
 function fixture(){const row=x=>({empresa_id:company,...x});return {products:[row({id:'p',name:'Café',pictures:['https://http2.mlstatic.com/photo.jpg'],price_cents:55090,internal_notes:'SECRET',cost:123})],warehouses:[row({id:'online',is_online:true}),row({id:'sale',is_online:false})],balances:[row({warehouse_id:'online',product_id:'p',quantity:3}),row({warehouse_id:'sale',product_id:'p',quantity:2})],posts:[row({product_id:'p',revision:1,draft:{description:'Antigo',priceCents:45000}}),row({product_id:'p',revision:2,draft:{description:'Cafeteira',condition:'detailed',details:'Sem caixa',priceCents:49500}})],links:['a','b'].map((id,i)=>row({product_id:'p',connection_id:id,provider:'mercado_livre',provider_listing_id:`MLB${i+1}`,status:'active'})),listings:['a','b'].map((id,i)=>row({connection_id:id,provider:'mercado_livre',provider_listing_id:`MLB${i+1}`,status:'active',snapshot:{id:`MLB${i+1}`,status:'active',currency:'BRL',stock:3,price:i?496:495,permalink:`https://produto.mercadolivre.com.br/MLB-${i+1}-produto-_JM`}})),accounts:['a','b'].map(id=>row({id,provider:'mercado_livre',status:'connected',seller_name:id,token_sealed:'SECRET'})),labels:[row({connection_id:'a',local_label:'ALINE'})]};}
@@ -15,9 +16,9 @@ test('mobile prioriza menu nativo com URL da oferta; cancelamento não abre fall
  const {default:vm}=await import('node:vm'),{default:ts}=await import('typescript');
  const source=readFileSync('app/ofertas/saldao-aline/Catalog.tsx','utf8'),start=source.indexOf('async function share('),end=source.indexOf('\n function clearFocus',start),body=source.slice(start,end);
  const calls=[],fallback=[];
- const sandbox={navigator:{share:async payload=>calls.push(payload),clipboard:{writeText:async()=>{throw Error('Native share must be first');}}},offerPermalink,offerShareCaption,shareLock:{current:false},preparedArt:{current:null},artKey:'',setShareMessage:()=>{},setShareFallback:v=>fallback.push(v),Error};
+ const sandbox={navigator:{share:async payload=>calls.push(payload),clipboard:{writeText:async()=>{throw Error('Native share must be first');}}},offerPermalink,legendaCompartilhamento,shareLock:{current:false},preparedArt:{current:null},artKey:'',setShareMessage:()=>{},setShareFallback:v=>fallback.push(v),Error};
  vm.createContext(sandbox);vm.runInContext(ts.transpileModule(body,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,sandbox);
- await sandbox.share({id:'p',name:'Produto',description:'Produto',voltage:'220 V',condition:'Novo',details:'Com acessórios'});assert.equal(calls.length,1);assert.equal(calls[0].text,offerShareCaption({id:'p',name:'Produto',description:'Produto',voltage:'220 V',condition:'Novo',details:'Com acessórios'}));assert.equal(calls[0].url,undefined);assert.equal(calls[0].title,'Produto');assert.equal(fallback.length,0);
+ await sandbox.share({id:'p',name:'Produto',description:'Produto',voltage:'220 V',condition:'Novo',details:'Com acessórios'});assert.equal(calls.length,1);assert.equal(calls[0].text,legendaCompartilhamento({id:'p',name:'Produto',description:'Produto',voltage:'220 V',condition:'Novo',details:'Com acessórios'}));assert.equal(calls[0].url,undefined);assert.equal(calls[0].title,'Produto');assert.equal(fallback.length,0);
  sandbox.navigator.share=async()=>{const error=new Error('Cancelado');error.name='AbortError';throw error;};await sandbox.share({id:'p',name:'Produto'});assert.equal(fallback.length,0);
 });
 
@@ -53,10 +54,10 @@ test('compartilhamento entrega arquivo pronto com legenda e conserva fallback e 
  const source=readFileSync('app/ofertas/saldao-aline/Catalog.tsx','utf8');
  const body=source.slice(source.indexOf('async function share('),source.indexOf('\n async function copiarCompartilhamento'));
  const calls=[],fallback=[],file={name:'oferta.png'};
- const sandbox={navigator:{canShare:p=>Boolean(p.files),share:async p=>calls.push(p)},shareLock:{current:false},preparedArt:{current:{key:'current',file}},artKey:'current',offerShareCaption,setShareMessage:()=>{},setShareFallback:v=>fallback.push(v),Error};
+ const sandbox={navigator:{canShare:p=>Boolean(p.files),share:async p=>calls.push(p)},shareLock:{current:false},preparedArt:{current:{key:'current',file}},artKey:'current',legendaCompartilhamento,setShareMessage:()=>{},setShareFallback:v=>fallback.push(v),Error};
  vm.createContext(sandbox);vm.runInContext(ts.transpileModule(body,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,sandbox);
  const [offer]=projectOffers(fixture());await sandbox.share(offer);
- assert.equal(calls[0].files[0],file);assert.equal(calls[0].text,offerShareCaption(offer).replace('*Link da oferta:*', '*Link da oferta em até 3 vezes sem juros:*'));assert.equal(calls[0].url,undefined);
+ assert.equal(calls[0].files[0],file);assert.equal(calls[0].text,legendaCompartilhamento(offer));assert.equal(calls[0].url,undefined);
  sandbox.preparedArt.current={key:'old',file};await sandbox.share(offer);assert.equal(calls[1].files,undefined);
  sandbox.navigator.share=async()=>{throw Error('Indisponível');};await sandbox.share(offer);assert.equal(fallback[0],calls[0].text);
  sandbox.navigator.share=async()=>{const e=Error();e.name='AbortError';throw e;};await sandbox.share(offer);assert.equal(fallback.length,1);assert.equal(sandbox.shareLock.current,false);
@@ -126,4 +127,22 @@ test('a vitrine preserva um anúncio válido por conta após a reativação de u
  assert.deepEqual(urls().map(url=>url.match(/MLB-(\d+)/)[1]),['1','2']);
  original.status='paused';
  assert.deepEqual(urls().map(url=>url.match(/MLB-(\d+)/)[1]),['3','2']);
+});
+
+test('a mensagem mantém a URL completa do anúncio e o link curto abre a mesma oferta',async()=>{
+ const {encodeOfferId}=await import('../../app/ofertas/saldao-aline/link-curto.ts');
+ const {GET}=await import('../../app/o/[codigo]/route.ts');
+ const [offer]=projectOffers(fixture());
+ const link=offer.online.links[0];
+ const id='90394e6e-893f-4d50-9a4e-4b4508d191cb';
+ const caption=legendaCompartilhamento({...offer,id,clearance:null,online:{...offer.online,links:[link]}});
+ const code=encodeOfferId(id);
+ assert.ok(caption.includes(`*Comprar no Mercado Livre:*\n${link.url}`));
+ assert.ok(!caption.includes(offer.online.links[1].url));
+ assert.ok(caption.includes(`*Link da oferta em até 3 vezes sem juros:*\nPix ou cartão\nhttps://avantalab.com.br/o/${code}`));
+ const request=new Request(`https://avantalab.com.br/o/${code}`);
+ const response=await GET(request,{params:Promise.resolve({codigo:code})});
+ assert.equal(response.status,307);
+ assert.equal(response.headers.get('Location'),offerPermalink(id));
+ assert.equal((await GET(request,{params:Promise.resolve({codigo:'invalid'})})).status,404);
 });

@@ -36,11 +36,17 @@ export async function publicarAutomatico(args,{publicar,executar=exec,esperar=ag
   const version=(await readFile(resolve(pasta,'app/lib/version.ts'),'utf8')).match(/APP_VERSION\s*=\s*'([^']+)'/)?.[1];
   return publicar({pasta,tecnicoPonto:true,solicitacaoPonto,mensagemEntrega:version+' — Gestão: preparar conexão criptografada do Ponto sem ativar módulos'});
  }
- let pasta,base,producao=false,candidatoLote=false,planejar=false,selecionado;
- for(let i=0;i<args.length;i++){const a=args[i];if(a==='--diretorio')pasta=args[++i];else if(a==='--base')base=args[++i];else if(a==='--producao')producao=true;else if(a==='--candidato-lote')candidatoLote=true;else if(a==='--planejar')planejar=true;else{const id=Object.keys(destinos).find(id=>destinos[id].flag===a);if(!id||selecionado)throw Error('Opção de publicação inválida: '+a);selecionado=id}}
+ let pasta,pastaGestao,base,producao=false,candidatoLote=false,planejar=false,selecionado;
+ for(let i=0;i<args.length;i++){const a=args[i];if(a==='--diretorio')pasta=args[++i];else if(a==='--diretorio-gestao')pastaGestao=args[++i];else if(a==='--base')base=args[++i];else if(a==='--producao')producao=true;else if(a==='--candidato-lote')candidatoLote=true;else if(a==='--planejar')planejar=true;else{const id=Object.keys(destinos).find(id=>destinos[id].flag===a);if(!id||selecionado)throw Error('Opção de publicação inválida: '+a);selecionado=id}}
  if(!pasta)throw Error('Informe --diretorio com checkout isolado.');
  const plan=await planejarPublicacao({pasta,base,executar});log(JSON.stringify(plan,null,2));if(planejar||plan.semAlteracaoExecutavel)return plan;
  const fila=JSON.parse(await readFile(resolve(pasta,'planejamento/separacoes-modulos-em-lote.json'),'utf8').catch(e=>{if(e.code==='ENOENT')return 'null';throw e}));validarPlanoPublicacao(plan,{selecionado,producao,candidatoLote,fila});
+ if(pastaGestao){
+  if(!plan.afetados.includes('gestao')||!plan.afetados.includes('saldao')||!producao)throw Error('O pacote separado da Gestão exige produção conjunta com o Saldão.');
+  const gestao=await planejarPublicacao({pasta:pastaGestao,base:plan.baseSha,executar});
+  if(gestao.hash!==plan.hash)throw Error('Os dois pacotes precisam usar o mesmo snapshot da entrega.');
+ }
+
  const checkpoint=resolve(pasta,'output/pipeline/candidatos-lote.json');
  const previous=candidatoLote?JSON.parse(await readFile(checkpoint,'utf8').catch(e=>{if(e.code==='ENOENT')return 'null';throw e;})):null;
  if(previous&&previous.plan.hash!==plan.hash){previous.receipts=previous.receipts.filter(r=>r.modulo!=='gestao');for(const r of previous.receipts){r.reuseProof=await verificarReusoCandidato({pasta,sourceHash:r.hash,hash:plan.hash,executar});}log('Reuso conferido: apenas testes/controlador mudaram; a Gestão será reconstruída na main atual.');}
@@ -49,7 +55,7 @@ export async function publicarAutomatico(args,{publicar,executar=exec,esperar=ag
  const envios=plan.afetados.map(id=>{const d=destinos[id],descricao=plan.resumos[id]||('atualizar '+plan.motivos[id].slice(0,3).join(', '));if(typeof descricao!=='string'||!descricao.trim()||/[\r\n]/.test(descricao))throw Error('Resumo descritivo inválido para '+id);return {id,d,resumo:label+' — '+d.nome+': '+descricao}});
  await mkdir(output,{recursive:true});
  // Todo o plano é validado antes do primeiro envio; Gestão vem por último.
- for(let i=0;i<envios.length;i++){const {id,d,resumo}=envios[i];const saved=previous?.receipts?.find(r=>r.modulo===id);if(saved){await esperar(saved,cli,executar);receipts.push(saved);log('Candidato já enviado e READY: '+d.nome);continue;}log('Enviando '+d.nome+' pelo projeto próprio.');const configuracaoValidacao=candidatoLote&&id==='gestao'?await prepararValidacao({receipts,pasta,hash:plan.hash,cli,version:label}):undefined;const receipt=await publicar({pasta,producao,candidatoLote,configuracaoValidacao,...(d.option?{[d.option]:true}:{}),mensagemEntrega:resumo});receipts.push({modulo:id,...receipt});if(candidatoLote)await writeFile(checkpoint,JSON.stringify({plan,receipts},null,2)+'\n');await writeFile(resolve(output,'fila-modular-'+plan.hash.slice(0,12)+'.json'),JSON.stringify({plan,receipts},null,2)+'\n');if(i<envios.length-1)await esperar(receipt,cli,executar);
+ for(let i=0;i<envios.length;i++){const {id,d,resumo}=envios[i];const saved=previous?.receipts?.find(r=>r.modulo===id);if(saved){await esperar(saved,cli,executar);receipts.push(saved);log('Candidato já enviado e READY: '+d.nome);continue;}log('Enviando '+d.nome+' pelo projeto próprio.');const configuracaoValidacao=candidatoLote&&id==='gestao'?await prepararValidacao({receipts,pasta,hash:plan.hash,cli,version:label}):undefined;const receipt=await publicar({pasta:id==='gestao'&&pastaGestao?pastaGestao:pasta,producao,candidatoLote,configuracaoValidacao,...(d.option?{[d.option]:true}:{}),mensagemEntrega:resumo});receipts.push({modulo:id,...receipt});if(candidatoLote)await writeFile(checkpoint,JSON.stringify({plan,receipts},null,2)+'\n');await writeFile(resolve(output,'fila-modular-'+plan.hash.slice(0,12)+'.json'),JSON.stringify({plan,receipts},null,2)+'\n');if(i<envios.length-1)await esperar(receipt,cli,executar);
  }
  return receipts;
 }

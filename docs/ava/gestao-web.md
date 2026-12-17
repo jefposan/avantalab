@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.169 -->
+<!-- ava-version: 3.4.0.170 -->
+
+> Revisão 3.4.0.170. Compartilhamento da vitrine pública do Saldão Aline. Sem impacto operacional.
 
 > Revisão 3.4.0.169. Em Vendas e Serviços, o DANFE mostra o código e a descrição em **Frete por conta** e alinha o nome do emitente à base do logo. Para uma NF-e já autorizada, baixe o DANFE novamente para obter a apresentação atualizada.
 

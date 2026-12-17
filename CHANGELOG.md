@@ -1,3 +1,7 @@
+## 3.4.0.170 — Saldão Ofertas: incluir compra direta com link curto no compartilhamento
+
+- A mensagem de uma oferta Online mantém o endereço completo do anúncio escolhido e inclui o link curto da mesma oferta no Saldão Aline. A mensagem de ofertas do Saldão usa o mesmo link curto.
+
 ## 3.4.0.169 — Vendas e Serviços: ajustar o cabeçalho e descrever a modalidade de frete no DANFE
 
 - O campo **Frete por conta** mostra o código do XML e sua descrição para todas as modalidades. Um novo download usa a apresentação atualizada e conserva os documentos fiscais armazenados.

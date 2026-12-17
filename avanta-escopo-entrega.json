@@ -1,8 +1,9 @@
 {
   "schemaVersion": 1,
-  "baseSha": "85cc07a3ef4f7664f49a49fad5378b1621e1d2bc",
+  "baseSha": "4a03bcdcef5aac0846ee7711ce02629e582a43c0",
   "configuracoesAlteradas": [],
   "resumos": {
-    "vendas": "ajustar o cabeçalho e descrever a modalidade de frete no DANFE"
+    "saldao": "compartilhar ofertas com link curto de compra direta e manter o endereço completo do marketplace",
+    "gestao": "resolver no domínio AvantaLab o link curto das ofertas do Saldão"
   }
 }

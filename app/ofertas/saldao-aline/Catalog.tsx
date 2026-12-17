@@ -1,4 +1,5 @@
 'use client';
+import {legendaCompartilhamento} from './compartilhar-oferta';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import usePuxarParaAtualizar from '@/app/hooks/usePuxarParaAtualizar';
 import IndicadorPuxarAtualizar from '@/app/components/IndicadorPuxarAtualizar';
@@ -11,7 +12,7 @@ import InstalarPwa from '@/app/components/InstalarPwa';
 import useInstalacaoPwa from '@/app/hooks/useInstalacaoPwa';
 import {encontrarNovoDestaque, ofertaEmDestaque} from '@/app/modules/ofertas/destaques';
 import {normalizarTexto} from '@/app/lib/formatters';
-import {OFFERS_CONTACTS,OFFERS_GROUP,offerMoney,offerSharePrice,offerShareCaption,offerContactUrl,type Offer} from '@/app/modules/ofertas/catalog';
+import {OFFERS_CONTACTS,OFFERS_GROUP,offerMoney,offerSharePrice,offerContactUrl,type Offer} from '@/app/modules/ofertas/catalog';
 import styles from './catalog.module.css';
 import GaleriaProduto from './GaleriaProduto';
 import PixModal from './PixModal';
@@ -137,7 +138,7 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
  const preparingArt=Boolean(focusedOffer?.image)&&typeof navigator!=='undefined'&&Boolean(navigator.canShare)&&settledArtKey!==artKey;
  async function share(o:Offer,includeArt=true){
   if(shareLock.current)return;shareLock.current=true;
-  const text=offerShareCaption(o).replaceAll('*Link da oferta:*\n', '*Link da oferta em até 3 vezes sem juros:*\n');setShareMessage('Preparando compartilhamento…');
+  const text=legendaCompartilhamento(o);setShareMessage('Preparando compartilhamento…');
   try{
    if(navigator.share){
     const file=includeArt&&preparedArt.current?.key===artKey?preparedArt.current.file:null;
