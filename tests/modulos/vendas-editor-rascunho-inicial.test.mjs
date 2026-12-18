@@ -4,16 +4,17 @@ import {createCommercialNfeRejectionCorrectionService,NFE_REJECTION_CORRECTION_C
 import {parseFiscalCorrectionResponse,FISCAL_CORRECTION_RESPONSE_TYPE} from '../../app/vendas/lib/fiscal-status-bridge.mjs';
 import {fiscalDraftReadyForIssue} from '../../app/vendas/lib/server/fiscal-draft-origin.mjs';
 import {newFiscalNoteFields} from '../../app/vendas/lib/fiscal-note-editor.mjs';
+import {runFiscalCheckout} from '../../app/vendas/lib/server/fiscal-checkout.mjs';
 const id='11111111-1111-4111-8111-111111111111',companyId='22222222-2222-4222-8222-222222222222',actorId='33333333-3333-4333-8333-333333333333';
 const context={companyId,actorId,moduleId:'vendas',active:true,moduleActive:true,effectivePermissions:{'fiscal.prepare':true}};
 function fixture(environment){
  const draft={id,companyId,operationId:id,originType:'avulsa',documentType:'nfe',status:'pronto',issuerSnapshot:{establishmentId:companyId,document:'10573521000191',state:'SP'},customerSnapshot:{displayName:'Cliente',document:'11144477735',address:{state:'RJ'}},itemsSnapshot:[{sku:'A',name:'Produto',quantity:1,unitPrice:10,unitDiscount:0,fiscal:{ncm:'33059000',cfop:'5102'}}],totalsSnapshot:{total:10},paymentSnapshot:{method:'Dinheiro',amount:10}};
- const data={draft,baseIssuerDocument:'10573521000191',emission:{id,companyId,establishmentId:companyId,draftId:id,originId:id,state:'draft',documentType:'nfe',model:'55',environment,version:1,series:'',number:0,reservationId:''},reservation:null};
+ const data={draft,baseIssuerDocument:'10573521000191',correctionRevision:0,emission:{id,companyId,establishmentId:companyId,draftId:id,originId:id,state:'draft',documentType:'nfe',model:'55',environment,version:1,series:'',number:0,reservationId:''},reservation:null};
  const saves=[];
- const repository={load:async()=>structuredClone(data),findByOperation:async()=>null,save:async args=>{saves.push(args);return {version:2,revision:1,state:'draft'};}};
+ const repository={load:async()=>structuredClone(data),findByOperation:async()=>null,save:async args=>{saves.push(args);return {version:args.expectedVersion+1,revision:saves.length,state:'draft'};}};
  const service=createCommercialNfeRejectionCorrectionService({repository,environment,emissionLifecycle:{transition:()=>{throw Error('Não pode reservar ou transmitir.');}},fiscalRuleResolver:()=>{throw Error('Conferência completa ocorre no checkout, após gravar revisão.');}});
  const note={customerName:'Cliente',customerDocument:'11144477735',paymentMethod:'Dinheiro',items:[{sku:'A',quantity:1,unitPrice:10,unitDiscount:0,ncm:'33059000',cfop:'6102'}],freight:0,insurance:0,otherExpenses:0,generalDiscount:0,operationNature:'Venda interestadual',fiscalForm:newFiscalNoteFields()};
- return {service,data,saves,note,run:saveOnly=>service.prepare({context,emissionId:id,expectedVersion:1,idempotencyKey:'edit-initial-draft-test',rejectedStatusCode:'000',confirmation:NFE_REJECTION_CORRECTION_CONFIRMATION,changes:{note},saveOnly})};
+ return {service,data,saves,note,repository,run:(saveOnly, expectedCorrectionRevision)=>service.prepare({context,emissionId:id,expectedVersion:1,expectedCorrectionRevision,idempotencyKey:'edit-initial-draft-test',rejectedStatusCode:'000',confirmation:NFE_REJECTION_CORRECTION_CONFIRMATION,changes:{note},saveOnly})};
 }
 for(const environment of ['homologacao','producao'])test(`rascunho ${environment} sem número permite revisão e devolve o vínculo para continuar emissão`,async()=>{
  for(const saveOnly of [true,false]){
@@ -37,6 +38,77 @@ test('preparada sem reserva é revisada como rascunho no mesmo vínculo', async 
   assert.equal(result.result.sameNumberPreserved, false);
   assert.equal(f.saves[0].preparationPayload.source, 'saved_pending_revision');
   assert.equal(parseFiscalCorrectionResponse({type:FISCAL_CORRECTION_RESPONSE_TYPE,requestId:'prepared-draft-response',ok:true,emission:result.result})?.ok,true);
+ }
+});
+
+test('falha após preparar remessa manual devolve a versão que permite revisar novamente na mesma sessão', async () => {
+ const f = fixture('producao');
+ f.note.operationNature = 'Remessa em bonificação, doação ou brinde';
+ f.note.fiscalForm = { ...f.note.fiscalForm, cfopMode:'manual', manualCfop:'6910' };
+ f.note.items[0].cfop = '6910';
+ const saved = await f.run(false);
+ assert.equal(saved.ok, true);
+ assert.equal(f.saves[0].draft.totalsSnapshot.fiscalForm.manualCfop, '6910');
+ f.data.draft = f.saves[0].draft;
+ f.data.correctionRevision = saved.result.correctionRevision;
+ f.data.emission.version = saved.result.version;
+ const result = await runFiscalCheckout({
+  context: { ...context, effectivePermissions: { 'fiscal.prepare':true, 'fiscal.issue':true } },
+  input: { action:'issue', draftId:id, expectedCorrectionRevision:saved.result.correctionRevision, idempotencyKey:'remessa-manual-revisao' },
+  runtime: {
+   fiscalExecution: { environment:'producao', transmissionAllowed:true, productionTransmissionAllowed:true },
+   fiscalDraftRepository: { get:async () => ({ ...f.data.draft, correctionRevision:f.data.correctionRevision, emission:structuredClone(f.data.emission) }) },
+   nfePreparationService: { prepare:async () => {
+    f.data.emission = { ...f.data.emission, state:'prepared', version:saved.result.version + 1 };
+    return { ok:true };
+   } },
+   remittanceStock: { checkBeforeIssue:async () => 'Confira o saldo de estoque.' },
+   nfeNumberReservationService: { reserve:async () => assert.fail('Uma remessa bloqueada não pode reservar número') },
+   nfeAutomaticIssuanceService: { continue:async () => assert.fail('Nenhuma nota deve ser transmitida neste teste') },
+  },
+ });
+ assert.equal(result.code, 'AV-FISCAL-REMITTANCE-STOCK');
+ assert.equal(result.emission?.state, 'prepared');
+ assert.equal(result.emission?.version, f.data.emission.version);
+ const reviewAgain = (expectedVersion, expectedCorrectionRevision) => f.service.prepare({
+  context, emissionId:id, expectedVersion, expectedCorrectionRevision, idempotencyKey:'remessa-manual-segunda-revisao', rejectedStatusCode:'000',
+  confirmation:NFE_REJECTION_CORRECTION_CONFIRMATION, changes:{ note:f.note },
+ });
+ const stale = await reviewAgain(saved.result.version);
+ assert.equal(stale.ok, false);
+ assert.equal(stale.errors[0].code, 'AV-NFE-CORRECTION-CONFLICT');
+ assert.equal(f.saves.length, 1);
+ const otherSession = await reviewAgain(result.emission.version, 0);
+ assert.equal(otherSession.errors[0].code, 'AV-NFE-CORRECTION-CONFLICT');
+ assert.equal(f.saves.length, 1);
+ const updated = await reviewAgain(saved.result.version, saved.result.correctionRevision);
+ assert.equal(updated.ok, true, JSON.stringify(updated.errors));
+ assert.equal(updated.result.version, result.emission.version + 1);
+ assert.equal(f.saves.length, 2);
+});
+
+test('uma mudança de etapa durante o salvamento é retomada, mas uma nova revisão concorrente impede a gravação', async () => {
+ for (const competingEdit of [false, true]) {
+  const f = fixture('producao');
+  const save = f.repository.save;
+  let saveAttempts = 0;
+  f.repository.save = async args => {
+   if (++saveAttempts === 1) {
+    f.data.emission = { ...f.data.emission, state:'prepared', version:2 };
+    if (competingEdit) f.data.correctionRevision = 1;
+    throw Object.assign(new Error('Escrita concorrente simulada'), { code:'AV-NFE-CORRECTION-CONFLICT' });
+   }
+   return save(args);
+  };
+  const result = await f.run(false, 0);
+  assert.equal(result.ok, !competingEdit, JSON.stringify(result.errors));
+  if (competingEdit) {
+   assert.equal(result.errors[0].code, 'AV-NFE-CORRECTION-CONFLICT');
+   assert.equal(f.saves.length, 0);
+  } else {
+   assert.equal(f.saves[0].expectedVersion, 2);
+   assert.equal(result.result.version, 3);
+  }
  }
 });
 

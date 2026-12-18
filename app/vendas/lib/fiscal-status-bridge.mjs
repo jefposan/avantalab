@@ -117,12 +117,12 @@ export function createFiscalIssueRequest({ requestId: id, emissionId, expectedVe
   return Object.freeze({ type: FISCAL_ISSUE_REQUEST_TYPE, requestId: safeRequestId, emissionId: safeEmissionId, expectedVersion: safeExpectedVersion });
 }
 
-export function createFiscalCorrectionRequest({ requestId: id, emissionId, expectedVersion, rejectedStatusCode, items, note, saveOnly=false } = {}) {
+export function createFiscalCorrectionRequest({ requestId: id, emissionId, expectedVersion, expectedCorrectionRevision, rejectedStatusCode, items, note, saveOnly=false } = {}) {
   const safeRequestId = requestId(id);
   const safeEmissionId = text(emissionId);
   const safeExpectedVersion = Number(expectedVersion);
   const safeStatusCode = text(rejectedStatusCode);
-  if (note && safeRequestId && UUID_PATTERN.test(safeEmissionId) && Number.isSafeInteger(safeExpectedVersion) && safeExpectedVersion > 0 && /^\d{3,4}$/.test(safeStatusCode) && typeof note === 'object' && !Array.isArray(note) && JSON.stringify(note).length <= 60000) return Object.freeze({type:FISCAL_CORRECTION_REQUEST_TYPE,requestId:safeRequestId,emissionId:safeEmissionId,expectedVersion:safeExpectedVersion,rejectedStatusCode:safeStatusCode,note:structuredClone(note),saveOnly:saveOnly===true});
+  if (note && safeRequestId && UUID_PATTERN.test(safeEmissionId) && Number.isSafeInteger(safeExpectedVersion) && safeExpectedVersion > 0 && /^\d{3,4}$/.test(safeStatusCode) && typeof note === 'object' && !Array.isArray(note) && JSON.stringify(note).length <= 60000) return Object.freeze({type:FISCAL_CORRECTION_REQUEST_TYPE,requestId:safeRequestId,emissionId:safeEmissionId,expectedVersion:safeExpectedVersion,expectedCorrectionRevision,rejectedStatusCode:safeStatusCode,note:structuredClone(note),saveOnly:saveOnly===true});
   if (!safeRequestId || !UUID_PATTERN.test(safeEmissionId)
     || !Number.isSafeInteger(safeExpectedVersion) || safeExpectedVersion < 1
     || !/^\d{3,4}$/.test(safeStatusCode) || !Array.isArray(items) || !items.length || items.length > 200) return null;

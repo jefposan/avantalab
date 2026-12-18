@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.182 -->
+<!-- ava-version: 3.4.0.183 -->
+
+> Revisão 3.4.0.183. **Salvar e emitir** confirma a gravação e continua com a revisão que acabou de ser salva. O formulário acompanha automaticamente a etapa da mesma NF-e. Se outra sessão alterar os dados, confira a versão salva na Central Fiscal. Os dados digitados permanecem no formulário.
 
 > Revisão 3.4.0.182. Na NF-e, em **Dados da nota → Preenchimento fiscal**, selecione **Preencher manualmente** para digitar a natureza e o CFOP sem cadastrar uma regra. Confira os tributos de cada item e finalize em **Salvar e emitir**. O servidor valida os dados da operação e o XML antes do envio. Selecione **Usar regras da empresa** para aplicar uma regra revisada. Remessa em bonificação, doação ou brinde continua sem cobrança e com baixa única.
 

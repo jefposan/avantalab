@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "e028a77d0cac78d72cd780b9a19df63a846c3468",
+  "baseSha": "77fb150227300f7600d25fbe1eab8cb7c675a7d5",
   "configuracoesAlteradas": [],
   "resumos": {
-    "vendas": "validar o preenchimento manual da NF-e sem exigir regra cadastrada"
+    "vendas": "salvar e emitir a revisão confirmada da NF-e sem exigir recarga da tela"
   }
 }

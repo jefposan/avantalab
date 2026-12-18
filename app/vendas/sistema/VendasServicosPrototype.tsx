@@ -199,7 +199,7 @@ type View = 'orcamentos' | 'painel' | 'vendas' | 'novo_pedido' | 'novo_orcamento
 type IconName = 'bell' | 'home' | 'sale' | 'service' | 'users' | 'box' | 'stock' | 'fiscal' | 'money' | 'chart' | 'settings' | 'plus' | 'search' | 'menu' | 'close' | 'chevron' | 'warning' | 'check' | 'clock' | 'document' | 'calendar' | 'arrow' | 'back' | 'copy' | 'print' | 'mail' | 'whatsapp' | 'tag' | 'edit' | 'image';
 type NewActionType = DocumentType | 'cliente' | 'fornecedor' | 'produto';
 type SupplierRecord = { id: string; name: string; document: string; contactName: string; email: string; phone: string; active: boolean; persistence?: { integrated: boolean; version: number } };
-type ConfirmedSave = { ok: boolean; message: string; code?: string; field?: string; statusCode?: string; statusReason?: string; draftId?: string; savedRecord?: CreatedRecord; correctedEmission?: {emissionId:string;version:number;state:string} };
+type ConfirmedSave = { ok: boolean; message: string; code?: string; field?: string; statusCode?: string; statusReason?: string; draftId?: string; savedRecord?: CreatedRecord; correctedEmission?: {emissionId:string;version:number;state:string;correctionRevision:number} };
 type CreatedRecordHandler = (record: CreatedRecord, options?: { keepOpen?: boolean }) => void | ConfirmedSave | Promise<ConfirmedSave>;
 type EditorNavigation = { save: () => Promise<boolean> };
 type OrderTool = 'print' | 'email' | 'whatsapp' | 'status';
@@ -401,6 +401,7 @@ type FiscalDraftEvent = {
 type FiscalCheckoutAction = 'save' | 'issue' | 'retry';
 
 type FiscalDraftRecord = {
+  correctionRevision?: number;
   pendingVersion?:number;
   paymentDetails?: {integrationType:string;institutionDocument:string;authorizationCode:string};
   paymentInstallments?: number;
@@ -607,6 +608,7 @@ function mapPersistedFiscalDocument(document: PersistedFiscalDocument): FiscalDr
   return {
     id: document.draftId,
     pendingVersion:document.pendingVersion,
+    correctionRevision: document.correctionRevision,
     emissionId: document.emissionId || undefined,
     remoteState: document.emission?.state || undefined,
     remoteVersion: document.emission?.version || undefined,
@@ -1388,7 +1390,7 @@ const ProductRegistration = dynamic(()=>import('../../custos/CustosClient'),{ssr
 const FISCAL_NOTE_PAYMENT_METHODS = ['PIX estático','PIX dinâmico','Dinheiro','Boleto','Transferência bancária','Cartão de crédito','Cartão de débito','Sem pagamento'];
 
 type StandaloneAuthorization = { draftId: string; message: string; number?: number; series?: string };
-type NoteCorrection = { draft: FiscalDraftRecord; status: FiscalEmissionStatus; consultation: { run: () => void; loading: boolean; feedback?: FiscalConsultationFeedback }; onOpenDocuments: () => void; onSave: (note: Record<string, unknown>, issue: boolean, onRequestAuthorization: () => void) => Promise<ConfirmedSave> };
+type NoteCorrection = { draft: FiscalDraftRecord; status: FiscalEmissionStatus; consultation: { run: () => void; loading: boolean; feedback?: FiscalConsultationFeedback }; onOpenDocuments: () => void; onSave: (note: Record<string, unknown>, issue: boolean, onRequestAuthorization: () => void, revision: { expected?: number; saved: (value: number) => void }) => Promise<ConfirmedSave> };
 
 function InstallmentOptions({ selected }: { selected: number }) {
   return <>
@@ -1452,6 +1454,7 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
   const [draftIdentity,setDraftIdentity]=useState(()=>({id:initialRecord?.id||`PED-${Date.now().toString().slice(-6)}`,persistenceKey:initialRecord?.persistenceKey||crypto.randomUUID()}));
   const savedRecordRef=useRef<CreatedRecord|null>(initialRecord);
   const finishBusyRef=useRef(false);
+  const noteCorrectionRevisionRef = useRef(correction?.draft.correctionRevision);
   const fiscalNumber = correction?.status.number ?? standaloneAuthorization?.number;
   const fiscalSeries = correction?.status.series ?? standaloneAuthorization?.series;
   const noteNumberReserved = Boolean(fiscalNumber && Number.isSafeInteger(fiscalNumber) && fiscalNumber > 0);
@@ -1803,13 +1806,17 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
       return;
     }
     if (correction) {
+      finishBusyRef.current = true;
       setSavePhase(issue ? 'preparing' : 'saving'); setFiscalSaveError(''); setFiscalSaveIssue(null);
       try {
-        const result = await correction.onSave({customerName:clientName,customerDocument:sanitizarCnpj(selectedClient?.document || correction.draft.clientDocument),paymentMethod:notePaymentMethod,paymentDetails: ['PIX dinâmico','Cartão de crédito','Cartão de débito'].includes(notePaymentMethod)?paymentDetails:undefined,items:lines.map(line=>({sku:line.sku,productId:line.catalogItemId,quantity:line.quantity,unitPrice:line.unitPrice,unitDiscount:line.unitDiscount,ncm:itemTax[line.sku]?.ncm || catalogRecords.find(item=>item.sku===line.sku)?.ncm || '',cfop:itemTax[line.sku]?.cfop || '',...(itemTax[line.sku]?.noteItem?{noteItem:itemTax[line.sku].noteItem}:{})})),freight:commercialNumber(freight),insurance:commercialNumber(insurance),otherExpenses:commercialNumber(otherExpenses),generalDiscount:commercialNumber(globalDiscount),additionalInfo:notes,...(fiscalEditor?{fiscalForm:noteFields}:{}),operationNature,installments:giftRemittance?0:Number(installments),firstDueDate:giftRemittance?'':firstDueDate},issue,() => setSavePhase('authorizing'));
+        const result = await correction.onSave({customerName:clientName,customerDocument:sanitizarCnpj(selectedClient?.document || correction.draft.clientDocument),paymentMethod:notePaymentMethod,paymentDetails: ['PIX dinâmico','Cartão de crédito','Cartão de débito'].includes(notePaymentMethod)?paymentDetails:undefined,items:lines.map(line=>({sku:line.sku,productId:line.catalogItemId,quantity:line.quantity,unitPrice:line.unitPrice,unitDiscount:line.unitDiscount,ncm:itemTax[line.sku]?.ncm || catalogRecords.find(item=>item.sku===line.sku)?.ncm || '',cfop:itemTax[line.sku]?.cfop || '',...(itemTax[line.sku]?.noteItem?{noteItem:itemTax[line.sku].noteItem}:{})})),freight:commercialNumber(freight),insurance:commercialNumber(insurance),otherExpenses:commercialNumber(otherExpenses),generalDiscount:commercialNumber(globalDiscount),additionalInfo:notes,...(fiscalEditor?{fiscalForm:noteFields}:{}),operationNature,installments:giftRemittance?0:Number(installments),firstDueDate:giftRemittance?'':firstDueDate},issue,() => setSavePhase('authorizing'), {
+          expected: noteCorrectionRevisionRef.current,
+          saved: value => { noteCorrectionRevisionRef.current = value; },
+        });
         if (!result.ok) showIssue({...result,message:result.message || 'Não foi possível salvar a nota.'});
         return result.ok;
       } catch { showIssue({ok:false,message:'A conexão foi interrompida. Os dados permanecem nesta página.'}); }
-      finally {setSavePhase(null);}
+      finally {finishBusyRef.current = false; setSavePhase(null);}
       return;
     }
     const now = new Date().toISOString();
@@ -5354,7 +5361,7 @@ function FiscalNumberingDialog({ open, ledger, documentScope, actor, readOnly, o
   </Dialog>;
 }
 
-function FiscalView({ companyLogoUrl='', brand='#003e73', onStatusesChange, onSaveClient, fiscalEditor,editorError,onReloadEditor,companyId, catalogRecords, clientRecords, issuerRegistry, records, origin, drafts: receivedDrafts, fiscalPrepareState, config, execution, company, settings, numberingLedger, activeUserName, onClearOrigin, onPrepare, onValidate, onReserveNumber, onContinueIssuance, onRevalidate, onCancel, onOpenCertificate, onNavigate, onSaveNumbering, onNewFiscal, onResumeStandalone, onPreviewDraft, onResolveIssue, onCheckout, onOpenNumbering, resultRequest, onOpenRequestHandled, onReturnFromEditor, onEditorSaved }: { companyLogoUrl?:string; brand?:string; onStatusesChange?: (statuses:Record<string,FiscalEmissionStatus>)=>void; onSaveClient: (client: ClientRecord) => Promise<ConfirmedSave>; fiscalEditor?:FiscalNoteEditorOptions;editorError?:string;onReloadEditor?:(refreshNumbering?:boolean)=>void;companyId: string; catalogRecords: CatalogItem[]; clientRecords: ClientRecord[]; issuerRegistry: FiscalIssuerRegistry; records: CreatedRecord[]; origin: FiscalOrigin | null; drafts: FiscalDraftRecord[]; fiscalPrepareState: Record<string, { loading: boolean; message: string }>; config: FiscalConfig; execution: FiscalExecutionReadiness | null; company: CompanyProfile; settings: ModuleSettings; numberingLedger: FiscalNumberingLedger; activeUserName: string; onClearOrigin: () => void; onPrepare: (draft: FiscalDraftRecord) => void; onValidate: (draft: FiscalDraftRecord) => void; onReserveNumber: (draft: FiscalDraftRecord, expectedVersion: number) => void; onContinueIssuance: (draft: FiscalDraftRecord, expectedVersion: number) => void; onRevalidate: (draft: FiscalDraftRecord) => void; onCancel: (draft: FiscalDraftRecord) => void; onOpenCertificate: () => void; onNavigate: (view: View) => void; onSaveNumbering: (ledger: FiscalNumberingLedger, message: string) => boolean; onNewFiscal: () => void; onResumeStandalone?: (draft:FiscalDraftRecord)=>void; onPreviewDraft?: (draft: FiscalDraftRecord) => FiscalDraftRecord; onResolveIssue?: (draft: FiscalDraftRecord, key: string, productTarget?: string) => void; onCheckout?: (draft: FiscalDraftRecord, action: FiscalCheckoutAction) => Promise<FiscalCheckoutResult>; onOpenNumbering?: () => void; resultRequest?: {draftId: string; requestId: string}; onOpenRequestHandled: (requestId: string) => void; onReturnFromEditor?: () => void; onEditorSaved?: () => void }) {
+function FiscalView({ companyLogoUrl='', brand='#003e73', onStatusesChange, onSaveClient, fiscalEditor,editorError,onReloadEditor,companyId, catalogRecords, clientRecords, issuerRegistry, records, origin, drafts: receivedDrafts, fiscalPrepareState, config, execution, company, settings, numberingLedger, activeUserName, onClearOrigin, onPrepare, onValidate, onReserveNumber, onContinueIssuance, onRevalidate, onCancel, onOpenCertificate, onNavigate, onSaveNumbering, onNewFiscal, onResumeStandalone, onPreviewDraft, onResolveIssue, onCheckout, onOpenNumbering, resultRequest, onOpenRequestHandled, onReturnFromEditor, onEditorSaved }: { companyLogoUrl?:string; brand?:string; onStatusesChange?: (statuses:Record<string,FiscalEmissionStatus>)=>void; onSaveClient: (client: ClientRecord) => Promise<ConfirmedSave>; fiscalEditor?:FiscalNoteEditorOptions;editorError?:string;onReloadEditor?:(refreshNumbering?:boolean)=>void;companyId: string; catalogRecords: CatalogItem[]; clientRecords: ClientRecord[]; issuerRegistry: FiscalIssuerRegistry; records: CreatedRecord[]; origin: FiscalOrigin | null; drafts: FiscalDraftRecord[]; fiscalPrepareState: Record<string, { loading: boolean; message: string }>; config: FiscalConfig; execution: FiscalExecutionReadiness | null; company: CompanyProfile; settings: ModuleSettings; numberingLedger: FiscalNumberingLedger; activeUserName: string; onClearOrigin: () => void; onPrepare: (draft: FiscalDraftRecord) => void; onValidate: (draft: FiscalDraftRecord) => void; onReserveNumber: (draft: FiscalDraftRecord, expectedVersion: number) => void; onContinueIssuance: (draft: FiscalDraftRecord, expectedVersion: number) => void; onRevalidate: (draft: FiscalDraftRecord) => void; onCancel: (draft: FiscalDraftRecord) => void; onOpenCertificate: () => void; onNavigate: (view: View) => void; onSaveNumbering: (ledger: FiscalNumberingLedger, message: string) => boolean; onNewFiscal: () => void; onResumeStandalone?: (draft:FiscalDraftRecord)=>void; onPreviewDraft?: (draft: FiscalDraftRecord) => FiscalDraftRecord; onResolveIssue?: (draft: FiscalDraftRecord, key: string, productTarget?: string) => void; onCheckout?: (draft: FiscalDraftRecord, action: FiscalCheckoutAction, expectedCorrectionRevision?: number) => Promise<FiscalCheckoutResult>; onOpenNumbering?: () => void; resultRequest?: {draftId: string; requestId: string}; onOpenRequestHandled: (requestId: string) => void; onReturnFromEditor?: () => void; onEditorSaved?: () => void }) {
   const actionFlow = useContext(RecordActionFlowContext);
   const completeActions = actionFlow?.complete;
   const [period,setPeriod]=useState<SalePeriod>(monthPeriod(new Date().getFullYear(),new Date().getMonth()));
@@ -5507,7 +5514,7 @@ function FiscalView({ companyLogoUrl='', brand='#003e73', onStatusesChange, onSa
     onOpenRequestHandled(resultRequest.requestId);
     openFiscalDocument(draft);
   }, [resultRequest, drafts, fiscalBridgeOrigin]);
-  const checkoutAndShowResult = async (draft: FiscalDraftRecord, action: FiscalCheckoutAction, openResult = true) => {
+  const checkoutAndShowResult = async (draft: FiscalDraftRecord, action: FiscalCheckoutAction, openResult = true, expectedCorrectionRevision?: number) => {
     if (!onCheckout) return {ok:false,message:'A emissão não está disponível.'};
     const emissionId = draft.emissionId;
     if (action !== 'save' && emissionId) {
@@ -5515,7 +5522,7 @@ function FiscalView({ companyLogoUrl='', brand='#003e73', onStatusesChange, onSa
         ? { ...current, [emissionId]: { ...current[emissionId], feedback: undefined } }
         : current);
     }
-    const response = await onCheckout(draft,action);
+    const response = await onCheckout(draft,action,expectedCorrectionRevision);
     const { emission, status } = response;
     if (!emission || (emissionId && emissionId !== emission.emissionId)) return response;
     const fullStatus = status?.id === emission.emissionId && status.version >= emission.version ? status : undefined;
@@ -5583,10 +5590,10 @@ function FiscalView({ companyLogoUrl='', brand='#003e73', onStatusesChange, onSa
     window.parent.postMessage(message, fiscalBridgeOrigin);
   }, [can, fiscalBridgeOrigin]);
 
-  const requestFiscalCorrection = useCallback((draft: FiscalDraftRecord, remoteStatus: FiscalEmissionStatus, items: Array<{ sku: string; ncm: string }>, note?: Record<string, unknown>,saveOnly=false): Promise<ConfirmedSave> => {
+  const requestFiscalCorrection = useCallback((draft: FiscalDraftRecord, remoteStatus: FiscalEmissionStatus, items: Array<{ sku: string; ncm: string }>, note?: Record<string, unknown>,saveOnly=false,expectedCorrectionRevision?:number): Promise<ConfirmedSave> => {
     if (!draft.emissionId) return Promise.resolve({ok:false,message:'Nota não localizada.'});
     const requestId = nextFiscalRequestId('correction');
-    const message = createFiscalCorrectionRequest({ requestId, emissionId: draft.emissionId, expectedVersion: remoteStatus.version, rejectedStatusCode: remoteStatus.state==='rejected'?remoteStatus.statusCode:(note?'000':''), items, note,saveOnly });
+    const message = createFiscalCorrectionRequest({ requestId, emissionId: draft.emissionId, expectedVersion: remoteStatus.version, expectedCorrectionRevision, rejectedStatusCode: remoteStatus.state==='rejected'?remoteStatus.statusCode:(note?'000':''), items, note,saveOnly });
     if (!message) return Promise.resolve({ok:false,message:'Revise os dados da nota e tente novamente.'});
     if (!fiscalBridgeOrigin) {
       if (!draft.demoScenario) return Promise.resolve({ok:false,message:'Abra o módulo pela Gestão para salvar a correção.'});
@@ -5889,7 +5896,7 @@ function FiscalView({ companyLogoUrl='', brand='#003e73', onStatusesChange, onSa
       if (isNfeAuthorizedState(status.state)) { completeActions?.(); onEditorSaved?.(); }
       closeFiscalEditor();
     };
-    return <NewOrderView companyLogoUrl={companyLogoUrl} onSaveClient={onSaveClient} fiscalEditor={fiscalEditor} companyId={companyId} key={`correct-note-${rejectedDraft.id}`} clientRecords={clientRecords} catalogRecords={catalogRecords.filter(item=>item.category!=='Serviço')} settings={settings} issuerRegistry={issuerRegistry} connected={Boolean(fiscalBridgeOrigin)} initialRecord={initialRecord} fiscalOnly correction={{draft:rejectedDraft,status,consultation:{run:()=>requestFiscalStatus(rejectedDraft,true),loading:statusSync[status.id]?.loading === true,feedback:statusSync[status.id]?.feedback},onOpenDocuments:()=>{completeActions?.();onEditorSaved?.();openFiscalResult(rejectedDraft,status);},onSave:async(note,issue,onRequestAuthorization)=>{
+    return <NewOrderView companyLogoUrl={companyLogoUrl} onSaveClient={onSaveClient} fiscalEditor={fiscalEditor} companyId={companyId} key={`correct-note-${rejectedDraft.id}`} clientRecords={clientRecords} catalogRecords={catalogRecords.filter(item=>item.category!=='Serviço')} settings={settings} issuerRegistry={issuerRegistry} connected={Boolean(fiscalBridgeOrigin)} initialRecord={initialRecord} fiscalOnly correction={{draft:rejectedDraft,status,consultation:{run:()=>requestFiscalStatus(rejectedDraft,true),loading:statusSync[status.id]?.loading === true,feedback:statusSync[status.id]?.feedback},onOpenDocuments:()=>{completeActions?.();onEditorSaved?.();openFiscalResult(rejectedDraft,status);},onSave:async(note,issue,onRequestAuthorization,revision)=>{
       if (['submitted', 'processing'].includes(status.state)) return { ok:false, message:'Use Consultar situação para conferir o resultado desta nota.' };
       if (status.state === 'signed' && (status.environment === 'producao' || status.statusCode !== '217')) {
         if (!issue) return { ok: false, message: 'Os dados da tentativa assinada estão preservados. Conclua a emissão antes de alterar a nota.' };
@@ -5897,12 +5904,17 @@ function FiscalView({ companyLogoUrl='', brand='#003e73', onStatusesChange, onSa
         onRequestAuthorization();
         return checkoutAndShowResult({ ...rejectedDraft, remoteState: status.state, remoteVersion: status.version }, action, false);
       }
-      const saved=await requestFiscalCorrection(rejectedDraft,status,[],note,!issue);
+      const saved=await requestFiscalCorrection(rejectedDraft,status,[],note,!issue,revision.expected);
       if(!saved.ok)return saved;
+      const corrected = saved.correctedEmission;
+      const confirmed = corrected && corrected.emissionId === rejectedDraft.emissionId && Number.isSafeInteger(corrected.correctionRevision) && corrected.correctionRevision > 0;
+      if (confirmed) {
+        revision.saved(corrected.correctionRevision);
+      }
       if(issue){
-        if(!saved.correctedEmission || saved.correctedEmission.emissionId!==rejectedDraft.emissionId) return {ok:false,field:'fiscal',message:'A revisão foi salva, mas o vínculo para emissão não foi confirmado. Seus dados permanecem nesta tela.'};
+        if(!confirmed) return {ok:false,field:'fiscal',message:'A revisão foi salva, mas o vínculo para emissão não foi confirmado. Seus dados permanecem nesta tela.'};
         onRequestAuthorization();
-        return checkoutAndShowResult({...rejectedDraft,remoteState:saved.correctedEmission.state,remoteVersion:saved.correctedEmission.version},'issue',false);
+        return checkoutAndShowResult({...rejectedDraft,remoteState:corrected.state,remoteVersion:corrected.version},'issue',false,corrected.correctionRevision);
       }
       completeActions?.();onEditorSaved?.();setIssueDraft(null);setEditingDraft(null);setResultDraft(null);return saved;
     }}} onCancel={closeEditor} onCreated={()=>undefined}/>;
@@ -8643,7 +8655,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     };
     window.parent.postMessage({ type: FISCAL_CHECKOUT_REQUEST_TYPE, requestId, input }, managementBridgeOrigin, [channel.port2]);
   });
-  const checkoutFiscalDraft = async (draft: FiscalDraftRecord, action: FiscalCheckoutAction): Promise<FiscalCheckoutResult> => {
+  const checkoutFiscalDraft = async (draft: FiscalDraftRecord, action: FiscalCheckoutAction, expectedCorrectionRevision?: number): Promise<FiscalCheckoutResult> => {
     if (!authorize(action === 'save' ? 'fiscal.prepare' : 'fiscal.issue', action === 'save' ? 'salvar nota fiscal' : 'emitir nota fiscal')) return { ok: false, message: 'Seu acesso não permite esta ação.' };
     if (fiscalCheckoutPendingRef.current.has(draft.id)) return { ok: false, message: 'Aguarde a conclusão da solicitação em andamento.' };
     const record = created.find(item => item.id === draft.originId);
@@ -8651,7 +8663,12 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
     if (!fiscalCheckoutKeysRef.current.has(keyId)) fiscalCheckoutKeysRef.current.set(keyId, `checkout:${crypto.randomUUID()}`);
     fiscalCheckoutPendingRef.current.add(draft.id);
     try {
-      const result = await requestFiscalCheckout({ action, idempotencyKey: fiscalCheckoutKeysRef.current.get(keyId), ...(draft.persistenceSource === 'server' ? { draftId: draft.id, expectedVersion: action === 'retry' ? draft.remoteVersion : undefined } : { originOrderId: record?.persistence?.operationId, expectedVersion: record?.persistence?.version }) });
+      const target = draft.persistenceSource === 'server' ? {
+        draftId: draft.id,
+        expectedVersion: action === 'retry' ? draft.remoteVersion : undefined,
+        expectedCorrectionRevision,
+      } : { originOrderId: record?.persistence?.operationId, expectedVersion: record?.persistence?.version };
+      const result = await requestFiscalCheckout({ action, idempotencyKey: fiscalCheckoutKeysRef.current.get(keyId), ...target });
       if (result.ok || result.code === 'AV-FISCAL-CHECKOUT-REJECTED') fiscalCheckoutKeysRef.current.delete(keyId);
       if (result.draftId) {
         const targetId = result.draftId;

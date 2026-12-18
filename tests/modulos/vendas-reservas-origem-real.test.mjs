@@ -51,7 +51,8 @@ test('reservas de outras notas não tomam o lugar da série ativa de um novo ras
 
   // A mesma emissão preparada sem reserva pode ser revisada sem gravar numeração.
   await db.exec(`create table fiscal_private.events(company_id text,emission_id text,sequence int,from_state text,to_state text,event_type text,actor_id text,public_payload jsonb,occurred_at timestamptz);
-    update fiscal_private.emissions set state='prepared' where id='new-draft';`);
+    update fiscal_private.emissions set state='prepared' where id='new-draft';
+    insert into fiscal_private.number_reservations values('past','company','issuer','new-draft','nfe','1',28,'released','past-key','','','homologacao');`);
   const edit={companyId:'company',emissionId:'new-draft',expectedVersion:2,operationKey:'edit-prepared-without-number',sourceStatusCode:'000',draft:snapshot,correctionDigest:'b'.repeat(64),preparationPayload:{source:'saved_pending_revision'},actorId:'actor',createdAt:'2026-11-17T12:05:00Z'};
   const before=(await db.query('select * from fiscal_private.number_sequences order by series,company_id')).rows;
   const beforeReservations=(await db.query('select * from fiscal_private.number_reservations order by id')).rows;

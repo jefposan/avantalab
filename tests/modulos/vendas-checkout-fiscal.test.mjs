@@ -31,6 +31,38 @@ test('uma única ação valida, numera, assina e envia; não encerra como apenas
  const repeat=await f.run();assert.equal(repeat.ok,true);assert.deepEqual(f.calls,['open','validate','number','sign-send']);
 });
 
+test('emite somente a revisão confirmada ao salvar e bloqueia outra revisão antes do envio', async () => {
+ for (const competingStep of ['before', 'prepare', 'number', null]) {
+  const f = fixture('draft');
+  let revision = competingStep === 'before' ? 4 : 3;
+  const load = f.runtime.fiscalDraftRepository.get;
+  f.runtime.fiscalDraftRepository.get = async scope => ({ ...await load(scope), correctionRevision:revision });
+  if (competingStep) {
+   f.runtime.nfeAutomaticIssuanceService.continue = async () => assert.fail('Uma revisão diferente não pode ser transmitida');
+  }
+  const prepare = f.runtime.nfePreparationService.prepare;
+  f.runtime.nfePreparationService.prepare = async args => {
+   const result = await prepare(args);
+   if (competingStep === 'prepare') revision++;
+   return result;
+  };
+  const reserve = f.runtime.nfeNumberReservationService.reserve;
+  f.runtime.nfeNumberReservationService.reserve = async args => {
+   const result = await reserve(args);
+   if (competingStep === 'number') revision++;
+   return result;
+  };
+  const result = await f.run({ expectedCorrectionRevision:3 });
+  if (competingStep) {
+   assert.equal(result.code, 'AV-FISCAL-CHECKOUT-REVISION-CONFLICT');
+   assert.deepEqual(f.calls, competingStep === 'before' ? [] : competingStep === 'prepare' ? ['validate'] : ['validate','number']);
+  } else {
+   assert.equal(result.ok, true);
+   assert.deepEqual(f.calls, ['validate','number','sign-send']);
+  }
+ }
+});
+
 test('revisão que retorna a rascunho usa nova preparação, sem reaproveitar a chave da anterior', async () => {
  const f = fixture('draft');
  let version = 2;

@@ -59,6 +59,7 @@ function mapDocument(row) {
   return Object.freeze({
     draftId: text(row.rascunho_id, 80),
     emissionId: text(row.emissao_id, 80),
+    correctionRevision: Number(row.correction_revision || 0),
     originId: text(row.origem_tipo === 'avulsa' ? row.rascunho_id : row.operacao_id, 80),
     originNumber: row.operacao_numero && row.operacao_ano
       ? `${Number(row.operacao_ano)}-${Number(row.operacao_numero)}` : '',
@@ -116,7 +117,7 @@ export function createPostgresCommercialFiscalCenterRepository({ pool, pendingRe
             coalesce(rev.items_snapshot,r.itens_retrato) as itens_retrato,coalesce(rev.totals_snapshot,r.totais_retrato) as totais_retrato,coalesce(rev.payment_snapshot,r.pagamento_retrato) as pagamento_retrato,r.criado_em as rascunho_criado_em,
             o.ano as operacao_ano,o.numero as operacao_numero,
             e.id as emissao_id,e.environment as emissao_ambiente,e.state as emissao_situacao,
-            e.version as emissao_versao,e.series as emissao_serie,e.number as emissao_numero,
+            e.version as emissao_versao,e.series as emissao_serie,e.number as emissao_numero,rev.revision as correction_revision,
             e.access_key as emissao_chave,e.updated_at as emissao_atualizada_em
           from public.vendas_fiscal_rascunhos r
           left join public.vendas_operacoes o

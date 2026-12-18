@@ -35,8 +35,11 @@ function notReceived(emission, draftId) {
 export async function runFiscalCheckout({ runtime, context, input }) {
   const retry = input?.action === 'retry';
   const issue = input?.action === 'issue' || retry;
+  const expectedCorrectionRevision = input?.expectedCorrectionRevision;
   if (!['save','issue','retry'].includes(input?.action) || !KEY.test(input?.idempotencyKey || '') || (input.draftId ? !UUID.test(input.draftId) : !UUID.test(input.originOrderId || ''))
-    || (retry && (!input.draftId || !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1))) return fail('AV-FISCAL-CHECKOUT-INPUT','Atualize a nota antes de continuar.');
+    || (retry && (!input.draftId || !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1))
+    || (expectedCorrectionRevision !== undefined && (input.action !== 'issue' || !input.draftId
+      || !Number.isSafeInteger(expectedCorrectionRevision) || expectedCorrectionRevision < 1))) return fail('AV-FISCAL-CHECKOUT-INPUT','Atualize a nota antes de continuar.');
   const permissions = context?.effectivePermissions || {};
   if (!context?.active || !context.moduleActive || context.moduleId !== 'vendas' || !UUID.test(context.companyId || '') || !UUID.test(context.actorId || '') || permissions['fiscal.prepare'] !== true || (issue && permissions['fiscal.issue'] !== true)) return fail('AV-FISCAL-CHECKOUT-PERMISSION','Seu acesso não permite esta ação na nota fiscal.');
   const execution = runtime.fiscalExecution;
@@ -55,6 +58,18 @@ export async function runFiscalCheckout({ runtime, context, input }) {
     let draft = await load();
     if (!draft || draft.companyId !== context.companyId || draft.documentType !== 'nfe') return fail('AV-FISCAL-CHECKOUT-NOT-FOUND','Nota não localizada neste perfil empresarial.');
     let emission = draft.emission;
+    const withEmission = (result, current = emission) => ({
+      ...result, draftId, ...(current ? { emission: publicEmission(current) } : {}),
+    });
+    const failedStep = async result => {
+      const current = await load().catch(() => null);
+      return withEmission(errorOf(result), current?.emission ?? null);
+    };
+    const revisionConflict = () => expectedCorrectionRevision !== undefined && draft?.correctionRevision !== expectedCorrectionRevision
+      ? withEmission(fail('AV-FISCAL-CHECKOUT-REVISION-CONFLICT', 'Outra revisão da NF-e foi gravada antes do envio. Confira a versão salva na Central Fiscal.'))
+      : null;
+    const initialConflict = revisionConflict();
+    if (initialConflict) return initialConflict;
     if (emission?.state === 'canceled') return fail('AV-FISCAL-CHECKOUT-CANCELED','Esta NF-e foi cancelada fiscalmente e permanece somente para consulta.');
     if (!issue) return { ok: true, draftId, message: 'Rascunho salvo. Nenhuma nota foi enviada.', ...(emission ? { emission: publicEmission(emission) } : {}) };
     if (emission?.environment && emission.environment !== execution.environment && !['authorized','artifacts_stored','danfe_ready'].includes(emission.state)) return fail('AV-FISCAL-CHECKOUT-ENVIRONMENT','A nota pertence a outro ambiente fiscal.');
@@ -79,32 +94,36 @@ export async function runFiscalCheckout({ runtime, context, input }) {
     }
     if (emission?.state === 'rejected' && emission.statusCode === '588') {
       const repaired = await runtime.nfeRejectionCorrectionService?.prepare({ context, emissionId: emission.id, expectedVersion: emission.version, idempotencyKey: stageKey('repair-format', input.idempotencyKey, `${draftId}:${emission.version}`), rejectedStatusCode: '588', confirmation: NFE_REJECTION_CORRECTION_CONFIRMATION });
-      if (!repaired?.ok) return {...errorOf(repaired),draftId};
+      if (!repaired?.ok) return failedStep(repaired);
       draft = await load(); emission = draft?.emission;
     }
     if (emission?.state === 'rejected') return rejection(emission, draftId);
     if (['rejected','failed'].includes(emission?.state)) return fail('AV-FISCAL-CHECKOUT-REVIEW','Revise a rejeição ou consulte a situação da nota antes de um novo envio.');
     if (!emission) {
       const opened = await runtime.emissionBridge.createNfeDraft({ context, draftId, idempotencyKey: stageKey('checkout-open',input.idempotencyKey,draftId) });
-      if (!opened?.ok) return errorOf(opened);
+      if (!opened?.ok) return failedStep(opened);
       draft = await load(); emission = draft?.emission;
     }
     if (emission?.state === 'draft') {
       const prepared = await runtime.nfePreparationService.prepare({ context, draftId, idempotencyKey: stageKey('checkout-validate',input.idempotencyKey,`${draftId}:${emission.version}`) });
-      if (!prepared?.ok) return errorOf(prepared);
+      if (!prepared?.ok) return failedStep(prepared);
       draft = await load(); emission = draft?.emission;
     }
-    if (!runtime.nfeAutomaticIssuanceService?.continue) return fail('AV-FISCAL-CHECKOUT-SERVICE','O serviço de emissão não está disponível. Consulte Ver serviço.');
+    const preparationConflict = revisionConflict();
+    if (preparationConflict) return preparationConflict;
+    if (!runtime.nfeAutomaticIssuanceService?.continue) return withEmission(fail('AV-FISCAL-CHECKOUT-SERVICE','O serviço de emissão não está disponível. Consulte Ver serviço.'));
     if (emission?.id) {
       const remittanceError = await runtime.remittanceStock?.checkBeforeIssue({ context, emissionId: emission.id });
-      if (remittanceError) return { ...fail('AV-FISCAL-REMITTANCE-STOCK', remittanceError), draftId, field: 'operationNature' };
+      if (remittanceError) return withEmission({ ...fail('AV-FISCAL-REMITTANCE-STOCK', remittanceError), field: 'operationNature' });
     }
     if (emission?.state === 'prepared') {
       const numbered = await runtime.nfeNumberReservationService.reserve({ context, emissionId: emission.id, expectedVersion: Number(emission.version), idempotencyKey: stageKey('checkout-number',input.idempotencyKey,`${draftId}:${emission.version}`) });
-      if (!numbered?.ok) return { ...errorOf(numbered), draftId };
+      if (!numbered?.ok) return failedStep(numbered);
       draft = await load(); emission = draft?.emission;
     }
-    if (!['number_reserved','signed'].includes(emission?.state)) return fail('AV-FISCAL-CHECKOUT-STATE','A nota não chegou à etapa de envio. Abra novamente esta mesma nota para continuar.');
+    const numberingConflict = revisionConflict();
+    if (numberingConflict) return numberingConflict;
+    if (!['number_reserved','signed'].includes(emission?.state)) return withEmission(fail('AV-FISCAL-CHECKOUT-STATE','A nota não chegou à etapa de envio. Abra novamente esta mesma nota para continuar.'));
     const attempt = `${draftId}:${emission.reservationId || emission.number}:${emission.statusCode === '217' ? emission.version : ''}`;
     let sent;
     try {
@@ -123,7 +142,7 @@ export async function runFiscalCheckout({ runtime, context, input }) {
           emissionId: current.id, expectedVersion: Number(current.version), actorId: context.actorId });
         if (released) {
           const updated = (await load())?.emission;
-          return { ...errorOf(sent), draftId, ...(updated ? {emission:publicEmission(updated)} : {}) };
+          return withEmission(errorOf(sent), updated ?? null);
         }
       }
       if (!/^AV-NFE-(?:SUBMISSION-(?:DUPLICATE-(?:204|539)|NUMBER-BACKUP)$|AUTH-RESPONSE-)/.test(sent?.errors?.[0]?.code||'') && sent?.pendingRecovery === true && current?.state === 'signed' && current.statusCode === '217') {
@@ -132,7 +151,7 @@ export async function runFiscalCheckout({ runtime, context, input }) {
       if (['authorized','artifacts_stored','danfe_ready'].includes(current?.state)) return { ok: true, draftId, emission: publicEmission(current), message: authorizationMessage };
       if (current?.statusCode === NFE_NUMBER_CONFLICT_STATUS) return {...fail('AV-NFE-SUBMISSION-DUPLICATE-539', NFE_NUMBER_CONFLICT_REASON),draftId,emission:publicEmission(current)};
       if (current?.state === 'rejected') return rejection(current, draftId);
-      return { ...errorOf(sent), draftId, ...(current ? {emission: publicEmission(current)} : {}) };
+      return withEmission(errorOf(sent), current ?? null);
     }
     const result = sent.result;
     if (result?.emissionId !== emission.id || !['authorized','processing','rejected'].includes(result.state) || !Number.isSafeInteger(result.version) || result.version < 1 || !String(result.series || '').trim() || !Number.isSafeInteger(result.number) || result.number < 1 || result.transmitted !== true || result.submitted !== true || result.signed !== true || result.persisted !== true) return fail('AV-FISCAL-CHECKOUT-UNCONFIRMED','O envio não pôde ser confirmado. Tente novamente nesta mesma nota.');

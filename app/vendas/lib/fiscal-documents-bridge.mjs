@@ -91,6 +91,7 @@ function document(value) {
   return Object.freeze({
     draftId,
     emissionId: emission?.id || '',
+    correctionRevision: Number.isSafeInteger(source.correctionRevision) && source.correctionRevision >= 0 ? source.correctionRevision : undefined,
     originId,
     originNumber: text(source.originNumber, 40),
     originType,

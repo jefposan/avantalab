@@ -58,6 +58,7 @@ export async function handleCommercialNfeRejectionCorrectionRequest({ request, r
       context,
       emissionId: safeEmissionId,
       expectedVersion,
+      expectedCorrectionRevision: body.expectedCorrectionRevision,
       idempotencyKey,
       rejectedStatusCode,
       confirmation: body.confirmation,

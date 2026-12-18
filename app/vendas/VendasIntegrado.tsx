@@ -654,7 +654,7 @@ export default function VendasIntegrado({ initialContext, initialCompanyId }: { 
             const { data } = await supabase.auth.getSession();
             if (!data.session?.access_token) { deliver({ ok: false, message: 'Confirme novamente sua sessão.' }); return; }
             const params = new URLSearchParams({ companyId: empresaId });
-            const response = await fetch(`/api/modulos/vendas/fiscal/checkout?${params}`, { method: 'POST', headers: { Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: input.action, draftId: input.draftId, originOrderId: input.originOrderId, expectedVersion: input.expectedVersion, idempotencyKey: input.idempotencyKey, series: input.series, nextNumber: input.nextNumber }) });
+            const response = await fetch(`/api/modulos/vendas/fiscal/checkout?${params}`, { method: 'POST', headers: { Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: input.action, draftId: input.draftId, originOrderId: input.originOrderId, expectedVersion: input.expectedVersion, expectedCorrectionRevision: input.expectedCorrectionRevision, idempotencyKey: input.idempotencyKey, series: input.series, nextNumber: input.nextNumber }) });
             const payload = await response.json().catch(() => ({ ok: false, message: 'A resposta não pôde ser confirmada. Atualize a situação antes de tentar novamente.' }));
             if (!['numbering','save-numbering'].includes(input.action)) await carregarDocumentosFiscais(empresaId, data.session.access_token).catch(() => {});
             deliver({ ...payload, ok: response.ok && payload.ok === true });
@@ -1254,7 +1254,7 @@ export default function VendasIntegrado({ initialContext, initialCompanyId }: { 
             const response = await fetch(`/api/modulos/vendas/fiscal/documents/${encodeURIComponent(emissionId)}/correction?${params}`, {
               method: 'POST',
               headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-              body: JSON.stringify({ expectedVersion, rejectedStatusCode, idempotencyKey: `note-correction:${requestId}`, confirmation: 'REVISAR_NFE_REJEITADA', saveOnly:event.data.saveOnly===true, changes: note ? {note} : {items} }),
+              body: JSON.stringify({ expectedVersion, expectedCorrectionRevision: event.data.expectedCorrectionRevision, rejectedStatusCode, idempotencyKey: `note-correction:${requestId}`, confirmation: 'REVISAR_NFE_REJEITADA', saveOnly:event.data.saveOnly===true, changes: note ? {note} : {items} }),
               cache: 'no-store',
             });
             const payload = await response.json().catch(() => ({}));

@@ -47,6 +47,7 @@ function mapDraft(row) {
     totalsSnapshot: row.totais_retrato || {},
     paymentSnapshot: row.pagamento_retrato || {},
     contentDigest: row.conteudo_hash,
+    correctionRevision: Number(row.correction_revision || 0),
     operationStatus: row.operacao_situacao,
     operationFiscalStatus: row.operacao_situacao_fiscal,
     emission: row.emissao_id ? {
@@ -149,7 +150,9 @@ export function createPostgresCommercialFiscalDraftRepository({ pool } = {}) {
           e.document_type as emissao_documento_tipo,e.model as emissao_modelo,
           e.environment as emissao_ambiente,e.state as emissao_situacao,e.version as emissao_versao,
           e.series as emissao_serie,e.number as emissao_numero,e.reservation_id as emissao_reserva_id,
-          e.status_code as emissao_status_codigo,e.status_reason as emissao_status_motivo
+          e.status_code as emissao_status_codigo,e.status_reason as emissao_status_motivo,
+          (select max(c.revision) from fiscal_private.emission_corrections c
+            where c.company_id=e.company_id and c.emission_id=e.id) as correction_revision
         from public.vendas_fiscal_rascunhos r
         left join public.vendas_operacoes o
           on o.empresa_id=r.empresa_id and o.id=r.operacao_id

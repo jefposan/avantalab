@@ -1,3 +1,8 @@
+## 3.4.0.183 — Vendas e Serviços: salvar e emitir a revisão confirmada da NF-e
+
+- **Salvar e emitir** confirma a gravação antes de continuar com a revisão salva. Uma mudança de etapa sem alteração nos dados permite atualizar a versão e salvar sem recarregar a tela.
+- A tela recebe a situação atual se a emissão parar. Uma revisão dos dados feita em outra sessão é preservada e impede o envio de uma versão diferente da solicitada.
+
 ## 3.4.0.182 — Vendas e Serviços: preencher a NF-e manualmente sem regra cadastrada
 
 - Em **Dados da nota**, escolha entre usar regras da empresa e preencher manualmente. No segundo modo, informe a natureza e o CFOP da própria nota e confira a tributação nos itens.

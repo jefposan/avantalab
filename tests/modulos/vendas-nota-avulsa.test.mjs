@@ -99,6 +99,8 @@ test('PostgreSQL: nota avulsa usa somente registro fiscal e chega à preparaçã
     await db.query(`insert into fiscal_private.emissions(id,company_id,establishment_id,draft_id,origin_id,document_type,model,environment,state,version,series,number) values($1::uuid,$2::uuid,$2::uuid,($1::uuid)::text,($1::uuid)::text,'nfe','55','homologacao','number_reserved',3,'1',1)`,[draftId,companyId]);
     await db.query(`insert into fiscal_private.emission_corrections(company_id,emission_id,revision,totals_snapshot,payment_snapshot) values($1,$2,1,$3::jsonb,$4::jsonb)`,[companyId,draftId,JSON.stringify({...row.totais_retrato,total:200}),JSON.stringify({method:'PIX estático',amount:200})]);
     const revisedList=await center.listDocuments({companyId});assert.equal(revisedList[0].total,200);assert.equal(revisedList[0].paymentMethod,'PIX estático');assert.equal(Number((await db.query('select totais_retrato from vendas_fiscal_rascunhos where id=$1',[draftId])).rows[0].totais_retrato.total),198);
+    const [revised] = parseFiscalDocumentsMessage({type:FISCAL_DOCUMENTS_MESSAGE_TYPE,companyId,documents:revisedList}).documents;
+    assert.equal(revised.correctionRevision,1);
     const pendingId='55555555-5555-4555-8555-555555555555';
     const partial={...input,draftId:pendingId,items:[],saveOnly:true,payment:{method:'',installments:1,firstDueDate:''},operationNature:''};
     const pending=await service.create({context,input:partial});assert.equal(pending.ok,true,JSON.stringify(pending.errors));assert.equal(pending.document.version,1);
