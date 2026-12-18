@@ -1,9 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "958403389628e57f4eaefe4b253ee6d2b357b92e",
+  "baseSha": "9cedd323ea96f8ba517ef9ebcd758cb1fea079cc",
   "configuracoesAlteradas": [],
   "resumos": {
-    "custos": "cadastrar fornecedor na ficha do produto",
-    "vendas": "compartilhar o formulário de cadastro de fornecedor com Custos"
+    "custos": "compactar Unidade, alinhar o preço e ampliar a descrição na ficha do produto"
   }
 }

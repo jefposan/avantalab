@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.179 -->
+<!-- ava-version: 3.4.0.180 -->
+
+> Revisão 3.4.0.180. Na ficha de produtos e serviços de Custos e Precificação, Unidade é compacta e centralizada. O preço de venda acompanha os dados comerciais na mesma linha quando há espaço. A Descrição ocupa toda a largura da ficha.
 
 > Revisão 3.4.0.179. Cadastre fornecedores em **Vendas e Serviços → Novo → Fornecedor** ou no botão **+** de **Fornecedor** na ficha do produto, em Custos e Precificação. Pela ficha, ao cadastrar, o novo fornecedor fica selecionado. Salve o produto para confirmar o vínculo.
 

@@ -1,9 +1,4 @@
 {
-  "baseDeploymentId": "dpl_DEsnhNueRWQkR3yrKjHuKvxsWntV",
-  "migrations": [
-    {
-      "path": "supabase/migrations/20261218161500_vendas_cadastro_fornecedor_compartilhado.sql",
-      "sha256": "bd8215fa67009dc8d2c827521407881a76c733443b87e0d0c459b9cb34a201fc"
-    }
-  ]
+  "baseDeploymentId": "dpl_FH6oRfRRNpmj6gr9nyV6PXx1Xsgb",
+  "migrations": []
 }

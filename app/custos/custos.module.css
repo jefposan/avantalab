@@ -81,7 +81,34 @@
 
 /* Cadastro reutilizado no popup de Vendas; autenticação e formulário permanecem os mesmos. */
 .embeddedProduct { min-height: 0; background: transparent; }
-.nomeProdutoCatalogo, .classificacaoCatalogo { grid-column: 1 / -1; }
+.productIdentificationGrid { container-type: inline-size; container-name: identificacao-produto; }
+.nomeProdutoCatalogo, .classificacaoCatalogo, .linhaComercialProduto, .descricaoProdutoCatalogo { grid-column: 1 / -1; }
+.linhaComercialProduto {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 11px;
+}
+.linhaComercialProduto > .field { grid-template-rows: minmax(14px, auto) auto; }
+.linhaComercialProduto .field > input,
+.linhaComercialProduto .categoriaControle select,
+.linhaComercialProduto .moneyInputSimple { height: 44px; border-radius: 12px; }
+.unidadeComercialProduto { width: 100%; max-width: 96px; }
+.unidadeComercialProduto input { text-align: center; }
+.precoComercialProduto { width: 100%; max-width: 189px; }
+.precoComercialProduto .moneyInputSimple input { padding-inline-end: 11px; }
+.descricaoProdutoCatalogo textarea { min-height: 56px; border-radius: 12px; }
+@container identificacao-produto (min-width: 460px) {
+  .linhaComercialProduto { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); }
+}
+@container identificacao-produto (min-width: 620px) {
+  .linhaComercialProduto { grid-template-columns: minmax(115px, .85fr) minmax(215px, 1.75fr) 96px minmax(160px, 189px); }
+}
+@media (pointer: coarse) {
+  .linhaComercialProduto .field > input,
+  .linhaComercialProduto .categoriaControle select,
+  .linhaComercialProduto .moneyInputSimple { height: 48px; }
+}
 .classificacaoCatalogo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
 .classificacaoCatalogo > .field { align-content: start; }
 .subcategoriasOpcoes { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-height: 44px; }

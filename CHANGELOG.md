@@ -1,3 +1,7 @@
+## 3.4.0.180 — Custos e Precificação: compactar Unidade na ficha de produtos e serviços
+
+- Marca, Fornecedor, Unidade e Preço de venda ficam na mesma linha quando há espaço. Unidade ocupa 96 px e tem o valor centralizado, e a Descrição usa toda a largura.
+
 ## 3.4.0.179 — Custos e Precificação e Vendas e Serviços: cadastrar fornecedor na ficha do produto
 
 - O botão **+** no campo **Fornecedor** abre o mesmo formulário de Vendas e Serviços. Ao cadastrar, o fornecedor fica selecionado na ficha em edição. O vínculo é confirmado ao salvar o produto.

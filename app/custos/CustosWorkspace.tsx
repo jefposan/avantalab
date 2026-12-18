@@ -820,27 +820,29 @@ function ProdutosView({ onFornecedorCadastrado, catalogoFiltroId, onCatalogoFilt
                 geracaoCategorias.current += 1;
                 setSubcategorias(atuais => [...atuais, subcategoria]);
               }} onAtualizar={() => void atualizarCategorias()} />
-            <Field label="Marca"><input value={rascunho.marca} onChange={(e) => alterar('marca', e.target.value)} /></Field>
-            <div className={styles.field}>
-              <label htmlFor={fornecedorId}>Fornecedor</label>
-              <div className={styles.categoriaControle}>
-                <select id={fornecedorId} value={rascunho.fornecedor_id} onChange={(e) => alterar('fornecedor_id', e.target.value)}>
-                  <option value="">Não informado</option>
-                  {rascunho.fornecedor_id && !fornecedores.some(fornecedor => fornecedor.id === rascunho.fornecedor_id) &&
-                    <option value={rascunho.fornecedor_id}>Fornecedor indisponível</option>}
-                  {fornecedores.map(fornecedor => <option key={fornecedor.id} value={fornecedor.id}>
-                    {fornecedor.codigo ? fornecedor.codigo + ' · ' : ''}{fornecedor.nome}
-                  </option>)}
-                </select>
-                <BotaoAcaoCompacto somenteIcone aria-label="Novo fornecedor" aria-haspopup="dialog"
-                  disabled={!podeEditar || salvando} onClick={() => setFornecedorAberto(true)}>
-                  <Icon name="plus" size={18} />
-                </BotaoAcaoCompacto>
+            <div className={styles.linhaComercialProduto}>
+              <Field label="Marca"><input value={rascunho.marca} onChange={(e) => alterar('marca', e.target.value)} /></Field>
+              <div className={styles.field}>
+                <label htmlFor={fornecedorId}>Fornecedor</label>
+                <div className={styles.categoriaControle}>
+                  <select id={fornecedorId} value={rascunho.fornecedor_id} onChange={(e) => alterar('fornecedor_id', e.target.value)}>
+                    <option value="">Não informado</option>
+                    {rascunho.fornecedor_id && !fornecedores.some(fornecedor => fornecedor.id === rascunho.fornecedor_id) &&
+                      <option value={rascunho.fornecedor_id}>Fornecedor indisponível</option>}
+                    {fornecedores.map(fornecedor => <option key={fornecedor.id} value={fornecedor.id}>
+                      {fornecedor.codigo ? fornecedor.codigo + ' · ' : ''}{fornecedor.nome}
+                    </option>)}
+                  </select>
+                  <BotaoAcaoCompacto somenteIcone aria-label="Novo fornecedor" aria-haspopup="dialog"
+                    disabled={!podeEditar || salvando} onClick={() => setFornecedorAberto(true)}>
+                    <Icon name="plus" size={18} />
+                  </BotaoAcaoCompacto>
+                </div>
               </div>
+              <Field label="Unidade" className={styles.unidadeComercialProduto}><input value={rascunho.unidade} onChange={(e) => alterar('unidade', e.target.value)} /></Field>
+              <Field label="Preço de venda da empresa" className={styles.precoComercialProduto}><MoneyInput value={rascunho.preco_venda} onChange={(valor) => alterar('preco_venda', valor)} label="Preço de venda da empresa" mostrarAjustes={false} /></Field>
             </div>
-            <Field label="Unidade"><input value={rascunho.unidade} onChange={(e) => alterar('unidade', e.target.value)} /></Field>
-            <Field label="Preço de venda da empresa"><MoneyInput value={rascunho.preco_venda} onChange={(valor) => alterar('preco_venda', valor)} label="Preço de venda da empresa" mostrarAjustes={false} /></Field>
-            <Field label="Descrição" wide><textarea rows={2} value={rascunho.descricao} onChange={(e) => alterar('descricao', e.target.value)} /></Field>
+            <Field label="Descrição" className={styles.descricaoProdutoCatalogo}><textarea rows={2} value={rascunho.descricao} onChange={(e) => alterar('descricao', e.target.value)} /></Field>
           </div>
         </div>
         <div className={styles.switches}><label><input type="checkbox" checked={rascunho.ativo} onChange={(e) => alterar('ativo', e.target.checked)} /> Cadastro ativo</label><label><input type="checkbox" checked={rascunho.disponivel_catalogo} onChange={(e) => alterar('disponivel_catalogo', e.target.checked)} /> Disponível no catálogo</label><small>Marcado: o item pode aparecer no Catálogo. Desmarcado: fica em estudo, disponível somente para organização interna.</small></div>
@@ -1089,8 +1091,8 @@ function UsoFracionadoInput({ item, disabled = false, onChange }: { item: ItemCo
   </div>;
 }
 
-function Field({ label, wide = false, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
-  return <label className={`${styles.field} ${wide ? styles.fieldWide : ''}`}><span>{label}</span>{children}</label>;
+function Field({ label, wide = false, className = '', children }: { label: string; wide?: boolean; className?: string; children: React.ReactNode }) {
+  return <label className={`${styles.field} ${wide ? styles.fieldWide : ''} ${className}`}><span>{label}</span>{children}</label>;
 }
 
 function MoneyInput({ value, onChange, label, compact = false, disabled = false, mostrarAjustes = true, zeroComoPlaceholder = false }: { value: number; onChange: (valor: number) => void; label: string; compact?: boolean; disabled?: boolean; mostrarAjustes?: boolean; zeroComoPlaceholder?: boolean }) {
