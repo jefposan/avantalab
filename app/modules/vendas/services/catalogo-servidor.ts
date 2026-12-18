@@ -2,8 +2,9 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { montarCatalogoVendasDTO } from '../catalog';
+import { mapearSubcategoriaCatalogo, type SubcategoriaCatalogo } from '@/app/lib/categorias-catalogo';
 
-const CAMPOS_ITEM = 'id,sku,tipo_item,nome,categoria,descricao,preco_venda,unidade,imagem_url,codigo_barras,ncm,cest,origem_mercadoria,unidade_tributavel,cfop_padrao,usar_fiscal_empresa,cfop_interestadual,cst,csosn,cst_pis,cst_cofins,cst_ibs_cbs,classificacao_ibs_cbs,codigo_tributacao_nacional,codigo_tributacao_municipal,nbs,item_lc116,municipio_prestacao,aliquota_iss,habilitado_fiscal,atualizado_em';
+const CAMPOS_ITEM = 'id,sku,tipo_item,nome,categoria,subcategorias_ids,descricao,preco_venda,unidade,imagem_url,codigo_barras,ncm,cest,origem_mercadoria,unidade_tributavel,cfop_padrao,usar_fiscal_empresa,cfop_interestadual,cst,csosn,cst_pis,cst_cofins,cst_ibs_cbs,classificacao_ibs_cbs,codigo_tributacao_nacional,codigo_tributacao_municipal,nbs,item_lc116,municipio_prestacao,aliquota_iss,habilitado_fiscal,atualizado_em';
 
 export class ErroCatalogoVendas extends Error {
   constructor(message: string, readonly status: number) {
@@ -64,9 +65,14 @@ export async function carregarCatalogoCustosParaVendas({
         : consultaProdutos.eq('disponivel_catalogo', true);
       return consultaProdutos;
     };
-    let resultadoProdutos = await consultarPagina(CAMPOS_ITEM);
+    let campos = CAMPOS_ITEM;
+    let resultadoProdutos = await consultarPagina(campos);
+    if (resultadoProdutos.error && /subcategorias_ids/i.test(resultadoProdutos.error.message)) {
+      campos = campos.replace(',subcategorias_ids', '');
+      resultadoProdutos = await consultarPagina(campos);
+    }
     if (resultadoProdutos.error && /usar_fiscal_empresa|cfop_interestadual/i.test(resultadoProdutos.error.message)) {
-      resultadoProdutos = await consultarPagina(CAMPOS_ITEM.replace(',usar_fiscal_empresa,cfop_interestadual', ''));
+      resultadoProdutos = await consultarPagina(campos.replace(',usar_fiscal_empresa,cfop_interestadual', ''));
     }
     const { data: paginaProdutos, error: erroProdutos } = resultadoProdutos;
     if (erroProdutos) throw new ErroCatalogoVendas('Não foi possível carregar os produtos e serviços publicados.', 500);
@@ -74,6 +80,21 @@ export async function carregarCatalogoCustosParaVendas({
     if (!paginaProdutos || paginaProdutos.length < tamanhoPagina) break;
   }
 
+  const idsSubcategorias = [...new Set(produtos.flatMap(produto =>
+    Array.isArray(produto.subcategorias_ids) ? produto.subcategorias_ids.map(String) : []))];
+  const carregarSubcategorias = async () => {
+    const porId = new Map<string, SubcategoriaCatalogo>();
+    for (let inicio = 0; inicio < idsSubcategorias.length; inicio += 100) {
+      const { data, error } = await db.from('custos_subcategorias_catalogo').select('id,categoria_chave,nome')
+        .eq('empresa_id', empresaId).in('id', idsSubcategorias.slice(inicio, inicio + 100));
+      if (error) throw new ErroCatalogoVendas('Não foi possível consultar as subcategorias do catálogo.', 500);
+      for (const linha of data ?? []) {
+        const subcategoria = mapearSubcategoriaCatalogo(linha);
+        porId.set(subcategoria.id, subcategoria);
+      }
+    }
+    return porId;
+  };
   const { data: localEstoque, error: erroLocalEstoque } = await db
     .from('vendas_estoque_locais')
     .select('id')
@@ -115,6 +136,7 @@ export async function carregarCatalogoCustosParaVendas({
     }
   }
 
+  const subcategoriasPorId = await carregarSubcategorias();
   return montarCatalogoVendasDTO({
     empresaId,
     catalogoId: catalogoIds[0],
@@ -124,6 +146,9 @@ export async function carregarCatalogoCustosParaVendas({
       const saldo = saldos[String(produto.id)] || {};
       return {
         ...produto,
+        subcategorias: Array.isArray(produto.subcategorias_ids)
+          ? produto.subcategorias_ids.flatMap(id => subcategoriasPorId.get(String(id)) ?? [])
+          : [],
         controla_estoque: produto.tipo_item !== 'servico' && Boolean(localEstoque && saldos[String(produto.id)]),
         saldo_fisico: saldo.saldo_fisico,
         saldo_reservado: saldo.saldo_reservado,

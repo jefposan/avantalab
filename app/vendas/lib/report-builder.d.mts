@@ -1,4 +1,4 @@
-export type ReportFilters={from:string;to:string;clients:string[];products:string[];sellers:string[];statuses:string[];methods:string[];sort:string;group:string;columns:string[]};
+export type ReportFilters={from:string;to:string;clients:string[];products:string[];categories?:string[];subcategories?:string[];sellers:string[];statuses:string[];methods:string[];sort:string;group:string;columns:string[]};
 export type ReportDocument={id:string;title:string;columns:{id:string;label:string;format:string}[];rows:Record<string,string|number>[];totals:{records:number;value?:number;balance?:number};generatedAt:string;filters:ReportFilters;notes:string[]};
 export const REPORT_AREAS:string[][];
 export const REPORT_TYPES:{id:string;area:string;title:string;permission:string;cost?:boolean;financial?:boolean}[];

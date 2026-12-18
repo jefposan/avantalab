@@ -31,6 +31,8 @@ export function mapearItemCustosParaVendas(
     nome: texto(linha.nome),
     descricao: texto(linha.descricao),
     categoria: texto(linha.categoria) || (tipo === 'servico' ? 'Serviço' : 'Produto'),
+    categoriaCadastro: texto(linha.categoria),
+    subcategorias: Array.isArray(linha.subcategorias) ? linha.subcategorias : [],
     unidade: texto(linha.unidade) || (tipo === 'servico' ? 'serviço' : 'un'),
     preco,
     controlaEstoque: linha.tipo_item !== 'servico' && linha.controla_estoque === true,

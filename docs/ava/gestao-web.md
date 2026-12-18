@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.177 -->
+<!-- ava-version: 3.4.0.178 -->
+
+> Revisão 3.4.0.178. Em **Custos e Precificação → Produtos e serviços**, selecione a **Categoria** no cadastro. Use **+ → Salvar categoria** para incluir e selecionar um novo nome. Depois salve o produto para aplicar o vínculo. Marque uma ou mais **Subcategorias** da categoria selecionada. O **+** de Subcategorias cria um nome nessa categoria e já o marca. Ao trocar de categoria, marque novamente as subcategorias que se aplicam. Nos catálogos e nos relatórios de produtos e estoque, filtre pela classificação atual.
 
 > Revisão 3.4.0.177. Para chaves numéricas, a etiqueta do DANFE Simplificado abre em **100 × 150 mm**, com as chaves de exibição desligadas. Ative as opções de que precisar. Para chaves alfanuméricas, o formato disponível é **125 × 150 mm**.
 

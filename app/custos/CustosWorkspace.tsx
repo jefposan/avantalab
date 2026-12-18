@@ -5,6 +5,8 @@ import { resolverFiscalProduto, usaFiscalEmpresa } from '@/app/lib/fiscal-produt
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import DetalhesRolaveis from '@/app/components/DetalhesRolaveis';
 import CampoBusca from '@/app/components/CampoBusca';
+import { nomesCategoriasCatalogo, opcoesSubcategoriasCatalogo, type SubcategoriaCatalogo } from '@/app/lib/categorias-catalogo';
+import CampoCategoriaCatalogo from './CampoCategoriaCatalogo';
 import ModalConfirmacao from '@/app/components/ModalConfirmacao';
 import CarregamentoDadosModulo from '@/app/components/CarregamentoDadosModulo';
 import { Modal } from '@/app/projetos/components/Modal';
@@ -13,7 +15,7 @@ import { formatarMoeda, formatarMoedaDigitada, moedaDigitadaParaNumero, normaliz
 import { supabase } from '@/app/lib/supabase';
 import type { CustosAccess } from './CustosClient';
 import TabelasPrecosView from './TabelasPrecosView';
-import { alterarPublicacaoAvantaVendasCatalogo, alterarStatusCatalogoEmpresa, aplicarAcaoLoteCatalogo, carregarCustos, carregarFornecedoresCustos, criarCatalogoComProdutos, enviarImagemProduto, excluirProdutoCustos, moverProdutosParaCatalogo, salvarCatalogoEmpresa, salvarDocumentoCustos, salvarPrecoTabela, salvarProdutoCustos, type AcaoLoteCatalogo } from './repository';
+import { alterarPublicacaoAvantaVendasCatalogo, alterarStatusCatalogoEmpresa, aplicarAcaoLoteCatalogo, carregarCategoriasCatalogo, carregarSubcategoriasCatalogo, carregarCustos, carregarFornecedoresCustos, criarCatalogoComProdutos, enviarImagemProduto, excluirProdutoCustos, moverProdutosParaCatalogo, salvarCatalogoEmpresa, salvarDocumentoCustos, salvarPrecoTabela, salvarProdutoCustos, type AcaoLoteCatalogo } from './repository';
 import { validarPlanilhaCatalogo, type ProdutoImportadoCatalogo } from './importacao-catalogo';
 import {
   calcularComposicao, composicaoVazia, documentoVazio, novoProduto, precoEfetivoTabela, proximoCodigo, sugerirCodigosEmpresa,
@@ -170,7 +172,7 @@ export default function CustosWorkspace({ companyId, access, initialNewType, ini
       </div>
       {aba === 'visao' && <VisaoGeral produtos={produtosDisponiveis} documento={documento} produtoAtivo={produtoAtivo} onSelecionar={selecionarProduto} onAbrir={() => abrirAba('produtos')} onAtualizar={() => void recarregar()} />}
       {aba === 'catalogos' && <CatalogosView onGerenciar={(id) => { setCatalogoFiltroId(id); abrirAba('produtos'); }} companyId={companyId} catalogos={catalogos} fornecedores={fornecedores} podeEditar={access.podeEditar} onRecarregar={() => recarregar(true)} onErro={setErro} />}
-      {aba === 'produtos' && <ProdutosView catalogoFiltroId={catalogoFiltroId} onCatalogoFiltro={setCatalogoFiltroId} onProductCancel={onProductCancel} onProductBusyChange={onProductBusyChange} embeddedProduct={embeddedProduct} onProductSaved={onProductSaved} initialProductId={initialProductId} perfilFiscal={perfilFiscal} companyId={companyId} catalogoId={catalogoId} catalogos={catalogos} produtos={produtosDisponiveis} fornecedores={fornecedores} tabelas={tabelasPreco} precos={precosTabela} setProdutos={setProdutos} documento={documento} produtoAtivoId={produtoAtivoId} initialNewType={initialNewType} solicitacaoInicio={solicitacaoInicioProdutos} onSelecionar={selecionarProduto} onDocumento={salvarDocumento} onSalvarProduto={salvarProduto} onEnviarImagem={enviarImagem} podeEditar={access.podeEditar} onRecarregar={() => recarregar(true)} onEdicaoPendente={setEdicaoPendente} onErro={setErro} />}
+      {aba === 'produtos' && <ProdutosView key={companyId} catalogoFiltroId={catalogoFiltroId} onCatalogoFiltro={setCatalogoFiltroId} onProductCancel={onProductCancel} onProductBusyChange={onProductBusyChange} embeddedProduct={embeddedProduct} onProductSaved={onProductSaved} initialProductId={initialProductId} perfilFiscal={perfilFiscal} companyId={companyId} catalogoId={catalogoId} catalogos={catalogos} produtos={produtosDisponiveis} fornecedores={fornecedores} tabelas={tabelasPreco} precos={precosTabela} setProdutos={setProdutos} documento={documento} produtoAtivoId={produtoAtivoId} initialNewType={initialNewType} solicitacaoInicio={solicitacaoInicioProdutos} onSelecionar={selecionarProduto} onDocumento={salvarDocumento} onSalvarProduto={salvarProduto} onEnviarImagem={enviarImagem} podeEditar={access.podeEditar} onRecarregar={() => recarregar(true)} onEdicaoPendente={setEdicaoPendente} onErro={setErro} />}
       {aba === 'precos' && <TabelasPrecosView companyId={companyId} catalogoId={catalogoId} produtos={produtosParaTabelas(produtosDisponiveis, catalogos)} tabelas={tabelasPreco} precos={precosTabela} podeEditar={access.podeEditar} onRecarregar={() => recarregar(true)} onErro={setErro} />}
       {aba === 'recursos' && <RecursosView catalogoId={catalogoId} documento={documento} produtos={produtosDisponiveis} fornecedores={fornecedores} setProdutos={setProdutos} onDocumento={salvarDocumento} onSalvarProduto={salvarProduto} podeEditar={access.podeEditar} onErro={setErro} />}
       {aba === 'simulacoes' && <SimulacoesView documento={documento} onDocumento={salvarDocumento} podeEditar={access.podeEditar} onErro={setErro} />}
@@ -393,6 +395,25 @@ function ProdutosView({ catalogoFiltroId, onCatalogoFiltro, perfilFiscal, compan
   const [modo, setModo] = useState<'lista' | 'cadastro'>(initialNewType || (initialProductId && produtoSelecionado?.id === initialProductId) ? 'cadastro' : 'lista');
   const [tipoLista, setTipoLista] = useState<TipoItem>('produto');
   const [buscaLista, setBuscaLista] = useState('');
+  const [categoriaFiltro, setCategoriaFiltro] = useState('');
+  const [categoriasCadastradas, setCategoriasCadastradas] = useState<string[]>([]);
+  const [subcategorias, setSubcategorias] = useState<SubcategoriaCatalogo[]>([]);
+  const [subcategoriaFiltro, setSubcategoriaFiltro] = useState('');
+  const geracaoCategorias = useRef(0);
+  const atualizarCategorias = useCallback(async () => {
+    const geracao = ++geracaoCategorias.current;
+    const [categorias, filhas] = await Promise.allSettled([
+      carregarCategoriasCatalogo(companyId),
+      carregarSubcategoriasCatalogo(companyId),
+    ]);
+    if (geracao !== geracaoCategorias.current) return;
+    if (categorias.status === 'fulfilled') setCategoriasCadastradas(categorias.value);
+    if (filhas.status === 'fulfilled') setSubcategorias(filhas.value);
+  }, [companyId]);
+  useEffect(() => {
+    void atualizarCategorias();
+    return () => { geracaoCategorias.current += 1; };
+  }, [atualizarCategorias]);
   const [produtosSelecionados, setProdutosSelecionados] = useState<string[]>([]);
   const [acaoLote, setAcaoLote] = useState<AcaoLoteCatalogo>('publicar_catalogo');
   const [catalogoDestinoLoteId, setCatalogoDestinoLoteId] = useState(catalogoId);
@@ -608,7 +629,12 @@ function ProdutosView({ catalogoFiltroId, onCatalogoFiltro, perfilFiscal, compan
 
   const produtosCatalogo = produtosParaCadastro(produtos, catalogos, catalogoFiltroId);
   const haCatalogoVendasAtivo = catalogos.length > 0;
-  const listaFiltrada = produtosCatalogo.filter((produto) => produto.tipo_item === tipoLista && normalizarTexto(`${produto.sku} ${produto.nome} ${produto.marca} ${produto.categoria}`).includes(normalizarTexto(buscaLista)));
+  const categorias = nomesCategoriasCatalogo([...categoriasCadastradas, ...produtos.map((produto) => produto.categoria)]);
+  const opcoesSubcategorias = opcoesSubcategoriasCatalogo(subcategorias, categorias, categoriaFiltro);
+  const listaFiltrada = produtosCatalogo.filter((produto) => produto.tipo_item === tipoLista
+    && (!subcategoriaFiltro || produto.subcategorias_ids?.includes(subcategoriaFiltro))
+    && (!categoriaFiltro || normalizarTexto(produto.categoria) === categoriaFiltro)
+    && normalizarTexto(`${produto.sku} ${produto.nome} ${produto.marca} ${produto.categoria}`).includes(normalizarTexto(buscaLista)));
   const idsListaFiltrada = listaFiltrada.map((produto) => produto.id);
   const todosListadosSelecionados = idsListaFiltrada.length > 0 && idsListaFiltrada.every((id) => produtosSelecionados.includes(id));
   const itensSelecionados = produtosCatalogo.filter((produto) => produtosSelecionados.includes(produto.id));
@@ -723,6 +749,18 @@ function ProdutosView({ catalogoFiltroId, onCatalogoFiltro, perfilFiscal, compan
       <div className={styles.catalogListTools}>
         <div className={styles.listTabs} role="tablist" aria-label="Tipo de cadastro"><button type="button" role="tab" aria-selected={tipoLista === 'produto'} className={tipoLista === 'produto' ? styles.listTabActive : ''} onClick={() => setTipoLista('produto')}>Produtos <b>{produtosCatalogo.filter((produto) => produto.tipo_item === 'produto').length}</b></button><button type="button" role="tab" aria-selected={tipoLista === 'servico'} className={tipoLista === 'servico' ? styles.listTabActive : ''} onClick={() => setTipoLista('servico')}>Serviços <b>{produtosCatalogo.filter((produto) => produto.tipo_item === 'servico').length}</b></button></div>
         <label className={styles.listCatalogSelector}><span>Catálogo</span><select aria-label="Filtrar por catálogo" value={catalogoFiltroId} onChange={(evento) => { onCatalogoFiltro(evento.target.value); setProdutosSelecionados([]); }}><option value="">Todos os catálogos</option>{catalogos.map((catalogo) => <option key={catalogo.id} value={catalogo.id}>{catalogo.nome}</option>)}</select></label>
+        <label className={styles.listCatalogSelector}><span>Categoria</span>
+          <select value={categoriaFiltro} onChange={(evento) => { setCategoriaFiltro(evento.target.value); setSubcategoriaFiltro(''); setProdutosSelecionados([]); }}>
+            <option value="">Todas as categorias</option>
+            {categorias.map((nome) => <option key={nome} value={normalizarTexto(nome)}>{nome}</option>)}
+          </select>
+        </label>
+        {opcoesSubcategorias.length > 0 && <label className={styles.listCatalogSelector}><span>Subcategoria</span>
+          <select value={subcategoriaFiltro} onChange={(evento) => { setSubcategoriaFiltro(evento.target.value); setProdutosSelecionados([]); }}>
+            <option value="">Todas as subcategorias</option>
+            {opcoesSubcategorias.map(opcao => <option key={opcao.value} value={opcao.value}>{opcao.label}</option>)}
+          </select>
+        </label>}
         <label className={styles.search}><span>Localizar</span><CampoBusca value={buscaLista} onChange={setBuscaLista} placeholder="Código, nome, marca…" /></label>
       </div>
       {quantidadeSelecionada > 0 && <div className={`${styles.batchActions} ${acaoLote === 'mover_catalogo' ? styles.batchActionsMove : ''}`} aria-live="polite">
@@ -754,8 +792,24 @@ function ProdutosView({ catalogoFiltroId, onCatalogoFiltro, perfilFiscal, compan
             <Field label="Tipo"><select value={rascunho.tipo_item} onChange={(e) => alterar('tipo_item', e.target.value as TipoItem)}><option value="produto">Produto</option><option value="servico">Serviço</option></select></Field>
             <Field label="Catálogo"><select value={rascunho.catalogo_id} onChange={(e) => alterar('catalogo_id', e.target.value)}>{catalogos.map((catalogo) => <option key={catalogo.id} value={catalogo.id}>{catalogo.nome} — {descricaoDestinosCatalogo(catalogo)}</option>)}</select></Field>
             <Field label="Código interno *"><div ref={sugestoesCodigoRef} className={styles.codeField}><input ref={codigoRef} value={rascunho.sku} onChange={(e) => alterar('sku', e.target.value.toUpperCase())} placeholder={sugestoesCodigo[0]?.codigo || 'Digite o primeiro código'} /><button type="button" className={styles.codeSuggestButton} aria-expanded={sugestoesCodigoAbertas} aria-label="Pesquisar sequências de código desta empresa" onClick={() => setSugestoesCodigoAbertas((abertas) => !abertas)}>Sugerir</button>{sugestoesCodigoAbertas && <div className={styles.codeSuggestions} role="dialog" aria-label="Sugestões de sequência"><strong>Sequências desta empresa</strong>{sugestoesCodigo.length ? <div>{sugestoesCodigo.map((sugestao) => <button key={sugestao.familia} type="button" onClick={() => { alterar('sku', sugestao.codigo); setSugestoesCodigoAbertas(false); }}><b>{sugestao.codigo}</b><span>{sugestao.motivo} · {sugestao.ocorrencias} {sugestao.ocorrencias === 1 ? 'uso' : 'usos'}</span></button>)}</div> : <p>Esta empresa ainda não tem uma sequência reconhecida. Informe o primeiro código.</p>}</div>}</div></Field>
-            <Field label="Nome *" wide><input value={rascunho.nome} onChange={(e) => alterar('nome', e.target.value)} /></Field>
-            <Field label="Categoria"><input value={rascunho.categoria} onChange={(e) => alterar('categoria', e.target.value)} /></Field>
+            <label className={`${styles.field} ${styles.nomeProdutoCatalogo}`}>Nome *
+              <input value={rascunho.nome} onChange={(e) => alterar('nome', e.target.value)} />
+            </label>
+            <CampoCategoriaCatalogo empresaId={companyId} categorias={categorias} valor={rascunho.categoria} disabled={!podeEditar || salvando}
+              subcategorias={subcategorias} subcategoriasIds={rascunho.subcategorias_ids ?? []}
+              onChange={(nome) => setRascunho(atual => ({
+                ...atual, categoria: nome,
+                subcategorias_ids: normalizarTexto(atual.categoria) === normalizarTexto(nome) ? atual.subcategorias_ids : [],
+              }))}
+              onChangeSubcategorias={(ids) => alterar('subcategorias_ids', ids)}
+              onCriar={(nome) => {
+                geracaoCategorias.current += 1;
+                setCategoriasCadastradas((atuais) => [...atuais, nome]);
+              }}
+              onCriarSubcategoria={(subcategoria) => {
+                geracaoCategorias.current += 1;
+                setSubcategorias(atuais => [...atuais, subcategoria]);
+              }} onAtualizar={() => void atualizarCategorias()} />
             <Field label="Marca"><input value={rascunho.marca} onChange={(e) => alterar('marca', e.target.value)} /></Field>
             <Field label="Fornecedor"><select value={rascunho.fornecedor_id} onChange={(e) => alterar('fornecedor_id', e.target.value)}><option value="">Não informado</option>{fornecedores.map((fornecedor) => <option key={fornecedor.id} value={fornecedor.id}>{fornecedor.codigo ? `${fornecedor.codigo} · ` : ''}{fornecedor.nome}</option>)}</select></Field>
             <Field label="Unidade"><input value={rascunho.unidade} onChange={(e) => alterar('unidade', e.target.value)} /></Field>

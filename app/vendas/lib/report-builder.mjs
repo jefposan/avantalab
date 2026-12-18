@@ -1,4 +1,5 @@
 import {paymentMethodKey, paymentMethodLabel} from './payment-methods.mjs';
+import {normalizarTexto} from '../../lib/formatters.ts';
 import {receivableBalance, receivableStatus} from './domain.mjs';
 
 export const REPORT_AREAS = [
@@ -26,7 +27,7 @@ const round=v=>Math.round((num(v)+Number.EPSILON)*100)/100;
 const day=v=>/^\d{4}-\d{2}-\d{2}/.test(text(v))?text(v).slice(0,10):'';
 const selected=(values,value)=>!values?.length||values.includes(text(value));
 const column=(id,label,format='text')=>({id,label,format});
-export const freshReportFilters=()=>({from:'',to:'',clients:[],products:[],sellers:[],statuses:[],methods:[],sort:'date-desc',group:'none',columns:[]});
+export const freshReportFilters=()=>({from:'',to:'',clients:[],products:[],categories:[],subcategories:[],sellers:[],statuses:[],methods:[],sort:'date-desc',group:'none',columns:[]});
 export function validateReportFilters(f){
   const valid=v=>!v||(/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T12:00:00Z'))&&new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v);
   if(!valid(f.from)||!valid(f.to))return 'Informe datas válidas para o período.';
@@ -39,7 +40,7 @@ export function reportDate(record,id){
 }
 export function reportFiltersSummary(f,labels={}){
  const result=[f.from||f.to?`Período: ${f.from?f.from.split('-').reverse().join('/'):'início'} a ${f.to?f.to.split('-').reverse().join('/'):'hoje'}`:'Todo o histórico'];
- for(const [key,label] of [['clients','Clientes'],['products','Produtos'],['sellers','Vendedores'],['statuses','Situação'],['methods','Pagamento']])if(f[key]?.length)result.push(`${label}: ${f[key].map(v=>labels[v]||v).join(', ')}`);
+ for(const [key,label] of [['clients','Clientes'],['products','Produtos'],['categories','Categorias'],['subcategories','Subcategorias'],['sellers','Vendedores'],['statuses','Situação'],['methods','Pagamento']])if(f[key]?.length)result.push(`${label}: ${f[key].map(v=>labels[v]||v).join(', ')}`);
  return result;
 }
 export function buildCommercialReport({id,filters=freshReportFilters(),operations=[],clients=[],catalog=[],receivables=[],fiscalDrafts=[],canViewCosts=false,canViewFinancial=false,today=new Date().toISOString().slice(0,10)}){
@@ -51,6 +52,23 @@ export function buildCommercialReport({id,filters=freshReportFilters(),operation
  const clientKey=o=>text(o.customerId||o.persistence?.customerId||o.client);
  const productKey=l=>text(l.catalogItemId||l.sku||l.name);
  const productReports=['products','client-products','product-margin'];
+ const categoryKeys = new Set((filters.categories ?? []).map(normalizarTexto));
+ const subcategoryIds = new Set(filters.subcategories ?? []);
+ const itemsById = new Map();
+ const itemsBySku = new Map();
+ for (const item of catalog) {
+  if (item.catalogItemId) itemsById.set(item.catalogItemId, item);
+  if (item.sku) itemsBySku.set(item.sku, itemsBySku.has(item.sku) ? null : item);
+ }
+ const catalogItemForLine = line => line.catalogItemId ? itemsById.get(line.catalogItemId) : itemsBySku.get(line.sku);
+ const matchesClassification = item =>
+  (!categoryKeys.size || categoryKeys.has(normalizarTexto(item?.catalogCategory)))
+  && (!subcategoryIds.size || item?.catalogSubcategories?.some(subcategoria => subcategoryIds.has(subcategoria.id)));
+ const classificationColumns = [column('category','Categoria'),column('subcategory','Subcategorias')];
+ const classify = item => ({
+  category: text(item?.catalogCategory).trim(),
+  subcategory: (item?.catalogSubcategories || []).map(subcategoria => subcategoria.nome).sort((a,b)=>a.localeCompare(b,'pt-BR')).join(', '),
+ });
  const billedIds=['billing','products','client-products','clients-ranking','sellers','product-margin'];
  const paymentKeys = new Set(filters.methods.map(paymentMethodKey));
  const matchesPayment = value => !paymentKeys.size || paymentKeys.has(paymentMethodKey(value));
@@ -76,14 +94,15 @@ export function buildCommercialReport({id,filters=freshReportFilters(),operation
    let remaining=discount;
    lines.forEach((l,i)=>{
     const share=i===lines.length-1?remaining:Math.min(remaining,Math.round(base?discount*lineCents[i]/base:0));remaining-=share;
-    if(l.kind==='servico'||!selected(filters.products,productKey(l)))return;
+    const catalogItem = catalogItemForLine(l);
+    if(l.kind==='servico'||!selected(filters.products,productKey(l))||!matchesClassification(catalogItem))return;
     const key=JSON.stringify([id==='client-products'?clientKey(o):'',productKey(l),l.unit||'un']);
-    const item=map.get(key)||{client:o.client,product:l.name,sku:l.sku||'',unit:l.unit||'un',quantity:0,value:0,lastDate:'',cost:0};
+    const item=map.get(key)||{client:o.client,product:l.name,sku:l.sku||'',...classify(catalogItem),unit:l.unit||'un',quantity:0,value:0,lastDate:'',cost:0};
     item.quantity+=num(l.quantity);item.value+=lineCents[i]-share;item.lastDate=[item.lastDate,reportDate(o,id)].sort().at(-1);
     if(canViewCosts)item.cost+=cents(num(l.quantity)*num(l.cost));map.set(key,item);
    });
   }
-  columns=[...(id==='client-products'?[column('client','Cliente')]:[]),column('product','Produto'),column('sku','Código'),column('unit','Unidade'),column('quantity','Quantidade','number'),column('value','Valor dos produtos','currency'),column('lastDate','Última compra','date'),...(canViewCosts&&id==='product-margin'?[column('cost','Custo','currency'),column('margin','Resultado bruto','currency')]:[])];
+  columns=[...(id==='client-products'?[column('client','Cliente')]:[]),column('product','Produto'),column('sku','Código'),...classificationColumns,column('unit','Unidade'),column('quantity','Quantidade','number'),column('value','Valor dos produtos','currency'),column('lastDate','Última compra','date'),...(canViewCosts&&id==='product-margin'?[column('cost','Custo','currency'),column('margin','Resultado bruto','currency')]:[])];
   rows=[...map.values()].map(r=>({...r,value:r.value/100,...(canViewCosts&&id==='product-margin'?{cost:r.cost/100,margin:(r.value-r.cost)/100}:{})}));
   if(id!=='product-margin')rows=rows.map(({cost,...r})=>r);
   totals={records:rows.length,value:round(rows.reduce((n,r)=>n+r.value,0))};
@@ -95,8 +114,8 @@ export function buildCommercialReport({id,filters=freshReportFilters(),operation
   columns=[column('label','Cliente'),column('document','CPF/CNPJ'),column('city','Cidade'),column('status','Situação')];
   rows=clients.filter(c=>selected(filters.clients,c.id)&&selected(filters.statuses,c.status)&&matchesDate(day(c.createdAt))).map(c=>({label:c.legalName||c.name||c.tradeName||c.displayName,document:c.document,city:c.cityName||c.city,status:c.status}));totals={records:rows.length};
  }else if(id==='stock'){
-  columns=[column('sku','Código'),column('product','Produto'),column('unit','Unidade'),column('physical','Saldo físico','number'),column('reserved','Reservado','number'),column('available','Disponível','number'),...(canViewCosts?[column('cost','Custo unitário','currency')]:[])];
-  rows=catalog.filter(c=>c.kind!=='servico'&&c.category!=='Serviço'&&c.trackStock===true&&selected(filters.products,c.catalogItemId||c.sku)).map(c=>({sku:c.sku,product:c.name,unit:c.unit,physical:num(c.current??c.stock??c.physical),reserved:num(c.reserved),available:num(c.available),...(canViewCosts?{cost:num(c.cost)}:{})}));totals={records:rows.length};
+  columns=[column('sku','Código'),column('product','Produto'),...classificationColumns,column('unit','Unidade'),column('physical','Saldo físico','number'),column('reserved','Reservado','number'),column('available','Disponível','number'),...(canViewCosts?[column('cost','Custo unitário','currency')]:[])];
+  rows=catalog.filter(c=>c.kind!=='servico'&&c.category!=='Serviço'&&c.trackStock===true&&selected(filters.products,c.catalogItemId||c.sku)&&matchesClassification(c)).map(c=>({sku:c.sku,product:c.name,...classify(c),unit:c.unit,physical:num(c.current??c.stock??c.physical),reserved:num(c.reserved),available:num(c.available),...(canViewCosts?{cost:num(c.cost)}:{})}));totals={records:rows.length};
  }else if(id==='fiscal'){
   columns=[column('date','Data','date'),column('order','Origem'),column('client','Cliente'),column('document','Documento'),column('status','Situação'),column('value','Valor','currency')];
   rows=fiscalDrafts.filter(f=>matchesDate(day(f.createdAt))&&selected(filters.statuses,f.status)&&(!filters.clients.length||operations.some(o=>o.id===f.originId&&selected(filters.clients,clientKey(o))))).map(f=>({date:day(f.createdAt),order:f.originId,client:f.client,document:f.documentType.toUpperCase(),status:f.remoteState||f.status,value:num(f.total)}));totals={records:rows.length,value:round(rows.reduce((n,r)=>n+r.value,0))};

@@ -1,4 +1,9 @@
 {
-  "baseDeploymentId": "dpl_AnAysoNSQutnqFuFxZLFEJSc3rUf",
-  "migrations": []
+  "baseDeploymentId": "dpl_4HT5XFKCawNsigzrju7hCZG2FNYe",
+  "migrations": [
+    {
+      "path": "supabase/migrations/20261218150000_categorias_catalogo_empresa.sql",
+      "sha256": "3030602bc39715a623e7e583ed9f19a806afe0951d36ccb8eb8af60c4446af6b"
+    }
+  ]
 }

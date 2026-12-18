@@ -1,3 +1,4 @@
+// Revisão 3.4.0.178: Em Custos e Precificação, Categoria tem lista e botão +. Salvar categoria seleciona o novo nome; salvar o produto confirma o vínculo. Marque uma ou mais subcategorias da categoria escolhida ou use + para incluí-las. Trocar a categoria limpa as seleções anteriores. Catálogos e relatórios de produtos e estoque aceitam filtros de categoria e subcategoria. Gestão Mobile sem impacto operacional.
 // Revisão 3.4.0.141: consulta CDI pública passa a executar em São Paulo após timeout; sem impacto operacional nos módulos e sem reconexões.
 // Revisão 3.4.0.140: recuperação do CDI na calculadora do site público; taxa manual continua disponível se a origem falhar. Sem impacto operacional nos módulos e sem reconexões.
 // Revisão da ativação 3.4.0.139: mesmos endereços, sessão e permissões; sem impacto operacional adicional, sem reconexão.

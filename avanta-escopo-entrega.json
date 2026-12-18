@@ -1,8 +1,9 @@
 {
   "schemaVersion": 1,
-  "baseSha": "2ede3f9fbe0daf6f28eeefa577cb9fdd6b80c8d0",
+  "baseSha": "ac349afbf0bad8a742eadbdcc2a949f8efb36847",
   "configuracoesAlteradas": [],
   "resumos": {
-    "vendas": "usar etiqueta DANFE de 100 × 150 mm por padrão e retirar o botão Sem valores"
+    "custos": "cadastrar e filtrar categorias e subcategorias do catálogo",
+    "vendas": "filtrar catálogo e relatórios por categoria e subcategoria"
   }
 }

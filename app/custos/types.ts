@@ -24,6 +24,7 @@ export type ProdutoCustos = {
   nome: string;
   marca: string;
   categoria: string;
+  subcategorias_ids?: string[];
   descricao: string;
   preco_custo: number;
   preco_venda: number;

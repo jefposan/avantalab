@@ -81,6 +81,22 @@
 
 /* Cadastro reutilizado no popup de Vendas; autenticação e formulário permanecem os mesmos. */
 .embeddedProduct { min-height: 0; background: transparent; }
+.nomeProdutoCatalogo, .classificacaoCatalogo { grid-column: 1 / -1; }
+.classificacaoCatalogo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+.classificacaoCatalogo > .field { align-content: start; }
+.subcategoriasOpcoes { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-height: 44px; }
+.subcategoriasOpcoes > label { display: inline-flex; min-height: 44px; align-items: center; gap: 7px; color: var(--text); overflow-wrap: anywhere; }
+.subcategoriasOpcoes + button { align-self: start; }
+.subcategoriasOpcoes input[type=checkbox] { width: 17px; height: 17px; min-height: 0; margin: 0; flex: none; accent-color: var(--brand); }
+@media (max-width: 760px) {
+  .classificacaoCatalogo { grid-template-columns: minmax(0, 1fr); }
+  .subcategoriasOpcoes > label { min-height: 48px; }
+}
+.categoriaControle { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: center; }
+.categoriaControle select, .categoriaFormulario input { min-height: 44px; border-radius: 12px; }
+.categoriaFormulario { display: grid; gap: 12px; }
+.categoriaFormulario .formActions { margin-top: 0; }
+
 .embeddedWorkspace { padding: 0; }
 .embeddedWorkspace > div:first-child { grid-template-columns: minmax(0,1fr); }
 .embeddedWorkspace .content { padding: 0; min-width: 0; }

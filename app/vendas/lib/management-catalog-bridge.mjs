@@ -56,6 +56,11 @@ export function mapManagementCatalogItem(item) {
     name: text(item?.nome),
     description: text(item?.descricao),
     category: service ? 'Serviço' : 'Produto acabado',
+    catalogCategory: text(item?.categoriaCadastro ?? item?.categoria),
+    catalogSubcategories: Array.isArray(item?.subcategorias)
+      ? item.subcategorias.map(sub => ({ id: text(sub?.id), categoriaChave: text(sub?.categoriaChave), nome: text(sub?.nome) }))
+        .filter(sub => sub.id && sub.categoriaChave && sub.nome)
+      : [],
     current: number(item?.saldoFisico),
     reserved: Math.max(0, number(item?.saldoReservado)),
     available: number(item?.saldoFisico) - number(item?.saldoReservado),

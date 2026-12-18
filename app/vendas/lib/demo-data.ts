@@ -59,6 +59,8 @@ export type CatalogItemRecord = {
   name: string;
   description: string;
   category: 'Produto acabado' | 'Serviço';
+  catalogCategory?: string;
+  catalogSubcategories?: import('@/app/lib/categorias-catalogo').SubcategoriaCatalogo[];
   current: number;
   reserved: number;
   available: number;

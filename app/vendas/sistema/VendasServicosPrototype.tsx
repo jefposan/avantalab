@@ -142,6 +142,8 @@ import { FISCAL_CSC_STATUSES, FISCAL_NFSE_ROUTE_MODES, FISCAL_REGISTRATION_STATU
 import { NFE_SP_HOMOLOGATION_REFERENCE, buildNfeSpHomologationExecutionPlan, createDefaultNfeSpHomologationConfig, evaluateNfeSpHomologationConfig, normalizeNfeSpHomologationConfig, type NfeSpCertificateMode, type NfeSpHomologationConfig } from '../lib/nfe-sp-homologation.mjs';
 import { evaluateNfeCertificateInstallationReadiness } from '../lib/nfe-certificate-installation.mjs';
 import { configureFiscalSequence, createFiscalNumberingLedger, normalizeFiscalNumberingLedger, requestFiscalNumberVoid, validateFiscalNumberingLedger, type FiscalNumberingLedger, type FiscalNumberingSequence } from '../lib/fiscal-numbering.mjs';
+import { nomesCategoriasCatalogo, opcoesSubcategoriasCatalogo } from '@/app/lib/categorias-catalogo';
+import { normalizarTexto } from '@/app/lib/formatters';
 import { isAllowedLocalManagementOrigin, MANAGEMENT_CATALOG_READY_TYPE, parseManagementCatalogMessage, type ManagementCatalogBridge } from '../lib/management-catalog-bridge.mjs';
 import { createFiscalCancellationRequest, createFiscalCertificateActivateRequest, createFiscalCertificateInstallRequest, createFiscalCertificateStatusRequest, createFiscalCorrectionRequest, createFiscalDownloadRequest, createFiscalIssueRequest, createFiscalNumberRequest, createFiscalPrepareRequest, createFiscalStatusRequest, createFiscalValidateRequest, fiscalConsultationFeedback, fiscalStatusPresentation, isNfeAuthorizedState, parseFiscalCancellationResponse, parseFiscalCertificateActivateResponse, parseFiscalCertificateInstallResponse, parseFiscalCertificateStatusResponse, parseFiscalCorrectionResponse, parseFiscalDownloadResponse, parseFiscalIssueResponse, parseFiscalNumberResponse, parseFiscalPrepareResponse, parseFiscalStatusResponse, parseFiscalValidateResponse, type FiscalArtifactType, type FiscalCertificateStatus, type FiscalConsultationFeedback, type FiscalEmissionStatus, type FiscalExecutionReadiness, type FiscalPreparedEmission } from '../lib/fiscal-status-bridge.mjs';
 import { parseFiscalDocumentsMessage, fiscalPreviewIssuer, fiscalPreviewRecipient, resolveFiscalPreviewIssuer, type FiscalPreviewIssuer, type FiscalPreviewRecipient, STANDALONE_FISCAL_SAVE_REQUEST_TYPE, STANDALONE_FISCAL_SAVE_RESPONSE_TYPE, type PersistedFiscalDocument } from '../lib/fiscal-documents-bridge.mjs';
@@ -3919,20 +3921,26 @@ function ClientsView({ companyId='',importOrigin='',brand='#003E73',priceTables,
   </>;
 }
 
-function CatalogView({ stockControlEnabled = true, catalogRecords, onSave, onNavigate, onOpenCosts, onNewOrder, onNewService, onNewQuote }: { stockControlEnabled?:boolean; catalogRecords: CatalogItem[]; onSave: (item: CatalogItem) => boolean; onNavigate: (view: View) => void; onOpenCosts: () => void; onNewOrder: (item: CatalogItem) => void; onNewService: (item: CatalogItem) => void; onNewQuote: (item: CatalogItem) => void }) {
+function CatalogView({ stockControlEnabled = true, catalogRecords, onSave, onNavigate, onOpenCosts, onEditCosts, onNewOrder, onNewService, onNewQuote }: { stockControlEnabled?:boolean; catalogRecords: CatalogItem[]; onSave: (item: CatalogItem) => boolean; onNavigate: (view: View) => void; onOpenCosts: () => void; onEditCosts: (productId?: string) => void; onNewOrder: (item: CatalogItem) => void; onNewService: (item: CatalogItem) => void; onNewQuote: (item: CatalogItem) => void }) {
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('Todos');
   const [statusFilter, setStatusFilter] = useState('Todos');
   const [fiscalFilter, setFiscalFilter] = useState('Todos');
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [subcategoryFilter, setSubcategoryFilter] = useState('');
+  const categories = nomesCategoriasCatalogo(catalogRecords.map((item) => item.catalogCategory));
+  const subcategoryOptions = opcoesSubcategoriasCatalogo(catalogRecords.flatMap(item => item.catalogSubcategories ?? []), categories, categoryFilter);
   const [editingItem, setEditingItem] = useState<CatalogItem | null>(null);
   const normalizedQuery = normalizeSearch(query);
   const records = catalogRecords.filter((item) => {
     const evaluation = evaluateCatalogTaxProfile(item);
-    const matchesQuery = normalizeSearch(`${item.sku} ${item.name} ${item.category} ${item.description} ${item.ncm} ${item.cest} ${item.municipalServiceCode} ${item.nationalServiceCode} ${item.nbs} ${item.cfopInternal} ${item.cfopInterstate} ${item.icmsCode} ${item.ibsCbsClassification}`).includes(normalizedQuery);
+    const matchesQuery = normalizeSearch(`${item.sku} ${item.name} ${item.category} ${item.catalogCategory ?? ''} ${item.catalogSubcategories?.map(sub => sub.nome).join(' ') ?? ''} ${item.description} ${item.ncm} ${item.cest} ${item.municipalServiceCode} ${item.nationalServiceCode} ${item.nbs} ${item.cfopInternal} ${item.cfopInterstate} ${item.icmsCode} ${item.ibsCbsClassification}`).includes(normalizedQuery);
     const matchesType = typeFilter === 'Todos' || (typeFilter === 'Produtos' ? item.category !== 'Serviço' : item.category === 'Serviço');
     const matchesStatus = statusFilter === 'Todos' || item.saleStatus === statusFilter;
     const matchesFiscal = fiscalFilter === 'Todos' || (fiscalFilter === 'Base pronta' ? evaluation.coreReady : fiscalFilter === 'IBS/CBS pendente' ? !evaluation.reformReady : !evaluation.coreReady);
-    return matchesQuery && matchesType && matchesStatus && matchesFiscal;
+    const matchesCategory = !categoryFilter || normalizarTexto(item.catalogCategory) === categoryFilter;
+    const matchesSubcategory = !subcategoryFilter || item.catalogSubcategories?.some(subcategoria => subcategoria.id === subcategoryFilter);
+    return matchesQuery && matchesType && matchesStatus && matchesFiscal && matchesCategory && matchesSubcategory;
   });
   const products = catalogRecords.filter((item) => item.category !== 'Serviço');
   const services = catalogRecords.filter((item) => item.category === 'Serviço');
@@ -3946,6 +3954,14 @@ function CatalogView({ stockControlEnabled = true, catalogRecords, onSave, onNav
     <Panel title="Catálogo comercial" subtitle="Itens publicados por Custos e complementados para venda, estoque e fiscal">
       <SearchToolbar value={query} onChange={setQuery} placeholder="Buscar por código, produto, serviço ou dado fiscal">
         <select aria-label="Tipo de item" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}><option>Todos</option><option>Produtos</option><option>Serviços</option></select>
+        <select aria-label="Categoria" value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setSubcategoryFilter(''); }}>
+          <option value="">Todas as categorias</option>
+          {categories.map((nome) => <option key={nome} value={normalizarTexto(nome)}>{nome}</option>)}
+        </select>
+        {subcategoryOptions.length > 0 && <select aria-label="Subcategoria" value={subcategoryFilter} onChange={(event) => setSubcategoryFilter(event.target.value)}>
+          <option value="">Todas as subcategorias</option>
+          {subcategoryOptions.map(opcao => <option key={opcao.value} value={opcao.value}>{opcao.label}</option>)}
+        </select>}
         <select aria-label="Situação comercial" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>Todos</option><option>Ativo</option><option>Pausado</option></select>
         <select aria-label="Situação fiscal" value={fiscalFilter} onChange={(event) => setFiscalFilter(event.target.value)}><option>Todos</option><option>Base pronta</option><option>A revisar</option><option>IBS/CBS pendente</option></select>
       </SearchToolbar>
@@ -3955,13 +3971,13 @@ function CatalogView({ stockControlEnabled = true, catalogRecords, onSave, onNav
           const isService = item.category === 'Serviço';
           const taxEvaluation = evaluateCatalogTaxProfile(item);
           return <tr key={item.sku}>
-            <td data-label="Item"><div className="catalog-item-cell"><strong>{item.name}</strong><small>{item.sku} · {item.category} · {item.unit}</small></div></td>
+            <td data-label="Item"><div className="catalog-item-cell"><strong>{item.name}</strong><small>{[item.sku, item.category, item.catalogCategory, item.catalogSubcategories?.map(sub => sub.nome).join(', '), item.unit].filter(Boolean).join(' · ')}</small></div></td>
             <td data-label="Valores"><div className="catalog-values-cell"><span><small>Custo</small><strong>{money(item.cost)}</strong></span><span><small>Venda</small><strong>{money(item.price)}</strong></span><Badge tone="success">{percent(margin)}</Badge></div></td>
             <td data-label="Estoque"><div className="catalog-operation-cell"><strong>{!stockControlEnabled?'Desativado':isService?'Sem estoque físico':`${item.available} ${item.unit} disponíveis`}</strong>{stockControlEnabled&&<small>{isService?'Serviço':`${item.reserved} ${item.unit} reservados · mínimo ${item.minimum}`}</small>}</div></td>
             <td data-label="Fiscal"><div className="catalog-fiscal-cell"><Badge tone={taxEvaluation.coreReady ? 'success' : 'warning'}>{taxEvaluation.coreReady ? 'Base pronta' : taxEvaluation.status}</Badge><small>IBS/CBS {taxEvaluation.reformReady ? 'revisado' : 'pendente'} · {taxEvaluation.completion}%</small></div></td>
             <td data-label="Sincronização"><div className="catalog-sync-cell"><Badge tone={item.syncStatus === 'Sincronizado' ? 'success' : 'warning'}>{item.syncStatus}</Badge><small>{displayIsoDate(item.syncedAt?.slice(0, 10) || '')}</small></div></td>
             <td data-label="Status"><Badge tone={item.saleStatus === 'Ativo' ? 'success' : 'neutral'}>{item.saleStatus}</Badge></td>
-            <td data-label="Ações" className="catalog-actions-cell"><CatalogRecordActions stockControlEnabled={stockControlEnabled} item={item} onNavigate={onNavigate} onEdit={() => item.origin === 'Custos e Precificação' ? onOpenCosts() : setEditingItem(item)} onNewOrder={() => onNewOrder(item)} onNewService={() => onNewService(item)} onNewQuote={() => onNewQuote(item)}/></td>
+            <td data-label="Ações" className="catalog-actions-cell"><CatalogRecordActions stockControlEnabled={stockControlEnabled} item={item} onNavigate={onNavigate} onEdit={() => item.origin === 'Custos e Precificação' ? onEditCosts(item.catalogItemId) : setEditingItem(item)} onNewOrder={() => onNewOrder(item)} onNewService={() => onNewService(item)} onNewQuote={() => onNewQuote(item)}/></td>
           </tr>;
         })}</>
       </Table>
@@ -9989,7 +10005,7 @@ export function VendasServicosPrototype({ integratedManagementRuntime = false }:
         {view === 'nova_ordem_servico' && <NewServiceOrderView clientRecords={clientRecords} catalogRecords={catalogRecords} settings={moduleSettings} issuerRegistry={fiscalIssuerRegistry} connected={Boolean(managementCatalogBridge)} initialClient={serviceClient} initialSku={serviceSku} onCancel={() => navigate(serviceReturnView, true)} onCreated={createRecord}/>}
         {view === 'servicos' && <ServicesView brand={profileColor} companyLogoUrl={companyLogoUrl} created={created} connected={Boolean(managementCatalogBridge)} clients={clientRecords} catalogRecords={catalogRecords} fiscalDrafts={fiscalDraftRecords} company={moduleSettings.company} onNew={openNew} onQuote={() => openQuote('servicos')} onNavigate={navigate} onFiscalStart={startFiscal} onReceivables={openReceivables} onStock={openStockMovements} onLifecycle={updateServiceLifecycle} onExecutionSave={saveServiceExecution} onOpenAttachment={openServiceAttachment} onNotify={setToast}/>}
         {view === 'clientes' && <ClientsView companyId={managementCatalogBridge?.companyId||''} importOrigin={managementBridgeOrigin||''} brand={profileColor} priceTables={realFiscalEditor?.priceTables} clientRecords={clientRecords} createdRecords={created} receivableRecords={receivableRecords} settings={moduleSettings} connected={Boolean(managementCatalogBridge)} onSave={saveClient} onNewOrder={openClientOrder} onNewService={openClientService} onNewQuote={openClientQuote} onNotify={setToast}/>}
-        {view === 'catalogo' && <CatalogView stockControlEnabled={stockControls.enabled} catalogRecords={catalogRecords} onSave={saveCatalogItem} onNavigate={navigate} onOpenCosts={() => openCosts()} onNewOrder={openCatalogOrder} onNewService={openCatalogService} onNewQuote={openCatalogQuote}/>}
+        {view === 'catalogo' && <CatalogView stockControlEnabled={stockControls.enabled} catalogRecords={catalogRecords} onSave={saveCatalogItem} onNavigate={navigate} onOpenCosts={() => openCosts()} onEditCosts={(productId) => openCosts(false, productId)} onNewOrder={openCatalogOrder} onNewService={openCatalogService} onNewQuote={openCatalogQuote}/>}
         {view === 'estoque' && stockControls.enabled && (
           <InventoryView
             catalogRecords={catalogRecords}

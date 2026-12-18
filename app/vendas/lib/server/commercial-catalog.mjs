@@ -21,6 +21,8 @@ function mapItem(row, price) {
     nome: clean(row.nome, 180),
     descricao: clean(row.descricao, 1000),
     categoria: clean(row.categoria, 100) || (service ? 'Serviço' : 'Produto'),
+    categoriaCadastro: clean(row.categoria, 100),
+    subcategorias: row.subcategorias ?? [],
     unidade: clean(row.unidade, 20) || (service ? 'serviço' : 'un'),
     preco: number(price ?? row.preco_venda),
     imagemUrl: '',
@@ -59,13 +61,28 @@ export function createPostgresCommercialCatalogRepository({ pool } = {}) {
       const table = tables.find((row) => row.id === priceTableId) || tables.find((row) => row.padrao) || tables[0] || null;
       const products = await pool.query(`
         select id,sku,tipo_item,nome,categoria,descricao,preco_venda,unidade,codigo_barras,
+          to_jsonb(produto)->'subcategorias_ids' as subcategorias_ids,
           ncm,cest,origem_mercadoria,unidade_tributavel,cfop_padrao,cst,csosn,cst_pis,cst_cofins,
           cst_ibs_cbs,classificacao_ibs_cbs,codigo_tributacao_nacional,codigo_tributacao_municipal,
           nbs,item_lc116,municipio_prestacao,aliquota_iss,atualizado_em
-        from public.vendas_mobile_catalogo_produtos
+        from public.vendas_mobile_catalogo_produtos produto
         where catalogo_id=any($1::uuid[]) and ativo=true and disponivel_catalogo=true
         order by nome,id
       `, [catalogIds]);
+      const subcategoryIds = [...new Set((products.rows || []).flatMap(row => row.subcategorias_ids || []))];
+      const subcategoriesById = new Map();
+      if (subcategoryIds.length) {
+        const result = await pool.query(`
+          select id,nome,categoria_chave from public.custos_subcategorias_catalogo
+          where empresa_id=$1 and id=any($2::uuid[])
+        `, [companyId, subcategoryIds]);
+        for (const row of result.rows || []) {
+          subcategoriesById.set(row.id, { id: row.id, categoriaChave: row.categoria_chave, nome: row.nome });
+        }
+      }
+      for (const row of products.rows || []) {
+        row.subcategorias = (row.subcategorias_ids || []).flatMap(id => subcategoriesById.get(id) ?? []);
+      }
       let prices = new Map();
       if (table && !table.padrao) {
         const rows = await pool.query(`select produto_id,preco from public.custos_tabela_preco_itens

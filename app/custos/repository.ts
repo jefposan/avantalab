@@ -1,13 +1,45 @@
 import {consultarPrecosCustos} from './consulta-precos';
 import { usaFiscalEmpresa } from '@/app/lib/fiscal-produto.mjs';
 import { supabase } from '@/app/lib/supabase';
+import { mapearSubcategoriaCatalogo, type SubcategoriaCatalogo } from '@/app/lib/categorias-catalogo';
 import type { ProdutoImportadoCatalogo } from './importacao-catalogo';
 import {
   documentoVazio, normalizarDocumento, type CatalogoEmpresa, type DocumentoCustos, type FornecedorCustos, type PrecoTabelaItem,
   type ProdutoCustos, type ResumoImportacaoCadastro, type ResultadoReajusteTabelas, type TabelaPreco, type TipoReajusteTabela,
 } from './types';
 
-const CAMPOS_PRODUTO_BASE = 'id,catalogo_id,sku,tipo_item,nome,marca,categoria,descricao,preco_custo,preco_venda,unidade,imagem_url,codigo_barras,ativo,disponivel_catalogo,habilitado_fiscal,fornecedor_id,ncm,cest,origem_mercadoria,unidade_tributavel,cfop_padrao,cst,csosn,cst_pis,cst_cofins,cst_ibs_cbs,classificacao_ibs_cbs,codigo_tributacao_nacional,codigo_tributacao_municipal,nbs,item_lc116,municipio_prestacao,aliquota_iss,atualizado_em';
+export async function carregarCategoriasCatalogo(empresaId: string): Promise<string[]> {
+  const { data, error } = await supabase.from('custos_categorias_catalogo')
+    .select('nome').eq('empresa_id', empresaId).order('nome');
+  if (error) throw new Error('Não foi possível carregar as categorias cadastradas.');
+  return (data ?? []).map(({ nome }) => String(nome));
+}
+
+export async function salvarCategoriaCatalogo(empresaId: string, nome: string): Promise<string> {
+  const { data, error } = await supabase.from('custos_categorias_catalogo')
+    .insert({ empresa_id: empresaId, nome }).select('nome').single();
+  if (error?.code === '23505') throw new Error('Já existe uma categoria com esse nome. Selecione-a na lista.');
+  if (error || !data) throw new Error('Não foi possível cadastrar a categoria. Tente novamente.');
+  return String(data.nome);
+}
+
+export async function carregarSubcategoriasCatalogo(empresaId: string): Promise<SubcategoriaCatalogo[]> {
+  const { data, error } = await supabase.from('custos_subcategorias_catalogo')
+    .select('id,categoria_chave,nome').eq('empresa_id', empresaId).order('nome');
+  if (error) throw new Error('Não foi possível carregar as subcategorias.');
+  return (data ?? []).map(mapearSubcategoriaCatalogo);
+}
+
+export async function salvarSubcategoriaCatalogo(empresaId: string, categoria: string, nome: string): Promise<SubcategoriaCatalogo> {
+  const { data, error } = await supabase.rpc('custos_criar_subcategoria_catalogo', {
+    p_empresa_id: empresaId, p_categoria: categoria, p_nome: nome,
+  }).single();
+  if (error?.code === '23505') throw new Error('Já existe uma subcategoria com esse nome nesta categoria.');
+  if (error || !data) throw new Error('Não foi possível cadastrar a subcategoria. Tente novamente.');
+  return mapearSubcategoriaCatalogo(data as Record<string, unknown>);
+}
+
+const CAMPOS_PRODUTO_BASE = 'id,catalogo_id,sku,tipo_item,nome,marca,categoria,subcategorias_ids,descricao,preco_custo,preco_venda,unidade,imagem_url,codigo_barras,ativo,disponivel_catalogo,habilitado_fiscal,fornecedor_id,ncm,cest,origem_mercadoria,unidade_tributavel,cfop_padrao,cst,csosn,cst_pis,cst_cofins,cst_ibs_cbs,classificacao_ibs_cbs,codigo_tributacao_nacional,codigo_tributacao_municipal,nbs,item_lc116,municipio_prestacao,aliquota_iss,atualizado_em';
 const CAMPOS_PRODUTO = CAMPOS_PRODUTO_BASE.replace(',atualizado_em', ',usar_fiscal_empresa,cfop_interestadual,excluido_em,atualizado_em');
 
 const texto = (valor: unknown) => String(valor || '');
@@ -24,7 +56,9 @@ const mapearCatalogo = (linha: Record<string, unknown>): CatalogoEmpresa => ({
 const mapearProduto = (linha: Record<string, unknown>): ProdutoCustos => ({
   id: texto(linha.id), catalogo_id: texto(linha.catalogo_id), sku: texto(linha.sku),
   tipo_item: linha.tipo_item === 'servico' ? 'servico' : 'produto', nome: texto(linha.nome), marca: texto(linha.marca),
-  categoria: texto(linha.categoria), descricao: texto(linha.descricao), preco_custo: Number(linha.preco_custo) || 0,
+  categoria: texto(linha.categoria),
+  subcategorias_ids: Array.isArray(linha.subcategorias_ids) ? linha.subcategorias_ids.map(texto) : [],
+  descricao: texto(linha.descricao), preco_custo: Number(linha.preco_custo) || 0,
   preco_venda: Number(linha.preco_venda) || 0, unidade: texto(linha.unidade) || 'un', imagem_url: texto(linha.imagem_url),
   codigo_barras: texto(linha.codigo_barras), ativo: linha.ativo !== false, disponivel_catalogo: linha.disponivel_catalogo !== false, habilitado_fiscal: linha.habilitado_fiscal === true, fornecedor_id: texto(linha.fornecedor_id),
   ncm: texto(linha.ncm), cest: texto(linha.cest), origem_mercadoria: texto(linha.origem_mercadoria),
@@ -40,13 +74,14 @@ const mapearProduto = (linha: Record<string, unknown>): ProdutoCustos => ({
 
 async function consultarProdutosCustos(catalogoIds: string[]) {
   let campos = CAMPOS_PRODUTO;
-  for (let tentativa = 0; tentativa < 3; tentativa += 1) {
+  for (let tentativa = 0; tentativa < 4; tentativa += 1) {
     const resultado = await supabase.from('vendas_mobile_catalogo_produtos').select(campos).in('catalogo_id', catalogoIds).order('nome');
     if (!resultado.error) return resultado;
     const mensagem = resultado.error.message.toLowerCase();
     if (mensagem.includes('usar_fiscal_empresa') || mensagem.includes('cfop_interestadual')) {
       campos = campos.replace(',usar_fiscal_empresa,cfop_interestadual', '');
     } else if (mensagem.includes('excluido_em')) campos = campos.replace(',excluido_em', '');
+    else if (mensagem.includes('subcategorias_ids')) campos = campos.replace(',subcategorias_ids', '');
     else return resultado;
   }
   return supabase.from('vendas_mobile_catalogo_produtos').select(campos).in('catalogo_id', catalogoIds).order('nome');
@@ -297,6 +332,7 @@ export async function salvarProdutoCustos(produto: ProdutoCustos) {
   const payload = {
     catalogo_id: produto.catalogo_id, sku: produto.sku.trim().toUpperCase(), tipo_item: produto.tipo_item,
     nome: produto.nome.trim(), marca: produto.marca.trim() || null, categoria: produto.categoria.trim() || null,
+    subcategorias_ids: produto.subcategorias_ids ?? [],
     descricao: produto.descricao.trim() || null, preco_custo: produto.preco_custo, preco_venda: produto.preco_venda,
     unidade: produto.unidade.trim() || 'un', imagem_url: produto.imagem_url.trim() || null,
     codigo_barras: produto.codigo_barras.trim() || null, ativo: produto.ativo,
@@ -318,6 +354,7 @@ export async function salvarProdutoCustos(produto: ProdutoCustos) {
   if (error) {
     if (/usar_fiscal_empresa|cfop_interestadual/i.test(error.message)) throw new Error('A atualização fiscal do banco ainda precisa ser aplicada neste ambiente. O cadastro não foi salvo.');
     if (error.message.toLowerCase().includes('sku')) throw new Error('Este código já está sendo usado neste catálogo.');
+    if (error.code === '23514' && /subcategorias/i.test(error.message)) throw new Error(error.message);
     throw new Error('Não foi possível salvar o produto ou serviço.');
   }
   return mapearProduto(data as unknown as Record<string, unknown>);

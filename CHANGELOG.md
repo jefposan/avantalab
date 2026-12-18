@@ -1,3 +1,10 @@
+## 3.4.0.178 — Custos e Precificação e Vendas e Serviços: categorias e subcategorias do catálogo
+
+- O cadastro de produtos e serviços oferece a lista de categorias da empresa e o botão **+** para incluir uma categoria. Ao salvar, o nome fica disponível na lista e selecionado no cadastro em edição.
+- O cadastro permite marcar várias subcategorias da categoria selecionada e cadastrar novas pelo botão **+**. A troca de categoria limpa os vínculos incompatíveis.
+- O catálogo e os relatórios de produtos e estoque filtram por categoria e subcategoria e mostram a classificação atual.
+- A migração da Tridium converte os quatro IDs confirmados do vhsys e cadastra **TRIDIUM Seu Jeito** em **Linha Home Care**. A subcategoria fica disponível para seleção nos produtos.
+
 ## 3.4.0.177 — Vendas e Serviços: padronizar a etiqueta DANFE em 100 × 150 mm
 
 - Na abertura, a etiqueta usa 100 × 150 mm para chaves numéricas e 125 × 150 mm para chaves alfanuméricas.

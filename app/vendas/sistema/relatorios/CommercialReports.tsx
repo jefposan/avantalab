@@ -6,6 +6,7 @@ import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import {REPORT_AREAS,REPORT_TYPES,buildCommercialReport,freshReportFilters,reportFiltersSummary,validateReportFilters,type ReportDocument,type ReportFilters} from '../../lib/report-builder.mjs';
 import {formatReportCell} from '../../lib/report-export';
 import {paymentFilterOptions, type PaymentSettings} from '../../lib/payment-methods.mjs';
+import {nomesCategoriasCatalogo, opcoesSubcategoriasCatalogo} from '@/app/lib/categorias-catalogo';
 import {normalizarTexto} from '@/app/lib/formatters';
 
 type Item=Record<string,any>;
@@ -38,8 +39,14 @@ export default function CommercialReports({payments,operations,clients,catalog,r
  const clientOptions=useMemo(()=>unique([...clients.map(c=>({value:c.id,label:c.legalName||c.name||c.tradeName||c.displayName||c.id})),...operations.map(o=>({value:o.customerId||o.persistence?.customerId||o.client,label:o.client}))]),[clients,operations]);
  const productOptions=useMemo(()=>unique([...catalog.filter(c=>c.kind!=='servico'&&c.category!=='Serviço').map(c=>({value:c.catalogItemId||c.sku,label:c.name})),...operations.flatMap(o=>(o.order?.lines||[]).filter((l:Item)=>l.kind!=='servico').map((l:Item)=>({value:l.catalogItemId||l.sku||l.name,label:l.name})))]),[catalog,operations]);
  const serviceOptions=useMemo(()=>unique([...catalog.filter(c=>c.kind==='servico'||c.category==='Serviço').map(c=>({value:c.catalogItemId||c.sku||c.name,label:c.name})),...operations.filter(o=>o.type==='ordem_servico').flatMap(o=>(o.serviceOrder?.lines||[]).map((l:Item)=>({value:l.catalogItemId||l.sku||l.name,label:l.name})))]),[catalog,operations]);
+ const categoryOptions=nomesCategoriasCatalogo(catalog.filter(item => item.category !== 'Serviço').map(item => item.catalogCategory))
+  .map(nome => ({value:nome,label:nome}));
+ const categoriesForReport = new Set((filters.categories ?? []).map(normalizarTexto));
+ const productsForCategory = catalog.filter(item => item.category !== 'Serviço'
+  && (!categoriesForReport.size || categoriesForReport.has(normalizarTexto(item.catalogCategory))));
+ const subcategoryOptions = opcoesSubcategoriasCatalogo(productsForCategory.flatMap(item => item.catalogSubcategories ?? []), categoryOptions.map(option => option.label));
  const sellerOptions=unique(operations.map(o=>({value:o.order?.seller||o.serviceOrder?.technician||'Não informado',label:o.order?.seller||o.serviceOrder?.technician||'Não informado'})));
- const change=(key:keyof ReportFilters,value:string|string[])=>{setConfigs(current=>({...current,[id]:{...(current[id]||freshReportFilters()),[key]:value}}));setError('');};
+ const change=(key:keyof ReportFilters,value:string|string[])=>{setConfigs(current=>({...current,[id]:{...(current[id]||freshReportFilters()),...(key==='categories'?{subcategories:[]}:{}),[key]:value}}));setError('');};
  const choose=(next:string)=>{setId(next);setError('');};
  const alignConfiguration=(event:SyntheticEvent<HTMLFormElement>)=>{
   const target=event.target;
@@ -55,7 +62,7 @@ export default function CommercialReports({payments,operations,clients,catalog,r
  const fixedBilled=['billing','products','client-products','clients-ranking','sellers','product-margin','services'].includes(id);
  const statuses=id==='receivables'?['Em aberto','Vence hoje','Atrasado','Recebido parcial','Recebido','Estornado']:id==='clients'?unique(clients.map(c=>({value:c.status,label:c.status}))).map(c=>c.value):id==='fiscal'?unique(fiscalDrafts.map(f=>({value:f.status,label:f.status}))).map(c=>c.value):['Rascunho','Confirmado','Em separação','Faturado','Cancelado','Devolvido','Concluído'];
  const methods=paymentFilterOptions(payments, [...operations.map(o=>o.order?.paymentMethod||o.serviceOrder?.paymentMethod), ...receivables.map(r=>r.method)]);
- const labels=Object.fromEntries([...clientOptions,...productOptions,...serviceOptions,...methods].map(o=>[o.value,o.label]));
+ const labels=Object.fromEntries([...clientOptions,...productOptions,...serviceOptions,...methods,...opcoesSubcategoriasCatalogo(catalog.flatMap(item => item.catalogSubcategories ?? []), categoryOptions.map(option => option.label))].map(o=>[o.value,o.label]));
  const generate=()=>{if(!active||!can('reports.view'))return;const message=validateReportFilters(filters);if(message){setError(message);return;}try{const snapshot=buildCommercialReport(input);setDocument(snapshot);setPage(0);setResult(true);setError('');const url=new URL(window.location.href);url.hash='relatorio-gerado';window.history.pushState({...window.history.state,avantaReportSession:session.current},'',url);onResultChange(true);window.scrollTo({top:0,behavior:'instant'});}catch(e){setError(e instanceof Error?e.message:'Não foi possível gerar o relatório.');}};
  const back=()=>{if(busy)return;if(window.history.state?.avantaReportSession===session.current)window.history.back();else{setResult(false);onResultChange(false);}setError('');};
  const exportFile=async(format:'pdf'|'xlsx')=>{
@@ -91,6 +98,8 @@ export default function CommercialReports({payments,operations,clients,catalog,r
     <div className="report-filter-grid">
      {!['stock','sellers'].includes(id)&&<EntityFilter key={`${id}-clients`} label="Clientes" value={filters.clients} options={clientOptions} onChange={v=>change('clients',v)}/>}
      {['orders','billing','products','client-products','product-margin','stock'].includes(id)&&<EntityFilter key={`${id}-products`} label="Produtos" value={filters.products} options={productOptions} onChange={v=>change('products',v)}/>}
+     {['products','client-products','product-margin','stock'].includes(id)&&<Multi key={`${id}-categories`} label="Categorias" value={filters.categories ?? []} options={categoryOptions} onChange={v=>change('categories',v)}/>}
+     {['products','client-products','product-margin','stock'].includes(id)&&subcategoryOptions.length>0&&<Multi key={`${id}-subcategories`} label="Subcategorias" value={filters.subcategories ?? []} options={subcategoryOptions} onChange={v=>change('subcategories',v)}/>}
      {id==='services'&&<EntityFilter key={`${id}-services`} label="Serviços" value={filters.products} options={serviceOptions} onChange={v=>change('products',v)}/>}
      {id!=='stock'&&<><label className="field"><span>Data inicial</span><input type="date" name="reportFrom" value={filters.from} onInput={e=>change('from',e.currentTarget.value)} onChange={e=>change('from',e.target.value)}/></label><label className="field"><span>Data final</span><input type="date" name="reportTo" value={filters.to} onInput={e=>change('to',e.currentTarget.value)} onChange={e=>change('to',e.target.value)}/></label></>}
      {['orders','quotes','billing','products','client-products','clients-ranking','sellers','product-margin','services'].includes(id)&&<Multi label={id==='services'?'Técnicos':'Vendedores'} value={filters.sellers} options={sellerOptions} onChange={v=>change('sellers',v)}/>}

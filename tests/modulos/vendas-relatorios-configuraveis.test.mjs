@@ -54,3 +54,36 @@ test('estoque usa saldo físico real do catálogo e exclui serviços e itens sem
  const doc=build('stock',{catalog:[{sku:'P1',name:'Produto',category:'Produto acabado',trackStock:true,current:12,reserved:3,available:9,unit:'un',cost:7},{sku:'S1',name:'Serviço',category:'Serviço',trackStock:false,current:0}]});
  assert.equal(doc.rows.length,1);assert.equal(doc.rows[0].physical,12);assert.equal(doc.rows[0].available,9);assert.equal(doc.rows[0].cost,undefined);
 });
+
+test('filtra linhas e estoque pela categoria do catálogo sem mudar o rateio do pedido', () => {
+ const original = operation();
+ const extra = {sku:'P2',name:'Item de outra categoria',kind:'produto',unit:'un',quantity:1,unitPrice:90};
+ const catalog = [
+  {catalogItemId:'p1',sku:'P1',catalogCategory:'Material de Apoio',trackStock:true},
+  {catalogItemId:'p2',sku:'P2',catalogCategory:'Embalagens',trackStock:true},
+ ];
+ const filters = {...freshReportFilters(),categories:[' material de apoio ']};
+ const products = build('products',{operations:[{...original,order:{...original.order,lines:[...original.order.lines,extra]}}],catalog,filters});
+ assert.deepEqual(products.rows.map(row => [row.sku,row.category,row.value]), [['P1','Material de Apoio',85]]);
+ assert.equal(products.totals.value,85);
+ assert.deepEqual(build('stock',{catalog,filters}).rows.map(row => row.sku), ['P1']);
+});
+
+test('subcategoria distingue nomes iguais entre categorias e mantém o rateio das demais linhas', () => {
+ const original = operation();
+ const extra = {catalogItemId:'p2',sku:'P2',name:'Outro produto',kind:'produto',unit:'un',quantity:1,unitPrice:90};
+ const catalog = [
+  {catalogItemId:'p1',sku:'P1',catalogCategory:'Linha Home Care',catalogSubcategories:[
+   {id:'s1',nome:'Seu Jeito'},{id:'s3',nome:'Kits'},
+  ],trackStock:true},
+  {catalogItemId:'p2',sku:'P2',catalogCategory:'Linha Profissional',catalogSubcategories:[
+   {id:'s2',nome:'Seu Jeito'},
+  ],trackStock:true},
+ ];
+ const filters = {...freshReportFilters(),subcategories:['s1']};
+ const options = {operations:[{...original,order:{...original.order,lines:[...original.order.lines,extra]}}],catalog,filters};
+ const products = build('products',options);
+ assert.deepEqual(products.rows.map(row => [row.sku,row.subcategory,row.value]), [['P1','Kits, Seu Jeito',85]]);
+ assert.deepEqual(build('stock',options).rows.map(row => row.sku), ['P1']);
+ assert.equal(build('products',{...options,filters:{...filters,categories:['Linha Profissional']}}).rows.length,0);
+});

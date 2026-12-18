@@ -46,6 +46,12 @@ const boolActive = (value) => !['inativo', 'não', 'nao', 'false', '0'].includes
 // Preserva vírgula decimal do CSV brasileiro; a conversão é feita por number().
 const cadastroBook = XLSX.readFile(csvPath, { raw: true });
 const cadastroRows = XLSX.utils.sheet_to_json(cadastroBook.Sheets[cadastroBook.SheetNames[0]], { defval: '' });
+const categoriasVhsys = new Map([
+  ['144085', 'Embalagens'],
+  ['34478', 'Linha Home Care'],
+  ['34477', 'Linha Profissional'],
+  ['119776', 'Material de Apoio'],
+]);
 const ignoredNames = new Set(['ESCOVA TRILISS - BRANCA', 'SAQUE']);
 const seenSkus = new Set();
 const products = [];
@@ -59,7 +65,7 @@ for (const row of cadastroRows) {
     tipo_item: text(row['Tipo (Produto/Servico)']).toLocaleLowerCase('pt-BR').startsWith('serv') ? 'servico' : 'produto',
     nome: name,
     marca: text(row['Marca (25)']),
-    categoria: text(row['ID Categoria']),
+    categoria: categoriasVhsys.get(text(row['ID Categoria'])) ?? text(row['ID Categoria']),
     descricao: text(row.Observações),
     preco_custo: number(row['Valor Custo']),
     preco_venda: number(row['Valor Venda (Tabela Padrão)']),

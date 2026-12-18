@@ -1,3 +1,5 @@
+import type { SubcategoriaCatalogo } from '@/app/lib/categorias-catalogo';
+
 export type ItemCatalogoVendas = {
   id: string;
   sku: string;
@@ -5,6 +7,8 @@ export type ItemCatalogoVendas = {
   nome: string;
   descricao: string;
   categoria: string;
+  categoriaCadastro?: string;
+  subcategorias?: SubcategoriaCatalogo[];
   unidade: string;
   preco: number;
   controlaEstoque: boolean;
