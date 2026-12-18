@@ -2922,7 +2922,6 @@ button[data-action-emphasis]:focus-visible {
 .danfe-label-body { display:grid; grid-template-columns:minmax(224px,1fr) minmax(0,1.8fr); gap:20px; align-items:start; }
 .danfe-label-body .form-error { grid-column:1 / -1; }
 .danfe-label-options { display:grid; gap:8px; align-items:start; }
-.danfe-label-options > button { justify-self:start; }
 .danfe-label-options > small { color:var(--muted); }
 .danfe-label-switch { display:flex; justify-content:space-between; align-items:center; gap:12px; }
 .danfe-label-switch-text { font-size:0.875rem; }

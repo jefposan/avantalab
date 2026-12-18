@@ -1,3 +1,8 @@
+## 3.4.0.177 — Vendas e Serviços: padronizar a etiqueta DANFE em 100 × 150 mm
+
+- Na abertura, a etiqueta usa 100 × 150 mm para chaves numéricas e 125 × 150 mm para chaves alfanuméricas.
+- O botão **Sem valores** foi retirado. As chaves começam desligadas e permitem escolher o que aparece no PDF.
+
 ## 3.4.0.176 — Vendas e Serviços: liberar a geração da etiqueta e indicar falhas
 
 - Registra a autorização da resposta direta do DANFE Simplificado na auditoria da guarda fiscal.

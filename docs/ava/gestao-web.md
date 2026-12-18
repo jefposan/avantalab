@@ -1,8 +1,10 @@
-<!-- ava-version: 3.4.0.176 -->
+<!-- ava-version: 3.4.0.177 -->
+
+> Revisão 3.4.0.177. Para chaves numéricas, a etiqueta do DANFE Simplificado abre em **100 × 150 mm**, com as chaves de exibição desligadas. Ative as opções de que precisar. Para chaves alfanuméricas, o formato disponível é **125 × 150 mm**.
 
 > Revisão 3.4.0.176. Na etiqueta do DANFE Simplificado, leia o aviso exibido no painel. Se houver uma referência no aviso, informe-a ao suporte para localizar a etapa que falhou.
 
-> Revisão 3.4.0.175. Em **Vendas e Serviços → Notas Fiscais**, abra **Ações → Imprimir DANFE Simplificado – Etiqueta** numa NF-e autorizada. Selecione o formato, confira a prévia e imprima em tamanho real (100%). Use **Sem valores** para ocultar total e produtos. Os três controles permitem exibir total, produtos e valores dos itens separadamente. O DANFE convencional fica disponível em **Imprimir DANFE**.
+> Revisão 3.4.0.175. Em **Vendas e Serviços → Notas Fiscais**, abra **Ações → Imprimir DANFE Simplificado – Etiqueta** numa NF-e autorizada. Selecione o formato, confira a prévia e imprima em tamanho real (100%). A etiqueta abre sem total nem produtos. Use as chaves para exibir total, produtos e valores dos itens. O DANFE convencional fica disponível em **Imprimir DANFE**.
 
 > Revisão 3.4.0.173: Em Pendências de Anúncios Marketplace, OK nos cancelamentos e Dispensar aviso baixam o item para toda a equipe da empresa. Se o anúncio estiver indisponível, Conferir abre o pedido quando identificado. Ações de anúncio já confirmadas saem da lista. Se o Online estiver indisponível, Conferir e ajustar abre a ficha em Todos os estoques.
 

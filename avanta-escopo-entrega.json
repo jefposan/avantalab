@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "3949655ef7229b235147d38740f1540880461b7e",
+  "baseSha": "2ede3f9fbe0daf6f28eeefa577cb9fdd6b80c8d0",
   "configuracoesAlteradas": [],
   "resumos": {
-    "vendas": "corrigir a geração do DANFE Simplificado e informar o motivo de falhas"
+    "vendas": "usar etiqueta DANFE de 100 × 150 mm por padrão e retirar o botão Sem valores"
   }
 }

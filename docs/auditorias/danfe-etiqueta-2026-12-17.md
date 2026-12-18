@@ -1,6 +1,6 @@
 # DANFE Simplificado – Etiqueta
 
-A opção fica em **Vendas e Serviços → Notas Fiscais → Ações → Imprimir DANFE Simplificado – Etiqueta** e nos detalhes da NF-e autorizada. Começa com **Sem valores**. Preencher as opções altera somente o PDF. Use **Tamanho real (100%)** na impressão e selecione no driver o tamanho físico escolhido.
+A opção fica em **Vendas e Serviços → Notas Fiscais → Ações → Imprimir DANFE Simplificado – Etiqueta** e nos detalhes da NF-e autorizada. Abre em 100 × 150 mm para chaves numéricas e em 125 × 150 mm para chaves alfanuméricas, com as chaves de exibição desligadas. Preencher as opções altera somente o PDF. Use **Tamanho real (100%)** na impressão e selecione no driver o tamanho físico escolhido.
 
 ## Referências
 

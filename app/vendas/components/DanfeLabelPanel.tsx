@@ -87,7 +87,8 @@ export default function DanfeLabelPanel({ accessKey, origin, emissionId, onClose
   const id = useId();
   const availableFormats = formats.filter(([format]) => allowsDanfeLabelFormat(format, accessKey));
   const [options, setOptions] = useState<DanfeLabelOptions>(() => ({
-    format: availableFormats[0][0], showItems: false, showTotal: false, showItemValues: false,
+    format: allowsDanfeLabelFormat('100x150', accessKey) ? '100x150' : availableFormats[0][0],
+    showItems: false, showTotal: false, showItemValues: false,
   }));
   const [result, setResult] = useState<{ options: DanfeLabelOptions; blob?: Blob; url?: string; error?: string }>();
   const [attempt, setAttempt] = useState(0);
@@ -147,8 +148,6 @@ export default function DanfeLabelPanel({ accessKey, origin, emissionId, onClose
           <ChaveAtivacao aria-labelledby={id + '-items'} somenteChave checked={options.showItems} disabled={printing} onChange={showItems => apply({ showItems, ...(!showItems ? { showItemValues: false } : {}) })}/></div>
         {options.showItems && <div className="danfe-label-switch"><span className="danfe-label-switch-text" id={id + '-prices'}>Exibir valores dos itens</span>
           <ChaveAtivacao aria-labelledby={id + '-prices'} somenteChave checked={options.showItemValues} disabled={printing} onChange={showItemValues => apply({ showItemValues })}/></div>}
-        <BotaoAcaoCompacto variante="secundario" aria-pressed={!options.showTotal && !options.showItems && !options.showItemValues}
-          disabled={printing} onClick={() => apply({ showTotal: false, showItems: false, showItemValues: false })}>Sem valores</BotaoAcaoCompacto>
         <small>Use tamanho real (100%) na impressão.</small>
       </div>
       <section aria-label="Pré-visualização da etiqueta" className="danfe-label-preview">
