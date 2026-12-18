@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { createDefaultFiscalMatrix } from '../../app/vendas/lib/fiscal-matrix.mjs';
 import { GIFT_REMITTANCE_NATURE, configuredNoteCfop } from '../../app/vendas/lib/fiscal-cfop.mjs';
+import { normalizeFiscalNoteFields } from '../../app/vendas/lib/server/fiscal-note-fields.mjs';
 import { newFiscalNoteFields } from '../../app/vendas/lib/fiscal-note-editor.mjs';
 import { buildUnsignedNfeSpXml, prototypeDraftToNfeSpXmlInput } from '../../app/vendas/lib/nfe-sp-xml.mjs';
 import { createCommercialFiscalRuleResolver } from '../../app/vendas/lib/server/commercial-fiscal-rules.mjs';
@@ -84,6 +85,93 @@ test('a natureza única escolhe 5910 ou 6910, exige revisão fiscal e preserva o
   assert.equal((await validateNfeXmlAgainstXsd(xml.xml)).valid, true);
 });
 
+test('checkout manual sem matriz: valida a combinação e só chega ao transporte simulado após validar o XML', async () => {
+  const resolve = createCommercialFiscalRuleResolver({
+    repository: { getPublished: async () => assert.fail('O modo manual independe da matriz') },
+    issuerResolver: async () => issuer,
+  });
+  const nature = 'Remessa de brindes a cliente';
+  const interstate = { ...customer, stateRegistrationIndicator: '1', stateRegistration: '12345678', consumerFinal: false,
+    address: { ...customer.address, state: 'RJ', city: 'Rio de Janeiro', cityCode: '3304557', postalCode: '20040002' } };
+  const calls = [];
+  let preparedXml = '';
+  let emission;
+  const checkout = async (manualCfop, operationNature = nature, noteItems = items, noteCustomer = interstate) => {
+    calls.length = 0;
+    emission = { id: emissionId, state: 'draft', environment: 'homologacao', version: 1 };
+    const normalized = normalizeFiscalNoteFields({ ...fiscalForm, cfopMode:'manual', manualCfop });
+    assert.equal(normalized.valid, true, JSON.stringify(normalized.errors));
+    const draft = { id:draftId, companyId, originType:'avulsa', documentType:'nfe', status:'pronto',
+      issuerSnapshot:issuer, customerSnapshot:noteCustomer, itemsSnapshot:noteItems,
+      totalsSnapshot:{ total:50, subtotalGross:50, itemDiscount:0, generalDiscount:0, freight:0, insurance:0,
+        otherExpenses:0, operationNature, fiscalForm:normalized.fields },
+      paymentSnapshot:{ method:'Boleto', amount:50, installments:3 } };
+    return runFiscalCheckout({context,input:{action:'issue',draftId,idempotencyKey:'teste-cfop-manual-local'},runtime:{
+      fiscalExecution:{environment:'homologacao',transmissionAllowed:true,productionTransmissionAllowed:false},
+      fiscalDraftRepository:{get:async()=>({...draft,emission})},
+      nfePreparationService:{prepare:async()=>{
+        const rules = await resolve({ companyId, documentType:'nfe', issuer, customer:noteCustomer,
+          items:noteItems, operationNature, fiscalForm:normalized.fields });
+        if (!rules.valid) return {ok:false,errors:rules.errors};
+        assert.equal(rules.ruleId,'nfe-cfop-manual');
+        assert.equal(rules.matrixReviewConfirmed,false);
+        assert.equal(rules.manualCfopValidated,true);
+        const mapped = buildCommercialNfePreparationInput({ draft, emission }, rules, 'cfop-manual-teste', '2026-12-17T12:00:00-03:00');
+        const input = prototypeDraftToNfeSpXmlInput({ ...mapped, draft:{...mapped.draft,series:'1'},
+          config:{...mapped.config,documentStage:'signature',testDocumentNumber:'2',testNumericCode:'12345678'} });
+        const xml = buildUnsignedNfeSpXml(input,{environment:'homologacao'});
+        if (!xml.valid) return {ok:false,errors:xml.errors};
+        const schema = await validateNfeXmlAgainstXsd(xml.xml);
+        if (!schema.valid) return {ok:false,errors:schema.errors};
+        preparedXml=xml.xml;
+        calls.push('validação');
+        emission={...emission,state:'prepared',version:2};
+        return {ok:true};
+      }},
+      nfeNumberReservationService:{reserve:async()=>{
+        calls.push('reserva simulada');
+        emission={...emission,state:'number_reserved',version:3,series:'1',number:2};
+        return {ok:true};
+      }},
+      nfeAutomaticIssuanceService:{continue:async()=>{
+        calls.push('envio simulado');
+        emission={...emission,state:'authorized',version:4};
+        return {ok:true,result:{...emission,emissionId,transmitted:true,submitted:true,signed:true,persisted:true}};
+      }},
+    }});
+  };
+
+  const ok = await checkout('6910');
+  assert.equal(ok.ok,true,JSON.stringify(ok));
+  assert.deepEqual(calls,['validação','reserva simulada','envio simulado']);
+  assert.match(preparedXml,/<natOp>Remessa de brindes a cliente<\/natOp>/);
+  assert.match(preparedXml,/<CFOP>6910<\/CFOP>/);
+  assert.match(preparedXml,/<tPag>90<\/tPag><vPag>0\.00<\/vPag>/);
+  assert.doesNotMatch(preparedXml,/<cobr>|<dup>/);
+
+  const sale = await checkout('6102', 'Venda de mercadoria');
+  assert.equal(sale.ok, true, JSON.stringify(sale));
+  assert.match(preparedXml, /<CFOP>6102<\/CFOP>/);
+  assert.match(preparedXml, /<tPag>15<\/tPag>/);
+  assert.deepEqual(calls,['validação','reserva simulada','envio simulado']);
+
+  for (const [code, title, field] of [
+    ['',nature,'manualCfop'], ['9999',nature,'manualCfop'],
+    ['5910',nature,'manualCfop'], ['6910','','operationNature'],
+    ['6102',GIFT_REMITTANCE_NATURE,'manualCfop'], ['6910','Venda de mercadoria','operationNature'],
+  ]) {
+    const rejected = await checkout(code,title);
+    assert.equal(rejected.field,field,JSON.stringify(rejected));
+    assert.deepEqual(calls,[]);
+  }
+  const fiscalItemPending = await checkout('6910', nature, [{ ...items[0], fiscal:{...items[0].fiscal,ncm:''} }]);
+  assert.equal(fiscalItemPending.field,'items',JSON.stringify(fiscalItemPending));
+  assert.deepEqual(calls,[]);
+  const recipientPending = await checkout('6910',nature,items,{...interstate,stateRegistration:''});
+  assert.equal(recipientPending.field,'recipient.stateRegistration',JSON.stringify(recipientPending));
+  assert.deepEqual(calls,[]);
+});
+
 test('PostgreSQL local: sem recebíveis, baixa avulsa somente depois da autorização e reaproveitamento da baixa do pedido', async () => {
   const db = new PGlite();
   const pool = { query: (...args) => db.query(...args), connect: async () => ({query: (...args) => db.query(...args), release() {}}) };
@@ -110,12 +198,15 @@ test('PostgreSQL local: sem recebíveis, baixa avulsa somente depois da autoriza
       repository: createPostgresStandaloneFiscalRepository({ pool }), customerResolver: async () => customer,
       catalogResolver: async () => ({ items: [product] }), issuerResolver: async () => issuer,
     });
-    const result = await draftService.create({ context, input: { draftId, customerId, fiscalForm, operationNature: GIFT_REMITTANCE_NATURE,
+    const manualForm = {...fiscalForm,cfopMode:'manual',manualCfop:'5910'};
+    const result = await draftService.create({ context, input: { draftId, customerId, fiscalForm:manualForm, operationNature:'Brinde ao cliente',
       items: [{ catalogItemId: productId, quantity: 2, unitPrice: 25 }],
       payment: { method: 'Boleto', installments: 3, firstDueDate: '2026-12-20' } } });
     assert.equal(result.ok, true, JSON.stringify(result.errors));
     const saved = (await db.query('select totais_retrato,pagamento_retrato from vendas_fiscal_rascunhos')).rows[0];
     assert.equal(saved.totais_retrato.total, 50);
+    assert.equal(saved.totais_retrato.operationNature, 'Brinde ao cliente');
+    assert.equal(saved.totais_retrato.fiscalForm.manualCfop, '5910');
     assert.deepEqual(saved.pagamento_retrato, { method: 'Sem pagamento', installments: 0, firstDueDate: '', notes: '' });
 
     const { rows: [location] } = await db.query('insert into vendas_estoque_locais(empresa_id,nome,codigo,padrao) values($1,$2,$3,true) returning id', [companyId, 'Principal', 'principal']);

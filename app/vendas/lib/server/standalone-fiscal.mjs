@@ -1,5 +1,5 @@
 import {validateNoteItem} from '../fiscal-note-item.mjs';
-import {officialCfop,isGiftRemittanceNature,GIFT_REMITTANCE_NATURE} from '../fiscal-cfop.mjs';
+import {officialCfop,isGiftRemittanceNote,GIFT_REMITTANCE_NATURE} from '../fiscal-cfop.mjs';
 import {normalizeElectronicPayment} from './fiscal-payment.mjs';
 import {normalizeFiscalNoteFields} from './fiscal-note-fields.mjs';
 import { createHash } from 'node:crypto';
@@ -43,8 +43,8 @@ export function createStandaloneFiscalService({ repository, customerResolver, ca
       }
       if (!UUID.test(input?.draftId || '') || (input?.fiscalDocument && input.fiscalDocument !== 'nfe')) return { ok: false, errors: [issue('AV-FISCAL-STANDALONE-INPUT', 'Revise os dados da NF-e avulsa.')] };
       const saveOnly=input.saveOnly===true;
-      const giftRemittance = isGiftRemittanceNature(input.operationNature);
-      if (giftRemittance) input = { ...input, operationNature: GIFT_REMITTANCE_NATURE, payment: { method: 'Sem pagamento', installments: 0, firstDueDate: '' } };
+      const giftRemittance = isGiftRemittanceNote(input.operationNature,input.fiscalForm);
+      if (giftRemittance) input = { ...input, ...(input.fiscalForm?.cfopMode === 'manual' ? {} : {operationNature:GIFT_REMITTANCE_NATURE}), payment: { method: 'Sem pagamento', installments: 0, firstDueDate: '' } };
       const form=normalizeFiscalNoteFields(input.fiscalForm);
       if(!form.valid&&(!saveOnly||!form.fields||Object.values(input.fiscalForm||{}).some(v=>typeof v!=='string'||v.length>2000)))return{ok:false,errors:form.errors.map(message=>issue('AV-FISCAL-FORM',message))};
       if(input.operationNature!==undefined&&(typeof input.operationNature!=='string'||(!saveOnly&&!input.operationNature.trim())||input.operationNature.length>60))return{ok:false,errors:[issue('AV-FISCAL-NATURE','Selecione uma natureza de operação válida.')]};

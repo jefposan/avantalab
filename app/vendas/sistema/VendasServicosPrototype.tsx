@@ -35,7 +35,7 @@ import NoteItemEditor,{type NoteItemDraft} from '../components/NoteItemEditor';
 import {type NoteItemOverrides} from '../lib/fiscal-note-item.mjs';
 import FiscalDefaultsPanel from '../components/FiscalDefaultsPanel';
 import FiscalBackupDialog from '../components/FiscalBackupDialog';
-import {officialCfop,cfopNature,cfopOperation,configuredNoteCfop,noteItemCfop,isGiftRemittanceNature,GIFT_REMITTANCE_NATURE} from '../lib/fiscal-cfop.mjs';
+import {officialCfop,cfopNature,cfopOperation,configuredNoteCfop,noteItemCfop,isGiftRemittanceNature,isGiftRemittanceNote,GIFT_REMITTANCE_NATURE,validateManualNoteCfop} from '../lib/fiscal-cfop.mjs';
 import { nfeRtcDraftStatus } from '../lib/nfe-rtc-status.mjs';
 import type { NfeDraftPreviewInput } from '../lib/nfe-draft-preview';
 import { NoteOperationFields, NoteTransportFields, NoteDetailsFields, NoteObservationsFields, NoteWithholdingFields, type NoteFields, type FiscalNoteEditorOptions } from '../components/FiscalNoteBlocks';
@@ -1581,7 +1581,7 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
   const natureEditedRef=useRef(Boolean(initialOrder?.operationNature));
   const suggestedNature=(name:string,customerId?:string)=>{const client=clienteDoRegistro(clientRecords,{client:name,customerId});if(!client)return '';const context=fiscalOperationContext({id:'suggestion',client:name,item:'',total:0,documentType:'nfe',sourceLabel:'Nota avulsa'},client,settings.company);const code=configuredNoteCfop({matrix:settings.fiscal.matrix,context,defaults:fiscalEditor?.companyCfops});const entry=officialCfop(code);if(entry)return cfopNature(entry);const resolution=resolveFiscalMatrixRule({matrix:settings.fiscal.matrix,documentType:'nfe',...context});return resolution.reviewed?resolution.rule?.operationNature||'':'';};
   const [operationNature, setOperationNature] = useState(()=>initialOrder?.operationNature || (fiscalEditor?suggestedNature(initialRecord?.client||initialClient):'Venda de mercadoria'));
-  const giftRemittance = Boolean(fiscalEditor && isGiftRemittanceNature(operationNature));
+  const giftRemittance = Boolean(fiscalEditor && isGiftRemittanceNote(operationNature,noteFields));
   const notePaymentMethod = giftRemittance ? 'Sem pagamento' : paymentMethod;
   const paymentScheduleDisabled = bonified || consigned || giftRemittance;
   const [notes, setNotes] = useState(initialOrder?.notes || '');
@@ -1631,7 +1631,9 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
   const officialNature=officialCfop(operationNature,noteFields.issueDate||undefined);
   const noteContext={...operationContext,destination:effectiveDestination,operation:giftRemittance?'Remessa':officialNature?cfopOperation(officialNature):operationContext.operation,issuePurpose:({'1':'Normal','2':'Complementar','3':'Ajuste','4':'Devolução'} as Record<string,string>)[noteFields.purpose],presence:noteFields.presence==='1'||noteFields.presence==='5'?'Presencial':noteFields.presence==='2'?'Internet':noteFields.presence==='0'?'Não aplicável':'Não presencial'};
   const fiscalDefaults = fiscalEditor || companyFiscalDefaults;
-  const operationCfop=configuredNoteCfop({matrix:settings.fiscal.matrix,context:noteContext,nature:operationNature,direction:noteFields.direction,date:noteFields.issueDate||undefined,defaults:fiscalDefaults?.companyCfops});
+  const manualFiscal = Boolean(fiscalEditor && noteFields.cfopMode === 'manual');
+  const fixedNoteCfop = giftRemittance || manualFiscal;
+  const operationCfop=manualFiscal ? noteFields.manualCfop : configuredNoteCfop({matrix:settings.fiscal.matrix,context:noteContext,nature:operationNature,direction:noteFields.direction,date:noteFields.issueDate||undefined,defaults:fiscalDefaults?.companyCfops});
   const taxForLine = (line: OrderLine) => {
     const product = registeredProducts[line.catalogItemId || ''] || catalogRecords.find(item => item.catalogItemId === line.catalogItemId || item.sku === line.sku);
     const tax = product || correction?.draft.items.find(item => item.sku === line.sku);
@@ -1642,7 +1644,7 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
     );
     return {
       product, tax, code, override,
-      cfop: giftRemittance ? operationCfop : noteItemCfop({ manual: override?.cfop, product: tax, operationCfop, destination: effectiveDestination }),
+      cfop: fixedNoteCfop ? operationCfop : noteItemCfop({ manual: override?.cfop, product: tax, operationCfop, destination: effectiveDestination }),
     };
   };
   const savedProduct = (product: ProdutoCustos) => {
@@ -1786,7 +1788,14 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
   const finish = async (status: 'Rascunho' | 'Confirmado', issue = false, keepOpen = false) => {
     if (savingFiscal || fiscalAuthorized || finishBusyRef.current) return;
     setFiscalSaveTitle(issue ? 'Não foi possível emitir' : 'Não foi possível salvar');
-    if(issue&&!fiscalAttemptLocked&&fiscalEditor&&(!operationNature.trim()||(!giftRemittance&&!officialCfop(operationNature,noteFields.issueDate||undefined)&&!settings.fiscal.matrix.rules.some(rule=>rule.active&&rule.reviewed&&rule.documentType==='nfe'&&rule.operationNature===operationNature)))){setSubmitted(true);showIssue({ok:false,field:'operationNature',message:'Selecione uma natureza com regra fiscal ativa e publicada neste perfil.'});return;}
+    if (issue && !fiscalAttemptLocked && manualFiscal && selectedClient) {
+      const {issue: manualIssue} = validateManualNoteCfop({
+        code:noteFields.manualCfop, nature:operationNature, destination:operationContext.destination,
+        direction:noteFields.direction, purpose:noteFields.purpose, date:noteFields.issueDate||undefined,
+      });
+      if (manualIssue) { setSubmitted(true); showIssue({ok:false,...manualIssue}); return; }
+    }
+    if(issue&&!fiscalAttemptLocked&&fiscalEditor&&!manualFiscal&&(!operationNature.trim()||(!giftRemittance&&!officialCfop(operationNature,noteFields.issueDate||undefined)&&!settings.fiscal.matrix.rules.some(rule=>rule.active&&rule.reviewed&&rule.documentType==='nfe'&&rule.operationNature===operationNature)))){setSubmitted(true);showIssue({ok:false,field:'operationNature',message:'Selecione uma natureza com regra fiscal ativa e publicada neste perfil.'});return;}
     if(issue&&!fiscalAttemptLocked&&fiscalEditor&&previewIssues.length){setSubmitted(true);showIssue({ok:false,message:previewIssues[0]});return;}
     if (status === 'Confirmado' && !orderReady && !fiscalAttemptLocked && (!fiscalOnly||issue)) {
       setSubmitted(true);
@@ -1921,9 +1930,9 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
       const product=registeredProducts[line.catalogItemId||'']||catalogRecords.find(item=>item.catalogItemId===line.catalogItemId||item.sku===line.sku);
       const base=product||correction?.draft.items.find(item=>item.sku===line.sku);
       const taxCode=(key:'icmsCode'|'pisCst'|'cofinsCst')=>base?.useCompanyFiscal===true?fiscalDefaults?.companyTaxes?.[key]||base?.[key]||'':base?.[key]||fiscalDefaults?.companyTaxes?.[key]||'';
-      const defaults:NoteItemOverrides={name:line.name,unit:base?.unit||line.unit,ncm:base?.ncm||'',cfop:noteItemCfop({product:base,operationCfop,destination:effectiveDestination}),taxableUnit:base?.taxableUnit||line.unit,originCode:base?.fiscalOriginCode||fiscalEditor?.companyTaxes?.originCode||'',icmsCode:taxCode('icmsCode'),pisCst:taxCode('pisCst'),cofinsCst:taxCode('cofinsCst'),ipiCst:base?.useCompanyFiscal===true?fiscalEditor?.companyTaxes?.ipiCst||'':base?.ipiCst||fiscalEditor?.companyTaxes?.ipiCst||'',ipiLegalCode:base?.useCompanyFiscal===true?fiscalEditor?.companyTaxes?.ipiLegalCode||'':base?.ipiLegalCode||fiscalEditor?.companyTaxes?.ipiLegalCode||''};
-      const initial:NoteItemDraft={...defaults,...Object.fromEntries(Object.entries(itemTax[line.sku]?.noteItem||{}).filter(([key,value])=>!['originCode','icmsCode','pisCst','cofinsCst'].includes(key)||Boolean(value.trim()))),name:line.name,unit:line.unit,ncm:itemTax[line.sku]?.ncm||defaults.ncm,cfop:itemTax[line.sku]?.cfop??defaults.cfop,quantity:line.quantity,unitPrice:line.unitPrice,unitDiscount:line.unitDiscount};
-      return <Dialog open title={`Item nesta nota: ${line.name}`} description="Ajustes exclusivos desta nota fiscal." onClose={()=>setEditingNoteItemId(null)}><NoteItemEditor key={line.id} cfopLocked={giftRemittance} initial={initial} defaults={defaults} sku={line.sku} simples={settings.company.taxRegime.toLowerCase().includes('simples')} onApply={value=>{const {quantity,unitPrice,unitDiscount,...noteItem}=value;updateLine(line.id,{name:value.name,unit:value.unit,quantity,unitPrice,unitDiscount});setItemTax(current=>({...current,[line.sku]:{ncm:value.ncm,cfop:value.cfop,noteItem}}));setEditingNoteItemId(null);}} onCancel={()=>setEditingNoteItemId(null)} onCatalog={companyId&&product?.catalogItemId&&can('catalog.edit')?()=>{setEditingNoteItemId(null);setEditingProduct(product);}:undefined}/></Dialog>;
+      const defaults:NoteItemOverrides={name:line.name,unit:base?.unit||line.unit,ncm:base?.ncm||'',cfop:fixedNoteCfop?operationCfop:noteItemCfop({product:base,operationCfop,destination:effectiveDestination}),taxableUnit:base?.taxableUnit||line.unit,originCode:base?.fiscalOriginCode||fiscalEditor?.companyTaxes?.originCode||'',icmsCode:taxCode('icmsCode'),pisCst:taxCode('pisCst'),cofinsCst:taxCode('cofinsCst'),ipiCst:base?.useCompanyFiscal===true?fiscalEditor?.companyTaxes?.ipiCst||'':base?.ipiCst||fiscalEditor?.companyTaxes?.ipiCst||'',ipiLegalCode:base?.useCompanyFiscal===true?fiscalEditor?.companyTaxes?.ipiLegalCode||'':base?.ipiLegalCode||fiscalEditor?.companyTaxes?.ipiLegalCode||''};
+      const initial:NoteItemDraft={...defaults,...Object.fromEntries(Object.entries(itemTax[line.sku]?.noteItem||{}).filter(([key,value])=>!['originCode','icmsCode','pisCst','cofinsCst'].includes(key)||Boolean(value.trim()))),name:line.name,unit:line.unit,ncm:itemTax[line.sku]?.ncm||defaults.ncm,cfop:fixedNoteCfop?operationCfop:itemTax[line.sku]?.cfop??defaults.cfop,quantity:line.quantity,unitPrice:line.unitPrice,unitDiscount:line.unitDiscount};
+      return <Dialog open title={`Item nesta nota: ${line.name}`} description="Ajustes exclusivos desta nota fiscal." onClose={()=>setEditingNoteItemId(null)}><NoteItemEditor key={line.id} cfopLocked={fixedNoteCfop} initial={initial} defaults={defaults} sku={line.sku} simples={settings.company.taxRegime.toLowerCase().includes('simples')} onApply={value=>{const {quantity,unitPrice,unitDiscount,...noteItem}=value;updateLine(line.id,{name:value.name,unit:value.unit,quantity,unitPrice,unitDiscount});setItemTax(current=>({...current,[line.sku]:{ncm:value.ncm,cfop:value.cfop,noteItem}}));setEditingNoteItemId(null);}} onCancel={()=>setEditingNoteItemId(null)} onCatalog={companyId&&product?.catalogItemId&&can('catalog.edit')?()=>{setEditingNoteItemId(null);setEditingProduct(product);}:undefined}/></Dialog>;
     })()}
     {(editingProduct || creatingProduct) && companyId && <Dialog open title={creatingProduct ? 'Novo produto' : `Cadastro de ${editingProduct!.name}`} description="" onClose={closeProduct}><div className="dialog-body order-product-registration"><ProductRegistration companyId={companyId} initialNewType={creatingProduct?'produto':undefined} initialProductId={editingProduct?.catalogItemId} embeddedProduct onProductSaved={savedProduct} onProductCancel={()=>{setProductDirty(false);setEditingProduct(null);setCreatingProduct(false);}} onProductDirtyChange={setProductDirty} onProductBusyChange={setProductBusy}/></div></Dialog>}
     <ModalConfirmacao aberto={confirmProductClose} titulo="Descartar alterações do cadastro?" mensagem="As alterações não salvas deste produto serão descartadas. O pedido ou a nota permanecerá aberto." textoCancelar="Continuar editando" textoConfirmar="Descartar" variante="alerta" aoCancelar={()=>setConfirmProductClose(false)} aoConfirmar={()=>{setConfirmProductClose(false);setProductDirty(false);setEditingProduct(null);setCreatingProduct(false);}}/>
@@ -1937,7 +1946,7 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
       <div className="order-main" aria-busy={fiscalOnly && savingFiscal} inert={fiscalAttemptLocked || (fiscalOnly && savingFiscal)}>
         {fiscalEditor&&<NoteOperationFields value={noteFields} onChange={patchNoteFields} nature={operationNature} onNature={value=>{
           natureEditedRef.current=true;
-          const remittance = isGiftRemittanceNature(value);
+          const remittance = !manualFiscal && isGiftRemittanceNature(value);
           setOperationNature(remittance ? GIFT_REMITTANCE_NATURE : value);
           if (remittance) patchNoteFields({direction:'1',purpose:'1',destination:'auto'});
         }} natures={[...new Set(settings.fiscal.matrix.rules.filter(rule=>rule.documentType==='nfe'&&rule.active&&rule.reviewed).map(rule=>rule.operationNature))]}/>}
@@ -1980,7 +1989,7 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
                     <div className="order-inline-field order-inline-subtotal"><span>Subtotal (R$)</span><div className="order-inline-control"><output aria-label={`Subtotal de ${line.name}`} style={{fontSize:`${fittedNumericFontSize(formatLineNumber(lineTotal,true),100,12,11)}px`}}>{formatLineNumber(lineTotal,true)}</output></div></div>
                     <div className="order-item-actions"><button type="button" className="icon-button order-product-edit" disabled={fiscalOnly?fiscalAttemptLocked||!can('fiscal.prepare'):!companyId || !product?.catalogItemId || !can('catalog.edit')} onClick={()=>fiscalOnly?setEditingNoteItemId(line.id):product&&setEditingProduct(product)} aria-label={fiscalOnly?`Editar item de ${line.name} nesta nota`:`Editar cadastro de ${line.name}`} title={fiscalOnly?"Editar somente nesta nota":"Editar cadastro"}><Icon name="edit" size={16}/></button><button type="button" className="icon-button" onClick={()=>removeLine(line.id)} aria-label={`Remover ${line.name}`} title="Excluir item"><Icon name="close" size={16}/></button></div>
                   </div>
-                  {line.kind==='produto'&&<details className="order-item-taxes"><summary aria-label={`Tributos de ${line.name}${taxPending ? ' · Pendência fiscal' : ''}`}><Icon name="chevron" size={12}/><span className="tax-toggle-show">Tributos</span><span className="tax-toggle-hide">Ocultar tributos</span>{taxPending&&<Tooltip texto="Revise os dados fiscais deste item." posicao="bottom"><span className="order-item-tax-pending" role="img" aria-label="Pendência fiscal"><Icon name="warning" size={12}/></span></Tooltip>}</summary><dl className="order-item-tax-summary">{details.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{label==='CFOP'&&fiscalEditor?<input name="itemCfop" aria-label={`CFOP de ${line.name}`} inputMode="numeric" maxLength={4} value={cfop} readOnly={giftRemittance || undefined} autoComplete="off" onChange={event=>{const value=event.target.value.replace(/\D/g,'').slice(0,4);setItemTax(current=>({...current,[line.sku]:{ncm:current[line.sku]?.ncm||tax?.ncm||'',cfop:value,...(current[line.sku]?.noteItem?{noteItem:{...current[line.sku].noteItem!,cfop:value}}:{})}}));}}/>:value || '—'}</dd></div>)}</dl></details>}
+                  {line.kind==='produto'&&<details className="order-item-taxes"><summary aria-label={`Tributos de ${line.name}${taxPending ? ' · Pendência fiscal' : ''}`}><Icon name="chevron" size={12}/><span className="tax-toggle-show">Tributos</span><span className="tax-toggle-hide">Ocultar tributos</span>{taxPending&&<Tooltip texto="Revise os dados fiscais deste item." posicao="bottom"><span className="order-item-tax-pending" role="img" aria-label="Pendência fiscal"><Icon name="warning" size={12}/></span></Tooltip>}</summary><dl className="order-item-tax-summary">{details.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{label==='CFOP'&&fiscalEditor?<input name="itemCfop" aria-label={`CFOP de ${line.name}`} inputMode="numeric" maxLength={4} value={cfop} readOnly={fixedNoteCfop || undefined} autoComplete="off" onChange={event=>{const value=event.target.value.replace(/\D/g,'').slice(0,4);setItemTax(current=>({...current,[line.sku]:{ncm:current[line.sku]?.ncm||tax?.ncm||'',cfop:value,...(current[line.sku]?.noteItem?{noteItem:{...current[line.sku].noteItem!,cfop:value}}:{})}}));}}/>:value || '—'}</dd></div>)}</dl></details>}
                 </div>;
               })}
             </div>}
@@ -5842,19 +5851,19 @@ function FiscalView({ companyLogoUrl='', brand='#003e73', onStatusesChange, onSa
   const rulesForDocument = settings.fiscal.matrix.rules.filter((rule) => rule.active && rule.documentType === documentType);
   const fiscalRulesReady = Boolean(settings.fiscal.taxReviewConfirmed && settings.fiscal.matrix.reviewedBy && rulesForDocument.length && rulesForDocument.every((rule) => rule.reviewed));
   const emissionServiceReady = documentType === 'nfe' && execution?.transmissionAllowed === true;
-  const readyForIssue = companyReady && registrationReady && certificateReady && fiscalRulesReady && emissionServiceReady;
+  const readyForIssue = companyReady && registrationReady && certificateReady && emissionServiceReady;
   const readinessGuidance = certificateReady
     ? emissionServiceReady
-      ? 'O certificado e o serviço de emissão estão ativos. Conclua os dados e a revisão fiscal que ainda aparecem como pendentes.'
+      ? 'O certificado e o serviço de emissão estão ativos. Conclua os dados da empresa que ainda aparecem como pendentes.'
       : documentType === 'nfe'
         ? 'O certificado digital está ativo. O envio depende da disponibilidade do serviço no ambiente configurado.'
         : 'Neste piloto, somente NF-e possui executor fiscal. Selecione NF-e ou mantenha este documento apenas como preparação comercial.'
-    : 'Conclua os dados da empresa, a revisão fiscal e a instalação do certificado digital. A conexão segura será verificada antes da emissão.';
+    : 'Conclua os dados da empresa e instale o certificado digital. A conexão segura será verificada antes da emissão.';
   const readinessItems = [
     ['Dados da empresa', companyReady, 'CNPJ, regime tributário e endereço fiscal'],
     [documentType === 'nfse' ? 'Inscrição municipal' : 'Inscrição estadual', registrationReady, 'Cadastro necessário para este documento'],
     ['Certificado digital', certificateReady, certificateReady ? 'Certificado ativo' : 'Adicione o certificado nas configurações'],
-    ['Configuração fiscal', fiscalRulesReady, fiscalRulesReady ? 'Revisão concluída' : 'Revisão fiscal pendente'],
+    ['Regras automáticas', fiscalRulesReady || documentType === 'nfe', fiscalRulesReady ? 'Revisão concluída' : documentType === 'nfe' ? 'Preenchimento manual disponível' : 'Revisão fiscal pendente'],
     ['Serviço de emissão', emissionServiceReady, emissionServiceReady ? execution?.environment==='homologacao'?'NF-e de homologação disponível, sem valor fiscal':'NF-e disponível' : documentType === 'nfe' && execution?.statusServiceReady ? 'Consulta ativa; envio ainda bloqueado' : documentType === 'nfe' ? 'Guarda fiscal e executor ainda não liberados' : 'Documento sem executor neste piloto'],
   ] as const;
 
@@ -5951,7 +5960,8 @@ function FiscalView({ companyLogoUrl='', brand='#003e73', onStatusesChange, onSa
             };
             const match = resolveFiscalMatrixRule({ matrix: settings.fiscal.matrix, documentType: draft.documentType, ...ruleContext });
             const defaults = sameIssuer ? fiscalEditor?.companyCfops : undefined;
-            const operationCfop = configuredNoteCfop({matrix: settings.fiscal.matrix, context: ruleContext, nature: draft.operationNature, direction: note?.direction, date, defaults});
+            const fixedCfop = note?.cfopMode==='manual' || isGiftRemittanceNature(draft.operationNature);
+            const operationCfop = note?.cfopMode==='manual' ? note.manualCfop : configuredNoteCfop({matrix: settings.fiscal.matrix, context: ruleContext, nature: draft.operationNature, direction: note?.direction, date, defaults});
             const operationEntry = officialCfop(operationCfop, date);
             const nature = draft.operationNature || (match.reviewed ? match.rule?.operationNature : undefined) || (operationEntry ? cfopNature(operationEntry) : '');
             const taxes = sameIssuer ? fiscalEditor?.companyTaxes : undefined;
@@ -5968,7 +5978,7 @@ function FiscalView({ companyLogoUrl='', brand='#003e73', onStatusesChange, onSa
                 return {
                   ...item, ncm: override?.ncm || item.ncm, taxableUnit: override?.taxableUnit || item.taxableUnit,
                   originCode: override?.originCode || (item.useCompanyFiscal ? taxes?.originCode : undefined) || item.fiscalOriginCode,
-                  cfop: noteItemCfop({manual: item.noteCfopOverride || override?.cfop || undefined, product: item, operationCfop, destination}),
+                  cfop: fixedCfop ? operationCfop : noteItemCfop({manual: item.noteCfopOverride || override?.cfop || undefined, product: item, operationCfop, destination}),
                   icmsCode: code('icmsCode'), pisCst: code('pisCst'), cofinsCst: code('cofinsCst'),
                   ipiCst: code('ipiCst'), ipiLegalCode: code('ipiLegalCode'),
                 };

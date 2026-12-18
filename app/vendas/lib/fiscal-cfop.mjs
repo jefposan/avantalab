@@ -13,6 +13,9 @@ export function isGiftRemittanceNature(value) {
  const text = String(value || '').trim();
  return /^\s*[56]\.?910(?:\s*[-–—]|$)/.test(text) || normalized(text) === normalized(GIFT_REMITTANCE_NATURE);
 }
+export function isGiftRemittanceNote(nature, form) {
+ return isGiftRemittanceNature(nature) || (form?.cfopMode === 'manual' && ['5910','6910'].includes(form.manualCfop));
+}
 export function giftRemittanceCfop(destination, direction = '1', date) {
  const prefix = cfopPrefix(destination, direction);
  return prefix === '5' || prefix === '6' ? officialCfop(prefix + '910', date) : null;
@@ -32,6 +35,26 @@ export function cfopOperation(entry){
 }
 export function cfopPrefix(destination,direction='1'){
  return destination==='Dentro da UF'?(direction==='0'?'1':'5'):destination==='Fora da UF'?(direction==='0'?'2':'6'):destination==='Exterior'?(direction==='0'?'3':'7'):'';
+}
+/** Valida a escolha explícita da nota contra a tabela oficial e o destinatário. */
+export function validateManualNoteCfop({code,nature,destination,direction,purpose,date}) {
+ const fail = (field, message) => ({entry:null, issue:{field,message}});
+ if (!/^\d{4}$/.test(code || '')) return fail('manualCfop','Informe o CFOP manual com quatro dígitos.');
+ const entry = officialCfop(code,date);
+ if (!entry) return fail('manualCfop','Selecione um CFOP vigente para NF-e.');
+ const prefix = cfopPrefix(destination,direction);
+ if (!prefix || !entry.code.startsWith(prefix)) return fail('manualCfop','O CFOP informado não corresponde à UF de destino ou ao tipo de operação da nota.');
+ if (!nature?.trim() || nature.trim().length > 60 || /[\r\n\t]/.test(nature)) return fail('operationNature','Informe a natureza da operação com até 60 caracteres.');
+ const remittance = isGiftRemittanceNature(nature);
+ const codeInNature = nature.trim().match(/^(\d)\.?(\d{3})\s*(?:[-–—]|$)/);
+ const codedNature = codeInNature?.slice(1).join('');
+ const expected = remittance ? giftRemittanceCfop(destination,direction,date)?.code : codedNature;
+ if ((remittance || codedNature) && entry.code !== expected) return fail('manualCfop','Informe o CFOP correspondente à natureza da operação selecionada.');
+ const operation = cfopOperation(entry);
+ const prefixNature = normalized(nature).match(/^(venda|compra|remessa|retorno|devolucao|transferencia)\b/)?.[1];
+ if (prefixNature && operation !== 'Outra' && prefixNature !== normalized(operation) && !(prefixNature === 'remessa' && operation === 'Devolução')) return fail('operationNature','A descrição da natureza precisa corresponder à operação indicada pelo CFOP.');
+ if (((remittance || ['5910','6910'].includes(entry.code)) && purpose !== '1') || (entry.devolution && purpose !== '4')) return fail('purpose','Selecione uma finalidade compatível com o CFOP informado.');
+ return {entry,issue:null};
 }
 /** Only published company values; no hardcoded 5102/6102 or mutation of the matrix. */
 export function configuredNoteCfop({matrix,context,nature='',direction='1',date,defaults}={}){

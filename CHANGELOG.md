@@ -1,3 +1,8 @@
+## 3.4.0.182 — Vendas e Serviços: preencher a NF-e manualmente sem regra cadastrada
+
+- Em **Dados da nota**, escolha entre usar regras da empresa e preencher manualmente. No segundo modo, informe a natureza e o CFOP da própria nota e confira a tributação nos itens.
+- O modo manual valida o CFOP oficial, destino, tipo de operação, finalidade, destinatário, itens e XML antes da reserva e da transmissão. A remessa de bonificação, doação ou brinde preserva o valor fiscal e segue sem cobrança, com baixa única de estoque.
+
 ## 3.4.0.181 — Custos e Precificação: indicar o resultado ao salvar a ficha
 
 - O rodapé indica a gravação em andamento, confirma quando a ficha foi salva e mostra o motivo quando o cadastro exige correção. Em caso de falha na gravação dos custos após salvar o cadastro, identifica a etapa que continua pendente.

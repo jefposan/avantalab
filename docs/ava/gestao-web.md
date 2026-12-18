@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.181 -->
+<!-- ava-version: 3.4.0.182 -->
+
+> Revisão 3.4.0.182. Sem impacto operacional neste ambiente.
 
 > Revisão 3.4.0.181. Ao salvar a ficha de produto ou serviço em Custos e Precificação, acompanhe a gravação no rodapé. A ficha confirma o resultado ou indica o impedimento, preservando a edição. Se apenas o cadastro tiver sido salvo, o rodapé aponta a pendência na gravação dos custos.
 

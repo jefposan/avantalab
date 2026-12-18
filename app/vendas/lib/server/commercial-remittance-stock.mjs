@@ -1,4 +1,4 @@
-import { GIFT_REMITTANCE_NATURE, isGiftRemittanceNature } from '../fiscal-cfop.mjs';
+import { GIFT_REMITTANCE_NATURE, isGiftRemittanceNote } from '../fiscal-cfop.mjs';
 
 const authorizedStates = new Set(['authorized', 'artifacts_stored', 'danfe_ready']);
 const movementKey = emissionId => 'nfe-remessa:' + emissionId;
@@ -21,7 +21,7 @@ async function readNote(client, companyId, emissionId, lock = false) {
 }
 
 function isRemittance(note) {
-  return note?.document_type === 'nfe' && note.model === '55' && isGiftRemittanceNature(note.totals?.operationNature);
+  return note?.document_type === 'nfe' && note.model === '55' && isGiftRemittanceNote(note.totals?.operationNature,note.totals?.fiscalForm);
 }
 
 function tracksAuthorizedRemittance(note) {

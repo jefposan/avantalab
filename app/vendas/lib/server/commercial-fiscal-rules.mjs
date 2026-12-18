@@ -1,6 +1,6 @@
 import { situacaoIeDestinatario, validarConsumidorFinalNfe, validarIsentoNoXmlNfe } from '../nfe-recipient-ie.mjs';
 import {applyNoteItemFiscal,validateNoteItem} from '../fiscal-note-item.mjs';
-import {officialCfop,cfopNature,cfopOperation,cfopPrefix,GIFT_REMITTANCE_NATURE,isGiftRemittanceNature,giftRemittanceCfop} from '../fiscal-cfop.mjs';
+import {officialCfop,cfopNature,cfopOperation,cfopPrefix,GIFT_REMITTANCE_NATURE,isGiftRemittanceNote,giftRemittanceCfop,validateManualNoteCfop,CFOP_SOURCE} from '../fiscal-cfop.mjs';
 import { createHash } from 'node:crypto';
 import { resolverFiscalProduto } from '../../../lib/fiscal-produto.mjs';
 import { resolveFiscalMatrixRule, validateFiscalMatrixPublication } from '../fiscal-matrix.mjs';
@@ -275,11 +275,11 @@ function itemRule(item, rule, issuer, destination, direction='1',date) {
   const resolved = resolverFiscalProduto({ ...fiscal, unit: item.unit }, issuer, { destination, cfop });
   const applied = applyNoteItemFiscal(Object.fromEntries(Object.entries(resolved).filter(([key]) => key !== 'useCompanyFiscal')),fiscal.noteItemOverrides);
   // Revisão explícita da nota não altera a herança fiscal do produto nem da empresa.
-  if (rule.giftRemittance) applied.cfop = rule.cfopOverride;
+  if (rule.fixedNoteCfop) applied.cfop = rule.cfopOverride;
   else if (typeof fiscal.noteCfopOverride === 'string' && /^\d{4}$/.test(fiscal.noteCfopOverride)) applied.cfop = fiscal.noteCfopOverride;
   const missing = [];
   if(validateNoteItem(fiscal.noteItemOverrides))missing.push('ajustes válidos do item nesta nota');
-  if (!rule.giftRemittance && fiscal.noteCfopOverride && !officialCfop(fiscal.noteCfopOverride,date)) missing.push('CFOP vigente');
+  if (!rule.fixedNoteCfop && fiscal.noteCfopOverride && !officialCfop(fiscal.noteCfopOverride,date)) missing.push('CFOP vigente');
   if (!/^\d{8}$/.test(applied.ncm)) missing.push('NCM');
   const expectedPrefix = destination === 'Dentro da UF' ? (direction==='0'?'1':'5') : destination === 'Fora da UF' ? (direction==='0'?'2':'6') : (direction==='0'?'3':'7');
   if (!/^\d{4}$/.test(applied.cfop) || !expectedPrefix || !applied.cfop.startsWith(expectedPrefix)) missing.push('CFOP compatível com a UF de destino');
@@ -297,12 +297,15 @@ export function createCommercialFiscalRuleResolver({ repository, issuerResolver 
     if (!UUID.test(clean(companyId)) || documentType !== 'nfe') {
       return { valid: false, errors: [issue('AV-FISCAL-RULES-RESOLVE-INPUT', 'fiscal', 'A configuração fiscal solicitada é inválida.')] };
     }
+    const manual = fiscalForm?.cfopMode === 'manual';
     let configuration;
-    try { configuration = await repository.getPublished({ companyId }); }
-    catch { return { valid: false, errors: [issue('AV-FISCAL-RULES-UNAVAILABLE', 'fiscal', 'Não foi possível consultar as regras fiscais publicadas.')] }; }
-    if (!configuration || configuration.status !== 'publicada'
-      || !configuration.taxReviewConfirmed || !configuration.taxReformReviewConfirmed) {
-      return { valid: false, errors: [issue('AV-FISCAL-RULES-PENDING', 'fiscal', 'Publique as regras fiscais revisadas da empresa antes de validar a NF-e.')] };
+    if (!manual) {
+      try { configuration = await repository.getPublished({ companyId }); }
+      catch { return { valid: false, errors: [issue('AV-FISCAL-RULES-UNAVAILABLE', 'fiscal', 'Não foi possível consultar as regras fiscais publicadas.')] }; }
+      if (!configuration || configuration.status !== 'publicada'
+        || !configuration.taxReviewConfirmed || !configuration.taxReformReviewConfirmed) {
+        return { valid: false, errors: [issue('AV-FISCAL-RULES-PENDING', 'fiscal', 'Publique as regras fiscais revisadas da empresa antes de validar a NF-e pela matriz.')] };
+      }
     }
     if (typeof issuerResolver === 'function') {
       try {
@@ -314,20 +317,28 @@ export function createCommercialFiscalRuleResolver({ repository, issuerResolver 
     }
     const issuerState = clean(issuer?.state, 2).toUpperCase();
     const customerState = clean(customer?.address?.state || customer?.state, 2).toUpperCase();
-    const giftRemittance = isGiftRemittanceNature(operationNature);
+    const giftRemittance = isGiftRemittanceNote(operationNature,fiscalForm);
     const context = {
       operation: 'Venda',
-      destination: giftRemittance && customerState === 'EX' ? 'Exterior'
+      destination: (giftRemittance || manual) && customerState === 'EX' ? 'Exterior'
         : issuerState && customerState ? issuerState === customerState ? 'Dentro da UF' : 'Fora da UF' : 'Qualquer',
       recipientProfile: recipientProfile(customer),
       consumerFinal: consumerFinal(customer),
       presence: 'Não presencial',
       issuePurpose: 'Normal',
     };
-    let matrix=configuration.matrix;
-    const selectedCfop = giftRemittance
-      ? giftRemittanceCfop(context.destination, fiscalForm?.direction, fiscalForm?.issueDate || undefined)
-      : fiscalForm ? officialCfop(operationNature, fiscalForm.issueDate || undefined) : null;
+    const date = fiscalForm?.issueDate || undefined;
+    const manualSelection = manual ? validateManualNoteCfop({
+      code:fiscalForm.manualCfop, nature:operationNature, destination:context.destination,
+      direction:fiscalForm.direction, purpose:fiscalForm.purpose, date,
+    }) : null;
+    if (manualSelection?.issue) return { valid:false, errors:[issue(
+      'AV-FISCAL-MANUAL-CFOP', manualSelection.issue.field, manualSelection.issue.message,
+    )] };
+    let matrix=configuration?.matrix;
+    const selectedCfop = manualSelection?.entry ?? (giftRemittance
+      ? giftRemittanceCfop(context.destination, fiscalForm?.direction, date)
+      : fiscalForm ? officialCfop(operationNature, date) : null);
     if (giftRemittance && (!selectedCfop || fiscalForm?.purpose !== '1')) {
       return { valid: false, errors: [issue('AV-FISCAL-RULES-CFOP-DESTINATION', 'operationNature',
         'A remessa em bonificação, doação ou brinde exige NF-e normal de saída com destino no Brasil. Confira o endereço e a finalidade.')] };
@@ -335,14 +346,16 @@ export function createCommercialFiscalRuleResolver({ repository, issuerResolver 
     if(fiscalForm){
       context.issuePurpose=({'1':'Normal','2':'Complementar','3':'Ajuste','4':'Devolução'})[fiscalForm.purpose]||'Normal';
       context.presence=fiscalForm.presence==='1'||fiscalForm.presence==='5'?'Presencial':fiscalForm.presence==='2'?'Internet':fiscalForm.presence==='0'?'Não aplicável':'Não presencial';
-      const wanted=clean(operationNature,60);const named=matrix.rules.filter(rule=>rule.active&&rule.documentType==='nfe'&&clean(rule.operationNature,60)===wanted);
-      if(!wanted||(!selectedCfop&&!named.length))return{valid:false,errors:[issue('AV-FISCAL-RULES-NATURE','operationNature','Selecione uma natureza com regra fiscal ativa e publicada neste perfil.')]};
-      const operations=[...new Set(named.filter(rule=>rule.operation!=='Qualquer').map(rule=>rule.operation))];
-      if(!giftRemittance&&operations.length>1)return{valid:false,errors:[issue('AV-FISCAL-RULES-NATURE','operationNature','Diferencie o nome das naturezas que possuem operações fiscais diferentes.')]};
-      context.operation=selectedCfop?cfopOperation(selectedCfop):operations[0]||context.operation;
-      matrix = { ...matrix, rules: giftRemittance
-        ? matrix.rules.filter(rule => rule.operation === 'Remessa' && rule.reviewed && rule.cfopOverride === selectedCfop.code)
-        : selectedCfop ? matrix.rules : named };
+      if (!manual) {
+        const wanted=clean(operationNature,60);const named=matrix.rules.filter(rule=>rule.active&&rule.documentType==='nfe'&&clean(rule.operationNature,60)===wanted);
+        if(!wanted||(!selectedCfop&&!named.length))return{valid:false,errors:[issue('AV-FISCAL-RULES-NATURE','operationNature','Selecione uma natureza com regra fiscal ativa e publicada neste perfil.')]};
+        const operations=[...new Set(named.filter(rule=>rule.operation!=='Qualquer').map(rule=>rule.operation))];
+        if(!giftRemittance&&operations.length>1)return{valid:false,errors:[issue('AV-FISCAL-RULES-NATURE','operationNature','Diferencie o nome das naturezas que possuem operações fiscais diferentes.')]};
+        context.operation=selectedCfop?cfopOperation(selectedCfop):operations[0]||context.operation;
+        matrix = { ...matrix, rules: giftRemittance
+          ? matrix.rules.filter(rule => rule.operation === 'Remessa' && rule.reviewed && rule.cfopOverride === selectedCfop.code)
+          : selectedCfop ? matrix.rules : named };
+      }
       const destinationCode=context.destination==='Dentro da UF'?'1':context.destination==='Fora da UF'?'2':'3';
       if(fiscalForm.destination!=='auto'&&fiscalForm.destination!==destinationCode)return{valid:false,errors:[issue('AV-FISCAL-RULES-DESTINATION','destination','O destino selecionado não corresponde ao endereço do destinatário.')]};
     }
@@ -365,8 +378,8 @@ export function createCommercialFiscalRuleResolver({ repository, issuerResolver 
         if (isentoInvalido) return { valid: false, errors: [isentoInvalido] };
       }
     }
-    const resolution = resolveFiscalMatrixRule({ matrix, documentType: 'nfe', ...context });
-    if (!resolution.matched || !resolution.reviewed || !resolution.rule) {
+    const resolution = manual ? null : resolveFiscalMatrixRule({ matrix, documentType: 'nfe', ...context });
+    if (!manual && (!resolution?.matched || !resolution.reviewed || !resolution.rule)) {
       if (giftRemittance) {
         return { valid: false, errors: [issue('AV-FISCAL-RULES-NO-MATCH', 'operationNature',
           'Falta uma regra fiscal revisada para remessa ' + (context.destination === 'Dentro da UF' ? 'interna' : 'interestadual')
@@ -387,18 +400,21 @@ export function createCommercialFiscalRuleResolver({ repository, issuerResolver 
       const message=natureDestinationMismatch?`A natureza da operação selecionada está vinculada à regra ${closest.rule.name||closest.rule.operationNature}, que exige ${closest.rule.destination}. Para o destino ${context.destination}, selecione uma natureza compatível no campo Natureza da operação.`:difference?`${difference[2]} informado: ${context[difference[0]]}. A regra ${closest.rule.name||closest.rule.operationNature} exige ${closest.rule[difference[0]]}. Corrija esse campo ou selecione uma natureza compatível.`:'A natureza selecionada não possui regra fiscal revisada. Revise e publique a regra nos ajustes fiscais antes de emitir.';
       return { valid:false,errors:[issue('AV-FISCAL-RULES-NO-MATCH',natureDestinationMismatch?'operationNature':difference?.[1]||'operationNature',message)] };
     }
-    if (resolution.rule.requiresStateRegistration && context.recipientProfile === 'Contribuinte isento') {
+    if (resolution?.rule?.requiresStateRegistration && context.recipientProfile === 'Contribuinte isento') {
       return { valid: false, errors: [issue('AV-FISCAL-RULES-STATE-REGISTRATION', 'operationNature',
         'A regra fiscal publicada exige número de inscrição estadual para um destinatário isento. Escolha uma natureza compatível ou ajuste a regra fiscal da empresa.')] };
     }
     const customerStateRegistration = clean(customer.stateRegistration, 40);
-    if (resolution.rule.requiresStateRegistration && (!customerStateRegistration || customerStateRegistration.toLocaleLowerCase('pt-BR') === 'isento')) {
+    if (resolution?.rule?.requiresStateRegistration && (!customerStateRegistration || customerStateRegistration.toLocaleLowerCase('pt-BR') === 'isento')) {
       return { valid: false, errors: [issue('AV-FISCAL-RULES-STATE-REGISTRATION', 'customer', 'A regra fiscal publicada selecionada exige inscrição estadual. Confira a IE se o destinatário for contribuinte ou use uma regra compatível com o perfil fiscal dele.')] };
     }
     const itemEntries = [];
     const errors = [];
+    const applyRule = selectedCfop
+      ? {...resolution?.rule,cfopOverride:selectedCfop.code,noteCfopSelected:true,fixedNoteCfop:giftRemittance||manual}
+      : resolution.rule;
     for (const item of Array.isArray(items) ? items : []) {
-      const { applied, missing } = itemRule(item, selectedCfop?{...resolution.rule,cfopOverride:selectedCfop.code,noteCfopSelected:true,giftRemittance}:resolution.rule, issuer, context.destination, fiscalForm?.direction,fiscalForm?.issueDate||undefined);
+      const { applied, missing } = itemRule(item, applyRule, issuer, context.destination, fiscalForm?.direction, date);
       if (missing.length) errors.push(issue('AV-FISCAL-RULES-ITEM', 'items', `${clean(item.name, 100) || 'Item'}: revise ${missing.join(', ')} antes da emissão. NCM e unidade tributável ficam no produto; CFOP e tributos seguem os padrões da empresa e as exceções salvas no produto.`));
       const key = UUID.test(clean(item.productId)) ? clean(item.productId) : clean(item.sku, 80);
       if (key) itemEntries.push([key, applied]);
@@ -407,13 +423,16 @@ export function createCommercialFiscalRuleResolver({ repository, issuerResolver 
     if (errors.length) return { valid: false, errors };
     return {
       valid: true,
-      ruleId: clean(resolution.rule.id, 100),
-      ruleVersion: `${configuration.version}:${clean(configuration.matrixVersion, 30)}:${clean(configuration.contentDigest, 12)}`,
-      operationNature: giftRemittance ? GIFT_REMITTANCE_NATURE : selectedCfop?cfopNature(selectedCfop):clean(resolution.rule.operationNature, 60),
+      ruleId: manual ? 'nfe-cfop-manual' : clean(resolution.rule.id, 100),
+      ruleVersion: manual
+        ? `manual:${digest({cfop:selectedCfop.code, table:CFOP_SOURCE.sha256}).slice(0,24)}`
+        : `${configuration.version}:${clean(configuration.matrixVersion, 30)}:${clean(configuration.contentDigest, 12)}`,
+      operationNature: manual ? clean(operationNature, 60) : giftRemittance ? GIFT_REMITTANCE_NATURE : selectedCfop?cfopNature(selectedCfop):clean(resolution.rule.operationNature, 60),
       presence: context.presence,
-      matrixReviewConfirmed: true,
-      taxReviewConfirmed: true,
-      taxReformReviewConfirmed: true,
+      matrixReviewConfirmed: !manual,
+      ...(manual ? {manualCfopValidated:true} : {}),
+      taxReviewConfirmed: configuration?.taxReviewConfirmed === true,
+      taxReformReviewConfirmed: configuration?.taxReformReviewConfirmed === true,
       items: Object.fromEntries(itemEntries),
     };
   };

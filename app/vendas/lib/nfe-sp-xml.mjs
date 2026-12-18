@@ -183,6 +183,7 @@ export function normalizeNfeSpXmlInput(value, { environment = 'homologacao' } = 
     },
     additionalInfo: text(source.additionalInfo, 5000),
     matrixReviewConfirmed: source.matrixReviewConfirmed === true,
+    manualCfopValidated: source.manualCfopValidated === true,
     fiscalReviewConfirmed: source.fiscalReviewConfirmed === true,
     taxReformReviewConfirmed: source.taxReformReviewConfirmed === true,
   };
@@ -298,9 +299,9 @@ export function validateNfeSpXmlInput(inputValue, options) {
   if(input.fiscalForm?.intermediary==='1'&&!['2','3','4','9'].includes(input.fiscalForm.presence))errors.push(validationError('NFE-B25C','fiscalForm.intermediary','Intermediador exige atendimento não presencial na NF-e. Revise o tipo de atendimento.'));
   if(['3','4'].includes(input.purpose)&&paymentCode(input.payment.method)!=='90')errors.push(validationError('NFE-YA02','payment.method','Para esta finalidade, selecione Sem pagamento na nota fiscal.'));
   if (paymentCode(input.payment.method)!=='90' && Math.abs(input.payment.amount - input.totals.invoice) > 0.01) errors.push(validationError('NFE-YA03', 'payment.amount', 'O valor do pagamento não confere com o total da NF-e.'));
-  if (!input.fiscalReviewConfirmed) errors.push(validationError('AV-NFE-REVIEW', 'fiscalReviewConfirmed', 'A revisão tributária precisa estar confirmada.'));
-  if (!input.matrixReviewConfirmed) errors.push(validationError('AV-NFE-MATRIX', 'matrixReviewConfirmed', 'A regra aplicável da matriz fiscal precisa estar revisada.'));
-  if (!input.taxReformReviewConfirmed) errors.push(validationError('AV-NFE-RTC', 'taxReformReviewConfirmed', 'A revisão dos campos vigentes de IBS/CBS precisa estar confirmada.'));
+  if (!input.fiscalReviewConfirmed && !input.manualCfopValidated) errors.push(validationError('AV-NFE-REVIEW', 'fiscalReviewConfirmed', 'A revisão tributária precisa estar confirmada.'));
+  if (!input.matrixReviewConfirmed && !input.manualCfopValidated) errors.push(validationError('AV-NFE-MATRIX', 'matrixReviewConfirmed', 'A regra aplicável da matriz fiscal precisa estar revisada.'));
+  if (!input.taxReformReviewConfirmed && !input.manualCfopValidated) errors.push(validationError('AV-NFE-RTC', 'taxReformReviewConfirmed', 'A revisão dos campos vigentes de IBS/CBS precisa estar confirmada.'));
   warnings.push('Este gerador puro executa a validação estrutural e semântica do AvantaLab; a rota server-side deve executar o pacote XSD antes de liberar o pré-XML.');
   warnings.push('O XML gerado não contém assinatura XMLDSig, protocolo de autorização ou valor fiscal.');
   let accessKey = '';
@@ -554,6 +555,7 @@ export function prototypeDraftToNfeSpXmlInput({ draft, client, config, issuedAt 
     payment: { method: draft?.paymentMethod || 'Outros', amount: draft?.total, details: draft?.paymentDetails, installments:draft?.paymentInstallments },
     additionalInfo: draft?.fiscalForm?text(draft?.additionalInfo,5000):[text(draft?.additionalInfo, 2000), `Rascunho ${draft?.id || 'não identificado'} · origem ${draft?.originId || 'não identificada'}`].filter(Boolean).join(' · '),
     matrixReviewConfirmed: config?.matrixReviewConfirmed,
+    manualCfopValidated: config?.manualCfopValidated,
     fiscalReviewConfirmed: config?.taxReviewConfirmed,
     taxReformReviewConfirmed: config?.taxReformReviewConfirmed,
   });

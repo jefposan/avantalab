@@ -1,4 +1,4 @@
-import {isGiftRemittanceNature} from '../fiscal-cfop.mjs';
+import {isGiftRemittanceNote} from '../fiscal-cfop.mjs';
 import { situacaoIeDestinatario } from '../nfe-recipient-ie.mjs';
 import {fiscalFormForXml} from './fiscal-note-fields.mjs';
 import { createHash } from 'node:crypto';
@@ -163,7 +163,7 @@ export function buildCommercialNfePreparationInput(data, rules, idempotencyKey, 
       environment: data.emission?.environment === 'producao' ? 'Produção' : 'Homologação',
       status: 'Pronto para homologação',
       total: Number(totals.total),
-      paymentMethod: isGiftRemittanceNature(rules.operationNature) ? 'Sem pagamento' : draft.paymentSnapshot?.method || 'Outros',
+      paymentMethod: isGiftRemittanceNote(rules.operationNature,totals.fiscalForm) ? 'Sem pagamento' : draft.paymentSnapshot?.method || 'Outros',
       paymentDetails: draft.paymentSnapshot?.details,
       paymentInstallments:Number(draft.paymentSnapshot?.installments)||1,
       commercialTotals: {
@@ -176,7 +176,7 @@ export function buildCommercialNfePreparationInput(data, rules, idempotencyKey, 
         other: Number(totals.otherExpenses),
         invoice: Number(totals.total),
       },
-      operationNature: clean(totals.operationNature || rules.operationNature, 60),
+      operationNature: clean(rules.manualCfopValidated ? rules.operationNature : totals.operationNature || rules.operationNature, 60),
       additionalInfo: clean(totals.additionalInfo, 5000),
       fiscalForm:fiscalFormForXml(totals.fiscalForm),
       operationContext: { presence: clean(rules.presence, 40) },
@@ -218,6 +218,7 @@ export function buildCommercialNfePreparationInput(data, rules, idempotencyKey, 
     },
     config: {
       matrixReviewConfirmed: rules.matrixReviewConfirmed === true,
+      ...(rules.manualCfopValidated === true ? {manualCfopValidated:true} : {}),
       taxReviewConfirmed: rules.taxReviewConfirmed === true,
       taxReformReviewConfirmed: rules.taxReformReviewConfirmed === true,
     },

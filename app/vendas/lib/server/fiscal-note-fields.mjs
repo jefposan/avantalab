@@ -9,6 +9,8 @@ export function normalizeFiscalNoteFields(input){
  const fields={...defaults};
  for(const [key,value]of Object.entries(input)){if(typeof value!=='string'||value.length>(key==='internalNotes'||key==='fiscalNotes'?2000:200)){errors.push(`Revise o campo ${key}.`);continue;}fields[key]=value.trim();}
  if(!['1','2','3','4'].includes(fields.purpose)||!['0','1'].includes(fields.direction)||!['9','0','1','2','3','4'].includes(fields.freightMode)||!['0','1','2','3','4','5','9'].includes(fields.presence)||!['auto','1','2','3'].includes(fields.destination)||!['0','1'].includes(fields.intermediary))errors.push('Selecione uma finalidade, operação, atendimento e transporte válidos.');
+ if(!['automatico','manual'].includes(fields.cfopMode))errors.push('Selecione como informar o CFOP.');
+ if(fields.manualCfop&&!/^\d{1,4}$/.test(fields.manualCfop))errors.push('Informe o CFOP manual com quatro dígitos.');
  errors.push(...validateFiscalNoteFields(fields));
  for(const key of ['issueDate','exitDate','deliveryForecast'])if(!date(fields[key]))errors.push('Revise as datas da nota.');
  if(fields.intermediary==='1'&&!['2','3','9'].includes(fields.presence))errors.push('Intermediador exige atendimento não presencial. Revise o tipo de atendimento da NF-e.');
@@ -31,4 +33,4 @@ export function normalizeFiscalNoteFields(input){
  if(fields.freightMode==='9'&&[fields.carrierName,fields.carrierDocument,fields.vehiclePlate].some(Boolean))errors.push('Selecione a modalidade do transporte ou limpe os dados do transportador.');
  return{valid:errors.length===0,fields,errors:[...new Set(errors)]};
 }
-export function fiscalFormForXml(fields){if(!fields)return undefined;const xml={...fields};delete xml.internalNotes;delete xml.priceTableId;return xml;}
+export function fiscalFormForXml(fields){if(!fields)return undefined;const xml={...fields};delete xml.internalNotes;delete xml.priceTableId;delete xml.cfopMode;delete xml.manualCfop;return xml;}

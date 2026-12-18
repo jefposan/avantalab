@@ -1,4 +1,4 @@
-import {isGiftRemittanceNature,GIFT_REMITTANCE_NATURE} from '../fiscal-cfop.mjs';
+import {isGiftRemittanceNote,GIFT_REMITTANCE_NATURE} from '../fiscal-cfop.mjs';
 import {validateNoteItem} from '../fiscal-note-item.mjs';
 import {normalizeElectronicPayment} from './fiscal-payment.mjs';
 import {normalizeFiscalNoteFields} from './fiscal-note-fields.mjs';
@@ -6,8 +6,8 @@ const fail = message => ({ error: {code:'AV-NFE-CORRECTION-NOTE',field:'note',me
 const methods = new Set(['PIX estático','PIX dinâmico','Dinheiro','Boleto','Transferência bancária','Cartão de crédito','Cartão de débito','Sem pagamento']);
 export function applyFiscalNoteEdit(draft, note, {catalogItems = [], customer,allowPending=false} = {}) {
  if (!note || typeof note !== 'object' || Array.isArray(note) || Object.keys(note).some(k=>!['customerName','customerDocument','paymentMethod','items','freight','insurance','otherExpenses','generalDiscount','additionalInfo','paymentDetails','operationNature','installments','firstDueDate','fiscalForm'].includes(k))) return fail('Revise os dados da nota.');
- const giftRemittance = isGiftRemittanceNature(note.operationNature ?? draft.totalsSnapshot?.operationNature);
- if (giftRemittance) note = { ...note, operationNature: GIFT_REMITTANCE_NATURE, paymentMethod: 'Sem pagamento', paymentDetails: undefined, installments: undefined, firstDueDate: undefined };
+ const giftRemittance = isGiftRemittanceNote(note.operationNature ?? draft.totalsSnapshot?.operationNature,note.fiscalForm ?? draft.totalsSnapshot?.fiscalForm);
+ if (giftRemittance) note = { ...note, ...((note.fiscalForm ?? draft.totalsSnapshot?.fiscalForm)?.cfopMode === 'manual' ? {} : {operationNature:GIFT_REMITTANCE_NATURE}), paymentMethod: 'Sem pagamento', paymentDetails: undefined, installments: undefined, firstDueDate: undefined };
  if ((!allowPending||note.paymentMethod!=='')&&!methods.has(note.paymentMethod)) return fail('Selecione a forma de pagamento desta nota.');
  let paymentDetails;
  if(allowPending&&note.paymentDetails!==undefined){const detail=note.paymentDetails;if(!detail||typeof detail!=='object'||Array.isArray(detail)||Object.keys(detail).some(key=>!['integrationType','institutionDocument','authorizationCode'].includes(key))||Object.values(detail).some(value=>typeof value!=='string'||value.length>128))return fail('Revise os dados do pagamento.');paymentDetails={...detail};}
