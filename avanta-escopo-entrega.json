@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "b10fa0109ee23d909c03855108e0c7475cc0f0de",
+  "baseSha": "3949655ef7229b235147d38740f1540880461b7e",
   "configuracoesAlteradas": [],
   "resumos": {
-    "vendas": "liberar remessas sem cobrança e imprimir DANFE Simplificado em etiqueta"
+    "vendas": "corrigir a geração do DANFE Simplificado e informar o motivo de falhas"
   }
 }

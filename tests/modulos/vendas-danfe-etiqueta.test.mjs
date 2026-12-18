@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+import { createPostgresFiscalRepository } from '../../app/vendas/lib/server/fiscal-postgres-repository.mjs';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { buildDanfeLabel } from '../../app/vendas/lib/server/nfe-danfe-label.mjs';
 import { handleFiscalDanfeLabel } from '../../app/vendas/lib/server/fiscal-danfe-label-http.mjs';
@@ -100,16 +103,25 @@ test('endpoint isola empresa e permissão, bloqueia cancelamento e somente lê o
   let nextEmission = emission;
   let sourceArtifact = artifact;
   let cancelAfterRead = false;
+  let auditRecorded = true;
+  let storageUnavailable = false;
   const runtime = {configured:true,labelDependencies:{
     accessResolver:{resolve:async () => ({authenticated:true,boundary,effectivePermissions:{'fiscal.documents.danfe.download':true}})},
     repository:{
       findEmissionStatus:async context => { assert.deepEqual(context,{companyId,emissionId}); catalogReads++; return nextEmission; },
       findProcessedXmlForPresentation:async () => sourceArtifact,
-      appendArtifactAccessEvent:async event => { assert.equal(event.artifactId,artifactId); assert.equal(event.reasonCode,'danfe_label'); audits++; },
+      appendArtifactAccessEvent:async event => {
+        assert.equal(event.artifactId, artifactId);
+        assert.equal(event.reasonCode, 'danfe_label');
+        assert.equal(event.grantExpiresAt, event.occurredAt);
+        audits++;
+        return { recorded: auditRecorded };
+      },
     },
     storageProvider:{readByReference:async ({expectedChecksum}) => {
       assert.equal(expectedChecksum, input.checksum);
       storageReads++;
+      if (storageUnavailable) throw Error('detalhe privado de teste');
       if (cancelAfterRead) nextEmission = {...emission,state:'canceled',version:5};
       return {content:original};
     }},
@@ -142,4 +154,60 @@ test('endpoint isola empresa e permissão, bloqueia cancelamento e somente lê o
   assert.match(response.headers.get('cache-control'),/private, no-store/);
   assert.equal(audits,1);
   assert.equal(createHash('sha256').update(original).digest('hex'),input.checksum);
+  auditRecorded = false;
+  const withheld = await call();
+  assert.equal(withheld.status, 503);
+  const failure = await withheld.json();
+  assert.equal(failure.code, 'AV-DANFE-LABEL-AUDIT');
+  assert.match(failure.message, /registro de segurança da impressão falhou/);
+  storageUnavailable = true;
+  const unavailable = await call();
+  assert.equal(unavailable.status, 503);
+  const storageFailure = await unavailable.json();
+  assert.equal(storageFailure.code, 'AV-DANFE-LABEL-STORAGE');
+  assert.doesNotMatch(storageFailure.message, /privado/);
+});
+
+test('a geração direta da etiqueta registra o acesso no esquema PostgreSQL usado em produção', async () => {
+  const input = await fixture;
+  const companyId = '9ea7fee0-9cd4-45f7-873d-6b070b937680';
+  const userId = 'ed0dfe1d-c1fc-47d2-aaf7-b6e4b7384e28';
+  const emissionId = '2e574be6-a5dd-43e4-a44d-e6f453bcbc7c';
+  const artifactId = 'e7d5a8b7-ee04-4acf-a5f8-10b78ade74a7';
+  const content = new TextEncoder().encode(input.processedXml);
+  const db = new PGlite();
+  try {
+    await db.exec(`create schema auth; create role anon; create role authenticated; create role service_role bypassrls;
+      create table auth.users(id uuid primary key); create table public.empresas(id uuid primary key);`);
+    for (const file of ['20260905153000_vendas_fiscal_privado', '20260905154000_vendas_fiscal_recuperacao', '20260905155000_vendas_fiscal_governanca']) {
+      await db.exec(readFileSync('supabase/migrations/' + file + '.sql', 'utf8'));
+    }
+    await db.query('insert into public.empresas(id) values ($1)', [companyId]);
+    await db.query('insert into auth.users(id) values ($1)', [userId]);
+    await db.query(`insert into fiscal_private.emissions (id,company_id,establishment_id,draft_id,document_type,model,
+      environment,state,series,number,reservation_id,access_key,status_code,protocol_number,authorized_at)
+      values ($1,$2,$2,'rascunho-sintetico','nfe','55','homologacao','authorized','1',7,gen_random_uuid(),$3,'100',$4,now())`,
+      [emissionId, companyId, input.expectedAccessKey, input.expectedProtocol]);
+    await db.query(`insert into fiscal_private.artifacts (id,company_id,emission_id,artifact_type,storage_reference,
+      storage_version,checksum_sha256,byte_length,content_type)
+      values ($1,$2,$3,'processed_xml','guardado-local',$4,$4,$5,'application/xml')`,
+      [artifactId, companyId, emissionId, input.checksum, content.byteLength]);
+    const repository = createPostgresFiscalRepository({ pool: db });
+    const runtime = { configured: true, labelDependencies: {
+      repository,
+      storageProvider: { readByReference: async () => ({ content }) },
+      accessResolver: { resolve: async () => ({ authenticated: true,
+        boundary: { source: 'authenticated', authenticated: true, userId, companyId,
+          userActive: true, membershipActive: true, companyActive: true, moduleActive: true },
+        effectivePermissions: { 'fiscal.documents.danfe.download': true } }) },
+    } };
+    const response = await handleFiscalDanfeLabel({ runtime, emissionId,
+      request: new Request('http://localhost/label?companyId=' + companyId, { method: 'POST', body: JSON.stringify(withoutValues) }) });
+    assert.equal(response.status, 200, await response.clone().text().then(value => value.slice(0, 180)));
+    assert.equal(response.headers.get('content-type'), 'application/pdf');
+    const { rows: [entry] } = await db.query(`select actor_id, artifact_id, outcome, reason_code,
+      grant_expires_at = occurred_at as single_response from fiscal_private.artifact_access_events`);
+    assert.deepEqual(entry, { actor_id: userId, artifact_id: artifactId, outcome: 'granted',
+      reason_code: 'danfe_label', single_response: true });
+  } finally { await db.close(); }
 });

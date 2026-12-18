@@ -7,7 +7,17 @@ const PERMISSION = 'fiscal.documents.danfe.download';
 const AUTHORIZED_STATES = new Set(['authorized', 'artifacts_stored', 'danfe_ready']);
 const headers = { 'Cache-Control': 'private, no-store, max-age=0', 'X-Content-Type-Options': 'nosniff' };
 
-function reply(status, message) { return Response.json({ ok: false, message }, { status, headers }); }
+const failureMessages = {
+  SESSION: 'Não foi possível verificar sua sessão para gerar a etiqueta.',
+  CATALOG: 'Não foi possível consultar a situação fiscal desta nota para gerar a etiqueta.',
+  STORAGE: 'Não foi possível acessar o XML autorizado na guarda fiscal.',
+  RENDER: 'Não foi possível converter o XML autorizado no PDF da etiqueta.',
+  AUDIT: 'O PDF ficou pronto, mas o registro de segurança da impressão falhou.',
+};
+
+function reply(status, message, code) {
+  return Response.json({ ok: false, message, ...(code ? { code } : {}) }, { status, headers });
+}
 
 function isAuthorized(emission) {
   return emission?.documentType === 'nfe' && emission.model === '55'
@@ -29,11 +39,13 @@ export async function handleFiscalDanfeLabel({ request, emissionId, runtime }) {
   const { accessResolver, repository, storageProvider } = runtime.labelDependencies || {};
   if (!runtime.configured || !repository || !storageProvider || !accessResolver) return reply(503, 'A guarda fiscal está indisponível neste momento.');
 
+  let phase = 'SESSION';
   try {
     const access = await accessResolver.resolve(request, { companyId });
     if (!access?.authenticated) return reply(401, 'Confirme novamente sua sessão.');
     const decision = evaluateAccessDecision({ boundary: access.boundary, effectivePermissions: access.effectivePermissions, permission: PERMISSION });
     if (!decision.allowed || decision.session.companyId !== companyId) return reply(403, 'Seu acesso não permite imprimir esta etiqueta.');
+    phase = 'CATALOG';
     const emission = await repository.findEmissionStatus({ companyId, emissionId });
     if (!emission || emission.id !== emissionId || emission.companyId !== companyId) return reply(404, 'A nota fiscal não foi encontrada.');
     if (!isAuthorized(emission)) return reply(409, 'A etiqueta exige uma NF-e modelo 55 autorizada e vigente.');
@@ -43,27 +55,38 @@ export async function handleFiscalDanfeLabel({ request, emissionId, runtime }) {
       || artifact.artifactType !== 'processed_xml' || artifact.contentType !== 'application/xml' || !/^[0-9a-f]{64}$/i.test(artifact.checksum)) {
       return reply(409, 'O XML autorizado desta NF-e ainda não está disponível para a etiqueta.');
     }
+    phase = 'STORAGE';
     const source = await storageProvider.readByReference({
       accessKey: artifact.accessKey, storageReference: artifact.storageReference, storageVersion: artifact.storageVersion,
       expectedChecksum: artifact.checksum, contentType: 'application/xml',
     });
+    const processedXml = new TextDecoder('utf-8', { fatal: true }).decode(source.content);
+    phase = 'RENDER';
     const pdf = await buildDanfeLabel({
-      processedXml: new TextDecoder('utf-8', { fatal: true }).decode(source.content),
+      processedXml,
       expectedAccessKey: artifact.accessKey, expectedEnvironment: emission.environment,
       expectedProtocol: emission.protocolNumber, options,
     });
+    phase = 'CATALOG';
     const latest = await repository.findEmissionStatus({ companyId, emissionId });
     if (!isAuthorized(latest) || latest.version !== emission.version || latest.accessKey !== artifact.accessKey) {
       return reply(409, 'A situação da nota mudou. Atualize a lista antes de imprimir.');
     }
-    await repository.appendArtifactAccessEvent({
+    phase = 'AUDIT';
+    const occurredAt = new Date().toISOString();
+    const audit = await repository.appendArtifactAccessEvent({
       companyId, actorId: decision.session.userId, emissionId, artifactId: artifact.id,
       artifactType: 'processed_xml', permission: PERMISSION, outcome: 'granted',
-      reasonCode: 'danfe_label', occurredAt: new Date().toISOString(),
+      // A autorização cobre somente a resposta direta desta requisição.
+      reasonCode: 'danfe_label', grantExpiresAt: occurredAt, occurredAt,
     });
+    if (audit?.recorded !== true) throw new Error('Auditoria não registrada.');
     return new Response(pdf, { headers: { ...headers, 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="DANFE-Etiqueta.pdf"' } });
   } catch (cause) {
-    if (/^AV-DANFE-LABEL-[A-Z-]+$/.test(String(cause?.code))) return reply(422, cause.message);
-    return reply(503, 'Não foi possível preparar a etiqueta fiscal. Tente novamente.');
+    const causeCode = String(cause?.code ?? '');
+    if (phase === 'RENDER' && /^AV-DANFE-LABEL-[A-Z-]+$/.test(causeCode)) return reply(422, cause.message, causeCode);
+    const code = 'AV-DANFE-LABEL-' + phase;
+    console.warn(code, /^[0-9A-Z]{5}$/.test(causeCode) ? causeCode : 'UNAVAILABLE');
+    return reply(503, failureMessages[phase] + ' Referência ' + code + '.', code);
   }
 }

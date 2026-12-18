@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.175 -->
+<!-- ava-version: 3.4.0.176 -->
+
+> Revisão 3.4.0.176. Na etiqueta do DANFE Simplificado, leia o aviso exibido no painel. Se houver uma referência no aviso, informe-a ao suporte para localizar a etapa que falhou.
 
 > Revisão 3.4.0.175. Em **Vendas e Serviços → Notas Fiscais**, abra **Ações → Imprimir DANFE Simplificado – Etiqueta** numa NF-e autorizada. Selecione o formato, confira a prévia e imprima em tamanho real (100%). Use **Sem valores** para ocultar total e produtos. Os três controles permitem exibir total, produtos e valores dos itens separadamente. O DANFE convencional fica disponível em **Imprimir DANFE**.
 

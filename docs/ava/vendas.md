@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.175 -->
+<!-- ava-version: 3.4.0.176 -->
+
+> Revisão 3.4.0.176. Na etiqueta do DANFE Simplificado, leia o aviso exibido no painel. Se houver uma referência no aviso, informe-a ao suporte para localizar a etapa que falhou.
 
 > Revisão 3.4.0.175. Em **Natureza da operação**, selecione **Remessa em bonificação, doação ou brinde**. O CFOP segue a UF do destinatário e exige regra fiscal revisada para o perfil. Confira o **Valor fiscal da NF-e** e **A cobrar**. Para uma remessa vinculada, use um pedido sem cobrança com a baixa concluída. Na remessa avulsa, a baixa acontece após a autorização em produção. Se ficar pendente, confira o saldo e use **Retomar baixa de estoque** na situação da nota.
 

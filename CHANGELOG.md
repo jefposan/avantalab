@@ -1,3 +1,8 @@
+## 3.4.0.176 — Vendas e Serviços: liberar a geração da etiqueta e indicar falhas
+
+- Registra a autorização da resposta direta do DANFE Simplificado na auditoria da guarda fiscal.
+- Informa no painel se a falha ocorreu na sessão, na consulta da nota, na leitura do XML, na geração do PDF ou no registro de segurança.
+
 ## 3.4.0.175 — Vendas e Serviços: remessas sem cobrança e DANFE Simplificado em etiqueta
 
 - A natureza Remessa em bonificação, doação ou brinde usa CFOP 5.910 dentro da UF e 6.910 entre UFs, com a regra fiscal revisada da empresa.

@@ -3615,3 +3615,5 @@ GUIAS['gestao-web'] += '\nRevisão 3.4.0.173: em Pendências de Anúncios Market
 
 GUIAS['vendas'] += ' Selecione Remessa em bonificação, doação ou brinde em Natureza da operação. O CFOP segue a UF do destinatário e a emissão exige regra fiscal revisada. Confira o valor fiscal e a cobrança zerada. A nota vinculada reaproveita a baixa do pedido sem cobrança. Na avulsa, a baixa ocorre após a autorização em produção. Use Retomar baixa de estoque na situação da nota quando a baixa ficar pendente.';
 GUIAS['vendas'] += ' Em Notas Fiscais, abra Ações > Imprimir DANFE Simplificado – Etiqueta em uma NF-e autorizada. Confira o PDF, escolha o formato e imprima em tamanho real (100%). Sem valores oculta total e itens. O total, a lista de produtos e os valores de cada item têm controles separados. O DANFE convencional continua disponível em Imprimir DANFE.';
+
+GUIAS['vendas'] += ' Na etiqueta do DANFE Simplificado, leia o aviso exibido no painel. Se houver uma referência no aviso, informe-a ao suporte para localizar a etapa que falhou.';
