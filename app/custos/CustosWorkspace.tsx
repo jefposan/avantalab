@@ -5,6 +5,7 @@ import { resolverFiscalProduto, usaFiscalEmpresa } from '@/app/lib/fiscal-produt
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import DetalhesRolaveis from '@/app/components/DetalhesRolaveis';
 import CampoBusca from '@/app/components/CampoBusca';
+import AvisoFormulario from '@/app/components/AvisoFormulario';
 import ModalCadastroFornecedor from '@/app/components/ModalCadastroFornecedor';
 import { nomesCategoriasCatalogo, opcoesSubcategoriasCatalogo, type SubcategoriaCatalogo } from '@/app/lib/categorias-catalogo';
 import CampoCategoriaCatalogo from './CampoCategoriaCatalogo';
@@ -136,12 +137,12 @@ export default function CustosWorkspace({ companyId, access, initialNewType, ini
       .subscribe();
     return () => { void supabase.removeChannel(canal); };
   }, [companyId, recarregar]);
-  const salvarDocumento = async (proximo: DocumentoCustos) => {
+  const salvarDocumento = async (proximo: DocumentoCustos, mostrarErro = true) => {
     setDocumento(proximo);
     try {
       revisaoRef.current = await salvarDocumentoCustos(companyId, proximo, revisaoRef.current);
     }
-    catch (falha) { setErro(erroTexto(falha)); void recarregar(true); throw falha; }
+    catch (falha) { if (mostrarErro) setErro(erroTexto(falha)); void recarregar(true); throw falha; }
   };
   const salvarProduto = (produto: ProdutoCustos) => salvarProdutoCustos(produto);
   const enviarImagem = (arquivo: File) => enviarImagemProduto(companyId, arquivo);
@@ -178,7 +179,7 @@ export default function CustosWorkspace({ companyId, access, initialNewType, ini
       {aba === 'catalogos' && <CatalogosView onGerenciar={(id) => { setCatalogoFiltroId(id); abrirAba('produtos'); }} companyId={companyId} catalogos={catalogos} fornecedores={fornecedores} podeEditar={access.podeEditar} onRecarregar={() => recarregar(true)} onErro={setErro} />}
       {aba === 'produtos' && <ProdutosView key={companyId} catalogoFiltroId={catalogoFiltroId} onCatalogoFiltro={setCatalogoFiltroId} onProductCancel={onProductCancel} onProductBusyChange={onProductBusyChange} embeddedProduct={embeddedProduct} onProductSaved={onProductSaved} initialProductId={initialProductId} perfilFiscal={perfilFiscal} companyId={companyId} catalogoId={catalogoId} catalogos={catalogos} produtos={produtosDisponiveis} fornecedores={fornecedores} tabelas={tabelasPreco} precos={precosTabela} setProdutos={setProdutos} documento={documento} produtoAtivoId={produtoAtivoId} initialNewType={initialNewType} onFornecedorCadastrado={(fornecedor) => setFornecedores(atuais =>
         [fornecedor, ...atuais.filter(item => item.id !== fornecedor.id)].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')))}
-        solicitacaoInicio={solicitacaoInicioProdutos} onSelecionar={selecionarProduto} onDocumento={salvarDocumento} onSalvarProduto={salvarProduto} onEnviarImagem={enviarImagem} podeEditar={access.podeEditar} onRecarregar={() => recarregar(true)} onEdicaoPendente={setEdicaoPendente} onErro={setErro} />}
+        solicitacaoInicio={solicitacaoInicioProdutos} onSelecionar={selecionarProduto} onDocumento={(proximo) => salvarDocumento(proximo, false)} onSalvarProduto={salvarProduto} onEnviarImagem={enviarImagem} podeEditar={access.podeEditar} onRecarregar={() => recarregar(true)} onEdicaoPendente={setEdicaoPendente} onErro={setErro} />}
       {aba === 'precos' && <TabelasPrecosView companyId={companyId} catalogoId={catalogoId} produtos={produtosParaTabelas(produtosDisponiveis, catalogos)} tabelas={tabelasPreco} precos={precosTabela} podeEditar={access.podeEditar} onRecarregar={() => recarregar(true)} onErro={setErro} />}
       {aba === 'recursos' && <RecursosView catalogoId={catalogoId} documento={documento} produtos={produtosDisponiveis} fornecedores={fornecedores} setProdutos={setProdutos} onDocumento={salvarDocumento} onSalvarProduto={salvarProduto} podeEditar={access.podeEditar} onErro={setErro} />}
       {aba === 'simulacoes' && <SimulacoesView documento={documento} onDocumento={salvarDocumento} podeEditar={access.podeEditar} onErro={setErro} />}
@@ -432,10 +433,10 @@ function ProdutosView({ onFornecedorCadastrado, catalogoFiltroId, onCatalogoFilt
   const [menuAcao, setMenuAcao] = useState<{ produtoId: string; top: number; left: number } | null>(null);
   const [precosDoProduto, setPrecosDoProduto] = useState<ProdutoCustos | null>(null);
   const [valoresTabela, setValoresTabela] = useState<Record<string, number>>({});
-  const [rascunho, setRascunho] = useState<ProdutoCustos>(() => embeddedProduct && initialNewType ? novoProduto(initialNewType, catalogoId) : produtoSelecionado || novoProduto('produto', catalogoId));
+  const [rascunho, setRascunho] = useState<ProdutoCustos>(() => initialNewType ? novoProduto(initialNewType, catalogoId) : produtoSelecionado || novoProduto('produto', catalogoId));
   const fiscalHerdado = usaFiscalEmpresa(rascunho);
   const fiscalEfetivo = resolverFiscalProduto(rascunho, perfilFiscal);
-  const [composicao, setComposicao] = useState<ComposicaoCusto>(() => produtoSelecionado ? documento.composicoes[produtoSelecionado.id] || composicaoVazia() : composicaoVazia());
+  const [composicao, setComposicao] = useState<ComposicaoCusto>(() => !initialNewType && produtoSelecionado ? documento.composicoes[produtoSelecionado.id] || composicaoVazia() : composicaoVazia());
   const [referenciaEdicao, setReferenciaEdicao] = useState(() => JSON.stringify({ rascunho, composicao }));
   const [salvando, setSalvando] = useState(false);
   useEffect(() => onProductBusyChange?.(salvando || fornecedorSalvando), [salvando, fornecedorSalvando, onProductBusyChange]);
@@ -448,17 +449,39 @@ function ProdutosView({ onFornecedorCadastrado, catalogoFiltroId, onCatalogoFilt
   const [sugestoesCodigoAbertas, setSugestoesCodigoAbertas] = useState(false);
   const arquivoRef = useRef<HTMLInputElement>(null);
   const initialNewAppliedRef = useRef(false);
-  const produtoAtivoAnteriorRef = useRef(produtoAtivoId);
   const solicitacaoInicioAnteriorRef = useRef(solicitacaoInicio);
   const menuAcoesRef = useRef<HTMLDivElement>(null);
   const sugestoesCodigoRef = useRef<HTMLDivElement>(null);
-  const codigoRef = useRef<HTMLInputElement>(null);
+  const fichaRef = useRef<HTMLFieldSetElement>(null);
+  const avisoSalvarId = useId();
+  const [avisoSalvar, setAvisoSalvar] = useState<{
+    titulo: string;
+    mensagem: string;
+    tom: 'atencao' | 'sucesso';
+    campo?: string;
+  } | null>(null);
+  useEffect(() => {
+    if (salvando || avisoSalvar?.tom !== 'atencao') return;
+    const campo = !confirmarRetornoInicio && avisoSalvar.campo
+      ? fichaRef.current?.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${avisoSalvar.campo}"]`)
+      : null;
+    if (campo) {
+      campo.focus();
+      if (campo instanceof HTMLInputElement) campo.select();
+    } else {
+      document.getElementById(avisoSalvarId)?.closest<HTMLElement>('[role="alert"]')?.focus();
+    }
+  }, [avisoSalvar, avisoSalvarId, confirmarRetornoInicio, salvando]);
+
   const catalogosVendasAssinatura = catalogoFiltroId;
 
   const calculo = calcularComposicao(composicao, documento.recursos);
   const codigos = produtos.filter((produto) => produto.id !== rascunho.id && produto.catalogo_id === rascunho.catalogo_id).map((produto) => produto.sku).filter(Boolean);
   const sugestoesCodigo = sugerirCodigosEmpresa(produtos, rascunho);
-  const alterar = <K extends keyof ProdutoCustos>(campo: K, valor: ProdutoCustos[K]) => setRascunho((atual) => ({ ...atual, [campo]: valor }));
+  const alterar = <K extends keyof ProdutoCustos>(campo: K, valor: ProdutoCustos[K]) => {
+    setRascunho((atual) => ({ ...atual, [campo]: valor }));
+    setAvisoSalvar((atual) => atual?.campo === campo ? null : atual);
+  };
   const alterarItemComposicao = (id: string, patch: Partial<ItemComposicao>) => setComposicao((atual) => ({ ...atual, itens: atual.itens.map((linha) => linha.id === id ? { ...linha, ...patch } : linha) }));
   const registrarReferenciaEdicao = (produto: ProdutoCustos, proximaComposicao: ComposicaoCusto) => setReferenciaEdicao(JSON.stringify({ rascunho: produto, composicao: proximaComposicao }));
   const possuiEdicaoPendente = modo === 'cadastro' && JSON.stringify({ rascunho, composicao }) !== referenciaEdicao;
@@ -487,7 +510,7 @@ function ProdutosView({ onFornecedorCadastrado, catalogoFiltroId, onCatalogoFilt
     });
     return () => window.cancelAnimationFrame(quadro);
   }, [catalogosVendasAssinatura]);
-  const iniciar = (tipo: TipoItem) => { const novo = novoProduto(tipo, catalogoFiltroId || catalogoId); const novaComposicao = composicaoVazia(); setRascunho(novo); setComposicao(novaComposicao); registrarReferenciaEdicao(novo, novaComposicao); onSelecionar(''); setModo('cadastro'); };
+  const iniciar = (tipo: TipoItem) => { setAvisoSalvar(null); const novo = novoProduto(tipo, catalogoFiltroId || catalogoId); const novaComposicao = composicaoVazia(); setRascunho(novo); setComposicao(novaComposicao); registrarReferenciaEdicao(novo, novaComposicao); onSelecionar(''); setModo('cadastro'); };
   useEffect(() => {
     if (!initialNewType || !catalogoId || initialNewAppliedRef.current) return;
     initialNewAppliedRef.current = true;
@@ -503,20 +526,15 @@ function ProdutosView({ onFornecedorCadastrado, catalogoFiltroId, onCatalogoFilt
     registrarReferenciaEdicao(produtoSelecionado, proximaComposicao);
     setModo('cadastro');
   }, [initialProductId, produtoSelecionado?.id]);
+  const abrirIdentificacaoFiscal = Boolean(initialProductId && initialProductId === rascunho.id);
   useEffect(() => {
     if (modo !== 'cadastro') return;
-    const quadro = window.requestAnimationFrame(() => { if (initialProductId === rascunho.id) document.getElementById('cadastro-fiscal-produto')?.scrollIntoView({ block: 'start', behavior: 'auto' }); else window.scrollTo({ top: 0, behavior: 'auto' }); });
+    const quadro = window.requestAnimationFrame(() => {
+      if (abrirIdentificacaoFiscal) document.getElementById('cadastro-fiscal-produto')?.scrollIntoView({ block: 'start', behavior: 'auto' });
+      else window.scrollTo({ top: 0, behavior: 'auto' });
+    });
     return () => window.cancelAnimationFrame(quadro);
-  }, [modo, rascunho.id]);
-  useEffect(() => {
-    const mudouProduto = produtoAtivoAnteriorRef.current !== produtoAtivoId;
-    produtoAtivoAnteriorRef.current = produtoAtivoId;
-    if ((embeddedProduct && initialNewType) || !mudouProduto || modo !== 'cadastro' || !produtoSelecionado) return;
-    setRascunho(produtoSelecionado);
-    const proximaComposicao = documento.composicoes[produtoSelecionado.id] || composicaoVazia();
-    setComposicao(proximaComposicao);
-    registrarReferenciaEdicao(produtoSelecionado, proximaComposicao);
-  }, [produtoAtivoId]);
+  }, [modo, abrirIdentificacaoFiscal]);
   useEffect(() => {
     if (solicitacaoInicioAnteriorRef.current === solicitacaoInicio) return;
     solicitacaoInicioAnteriorRef.current = solicitacaoInicio;
@@ -560,33 +578,52 @@ function ProdutosView({ onFornecedorCadastrado, catalogoFiltroId, onCatalogoFilt
     };
   }, [sugestoesCodigoAbertas]);
   const validar = () => {
-    if (!rascunho.sku.trim() || !rascunho.nome.trim()) return 'Código e nome são obrigatórios.';
-    if (!catalogos.some((catalogo) => catalogo.id === rascunho.catalogo_id)) return 'Selecione um catálogo desta empresa para este cadastro.';
-    if (codigos.some((codigo) => codigo.toUpperCase() === rascunho.sku.trim().toUpperCase())) return 'Este código já está sendo usado. Informe outro código interno.';
-    if (rascunho.tipo_item === 'produto' && rascunho.ncm.trim() && !/^\d{8}$/.test(rascunho.ncm.trim())) return 'O NCM informado deve ter 8 dígitos.';
-    if (rascunho.habilitado_fiscal && rascunho.tipo_item === 'produto' && (!rascunho.ncm.trim() || !(rascunho.unidade_tributavel || rascunho.unidade).trim())) return 'Complete NCM e unidade tributável antes de habilitar o uso fiscal.';
-    if (!fiscalHerdado && rascunho.tipo_item === 'produto') {
-      if (rascunho.cfop_padrao && !/^5\d{3}$/.test(rascunho.cfop_padrao)) return 'O CFOP dentro da UF deve ter 4 dígitos e começar com 5.';
-      if (rascunho.cfop_interestadual && !/^6\d{3}$/.test(rascunho.cfop_interestadual)) return 'O CFOP fora da UF deve ter 4 dígitos e começar com 6.';
+    if (!rascunho.sku.trim()) return { campo: 'sku', mensagem: 'Informe o código interno.' };
+    if (!rascunho.nome.trim()) return { campo: 'nome', mensagem: 'Informe o nome do produto ou serviço.' };
+    if (!catalogos.some((catalogo) => catalogo.id === rascunho.catalogo_id)) return { campo: 'catalogo', mensagem: 'Selecione um catálogo desta empresa para este cadastro.' };
+    if (codigos.some((codigo) => codigo.toUpperCase() === rascunho.sku.trim().toUpperCase())) return { campo: 'sku', mensagem: 'Este código já está sendo usado. Informe outro código interno.' };
+    if (rascunho.tipo_item !== 'produto') return null;
+    if (rascunho.ncm.trim() && !/^\d{8}$/.test(rascunho.ncm.trim())) return { campo: 'ncm', mensagem: 'O NCM informado deve ter 8 dígitos.' };
+    if (rascunho.habilitado_fiscal) {
+      if (!rascunho.ncm.trim()) return { campo: 'ncm', mensagem: 'Informe o NCM para habilitar o uso fiscal.' };
+      if (!(rascunho.unidade_tributavel || rascunho.unidade).trim()) return { campo: 'unidade_tributavel', mensagem: 'Informe a unidade tributável para habilitar o uso fiscal.' };
     }
-    return '';
+    if (!fiscalHerdado) {
+      if (rascunho.cfop_padrao && !/^5\d{3}$/.test(rascunho.cfop_padrao)) return { campo: 'cfop_padrao', mensagem: 'O CFOP dentro da UF deve ter 4 dígitos e começar com 5.' };
+      if (rascunho.cfop_interestadual && !/^6\d{3}$/.test(rascunho.cfop_interestadual)) return { campo: 'cfop_interestadual', mensagem: 'O CFOP fora da UF deve ter 4 dígitos e começar com 6.' };
+    }
+    return null;
   };
+  const atributosCampo = (campo: string) => ({
+    name: campo,
+    'aria-invalid': avisoSalvar?.campo === campo || undefined,
+    'aria-describedby': avisoSalvar?.campo === campo ? avisoSalvarId : undefined,
+  });
   const salvar = async () => {
-    const falha = validar(); if (falha) {
-      onErro(falha);
-      if (falha.startsWith('Este código já está sendo usado')) window.requestAnimationFrame(() => { codigoRef.current?.focus(); codigoRef.current?.select(); });
+    if (salvando || !podeEditar) return false;
+    onErro('');
+    const falha = validar();
+    if (falha) {
+      setAvisoSalvar({ titulo: 'Revise o cadastro', tom: 'atencao', ...falha });
       return false;
     }
     const atualizada = { ...composicao, atualizadoEm: new Date().toISOString() };
     const calculoAtual = calcularComposicao(atualizada, documento.recursos);
-    if (!calculoAtual.valido) { onErro('A soma de impostos, taxas e margem deve ficar abaixo de 100%.'); return false; }
-    setSalvando(true); onErro('');
+    if (!calculoAtual.valido) {
+      setAvisoSalvar({ titulo: 'Revise a formação do preço', tom: 'atencao', mensagem: 'A soma de impostos, taxas e margem deve ficar abaixo de 100%.' });
+      return false;
+    }
+    setSalvando(true);
+    setAvisoSalvar(null);
+    let produtoGravado = false;
     try {
       const custoPersistido = atualizada.itens.length ? calculoAtual.total : rascunho.preco_custo;
       const precoSugerido = atualizada.itens.length ? calculoAtual.preco : rascunho.preco_venda;
       const salvo = await onSalvarProduto({ ...rascunho, preco_custo: custoPersistido });
       setProdutos((atuais) => atuais.some((produto) => produto.id === salvo.id) ? atuais.map((produto) => produto.id === salvo.id ? salvo : produto) : [salvo, ...atuais]);
-      setRascunho(salvo); onSelecionar(salvo.id);
+      produtoGravado = true;
+      setRascunho(salvo);
+      onSelecionar(salvo.id);
       const ultima = documento.historico.find((versao) => versao.produtoId === salvo.id);
       const mudou = !ultima || Math.abs(ultima.custoTotal - custoPersistido) >= 0.005 || Math.abs(ultima.precoSugerido - precoSugerido) >= 0.005;
       const proximo: DocumentoCustos = {
@@ -597,10 +634,17 @@ function ProdutosView({ onFornecedorCadastrado, catalogoFiltroId, onCatalogoFilt
       await onDocumento(proximo);
       setComposicao(atualizada);
       registrarReferenciaEdicao(salvo, atualizada);
+      setAvisoSalvar({ titulo: salvo.tipo_item === 'produto' ? 'Produto salvo' : 'Serviço salvo', mensagem: `${salvo.sku} · ${salvo.nome}`, tom: 'sucesso' });
       onProductSaved?.(salvo);
       return true;
-    } catch (falhaSalvamento) { onErro(erroTexto(falhaSalvamento)); return false; }
-    finally { setSalvando(false); }
+    } catch (falhaSalvamento) {
+      setAvisoSalvar({
+        titulo: produtoGravado ? 'Cadastro salvo. Custos pendentes.' : 'Não foi possível salvar o cadastro',
+        mensagem: erroTexto(falhaSalvamento),
+        tom: 'atencao',
+      });
+      return false;
+    } finally { setSalvando(false); }
   };
   const inativar = async () => {
     setSalvando(true); setConfirmarInativacao(false);
@@ -701,6 +745,8 @@ function ProdutosView({ onFornecedorCadastrado, catalogoFiltroId, onCatalogoFilt
     });
   };
   const abrirCadastro = (produto: ProdutoCustos) => {
+    setAvisoSalvar(null);
+    if (modo === 'cadastro') window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'auto' }));
     const proximaComposicao = documento.composicoes[produto.id] || composicaoVazia();
     setRascunho(produto); setComposicao(proximaComposicao); registrarReferenciaEdicao(produto, proximaComposicao);
     setMenuAcao(null); onSelecionar(produto.id); setModo('cadastro');
@@ -732,17 +778,17 @@ function ProdutosView({ onFornecedorCadastrado, catalogoFiltroId, onCatalogoFilt
     setModo('lista');
   };
   const selecionarProdutoNoEditor = (id: string) => {
-    if (id === rascunho.id) return;
+    if (salvando || id === rascunho.id) return;
     if (possuiEdicaoPendente) { setProdutoPendenteId(id); setConfirmarDescarte(true); return; }
-    onSelecionar(id);
+    const produto = produtos.find((item) => item.id === id);
+    if (produto) abrirCadastro(produto);
   };
   const descartarEdicao = () => {
     setConfirmarDescarte(false);
     onEdicaoPendente(false);
     if (produtoPendenteId) {
       const proximoProduto = produtos.find((produto) => produto.id === produtoPendenteId);
-      const proximaComposicao = proximoProduto ? documento.composicoes[proximoProduto.id] || composicaoVazia() : composicaoVazia();
-      if (proximoProduto) { setRascunho(proximoProduto); setComposicao(proximaComposicao); registrarReferenciaEdicao(proximoProduto, proximaComposicao); onSelecionar(proximoProduto.id); }
+      if (proximoProduto) abrirCadastro(proximoProduto);
       setProdutoPendenteId('');
       return;
     }
@@ -792,18 +838,23 @@ function ProdutosView({ onFornecedorCadastrado, catalogoFiltroId, onCatalogoFilt
     <ModalConfirmacao aberto={Boolean(produtoParaExcluir)} titulo={`Excluir ${produtoParaExcluir?.nome || 'cadastro'}?`} mensagem={erroExclusao ? `A exclusão não foi concluída: ${erroExclusao}` : 'O cadastro deixará de aparecer nas listas e não poderá mais ser usado. Composição, preços, versões de custos e todos os lançamentos anteriores serão preservados nos históricos.'} textoCancelar="Cancelar" textoConfirmar="Excluir cadastro" carregando={salvando} corPrimaria="var(--custos-brand)" variante="destrutiva" aoCancelar={() => { if (!salvando) setProdutoParaExcluir(null); }} aoConfirmar={() => void excluirCadastro()} />
   </>;
 
+  const avisoDaFicha = avisoSalvar && (avisoSalvar.tom !== 'sucesso' || !possuiEdicaoPendente) ? (
+    <AvisoFormulario className={styles.saveMessage} idMensagem={avisoSalvarId} titulo={avisoSalvar.titulo}
+      mensagem={avisoSalvar.mensagem} tom={avisoSalvar.tom} role={avisoSalvar.tom === 'sucesso' ? 'status' : 'alert'} />
+  ) : null;
+
   return <>
     <PageHeader title={rascunho.id ? 'Editar produto ou serviço' : 'Novo produto ou serviço'} actions={<button className={styles.secondaryButton} type="button" disabled={salvando} onClick={voltarParaLista}>‹ Voltar</button>} />
     {!embeddedProduct && <ProductStrip produtos={produtos} ativoId={rascunho.id} documento={documento} onSelecionar={selecionarProdutoNoEditor} />}
-    <fieldset className={styles.editor} disabled={!podeEditar || salvando}>
+    <fieldset ref={fichaRef} className={styles.editor} disabled={!podeEditar || salvando}>
       <section className={styles.panel}><div className={styles.panelTitle}><div><h2>Identificação</h2></div><span className={`${styles.status} ${!rascunho.ativo ? styles.statusInactive : rascunho.disponivel_catalogo ? styles.statusPublished : styles.statusDraft}`}>{!rascunho.ativo ? 'Inativo' : rascunho.disponivel_catalogo ? 'No catálogo' : 'Em estudo'}</span></div>
         <div className={styles.identification}><div className={styles.imageBox}>{rascunho.imagem_url ? <Image src={rascunho.imagem_url} alt={`Imagem de ${rascunho.nome || 'cadastro'}`} width={135} height={135} unoptimized /> : <span>{rascunho.tipo_item === 'produto' ? 'Produto' : 'Serviço'}<small>Imagem opcional</small></span>}<input ref={arquivoRef} hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => void carregarImagem(e.target.files?.[0])} /><button type="button" className={styles.secondaryButton} onClick={() => arquivoRef.current?.click()}>Escolher imagem</button></div>
           <div className={`${styles.formGrid} ${styles.productIdentificationGrid}`}>
             <Field label="Tipo"><select value={rascunho.tipo_item} onChange={(e) => alterar('tipo_item', e.target.value as TipoItem)}><option value="produto">Produto</option><option value="servico">Serviço</option></select></Field>
-            <Field label="Catálogo"><select value={rascunho.catalogo_id} onChange={(e) => alterar('catalogo_id', e.target.value)}>{catalogos.map((catalogo) => <option key={catalogo.id} value={catalogo.id}>{catalogo.nome} — {descricaoDestinosCatalogo(catalogo)}</option>)}</select></Field>
-            <Field label="Código interno *"><div ref={sugestoesCodigoRef} className={styles.codeField}><input ref={codigoRef} value={rascunho.sku} onChange={(e) => alterar('sku', e.target.value.toUpperCase())} placeholder={sugestoesCodigo[0]?.codigo || 'Digite o primeiro código'} /><button type="button" className={styles.codeSuggestButton} aria-expanded={sugestoesCodigoAbertas} aria-label="Pesquisar sequências de código desta empresa" onClick={() => setSugestoesCodigoAbertas((abertas) => !abertas)}>Sugerir</button>{sugestoesCodigoAbertas && <div className={styles.codeSuggestions} role="dialog" aria-label="Sugestões de sequência"><strong>Sequências desta empresa</strong>{sugestoesCodigo.length ? <div>{sugestoesCodigo.map((sugestao) => <button key={sugestao.familia} type="button" onClick={() => { alterar('sku', sugestao.codigo); setSugestoesCodigoAbertas(false); }}><b>{sugestao.codigo}</b><span>{sugestao.motivo} · {sugestao.ocorrencias} {sugestao.ocorrencias === 1 ? 'uso' : 'usos'}</span></button>)}</div> : <p>Esta empresa ainda não tem uma sequência reconhecida. Informe o primeiro código.</p>}</div>}</div></Field>
+            <Field label="Catálogo"><select {...atributosCampo('catalogo')} value={rascunho.catalogo_id} onChange={(e) => alterar('catalogo_id', e.target.value)}>{catalogos.map((catalogo) => <option key={catalogo.id} value={catalogo.id}>{catalogo.nome} — {descricaoDestinosCatalogo(catalogo)}</option>)}</select></Field>
+            <Field label="Código interno *"><div ref={sugestoesCodigoRef} className={styles.codeField}><input {...atributosCampo('sku')} value={rascunho.sku} onChange={(e) => alterar('sku', e.target.value.toUpperCase())} placeholder={sugestoesCodigo[0]?.codigo || 'Digite o primeiro código'} /><button type="button" className={styles.codeSuggestButton} aria-expanded={sugestoesCodigoAbertas} aria-label="Pesquisar sequências de código desta empresa" onClick={() => setSugestoesCodigoAbertas((abertas) => !abertas)}>Sugerir</button>{sugestoesCodigoAbertas && <div className={styles.codeSuggestions} role="dialog" aria-label="Sugestões de sequência"><strong>Sequências desta empresa</strong>{sugestoesCodigo.length ? <div>{sugestoesCodigo.map((sugestao) => <button key={sugestao.familia} type="button" onClick={() => { alterar('sku', sugestao.codigo); setSugestoesCodigoAbertas(false); }}><b>{sugestao.codigo}</b><span>{sugestao.motivo} · {sugestao.ocorrencias} {sugestao.ocorrencias === 1 ? 'uso' : 'usos'}</span></button>)}</div> : <p>Esta empresa ainda não tem uma sequência reconhecida. Informe o primeiro código.</p>}</div>}</div></Field>
             <label className={`${styles.field} ${styles.nomeProdutoCatalogo}`}>Nome *
-              <input value={rascunho.nome} onChange={(e) => alterar('nome', e.target.value)} />
+              <input {...atributosCampo('nome')} value={rascunho.nome} onChange={(e) => alterar('nome', e.target.value)} />
             </label>
             <CampoCategoriaCatalogo empresaId={companyId} categorias={categorias} valor={rascunho.categoria} disabled={!podeEditar || salvando}
               subcategorias={subcategorias} subcategoriasIds={rascunho.subcategorias_ids ?? []}
@@ -851,11 +902,11 @@ function ProdutosView({ onFornecedorCadastrado, catalogoFiltroId, onCatalogoFilt
       <section id="cadastro-fiscal-produto" className={styles.panel}><div className={styles.panelTitle}><div><h2>{rascunho.tipo_item === 'produto' ? 'Identificação fiscal do produto' : 'Emissão fiscal do serviço'}</h2><p>{rascunho.tipo_item === 'produto' ? 'NCM e unidade tributável podem ser completados depois; são necessários para habilitar o item na emissão fiscal.' : 'A classificação, incidência e tributação do serviço são definidas na emissão da NFS-e, conforme o município, a operação e a situação tributária da empresa.'}</p></div></div>
         {rascunho.tipo_item === 'produto' && <div className={`${styles.formGrid} ${styles.fiscalGrid}`}>
           <Field label="Configuração tributária" wide><select value={fiscalHerdado ? 'empresa' : 'produto'} onChange={(e) => alterar('usar_fiscal_empresa', e.target.value === 'empresa')}><option value="empresa">Usar dados fiscais da empresa</option><option value="produto">Personalizar neste produto</option></select></Field>
-          <Field label="NCM"><input value={rascunho.ncm} onChange={(e) => alterar('ncm', e.target.value.replace(/\D/g, '').slice(0, 8))} inputMode="numeric" placeholder="00000000" maxLength={8} /></Field>
+          <Field label="NCM"><input {...atributosCampo('ncm')} value={rascunho.ncm} onChange={(e) => alterar('ncm', e.target.value.replace(/\D/g, '').slice(0, 8))} inputMode="numeric" placeholder="00000000" maxLength={8} /></Field>
           <Field label="CEST"><input value={rascunho.cest} onChange={(e) => alterar('cest', e.target.value.replace(/\D/g, '').slice(0, 7))} inputMode="numeric" maxLength={7} /></Field>
-          <Field label="Unidade tributável"><input value={rascunho.unidade_tributavel} onChange={(e) => alterar('unidade_tributavel', e.target.value)} placeholder={rascunho.unidade || 'UN'} maxLength={20} /></Field>
-          <Field label="CFOP dentro da UF"><input readOnly={fiscalHerdado} value={fiscalHerdado ? 'Conforme regra da operação' : rascunho.cfop_padrao} onChange={(e) => alterar('cfop_padrao', e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="Conforme regra da operação" maxLength={fiscalHerdado ? undefined : 4} /></Field>
-          <Field label="CFOP fora da UF"><input readOnly={fiscalHerdado} value={fiscalHerdado ? 'Conforme regra da operação' : rascunho.cfop_interestadual || ''} onChange={(e) => alterar('cfop_interestadual', e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="Conforme regra da operação" maxLength={fiscalHerdado ? undefined : 4} /></Field>
+          <Field label="Unidade tributável"><input {...atributosCampo('unidade_tributavel')} value={rascunho.unidade_tributavel} onChange={(e) => alterar('unidade_tributavel', e.target.value)} placeholder={rascunho.unidade || 'UN'} maxLength={20} /></Field>
+          <Field label="CFOP dentro da UF"><input {...atributosCampo('cfop_padrao')} readOnly={fiscalHerdado} value={fiscalHerdado ? 'Conforme regra da operação' : rascunho.cfop_padrao} onChange={(e) => alterar('cfop_padrao', e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="Conforme regra da operação" maxLength={fiscalHerdado ? undefined : 4} /></Field>
+          <Field label="CFOP fora da UF"><input {...atributosCampo('cfop_interestadual')} readOnly={fiscalHerdado} value={fiscalHerdado ? 'Conforme regra da operação' : rascunho.cfop_interestadual || ''} onChange={(e) => alterar('cfop_interestadual', e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="Conforme regra da operação" maxLength={fiscalHerdado ? undefined : 4} /></Field>
           {([
             ['origem_mercadoria', 'Origem da mercadoria', 'originCode', 1],
             ['csosn', 'CSOSN do ICMS', 'icmsCode', 3],
@@ -875,8 +926,11 @@ function ProdutosView({ onFornecedorCadastrado, catalogoFiltroId, onCatalogoFilt
       <section className={styles.panel}><div className={styles.panelTitle}><div><h2>Formação do preço</h2><p>Percentuais próprios deste produto ou serviço.</p></div></div><div className={styles.priceParams}><Field label="Custos indiretos"><PercentInput value={composicao.indiretos} onChange={(valor) => setComposicao({ ...composicao, indiretos: valor })} /></Field><Field label="Impostos"><PercentInput value={composicao.impostos} onChange={(valor) => setComposicao({ ...composicao, impostos: valor })} /></Field><Field label="Taxas e comissões"><PercentInput value={composicao.taxas} onChange={(valor) => setComposicao({ ...composicao, taxas: valor })} /></Field><Field label="Margem desejada"><PercentInput value={composicao.margem} onChange={(valor) => setComposicao({ ...composicao, margem: valor })} /></Field></div>
         <div className={styles.priceResults}><div><span>Custo direto</span><b>{formatarMoeda(calculo.direto)}</b></div><div><span>Custo total</span><b>{formatarMoeda(calculo.total)}</b></div><div className={styles.priceHighlight}><span>Venda interna calculada</span><strong>{calculo.valido ? formatarMoeda(calculo.preco) : 'Revisar percentuais'}</strong></div><div><span>Preço de venda da empresa</span><b>{formatarMoeda(rascunho.preco_venda)}</b><button type="button" className={styles.linkButton} disabled={!calculo.valido} onClick={() => alterar('preco_venda', calculo.preco)}>Usar preço calculado</button></div></div>
       </section>
-      <footer className={styles.saveBar}>{rascunho.id && !embeddedProduct ? <div className={styles.saveDangerActions}>{rascunho.ativo && <button type="button" className={styles.dangerLink} onClick={() => setConfirmarInativacao(true)}>Inativar cadastro</button>}<button type="button" className={styles.dangerLink} onClick={() => solicitarExclusao(rascunho)}>Excluir cadastro</button></div> : <span />}
-        <div><small>Salvar registra o cadastro e a composição em uma única ação.</small><button type="button" className={styles.secondaryButton} onClick={voltarParaLista}>Cancelar</button><button type="button" className={styles.primaryButton} onClick={() => void salvar()}>Salvar</button></div></footer>
+      <footer className={styles.saveBar}>
+        {!confirmarRetornoInicio && avisoDaFicha}
+        {rascunho.id && !embeddedProduct ? <div className={styles.saveDangerActions}>{rascunho.ativo && <button type="button" className={styles.dangerLink} onClick={() => setConfirmarInativacao(true)}>Inativar cadastro</button>}<button type="button" className={styles.dangerLink} onClick={() => solicitarExclusao(rascunho)}>Excluir cadastro</button></div> : <span />}
+        <div><button type="button" className={styles.secondaryButton} onClick={voltarParaLista}>Cancelar</button><button type="button" className={styles.primaryButton} onClick={() => void salvar()}>{salvando ? 'Salvando…' : 'Salvar'}</button></div>
+      </footer>
     </fieldset>
     <ModalCadastroFornecedor aberto={fornecedorAberto} onFechar={() => setFornecedorAberto(false)}
       onOcupado={setFornecedorSalvando} onSalvar={async (dados) => {
@@ -889,6 +943,7 @@ function ProdutosView({ onFornecedorCadastrado, catalogoFiltroId, onCatalogoFilt
     <ModalConfirmacao aberto={Boolean(produtoParaExcluir)} titulo={`Excluir ${produtoParaExcluir?.nome || 'cadastro'}?`} mensagem={erroExclusao ? `A exclusão não foi concluída: ${erroExclusao}` : 'O cadastro deixará de aparecer nas listas e não poderá mais ser usado. Composição, preços, versões de custos e todos os lançamentos anteriores serão preservados nos históricos.'} textoCancelar="Cancelar" textoConfirmar="Excluir cadastro" carregando={salvando} corPrimaria="var(--custos-brand)" variante="destrutiva" aoCancelar={() => { if (!salvando) setProdutoParaExcluir(null); }} aoConfirmar={() => void excluirCadastro()} />
     <ModalConfirmacao aberto={confirmarDescarte} titulo="Descartar alterações?" mensagem={produtoPendenteId ? 'As mudanças ainda não foram salvas. Se continuar, a edição será descartada e o outro item será aberto.' : 'As mudanças ainda não foram salvas. Se continuar, a edição será descartada e a lista será aberta.'} textoCancelar="Continuar editando" textoConfirmar="Descartar alterações" corPrimaria="var(--custos-brand)" variante="alerta" aoCancelar={() => { setConfirmarDescarte(false); setProdutoPendenteId(''); }} aoConfirmar={descartarEdicao} />
     <Modal open={confirmarRetornoInicio} onClose={() => setConfirmarRetornoInicio(false)} title="Salvar antes de voltar à lista?" description="Há alterações não salvas neste produto ou serviço.">
+      {confirmarRetornoInicio && avisoDaFicha}
       <div className={styles.formActions}><button type="button" className={styles.dangerLink} disabled={salvando} onClick={descartarERetornarInicio}>Descartar</button><button type="button" className={styles.primaryButton} disabled={salvando} onClick={() => void salvarERetornarInicio()}>{salvando ? 'Salvando…' : 'Salvar e ir à lista'}</button></div>
     </Modal>
   </>;

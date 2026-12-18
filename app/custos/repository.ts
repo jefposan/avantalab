@@ -369,12 +369,16 @@ export async function salvarProdutoCustos(produto: ProdutoCustos) {
   const consulta = produto.id
     ? supabase.from('vendas_mobile_catalogo_produtos').update(payload).eq('id', produto.id)
     : supabase.from('vendas_mobile_catalogo_produtos').insert(payload);
-  const { data, error } = await consulta.select(CAMPOS_PRODUTO).single();
+  const { data, error, status } = await consulta.select(CAMPOS_PRODUTO).single();
   if (error) {
+    if (status === 0) throw new Error('A conexão com o servidor falhou. Confira sua conexão e tente salvar novamente.');
+    if (status === 401) throw new Error('Confirme sua sessão novamente para salvar este cadastro.');
+    if (status === 403 || error.code === '42501') throw new Error('Seu acesso não permite salvar neste catálogo. Confira suas permissões com o administrador.');
     if (/usar_fiscal_empresa|cfop_interestadual/i.test(error.message)) throw new Error('A atualização fiscal do banco ainda precisa ser aplicada neste ambiente. O cadastro não foi salvo.');
     if (error.message.toLowerCase().includes('sku')) throw new Error('Este código já está sendo usado neste catálogo.');
     if (error.code === '23514' && /subcategorias/i.test(error.message)) throw new Error(error.message);
-    throw new Error('Não foi possível salvar o produto ou serviço.');
+    if (status >= 500) throw new Error('O servidor não confirmou a gravação. Confira se o produto aparece na lista antes de tentar novamente.');
+    throw new Error('Confira os dados da ficha e tente salvar novamente. Se o erro persistir, entre em contato com o suporte.');
   }
   return mapearProduto(data as unknown as Record<string, unknown>);
 }

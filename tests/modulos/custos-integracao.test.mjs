@@ -318,7 +318,8 @@ test('edição concentra o cancelamento na barra flutuante e orienta erros no c�
   assert.doesNotMatch(workspace, /actions=\{<button className=\{styles\.secondaryButton\} type="button" onClick=\{voltarParaLista\}>Cancelar edição<\/button>\}/);
   assert.doesNotMatch(workspace, /O código próprio é obrigatório e nunca é gerado às cegas\./);
   assert.match(workspace, /Este código já está sendo usado\. Informe outro código interno\./);
-  assert.match(workspace, /codigoRef\.current\?\.focus\(\); codigoRef\.current\?\.select\(\);/);
+  assert.match(workspace, /return \{ campo: 'sku', mensagem: 'Este código já está sendo usado/);
+  assert.match(workspace, /campo\.focus\(\);\s+if \(campo instanceof HTMLInputElement\) campo\.select\(\);/);
   assert.match(workspace, /mostrarAjustes=\{false\}/);
   assert.match(workspace, /Disponível no catálogo<\/label><small>Marcado: o item pode aparecer no Catálogo\./);
   assert.match(estilos, /\.moneyInputSimple\{grid-template-columns:auto minmax\(0,1fr\)\}/);

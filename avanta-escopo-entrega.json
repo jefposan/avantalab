@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "9cedd323ea96f8ba517ef9ebcd758cb1fea079cc",
+  "baseSha": "939733e0bafe77b7279c14ad67f63d48af6c1387",
   "configuracoesAlteradas": [],
   "resumos": {
-    "custos": "compactar Unidade, alinhar o preço e ampliar a descrição na ficha do produto"
+    "custos": "confirmar a gravação e corrigir a abertura da ficha de produto novo"
   }
 }

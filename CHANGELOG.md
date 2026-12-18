@@ -1,3 +1,8 @@
+## 3.4.0.181 — Custos e Precificação: indicar o resultado ao salvar a ficha
+
+- O rodapé indica a gravação em andamento, confirma quando a ficha foi salva e mostra o motivo quando o cadastro exige correção. Em caso de falha na gravação dos custos após salvar o cadastro, identifica a etapa que continua pendente.
+- Uma ficha nova começa sem vínculo com o primeiro produto da lista, inclusive quando o catálogo termina de carregar após a abertura do editor.
+
 ## 3.4.0.180 — Custos e Precificação: compactar Unidade na ficha de produtos e serviços
 
 - Marca, Fornecedor, Unidade e Preço de venda ficam na mesma linha quando há espaço. Unidade ocupa 96 px e tem o valor centralizado, e a Descrição usa toda a largura.

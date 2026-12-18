@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.180 -->
+<!-- ava-version: 3.4.0.181 -->
+
+> Revisão 3.4.0.181. Ao salvar a ficha de produto ou serviço em Custos e Precificação, acompanhe a gravação no rodapé. A ficha confirma o resultado ou indica o impedimento, preservando a edição. Se apenas o cadastro tiver sido salvo, o rodapé aponta a pendência na gravação dos custos.
 
 > Revisão 3.4.0.180. Na ficha de produtos e serviços de Custos e Precificação, Unidade é compacta e centralizada. O preço de venda acompanha os dados comerciais na mesma linha quando há espaço. A Descrição ocupa toda a largura da ficha.
 
