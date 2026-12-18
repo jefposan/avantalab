@@ -1,3 +1,13 @@
+## 3.4.0.175 — Vendas e Serviços: remessas sem cobrança e DANFE Simplificado em etiqueta
+
+- A natureza Remessa em bonificação, doação ou brinde usa CFOP 5.910 dentro da UF e 6.910 entre UFs, com a regra fiscal revisada da empresa.
+- A NF-e mantém o valor dos itens, usa Sem pagamento e não gera cobrança. A nota vinculada reaproveita a baixa já registrada no pedido sem cobrança.
+- A remessa avulsa dá baixa uma vez após a autorização em produção, respeitando o controle de estoque. Uma baixa pendente pode ser retomada na situação da nota.
+
+- Notas Fiscais oferece **Imprimir DANFE Simplificado – Etiqueta** em Ações e nos detalhes da NF-e autorizada. O PDF é gerado com o XML da guarda fiscal e pode ser conferido, baixado ou impresso com os mesmos dados.
+- O preset **Sem valores** mantém os campos obrigatórios e oculta os itens e valores. É possível exibir o total, listar itens e incluir seus valores separadamente.
+- A etiqueta usa escala física, código de barras legível e aviso de homologação quando aplicável. A impressão convencional continua disponível nas mesmas ações.
+
 ## 3.4.0.173 — Anúncios Marketplace: compartilhar baixas de pendências na equipe
 
 - Confirmações de cancelamento e dispensas de avisos valem para todos os usuários da empresa.

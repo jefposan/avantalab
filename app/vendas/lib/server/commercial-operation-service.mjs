@@ -275,7 +275,10 @@ export async function prepareOperation({ input, context, customerResolver, catal
   const payment = bonified
     ? { bonified: true, method: '', installments: 0, firstDueDate: '', referenceTotal: moneyFromCents(totalCents) }
     : normalizePayment(input.payment);
-  if (fiscalWithoutPayment) payment.installments = 0;
+  if (fiscalWithoutPayment) {
+    payment.installments = 0;
+    payment.firstDueDate = '';
+  }
   if (!allowIncompleteDraft && !bonified && !payment.method) return { errors: [error('AV-COMMERCIAL-PAYMENT', 'payment.method', 'Selecione a forma ou condição de pagamento.')], warnings };
   if (!allowIncompleteDraft && !bonified && !fiscalWithoutPayment && !(type === 'pedido' && payment.method === 'consignado') && !payment.firstDueDate) return { errors: [error('AV-COMMERCIAL-DUE-DATE', 'payment.firstDueDate', 'Informe uma data válida para o primeiro vencimento.')], warnings };
   const delivery = normalizeDelivery(input.delivery);

@@ -108,7 +108,7 @@ export function calculateOrder(items, discount = 0, freight = 0) {
 
 export function validateOrder(order) {
   const bonified = order?.bonified === true;
-  const needsSchedule = !bonified && order?.paymentMethod !== 'consignado';
+  const needsSchedule = !bonified && order?.paymentMethod !== 'consignado' && !order?.fiscalWithoutPayment;
   const errors = [];
   const warnings = [];
   const items = Array.isArray(order?.items) ? order.items : [];

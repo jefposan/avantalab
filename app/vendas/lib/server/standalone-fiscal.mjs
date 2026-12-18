@@ -1,5 +1,5 @@
 import {validateNoteItem} from '../fiscal-note-item.mjs';
-import {officialCfop} from '../fiscal-cfop.mjs';
+import {officialCfop,isGiftRemittanceNature,GIFT_REMITTANCE_NATURE} from '../fiscal-cfop.mjs';
 import {normalizeElectronicPayment} from './fiscal-payment.mjs';
 import {normalizeFiscalNoteFields} from './fiscal-note-fields.mjs';
 import { createHash } from 'node:crypto';
@@ -43,6 +43,8 @@ export function createStandaloneFiscalService({ repository, customerResolver, ca
       }
       if (!UUID.test(input?.draftId || '') || (input?.fiscalDocument && input.fiscalDocument !== 'nfe')) return { ok: false, errors: [issue('AV-FISCAL-STANDALONE-INPUT', 'Revise os dados da NF-e avulsa.')] };
       const saveOnly=input.saveOnly===true;
+      const giftRemittance = isGiftRemittanceNature(input.operationNature);
+      if (giftRemittance) input = { ...input, operationNature: GIFT_REMITTANCE_NATURE, payment: { method: 'Sem pagamento', installments: 0, firstDueDate: '' } };
       const form=normalizeFiscalNoteFields(input.fiscalForm);
       if(!form.valid&&(!saveOnly||!form.fields||Object.values(input.fiscalForm||{}).some(v=>typeof v!=='string'||v.length>2000)))return{ok:false,errors:form.errors.map(message=>issue('AV-FISCAL-FORM',message))};
       if(input.operationNature!==undefined&&(typeof input.operationNature!=='string'||(!saveOnly&&!input.operationNature.trim())||input.operationNature.length>60))return{ok:false,errors:[issue('AV-FISCAL-NATURE','Selecione uma natureza de operação válida.')]};
@@ -55,7 +57,7 @@ export function createStandaloneFiscalService({ repository, customerResolver, ca
       try {
         const key = `fiscal-avulsa:${input.draftId}`;
         const prepared = await prepareOperation({ context, customerResolver, catalogResolver:async request=>{const resolved=await catalogResolver(request);return{...resolved,items:(resolved?.items||[]).map(source=>{const override=cfopItems.find(row=>row.catalogItemId===source.id)?.noteItem;if(!override)return source;const ncm=Object.hasOwn(override,'ncm')?override.ncm:source.fiscal?.ncm;const unit=Object.hasOwn(override,'unit')?override.unit:source.unit;const taxableUnit=Object.hasOwn(override,'taxableUnit')?override.taxableUnit:source.fiscal?.taxableUnit;return{...source,unit,fiscal:{...source.fiscal,ncm,taxableUnit},fiscalReady:source.type==='servico'||Boolean(/^\d{8}$/.test(ncm||'')&&(taxableUnit||unit))};})};}, allowIncompleteDraft:saveOnly,
-          fiscalWithoutPayment: buildOrderSnapshot && input.payment?.method === 'Sem pagamento',
+          fiscalWithoutPayment: giftRemittance || (buildOrderSnapshot && input.payment?.method === 'Sem pagamento'),
           input: { ...input, type: 'pedido', channel: 'vendas', fiscalDocument: 'nfe', reserveStock: false,
             payment: { ...input.payment, bonified: false }, idempotencyKey: key } });
         if (prepared.errors.length) return { ok: false, errors: prepared.errors, warnings: prepared.warnings };
@@ -69,7 +71,7 @@ export function createStandaloneFiscalService({ repository, customerResolver, ca
           fiscal: {...item.fiscalSnapshot,...(cfopItems.find(row=>row.catalogItemId===item.productId)?.noteItem?{noteItemOverrides:structuredClone(cfopItems.find(row=>row.catalogItemId===item.productId).noteItem)}:{}),...(cfopItems.find(row=>row.catalogItemId===item.productId)?.cfop?{noteCfopOverride:cfopItems.find(row=>row.catalogItemId===item.productId).cfop}:{})}, fiscalReady: item.fiscalReady }));
         const totals = { subtotalGross: op.subtotalGross, itemDiscount: op.itemDiscount, generalDiscount: op.generalDiscount,
           freight: op.freight, insurance: op.insurance, otherExpenses: op.otherExpenses, total: op.total, currency: 'BRL',
-          additionalInfo: String(input.additionalInfo || '').trim(),...(input.operationNature?{operationNature:input.operationNature}:{}),...(form.fields?{fiscalForm:form.fields}:{}) };
+          additionalInfo: String(input.additionalInfo || '').trim(),...(giftRemittance&&!buildOrderSnapshot?{remittanceStock:true}:{}),...(input.operationNature?{operationNature:input.operationNature}:{}),...(form.fields?{fiscalForm:form.fields}:{}) };
         if(!saveOnly&&form.fields){const method=String(input.payment?.method||'');const electronic=['PIX dinâmico','Cartão de crédito','Cartão de débito'].includes(method);if(!['PIX estático','PIX dinâmico','Dinheiro','Boleto','Transferência bancária','Cartão de crédito','Cartão de débito','Sem pagamento'].includes(method))return{ok:false,errors:[issue('AV-FISCAL-PAYMENT','Selecione o meio real de pagamento.') ]};if(electronic){const payment=normalizeElectronicPayment(method,input.payment?.details);if(payment.error)return{ok:false,errors:[{code:'AV-FISCAL-PAYMENT',...payment.error}]};op.paymentSnapshot.details=payment.details;}op.paymentSnapshot.method=method;}
         const content = { companyId: context.companyId, orderId: input.draftId, documentType: 'nfe', issuer, customer: op.customerSnapshot, items, totals, payment: op.paymentSnapshot };
         const hash = createHash('sha256').update(JSON.stringify(stable(content))).digest('hex');

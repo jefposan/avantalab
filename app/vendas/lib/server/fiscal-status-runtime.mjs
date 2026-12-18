@@ -63,6 +63,7 @@ import { createCommercialStockService, createPostgresCommercialStockRepository }
 import { createCommercialSupplierService, createPostgresCommercialSupplierRepository } from './commercial-supplier-service.mjs';
 import { createCommercialServiceOrderService, createPostgresCommercialServiceOrderRepository } from './commercial-service-order.mjs';
 import { createCommercialServiceWorkflow, createPostgresCommercialServiceWorkflowRepository } from './commercial-service-workflow.mjs';
+import { createCommercialRemittanceStock } from './commercial-remittance-stock.mjs';
 import { createFiscalEmissionLifecycleService } from './fiscal-emission-lifecycle.mjs';
 import { createFiscalEmissionStatusService } from './fiscal-emission-status-service.mjs';
 import { createPostgresFiscalRepository } from './fiscal-postgres-repository.mjs';
@@ -310,6 +311,7 @@ function createIssuanceOrchestrator({ environment, databaseUrl, pool, certificat
     });
     const handlers = createFiscalArtifactRecoveryHandlers({
       repository: fiscalRepository,
+      lifecycle: fiscalLifecycle,
       storageProvider: artifactStorage,
       returnAdapter: nfeReturnAdapter,
       environment: productionEnabled(environment) ? 'producao' : 'homologacao',
@@ -363,7 +365,8 @@ export async function createFiscalStatusRuntimeFromEnvironment(environment = pro
       ? (input) => artifactStorage?.readProductionNumberFloor(input)
       : undefined;
     const fiscalRepository = createPostgresFiscalRepository({ pool, readProductionNumberFloor });
-    const fiscalLifecycle = createFiscalEmissionLifecycleService({ repository: fiscalRepository, environment: fiscalEnvironment });
+    const remittanceStock = createCommercialRemittanceStock({ pool });
+    const fiscalLifecycle = createFiscalEmissionLifecycleService({ repository: fiscalRepository, environment: fiscalEnvironment, remittanceAuthorized: remittanceStock.post });
     const fiscalRulesRepository = createPostgresCommercialFiscalRulesRepository({ pool });
     const fiscalProfileRepository = createPostgresCommercialFiscalProfileRepository({ pool });
     const issuerResolver = createPostgresCommercialIssuerResolver({ pool });
@@ -423,6 +426,8 @@ export async function createFiscalStatusRuntimeFromEnvironment(environment = pro
     };
     const nfeAutomaticIssuanceService = nfeIssuanceOrchestrator?.configured === true ? Object.freeze({
       async continue(input) {
+        const remittanceError = await remittanceStock.checkBeforeIssue(input);
+        if (remittanceError) return { ok: false, errors: [{ code: 'AV-FISCAL-REMITTANCE-STOCK', field: 'operationNature', message: remittanceError }] };
         const result = await nfeIssuanceOrchestrator.continueProtected({ ...input, activationToken: orchestratorToken });
         if (result?.ok || result?.pendingRecovery === true) await reconcileFiscalEmission({ companyId: input.context?.companyId, emissionId: input.emissionId }).catch(() => null);
         return result;
@@ -439,7 +444,8 @@ export async function createFiscalStatusRuntimeFromEnvironment(environment = pro
       reason: 'ready',
       accessResolver,
       catalogService: createCommercialCatalogService({ repository: createPostgresCommercialCatalogRepository({ pool }) }),
-      statusService: createFiscalEmissionStatusService({ repository: fiscalRepository, reconcile: reconcileFiscalEmission }),
+      remittanceStock,
+      statusService: createFiscalEmissionStatusService({ repository: fiscalRepository, reconcile: reconcileFiscalEmission, remittanceStock }),
       centerService: createCommercialFiscalCenterService({ repository: centerRepository }),
       emissionBridge: createCommercialFiscalEmissionBridge({
         draftRepository: commercialDraftRepository,

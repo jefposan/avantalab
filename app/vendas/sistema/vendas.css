@@ -2918,3 +2918,18 @@ button[data-action-emphasis]:focus-visible {
   outline: 2px solid var(--av-text-strong);
   outline-offset: 2px;
 }
+
+.danfe-label-body { display:grid; grid-template-columns:minmax(224px,1fr) minmax(0,1.8fr); gap:20px; align-items:start; }
+.danfe-label-body .form-error { grid-column:1 / -1; }
+.danfe-label-options { display:grid; gap:8px; align-items:start; }
+.danfe-label-options > button { justify-self:start; }
+.danfe-label-options > small { color:var(--muted); }
+.danfe-label-switch { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.danfe-label-switch-text { font-size:0.875rem; }
+.danfe-label-preview { min-height:300px; background:var(--surface-muted, var(--surface)); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+.danfe-label-preview > div { padding:12px; }
+.danfe-label-preview canvas:not([hidden]) { display:block; max-inline-size:100%; max-block-size:53vh; inline-size:auto; block-size:auto; margin-inline:auto; background:white; }
+.danfe-label-pages { display:flex; align-items:center; justify-content:center; gap:8px; }
+@media (max-width:680px) {
+  .danfe-label-body { grid-template-columns:minmax(0,1fr); }
+}

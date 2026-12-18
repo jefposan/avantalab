@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.173 -->
+<!-- ava-version: 3.4.0.175 -->
+
+> Revisão 3.4.0.175. Em **Vendas e Serviços → Notas Fiscais**, abra **Ações → Imprimir DANFE Simplificado – Etiqueta** numa NF-e autorizada. Selecione o formato, confira a prévia e imprima em tamanho real (100%). Use **Sem valores** para ocultar total e produtos. Os três controles permitem exibir total, produtos e valores dos itens separadamente. O DANFE convencional fica disponível em **Imprimir DANFE**.
 
 > Revisão 3.4.0.173: Em Pendências de Anúncios Marketplace, OK nos cancelamentos e Dispensar aviso baixam o item para toda a equipe da empresa. Se o anúncio estiver indisponível, Conferir abre o pedido quando identificado. Ações de anúncio já confirmadas saem da lista. Se o Online estiver indisponível, Conferir e ajustar abre a ficha em Todos os estoques.
 

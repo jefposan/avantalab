@@ -1,4 +1,6 @@
 'use client';
+import { DANFE_LABEL_REQUEST, MAX_DANFE_LABEL_PDF_BYTES } from './lib/nfe-label-bridge';
+import { normalizeDanfeLabelOptions } from './lib/nfe-label-options.mjs';
 import {CUSTOMER_IMPORT_REQUEST} from '@/app/vendas/lib/customer-excel-contract.mjs';
 import type {CommercialOverview} from './lib/server/commercial-overview.mjs';
 import {validOverviewPeriod} from './lib/commercial-overview-period.mjs';
@@ -1030,6 +1032,47 @@ export default function VendasIntegrado({ initialContext, initialCompanyId }: { 
           }
         };
         void handleCertificate();
+        return;
+      }
+      if (event.data?.type === DANFE_LABEL_REQUEST) {
+        const port = event.ports[0];
+        if (!port) return;
+        const emissionId = String(event.data.emissionId || '');
+        const options = normalizeDanfeLabelOptions(event.data.options);
+        const loadLabel = async () => {
+          try {
+            if (!UUID_PATTERN.test(empresaId) || !UUID_PATTERN.test(emissionId) || !options) {
+              port.postMessage({ message: 'A solicitação da etiqueta fiscal é inválida.' });
+              return;
+            }
+            const { data } = await supabase.auth.getSession();
+            const token = data.session?.access_token;
+            if (!token) {
+              port.postMessage({ message: 'Confirme novamente sua sessão.' });
+              return;
+            }
+            const query = new URLSearchParams({ companyId: empresaId });
+            const response = await fetch(`/api/modulos/vendas/fiscal/documents/${encodeURIComponent(emissionId)}/label?${query}`, {
+              method: 'POST', cache: 'no-store',
+              headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify(options),
+            });
+            if (!response.ok) {
+              const payload = await response.json().catch(() => ({}));
+              port.postMessage({ message: payload.message || 'Não foi possível preparar a etiqueta fiscal.' });
+              return;
+            }
+            const pdf = await response.blob();
+            if (pdf.type !== 'application/pdf' || pdf.size === 0 || pdf.size > MAX_DANFE_LABEL_PDF_BYTES) {
+              port.postMessage({ message: 'O servidor retornou um PDF inválido para esta etiqueta.' });
+              return;
+            }
+            port.postMessage({ pdf });
+          } catch {
+            port.postMessage({ message: 'A conexão fiscal está temporariamente indisponível.' });
+          } finally { port.close(); }
+        };
+        void loadLabel();
         return;
       }
       if (![FISCAL_DELETE_REQUEST_TYPE, FISCAL_STATUS_REQUEST_TYPE, FISCAL_DOWNLOAD_REQUEST_TYPE, FISCAL_PREPARE_REQUEST_TYPE, FISCAL_VALIDATE_REQUEST_TYPE, FISCAL_NUMBER_REQUEST_TYPE, FISCAL_ISSUE_REQUEST_TYPE, FISCAL_CORRECTION_REQUEST_TYPE, FISCAL_CANCELLATION_REQUEST_TYPE, COMMERCIAL_ORDER_WORKFLOW_REQUEST_TYPE, COMMERCIAL_SERVICE_WORKFLOW_REQUEST_TYPE].includes(event.data?.type)) return;

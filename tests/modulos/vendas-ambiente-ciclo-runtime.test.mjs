@@ -17,7 +17,7 @@ function fixture(environment){
  const emissions=new Map(),operations=new Map(),events=[];
  const tx={getOperation:async(company,key)=>operations.get(`${company}:${key}`),getEmission:async id=>emissions.get(id),insertEmission:async emission=>emissions.set(emission.id,structuredClone(emission)),appendEvent:async event=>events.push(event),insertOperation:async operation=>operations.set(`${operation.companyId}:${operation.operationKey}`,operation)};
  const repository={configured:true,runInTransaction:async work=>work(tx)};
- const scope={exports:{},createFiscalEmissionLifecycleService,fiscalRepository:repository,fiscalEnvironment:environment};
+ const scope={exports:{},createFiscalEmissionLifecycleService,fiscalRepository:repository,fiscalEnvironment:environment,remittanceStock:{post:async()=>assert.fail("Preparar o vínculo não baixa estoque")}};
  vm.runInNewContext(wiring+'\nexports.lifecycle=fiscalLifecycle;',scope);
  return {lifecycle:scope.exports.lifecycle,emissions,operations,events};
 }

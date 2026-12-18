@@ -2,6 +2,9 @@ export type OfficialCfop={code:string;title:string;start:string;end:string;nfe:b
 export const CFOP_SOURCE:Readonly<{url:string;reference:string;sha256:string}>;
 export const CFOP_TABLE:OfficialCfop[];
 export function officialCfop(value?:string,date?:string):OfficialCfop|null;
+export const GIFT_REMITTANCE_NATURE: string;
+export function isGiftRemittanceNature(value?: string): boolean;
+export function giftRemittanceCfop(destination: string, direction?: string, date?: string): OfficialCfop | null;
 export function cfopNature(entry:OfficialCfop):string;
 export function searchCfop(query?:string,date?:string):OfficialCfop[];
 export function cfopOperation(entry:OfficialCfop|null):string;

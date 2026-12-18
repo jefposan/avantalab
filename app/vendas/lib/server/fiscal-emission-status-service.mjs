@@ -43,7 +43,7 @@ function safeArtifact(artifact) {
   return Object.freeze({ id: text(artifact.id), artifactType: text(artifact.artifactType), available: true });
 }
 
-export function createFiscalEmissionStatusService({ repository, reconcile } = {}) {
+export function createFiscalEmissionStatusService({ repository, reconcile, remittanceStock } = {}) {
   const service = {
     id: 'avantalab-fiscal-emission-status-v1',
     async get(input = {}) {
@@ -58,6 +58,9 @@ export function createFiscalEmissionStatusService({ repository, reconcile } = {}
       const activeJobs = jobs.filter((job) => ACTIVE_RECOVERY_STATES.has(job.state));
       const deadLetterJobs = jobs.filter((job) => job.state === 'dead_letter');
       const action = recommendedAction(record, deadLetterJobs);
+      const remittanceStockPending = remittanceStock && record.environment === 'producao'
+        && ['authorized', 'artifacts_stored', 'danfe_ready'].includes(record.state)
+        && await remittanceStock.pending({ companyId: access.session.companyId, emissionId: record.id }).catch(() => false);
       return {
         ok: true,
         reason: 'allowed',
@@ -84,6 +87,7 @@ export function createFiscalEmissionStatusService({ repository, reconcile } = {}
           authorized: ['authorized', 'artifacts_stored', 'danfe_ready', 'canceled'].includes(record.state),
           finalDocumentReady: record.state === 'danfe_ready',
           recoveryPending: activeJobs.length > 0,
+          ...(remittanceStockPending ? { remittanceStockPending: true } : {}),
           needsTechnicalAttention: deadLetterJobs.length > 0,
           consultationErrorCode: jobs.find(job => job.state !== 'completed' && job.code)?.code || '',
           actionRequired: action.required,
@@ -98,8 +102,15 @@ export function createFiscalEmissionStatusService({ repository, reconcile } = {}
     async consult(input = {}) {
       // Consulta externa só em ação explícita, depois de autenticar e conferir o perfil.
       const saved = await service.get(input);
-      if (!saved.ok || typeof reconcile !== 'function') return saved;
+      if (!saved.ok) return saved;
       const status = saved.emission;
+      if (status.remittanceStockPending && input.effectivePermissions?.['stock.exit'] === true) {
+        const access = evaluateAccessDecision({ boundary: input.boundary, effectivePermissions: input.effectivePermissions, permission: 'stock.exit' });
+        if (!access.allowed) return saved;
+        await remittanceStock.post({ companyId: access.session.companyId, emissionId: status.id }).catch(() => {});
+        return service.get(input);
+      }
+      if (typeof reconcile !== 'function') return saved;
       const pendingAuthorization = ['submitted', 'processing'].includes(status.state);
       if (pendingAuthorization || (['authorized', 'artifacts_stored'].includes(status.state) && status.recoveryPending)) {
         try {

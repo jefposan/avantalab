@@ -6,7 +6,7 @@ import forge from 'node-forge';
 import {PGlite} from '@electric-sql/pglite';
 import {buildUnsignedNfeSpXml} from '../../app/vendas/lib/nfe-sp-xml.mjs';
 import {hasValidNfeAccessKeyDigit,isNfeAccessKey,nfeAccessKeyDigit} from '../../app/vendas/lib/fiscal-identifiers.mjs';
-import {encodeNfeBarcode} from '../../app/vendas/lib/nfe-barcode.mjs';
+import {encodeNfeBarcode, nfeBarcodePatterns} from '../../app/vendas/lib/nfe-barcode.mjs';
 import {createSyntheticNfeOrchestratorLab} from '../../app/vendas/scripts/verificar-orquestrador-nfe-local.mjs';
 import {nfeSignedStorageKey} from '../../app/vendas/lib/server/nfe-signed-artifact.mjs';
 import {validateNfeXmlAgainstXsd} from '../../app/vendas/lib/server/nfe-xsd-validator.mjs';
@@ -33,8 +33,8 @@ test('letras ficam exclusivamente no CNPJ da chave; dígito usa ASCII menos 48',
  assert.equal(isNfeAccessKey(r.accessKey.toLowerCase()),false);assert.equal(buildUnsignedNfeSpXml({...goldens[0].input,issuer:{...goldens[0].input.issuer,document:'123456789012AB'}}).valid,false);assert.throws(()=>nfeAccessKeyDigit('A'.repeat(43)));assert.equal(hasValidNfeAccessKeyDigit(base+((Number(r.accessKey[43])+1)%10)),false);
 });
 test('Code128 híbrido é decodificado por biblioteca independente; numérico mantém Code C',async()=>{
- const {Code128Reader,BitArray}=await import('@zxing/library');const source=await readFile(new URL('../../app/vendas/lib/nfe-danfe-layout.mjs',import.meta.url),'utf8');const patterns=JSON.parse(source.match(/const CODE_128_PATTERNS = (\[[\s\S]*?\]);/)[1].replaceAll("'",'"').replace(/,\s*\]/,']'));
- for(const cnpj of ['12345678000195',alpha,'ABCDEFGHIJKL12','A1234567890123','12345678901Z12']){const base='352611'+cnpj+'55001000000007112345678';assert.equal(base.length,43);const key=base+nfeAccessKeyDigit(base),words=encodeNfeBarcode(key);const bits=Array(40).fill(false);for(const word of words){[...patterns[word]].forEach((w,i)=>bits.push(...Array(Number(w)*3).fill(i%2===0)));}bits.push(...Array(40).fill(false));const row=new BitArray(bits.length);bits.forEach((b,i)=>{if(b)row.set(i);});assert.equal(new Code128Reader().decodeRow(0,row).getText(),key);if(/^\d+$/.test(key))assert.deepEqual(words.slice(0,23),[105,...key.match(/../g).map(Number)]);}
+ const {Code128Reader,BitArray}=await import('@zxing/library');
+ for(const cnpj of ['12345678000195',alpha,'ABCDEFGHIJKL12','A1234567890123','12345678901Z12']){const base='352611'+cnpj+'55001000000007112345678';assert.equal(base.length,43);const key=base+nfeAccessKeyDigit(base),words=encodeNfeBarcode(key);const bits=Array(40).fill(false);for(const pattern of nfeBarcodePatterns(key)){[...pattern].forEach((w,i)=>bits.push(...Array(Number(w)*3).fill(i%2===0)));}bits.push(...Array(40).fill(false));const row=new BitArray(bits.length);bits.forEach((b,i)=>{if(b)row.set(i);});assert.equal(new Code128Reader().decodeRow(0,row).getText(),key);if(/^\d+$/.test(key))assert.deepEqual(words.slice(0,23),[105,...key.match(/../g).map(Number)]);}
  assert.deepEqual(encodeNfeBarcode('../invalid'),[]);
 });
 for(const environment of ['homologacao','producao'])for(const issuerDocument of ['48210380000142',alpha])test(`orquestração ${environment}/${issuerDocument}: assinatura, protocolo, XML e DANFE sem rede`,async()=>{

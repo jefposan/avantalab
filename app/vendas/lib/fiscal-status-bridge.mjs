@@ -292,6 +292,7 @@ export function normalizeFiscalEmissionStatus(value) {
     authorized: value?.authorized === true,
     finalDocumentReady: value?.finalDocumentReady === true,
     recoveryPending: value?.recoveryPending === true,
+    ...(value?.remittanceStockPending === true ? { remittanceStockPending: true } : {}),
     needsTechnicalAttention,
     consultationErrorCode: /^AV-FISCAL-RECOVERY-[A-Z0-9-]{1,80}$/.test(value?.consultationErrorCode || '') ? text(value.consultationErrorCode) : '',
     actionRequired: action.required,

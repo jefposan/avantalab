@@ -23,6 +23,7 @@ export type FiscalEmissionStatus = {
   authorized: boolean;
   finalDocumentReady: boolean;
   recoveryPending: boolean;
+  remittanceStockPending?: boolean;
   needsTechnicalAttention: boolean;
   consultationErrorCode?: string;
   actionRequired: boolean;

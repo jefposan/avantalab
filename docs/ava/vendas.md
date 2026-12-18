@@ -1,4 +1,8 @@
-<!-- ava-version: 3.4.0.173 -->
+<!-- ava-version: 3.4.0.175 -->
+
+> Revisão 3.4.0.175. Em **Natureza da operação**, selecione **Remessa em bonificação, doação ou brinde**. O CFOP segue a UF do destinatário e exige regra fiscal revisada para o perfil. Confira o **Valor fiscal da NF-e** e **A cobrar**. Para uma remessa vinculada, use um pedido sem cobrança com a baixa concluída. Na remessa avulsa, a baixa acontece após a autorização em produção. Se ficar pendente, confira o saldo e use **Retomar baixa de estoque** na situação da nota.
+
+> Em **Vendas e Serviços → Notas Fiscais**, abra **Ações → Imprimir DANFE Simplificado – Etiqueta** numa NF-e autorizada. Selecione o formato, confira a prévia e imprima em tamanho real (100%). Use **Sem valores** para ocultar total e produtos. Os três controles permitem exibir total, produtos e valores dos itens separadamente. O DANFE convencional fica disponível em **Imprimir DANFE**.
 
 > Revisão 3.4.0.173: Sem impacto operacional neste ambiente.
 

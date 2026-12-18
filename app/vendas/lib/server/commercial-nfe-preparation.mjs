@@ -1,3 +1,4 @@
+import {isGiftRemittanceNature} from '../fiscal-cfop.mjs';
 import { situacaoIeDestinatario } from '../nfe-recipient-ie.mjs';
 import {fiscalFormForXml} from './fiscal-note-fields.mjs';
 import { createHash } from 'node:crypto';
@@ -162,7 +163,7 @@ export function buildCommercialNfePreparationInput(data, rules, idempotencyKey, 
       environment: data.emission?.environment === 'producao' ? 'Produção' : 'Homologação',
       status: 'Pronto para homologação',
       total: Number(totals.total),
-      paymentMethod: draft.paymentSnapshot?.method || 'Outros',
+      paymentMethod: isGiftRemittanceNature(rules.operationNature) ? 'Sem pagamento' : draft.paymentSnapshot?.method || 'Outros',
       paymentDetails: draft.paymentSnapshot?.details,
       paymentInstallments:Number(draft.paymentSnapshot?.installments)||1,
       commercialTotals: {

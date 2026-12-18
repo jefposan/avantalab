@@ -201,7 +201,7 @@ export function createDisabledFiscalLifecycleRepository() {
   return Object.freeze({ id: 'repositorio-fiscal-nao-configurado', configured: false, async runInTransaction() { throw new Error('O repositório fiscal transacional ainda não foi instalado.'); } });
 }
 
-export function createFiscalEmissionLifecycleService({ repository = createDisabledFiscalLifecycleRepository(), clock = () => new Date().toISOString(), environment = 'homologacao' } = {}) {
+export function createFiscalEmissionLifecycleService({ repository = createDisabledFiscalLifecycleRepository(), clock = () => new Date().toISOString(), environment = 'homologacao', remittanceAuthorized } = {}) {
   async function unavailable() {
     return { ok: false, valid: false, persisted: false, reused: false, emission: null, errors: [error('AV-FISCAL-LIFECYCLE-REPOSITORY', 'repository', 'O repositório fiscal transacional ainda não está configurado.')], warnings: ['Nenhuma emissão fiscal foi alterada.'] };
   }
@@ -516,7 +516,7 @@ export function createFiscalEmissionLifecycleService({ repository = createDisabl
       if (repository?.configured !== true || typeof repository.runInTransaction !== 'function') return unavailable();
       const artifact = normalizedArtifact.artifact;
       const operation = { emissionId, operationType: 'transition', requestHash: requestHash({ companyId, emissionId, expectedVersion, action: 'commit_authorization', accessKey, protocolNumber, authorizedAt, artifact, publicPayload: payload.value }) };
-      return repository.runInTransaction(async (tx) => {
+      const committed = await repository.runInTransaction(async (tx) => {
         await tx.lockKey?.('operation', companyId, operationKey);
         const priorOperation = await tx.getOperation(companyId, operationKey);
         if (priorOperation) {
@@ -543,6 +543,11 @@ export function createFiscalEmissionLifecycleService({ repository = createDisabl
         if (typeof tx.enqueueRecoveryJob === 'function') await tx.enqueueRecoveryJob({ companyId, emissionId, jobType: 'processed_artifact', idempotencyKey: `lifecycle:${emissionId}:${next.version}:processed_artifact`, maxAttempts: 8, availableAt: at, createdAt: at });
         return { ok: true, valid: true, persisted: true, reused: false, emission: publicEmission(next), artifact: copy(registered), errors: [] };
       });
+      if (committed.ok && environment === 'producao' && typeof remittanceAuthorized === 'function') {
+        try { await remittanceAuthorized({ companyId, emissionId }); }
+        catch { /* O status da nota permite retomar a baixa de estoque. */ }
+      }
+      return committed;
     },
     commitProcessedArtifact(input = {}) {
       return commitStoredArtifact(input, {

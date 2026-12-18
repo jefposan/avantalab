@@ -4,13 +4,14 @@ import vm from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
 import {canResumeFiscalDraft} from '../../app/vendas/lib/fiscal-checkout.mjs';
-import {nfeOpeningAction,nfeStandardCancellationAvailability} from '../../app/vendas/lib/fiscal-note-result.mjs';
+import {fiscalNoteResult,nfeOpeningAction,nfeStandardCancellationAvailability} from '../../app/vendas/lib/fiscal-note-result.mjs';
 
 const source = readFileSync('app/vendas/sistema/VendasServicosPrototype.tsx', 'utf8');
 const start = source.indexOf('function FiscalDraftRecordActions(');
 const end = source.indexOf('\nfunction homologationTone', start);
-const sandbox = { nfeOpeningAction, canResumeFiscalDraft, nfeStandardCancellationAvailability, exports: {}, require: () => ({ jsx: (_component, props) => props }), RecordActionsDialog: () => null, documentLabel: () => 'NF-e' };
-vm.runInNewContext(ts.transpileModule(`${source.slice(start, end)}\nexports.actions = FiscalDraftRecordActions; exports.category = fiscalDraftListCategory;`, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText, sandbox);
+const labelEligibility = source.slice(source.indexOf('const DANFE_LABEL_ACTION'), source.indexOf('function FiscalDraftDetailsDialog('));
+const sandbox = { fiscalNoteResult, nfeOpeningAction, canResumeFiscalDraft, nfeStandardCancellationAvailability, exports: {}, require: () => ({ jsx: (_component, props) => props }), RecordActionsDialog: () => null, documentLabel: () => 'NF-e' };
+vm.runInNewContext(ts.transpileModule(`${labelEligibility}\n${source.slice(start, end)}\nexports.actions = FiscalDraftRecordActions; exports.category = fiscalDraftListCategory;`, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText, sandbox);
 const draft = { id: 'nota-1', originId: '2026/1', sourceLabel: 'Pedido', client: 'Cliente', documentType: 'nfe', status: 'Pronto para homologação', emissionId: 'emissao-1', number: '123', series: '1' };
 
 test('nota autorizada no retrato não oferece cancelamento de rascunho enquanto consulta a situação', () => {
@@ -36,6 +37,25 @@ test('nota autorizada oferece XML e DANFE corretos; cancelada preserva arquivos 
   const canceled = sandbox.exports.actions({ ...props, remoteStatus: { ...props.remoteStatus, state: 'canceled' } });
   assert.ok(!canceled.actions.some(action => action.label.includes('Cancelar')));
   assert.ok(canceled.actions.some(action => action.label === 'Baixar XML autorizado'));
+});
+
+test('lista oferece etiqueta somente para NF-e modelo 55 autorizada, vigente e com XML', () => {
+  let opened = 0;
+  const labelAction = 'Imprimir DANFE Simplificado – Etiqueta';
+  const remoteStatus = {
+    state: 'authorized', documentType: 'nfe', model: '55', protocolNumber: '1'.repeat(15), accessKey: '1'.repeat(44),
+    artifacts: [{ id: 'xml', artifactType: 'processed_xml', available: true }],
+  };
+  const props = { draft, remoteStatus, onLabel: () => { opened += 1; }, onOpen() {}, onCancel() {} };
+  const actionFor = (status) => sandbox.exports.actions({ ...props, remoteStatus: status }).actions.find(action => action.label === labelAction);
+  const action = actionFor(remoteStatus);
+  assert.equal(action.permission, 'fiscal.documents.danfe.download');
+  assert.equal(action.keepsMenu, true);
+  action.onSelect();
+  assert.equal(opened, 1);
+  for (const change of [{state:'canceled'}, {canceledAt:'2026-12-17'}, {model:'65'}, {protocolNumber:''}, {artifacts:[]}]) {
+    assert.equal(actionFor({ ...remoteStatus, ...change }), undefined);
+  }
 });
 
 test('nota em processamento não oferece nova emissão nem cancelamento de rascunho', () => {

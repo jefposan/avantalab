@@ -49,6 +49,7 @@ export function validateOrder(order: {
   client: string;
   allowNegativeStock?: boolean;
   allowZeroPriceProducts?: boolean;
+  fiscalWithoutPayment?: boolean;
   bonified?: boolean;
   paymentMethod: string;
   reserveStock: boolean;

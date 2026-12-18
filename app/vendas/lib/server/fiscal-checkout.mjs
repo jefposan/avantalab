@@ -95,6 +95,10 @@ export async function runFiscalCheckout({ runtime, context, input }) {
       draft = await load(); emission = draft?.emission;
     }
     if (!runtime.nfeAutomaticIssuanceService?.continue) return fail('AV-FISCAL-CHECKOUT-SERVICE','O serviço de emissão não está disponível. Consulte Ver serviço.');
+    if (emission?.id) {
+      const remittanceError = await runtime.remittanceStock?.checkBeforeIssue({ context, emissionId: emission.id });
+      if (remittanceError) return { ...fail('AV-FISCAL-REMITTANCE-STOCK', remittanceError), draftId, field: 'operationNature' };
+    }
     if (emission?.state === 'prepared') {
       const numbered = await runtime.nfeNumberReservationService.reserve({ context, emissionId: emission.id, expectedVersion: Number(emission.version), idempotencyKey: stageKey('checkout-number',input.idempotencyKey,`${draftId}:${emission.version}`) });
       if (!numbered?.ok) return { ...errorOf(numbered), draftId };

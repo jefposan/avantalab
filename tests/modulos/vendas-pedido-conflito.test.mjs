@@ -43,7 +43,7 @@ function editorFor(opened, onCreated) {
     draftIdentity:{id:'2026/1',persistenceKey:'sessao-b-confirmar'},
     clientName:customer.legalName, selectedClient:customer, noteFields:{priceTableId:'standard'},
     amountDue:792, commercialTotals:{}, reserveStock:false, seller:'',
-    fiscalDocument:'nenhum', paymentMethod:'Pix', bonified:false, paymentScheduleDisabled:false, installments:'1',
+    fiscalDocument:'nenhum', notePaymentMethod:'Pix', giftRemittance:false, bonified:false, paymentScheduleDisabled:false, installments:'1',
     firstDueDate:'2026-12-01', channel:'', orderDate:'2026-12-01', deliveryDate:'',
     fulfillment:'', operationNature:'', notes:'Observação digitada na sessão B', editing:true, itemTax:{},
     lines:[{id:'line',catalogItemId:productId,sku:'P-1',name:product.name,kind:'produto',unit:'UN',quantity:8,unitPrice:99,unitDiscount:0,cost:45}],

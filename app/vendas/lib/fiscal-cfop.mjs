@@ -8,6 +8,15 @@ export function officialCfop(value,date=new Date().toISOString().slice(0,10)){
  const code=String(value||'').match(/^(\d{4})(?:\s*[-–—]|$)/)?.[1];const entry=byCode.get(code);
  return entry&&entry.nfe&&entry.start<=date&&(!entry.end||entry.end>=date)?entry:null;
 }
+export const GIFT_REMITTANCE_NATURE = 'Remessa em bonificação, doação ou brinde';
+export function isGiftRemittanceNature(value) {
+ const text = String(value || '').trim();
+ return /^\s*[56]\.?910(?:\s*[-–—]|$)/.test(text) || normalized(text) === normalized(GIFT_REMITTANCE_NATURE);
+}
+export function giftRemittanceCfop(destination, direction = '1', date) {
+ const prefix = cfopPrefix(destination, direction);
+ return prefix === '5' || prefix === '6' ? officialCfop(prefix + '910', date) : null;
+}
 export function cfopNature(entry){return `${entry.code} - ${entry.title}`.slice(0,60);}
 export function searchCfop(query='',date=new Date().toISOString().slice(0,10)){
  const term=normalized(query);return CFOP_TABLE.filter(entry=>entry.nfe&&entry.start<=date&&(!entry.end||entry.end>=date)&&normalized(`${entry.code} ${entry.title}`).includes(term));
@@ -26,6 +35,7 @@ export function cfopPrefix(destination,direction='1'){
 }
 /** Only published company values; no hardcoded 5102/6102 or mutation of the matrix. */
 export function configuredNoteCfop({matrix,context,nature='',direction='1',date,defaults}={}){
+ if(isGiftRemittanceNature(nature))return giftRemittanceCfop(context.destination,direction,date)?.code || '';
  const official=officialCfop(nature,date);if(official)return official.code;
  const named=matrix.rules.filter(rule=>rule.active&&rule.operationNature===nature);
  const resolution=resolveFiscalMatrixRule({matrix:{...matrix,rules:named.length?named:matrix.rules},documentType:'nfe',...context});

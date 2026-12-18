@@ -1,4 +1,5 @@
 'use client';
+import DanfeLabelPanel from '../components/DanfeLabelPanel';
 
 import { ControlesAparenciaPerfil } from '@/app/components/AparenciaPerfil';
 import { consultarAparenciaPerfil, COR_PRIMARIA_PADRAO, observarAparenciaPerfil, type AparenciaPerfil } from '@/app/lib/aparencia-perfil';
@@ -34,7 +35,7 @@ import NoteItemEditor,{type NoteItemDraft} from '../components/NoteItemEditor';
 import {type NoteItemOverrides} from '../lib/fiscal-note-item.mjs';
 import FiscalDefaultsPanel from '../components/FiscalDefaultsPanel';
 import FiscalBackupDialog from '../components/FiscalBackupDialog';
-import {officialCfop,cfopNature,cfopOperation,configuredNoteCfop,noteItemCfop} from '../lib/fiscal-cfop.mjs';
+import {officialCfop,cfopNature,cfopOperation,configuredNoteCfop,noteItemCfop,isGiftRemittanceNature,GIFT_REMITTANCE_NATURE} from '../lib/fiscal-cfop.mjs';
 import { nfeRtcDraftStatus } from '../lib/nfe-rtc-status.mjs';
 import type { NfeDraftPreviewInput } from '../lib/nfe-draft-preview';
 import { NoteOperationFields, NoteTransportFields, NoteDetailsFields, NoteObservationsFields, NoteWithholdingFields, type NoteFields, type FiscalNoteEditorOptions } from '../components/FiscalNoteBlocks';
@@ -954,7 +955,7 @@ function fiscalConfigFromSettings(settings: ModuleSettings, certificate: FiscalC
   return { companyDocument: settings.company.document, taxRegime: settings.company.taxRegime, cityCode: settings.company.cityCode, municipalRegistration: settings.company.municipalRegistration, stateRegistration: settings.company.stateRegistration, providerConnected: execution ? execution.transmissionAllowed === true : certificate?.fiscalConnectionAvailable === true, certificateValid: certificate?.certificateActive === true, environment: 'homologacao', fiscalResponsible: settings.fiscal.fiscalResponsible, nfseAuthorityMode: settings.fiscal.nfseAuthorityMode, contingencyPlan: settings.fiscal.contingencyPlan, taxReviewConfirmed: settings.fiscal.taxReviewConfirmed, taxReformReviewConfirmed: settings.fiscal.taxReformReviewConfirmed };
 }
 
-function fiscalOperationContext(origin: FiscalOrigin, client: ClientRecord | undefined, company: CompanyProfile, issuer?: FiscalIssuerSelectionSnapshot) {
+function fiscalOperationContext(origin: FiscalOrigin, client: ClientRecord | undefined, company: CompanyProfile, issuer?: Pick<FiscalIssuerSelectionSnapshot, 'uf'>) {
   const issuerState = issuer?.uf || company.city.match(/\/([A-Z]{2})$/)?.[1] || '';
   const destination = origin.documentType === 'nfse' ? 'Não aplicável' : !client?.state || !issuerState ? 'Qualquer' : client.state === issuerState ? 'Dentro da UF' : 'Fora da UF';
   return {
@@ -1531,7 +1532,6 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
   const allowsBonification = !fiscalOnly && !correction && !fiscalEditor;
   const bonified = allowsBonification && giftOrder;
   const consigned = allowsBonification && paymentMethod === 'consignado';
-  const paymentScheduleDisabled = bonified || consigned;
   const [paymentDetails, setPaymentDetails] = useState(correction?.draft.paymentDetails || initialOrder?.paymentDetails || {integrationType:'',institutionDocument:'',authorizationCode:''});
   const [insurance, setInsurance] = useState(formatLineNumber(initialOrder?.commercialTotals.insurance ?? 0,true));
   const [otherExpenses, setOtherExpenses] = useState(formatLineNumber(initialOrder?.commercialTotals.other ?? 0,true));
@@ -1578,6 +1578,9 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
   const natureEditedRef=useRef(Boolean(initialOrder?.operationNature));
   const suggestedNature=(name:string,customerId?:string)=>{const client=clienteDoRegistro(clientRecords,{client:name,customerId});if(!client)return '';const context=fiscalOperationContext({id:'suggestion',client:name,item:'',total:0,documentType:'nfe',sourceLabel:'Nota avulsa'},client,settings.company);const code=configuredNoteCfop({matrix:settings.fiscal.matrix,context,defaults:fiscalEditor?.companyCfops});const entry=officialCfop(code);if(entry)return cfopNature(entry);const resolution=resolveFiscalMatrixRule({matrix:settings.fiscal.matrix,documentType:'nfe',...context});return resolution.reviewed?resolution.rule?.operationNature||'':'';};
   const [operationNature, setOperationNature] = useState(()=>initialOrder?.operationNature || (fiscalEditor?suggestedNature(initialRecord?.client||initialClient):'Venda de mercadoria'));
+  const giftRemittance = Boolean(fiscalEditor && isGiftRemittanceNature(operationNature));
+  const notePaymentMethod = giftRemittance ? 'Sem pagamento' : paymentMethod;
+  const paymentScheduleDisabled = bonified || consigned || giftRemittance;
   const [notes, setNotes] = useState(initialOrder?.notes || '');
   const [submitted, setSubmitted] = useState(false);
   const selectedClient = clienteDoRegistro(clientRecords,{customerId:selectedClientId,client:clientName});
@@ -1619,10 +1622,11 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
   },[pricing,selectedClient,initialRecord]);
   const totals = calculateOrder(lines.map((line) => ({ quantity: line.quantity, unitPrice: Math.max(0, line.unitPrice - line.unitDiscount) })), commercialNumber(globalDiscount), commercialNumber(freight) + ((correction || fiscalEditor) ? commercialNumber(insurance) + commercialNumber(otherExpenses) : 0));
   const amountDue = bonified ? 0 : totals.total;
-  const operationContext = fiscalOperationContext({id:initialRecord?.id || 'preview',client:clientName,item:'',total:totals.total,documentType:fiscalDocument==='nenhum'?'nfe':fiscalDocument,sourceLabel:'Pedido'},selectedClient,settings.company);
-  const effectiveDestination=noteFields.destination==='auto'?operationContext.destination:({'1':'Dentro da UF','2':'Fora da UF','3':'Exterior'} as Record<string,string>)[noteFields.destination]||operationContext.destination;
+  const draftIssuerState = correction?.draft.previewIssuer?.state || fiscalEditor?.previewIssuer?.state;
+  const operationContext = fiscalOperationContext({id:initialRecord?.id || 'preview',client:clientName,item:'',total:totals.total,documentType:fiscalDocument==='nenhum'?'nfe':fiscalDocument,sourceLabel:'Pedido'},selectedClient,settings.company, draftIssuerState ? { uf: draftIssuerState } : undefined);
+  const effectiveDestination=(giftRemittance || noteFields.destination==='auto')?operationContext.destination:({'1':'Dentro da UF','2':'Fora da UF','3':'Exterior'} as Record<string,string>)[noteFields.destination]||operationContext.destination;
   const officialNature=officialCfop(operationNature,noteFields.issueDate||undefined);
-  const noteContext={...operationContext,destination:effectiveDestination,operation:officialNature?cfopOperation(officialNature):operationContext.operation,issuePurpose:({'1':'Normal','2':'Complementar','3':'Ajuste','4':'Devolução'} as Record<string,string>)[noteFields.purpose],presence:noteFields.presence==='1'||noteFields.presence==='5'?'Presencial':noteFields.presence==='2'?'Internet':noteFields.presence==='0'?'Não aplicável':'Não presencial'};
+  const noteContext={...operationContext,destination:effectiveDestination,operation:giftRemittance?'Remessa':officialNature?cfopOperation(officialNature):operationContext.operation,issuePurpose:({'1':'Normal','2':'Complementar','3':'Ajuste','4':'Devolução'} as Record<string,string>)[noteFields.purpose],presence:noteFields.presence==='1'||noteFields.presence==='5'?'Presencial':noteFields.presence==='2'?'Internet':noteFields.presence==='0'?'Não aplicável':'Não presencial'};
   const fiscalDefaults = fiscalEditor || companyFiscalDefaults;
   const operationCfop=configuredNoteCfop({matrix:settings.fiscal.matrix,context:noteContext,nature:operationNature,direction:noteFields.direction,date:noteFields.issueDate||undefined,defaults:fiscalDefaults?.companyCfops});
   const taxForLine = (line: OrderLine) => {
@@ -1635,7 +1639,7 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
     );
     return {
       product, tax, code, override,
-      cfop: noteItemCfop({ manual: override?.cfop, product: tax, operationCfop, destination: effectiveDestination }),
+      cfop: giftRemittance ? operationCfop : noteItemCfop({ manual: override?.cfop, product: tax, operationCfop, destination: effectiveDestination }),
     };
   };
   const savedProduct = (product: ProdutoCustos) => {
@@ -1689,9 +1693,10 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
     allowNegativeStock:true,
     bonified,
     allowZeroPriceProducts: !fiscalOnly && !correction && !fiscalEditor,
-    paymentMethod,
+    paymentMethod: notePaymentMethod,
     orderDate,
     deliveryDate,
+    fiscalWithoutPayment: giftRemittance,
     installments: paymentScheduleDisabled ? 0 : Number(installments),
     firstDueDate: paymentScheduleDisabled ? '' : firstDueDate,
     reserveStock,
@@ -1778,7 +1783,7 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
   const finish = async (status: 'Rascunho' | 'Confirmado', issue = false, keepOpen = false) => {
     if (savingFiscal || fiscalAuthorized || finishBusyRef.current) return;
     setFiscalSaveTitle(issue ? 'Não foi possível emitir' : 'Não foi possível salvar');
-    if(issue&&!fiscalAttemptLocked&&fiscalEditor&&(!operationNature.trim()||(!officialCfop(operationNature,noteFields.issueDate||undefined)&&!settings.fiscal.matrix.rules.some(rule=>rule.active&&rule.reviewed&&rule.documentType==='nfe'&&rule.operationNature===operationNature)))){setSubmitted(true);showIssue({ok:false,field:'operationNature',message:'Selecione uma natureza com regra fiscal ativa e publicada neste perfil.'});return;}
+    if(issue&&!fiscalAttemptLocked&&fiscalEditor&&(!operationNature.trim()||(!giftRemittance&&!officialCfop(operationNature,noteFields.issueDate||undefined)&&!settings.fiscal.matrix.rules.some(rule=>rule.active&&rule.reviewed&&rule.documentType==='nfe'&&rule.operationNature===operationNature)))){setSubmitted(true);showIssue({ok:false,field:'operationNature',message:'Selecione uma natureza com regra fiscal ativa e publicada neste perfil.'});return;}
     if(issue&&!fiscalAttemptLocked&&fiscalEditor&&previewIssues.length){setSubmitted(true);showIssue({ok:false,message:previewIssues[0]});return;}
     if (status === 'Confirmado' && !orderReady && !fiscalAttemptLocked && (!fiscalOnly||issue)) {
       setSubmitted(true);
@@ -1788,7 +1793,7 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
     if (correction) {
       setSavePhase(issue ? 'preparing' : 'saving'); setFiscalSaveError(''); setFiscalSaveIssue(null);
       try {
-        const result = await correction.onSave({customerName:clientName,customerDocument:sanitizarCnpj(selectedClient?.document || correction.draft.clientDocument),paymentMethod,paymentDetails: ['PIX dinâmico','Cartão de crédito','Cartão de débito'].includes(paymentMethod)?paymentDetails:undefined,items:lines.map(line=>({sku:line.sku,productId:line.catalogItemId,quantity:line.quantity,unitPrice:line.unitPrice,unitDiscount:line.unitDiscount,ncm:itemTax[line.sku]?.ncm || catalogRecords.find(item=>item.sku===line.sku)?.ncm || '',cfop:itemTax[line.sku]?.cfop || '',...(itemTax[line.sku]?.noteItem?{noteItem:itemTax[line.sku].noteItem}:{})})),freight:commercialNumber(freight),insurance:commercialNumber(insurance),otherExpenses:commercialNumber(otherExpenses),generalDiscount:commercialNumber(globalDiscount),additionalInfo:notes,...(fiscalEditor?{fiscalForm:noteFields}:{}),operationNature,installments:Number(installments),firstDueDate},issue,() => setSavePhase('authorizing'));
+        const result = await correction.onSave({customerName:clientName,customerDocument:sanitizarCnpj(selectedClient?.document || correction.draft.clientDocument),paymentMethod:notePaymentMethod,paymentDetails: ['PIX dinâmico','Cartão de crédito','Cartão de débito'].includes(notePaymentMethod)?paymentDetails:undefined,items:lines.map(line=>({sku:line.sku,productId:line.catalogItemId,quantity:line.quantity,unitPrice:line.unitPrice,unitDiscount:line.unitDiscount,ncm:itemTax[line.sku]?.ncm || catalogRecords.find(item=>item.sku===line.sku)?.ncm || '',cfop:itemTax[line.sku]?.cfop || '',...(itemTax[line.sku]?.noteItem?{noteItem:itemTax[line.sku].noteItem}:{})})),freight:commercialNumber(freight),insurance:commercialNumber(insurance),otherExpenses:commercialNumber(otherExpenses),generalDiscount:commercialNumber(globalDiscount),additionalInfo:notes,...(fiscalEditor?{fiscalForm:noteFields}:{}),operationNature,installments:giftRemittance?0:Number(installments),firstDueDate:giftRemittance?'':firstDueDate},issue,() => setSavePhase('authorizing'));
         if (!result.ok) showIssue({...result,message:result.message || 'Não foi possível salvar a nota.'});
         return result.ok;
       } catch { showIssue({ok:false,message:'A conexão foi interrompida. Os dados permanecem nesta página.'}); }
@@ -1818,8 +1823,8 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
         fiscalDocument,
         fiscalIssuer: fiscalDocument !== 'nenhum' ? issuerSelection?.snapshot : undefined,
         bonified,
-        paymentMethod: bonified ? '' : paymentMethod,
-        ...(fiscalEditor?{paymentDetails}:{}),
+        paymentMethod: bonified ? '' : notePaymentMethod,
+        ...(fiscalEditor&&!giftRemittance?{paymentDetails}:{}),
         installments: paymentScheduleDisabled ? 0 : Number(installments),
         firstDueDate: paymentScheduleDisabled ? '' : firstDueDate,
         channel,
@@ -1915,19 +1920,24 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
       const taxCode=(key:'icmsCode'|'pisCst'|'cofinsCst')=>base?.useCompanyFiscal===true?fiscalDefaults?.companyTaxes?.[key]||base?.[key]||'':base?.[key]||fiscalDefaults?.companyTaxes?.[key]||'';
       const defaults:NoteItemOverrides={name:line.name,unit:base?.unit||line.unit,ncm:base?.ncm||'',cfop:noteItemCfop({product:base,operationCfop,destination:effectiveDestination}),taxableUnit:base?.taxableUnit||line.unit,originCode:base?.fiscalOriginCode||fiscalEditor?.companyTaxes?.originCode||'',icmsCode:taxCode('icmsCode'),pisCst:taxCode('pisCst'),cofinsCst:taxCode('cofinsCst'),ipiCst:base?.useCompanyFiscal===true?fiscalEditor?.companyTaxes?.ipiCst||'':base?.ipiCst||fiscalEditor?.companyTaxes?.ipiCst||'',ipiLegalCode:base?.useCompanyFiscal===true?fiscalEditor?.companyTaxes?.ipiLegalCode||'':base?.ipiLegalCode||fiscalEditor?.companyTaxes?.ipiLegalCode||''};
       const initial:NoteItemDraft={...defaults,...Object.fromEntries(Object.entries(itemTax[line.sku]?.noteItem||{}).filter(([key,value])=>!['originCode','icmsCode','pisCst','cofinsCst'].includes(key)||Boolean(value.trim()))),name:line.name,unit:line.unit,ncm:itemTax[line.sku]?.ncm||defaults.ncm,cfop:itemTax[line.sku]?.cfop??defaults.cfop,quantity:line.quantity,unitPrice:line.unitPrice,unitDiscount:line.unitDiscount};
-      return <Dialog open title={`Item nesta nota: ${line.name}`} description="Ajustes exclusivos desta nota fiscal." onClose={()=>setEditingNoteItemId(null)}><NoteItemEditor key={line.id} initial={initial} defaults={defaults} sku={line.sku} simples={settings.company.taxRegime.toLowerCase().includes('simples')} onApply={value=>{const {quantity,unitPrice,unitDiscount,...noteItem}=value;updateLine(line.id,{name:value.name,unit:value.unit,quantity,unitPrice,unitDiscount});setItemTax(current=>({...current,[line.sku]:{ncm:value.ncm,cfop:value.cfop,noteItem}}));setEditingNoteItemId(null);}} onCancel={()=>setEditingNoteItemId(null)} onCatalog={companyId&&product?.catalogItemId&&can('catalog.edit')?()=>{setEditingNoteItemId(null);setEditingProduct(product);}:undefined}/></Dialog>;
+      return <Dialog open title={`Item nesta nota: ${line.name}`} description="Ajustes exclusivos desta nota fiscal." onClose={()=>setEditingNoteItemId(null)}><NoteItemEditor key={line.id} cfopLocked={giftRemittance} initial={initial} defaults={defaults} sku={line.sku} simples={settings.company.taxRegime.toLowerCase().includes('simples')} onApply={value=>{const {quantity,unitPrice,unitDiscount,...noteItem}=value;updateLine(line.id,{name:value.name,unit:value.unit,quantity,unitPrice,unitDiscount});setItemTax(current=>({...current,[line.sku]:{ncm:value.ncm,cfop:value.cfop,noteItem}}));setEditingNoteItemId(null);}} onCancel={()=>setEditingNoteItemId(null)} onCatalog={companyId&&product?.catalogItemId&&can('catalog.edit')?()=>{setEditingNoteItemId(null);setEditingProduct(product);}:undefined}/></Dialog>;
     })()}
     {(editingProduct || creatingProduct) && companyId && <Dialog open title={creatingProduct ? 'Novo produto' : `Cadastro de ${editingProduct!.name}`} description="" onClose={closeProduct}><div className="dialog-body order-product-registration"><ProductRegistration companyId={companyId} initialNewType={creatingProduct?'produto':undefined} initialProductId={editingProduct?.catalogItemId} embeddedProduct onProductSaved={savedProduct} onProductCancel={()=>{setProductDirty(false);setEditingProduct(null);setCreatingProduct(false);}} onProductDirtyChange={setProductDirty} onProductBusyChange={setProductBusy}/></div></Dialog>}
     <ModalConfirmacao aberto={confirmProductClose} titulo="Descartar alterações do cadastro?" mensagem="As alterações não salvas deste produto serão descartadas. O pedido ou a nota permanecerá aberto." textoCancelar="Continuar editando" textoConfirmar="Descartar" variante="alerta" aoCancelar={()=>setConfirmProductClose(false)} aoConfirmar={()=>{setConfirmProductClose(false);setProductDirty(false);setEditingProduct(null);setCreatingProduct(false);}}/>
     <div className="order-page-heading note-page-heading">
       <div><span>{fiscalOnly ? 'Documento fiscal' : 'Pedido comercial'}</span><h1>{noteNumberReserved ? `${fiscalAuthorized ? 'Consultar' : correction?.status.state==='rejected'?'Corrigir':'Editar'} NF-e ${fiscalNumber} · série ${fiscalSeries}` : correction ? correction.draft.sourceLabel === 'Pedido' ? `Editar NF-e do pedido ${correction.draft.originId}` : 'Editar nota fiscal avulsa' : fiscalOnly ? (initialOrder ? 'Editar nota fiscal avulsa' : 'Nova nota fiscal avulsa') : editing ? `Continuar pedido ${initialRecord?.id}` : 'Novo pedido'}</h1></div>
-      {fiscalOnly && <div className="order-safety note-heading-safety"><Icon name="check" size={18}/><p><strong>Somente emissão fiscal.</strong> Preparar ou emitir esta nota não cria pedido, não gera contas a receber, não entra nas receitas e não movimenta estoque.</p></div>}
+      {fiscalOnly && !giftRemittance && <div className="order-safety note-heading-safety"><Icon name="check" size={18}/><p><strong>Somente emissão fiscal.</strong> Preparar ou emitir esta nota não cria pedido, não gera contas a receber, não entra nas receitas e não movimenta estoque.</p></div>}
       {!fiscalOnly && <div className="order-safety note-heading-safety"><Icon name={connected ? 'check' : 'warning'} size={18}/><p><strong>{connected ? 'Pedido no perfil ativo.' : 'Ambiente de demonstração.'}</strong> {connected ? 'Estoque somente com o controle ativado; contas a receber apenas ao faturar. A emissão fiscal é separada.' : 'Estoque e pedidos ficam neste protótipo; nenhuma cobrança ou nota fiscal será transmitida.'}</p></div>}
       <Badge tone={connected ? 'info' : 'warning'}>{connected ? 'Perfil empresarial' : 'Rascunho local'}</Badge>
     </div>
     <div ref={formRef} className="order-layout" aria-busy={!fiscalOnly && savingFiscal} inert={!fiscalOnly && savingFiscal}>
       <div className="order-main" aria-busy={fiscalOnly && savingFiscal} inert={fiscalAttemptLocked || (fiscalOnly && savingFiscal)}>
-        {fiscalEditor&&<NoteOperationFields value={noteFields} onChange={patchNoteFields} nature={operationNature} onNature={value=>{natureEditedRef.current=true;setOperationNature(value);}} natures={[...new Set(settings.fiscal.matrix.rules.filter(rule=>rule.documentType==='nfe'&&rule.active&&rule.reviewed).map(rule=>rule.operationNature))]}/>}
+        {fiscalEditor&&<NoteOperationFields value={noteFields} onChange={patchNoteFields} nature={operationNature} onNature={value=>{
+          natureEditedRef.current=true;
+          const remittance = isGiftRemittanceNature(value);
+          setOperationNature(remittance ? GIFT_REMITTANCE_NATURE : value);
+          if (remittance) patchNoteFields({direction:'1',purpose:'1',destination:'auto'});
+        }} natures={[...new Set(settings.fiscal.matrix.rules.filter(rule=>rule.documentType==='nfe'&&rule.active&&rule.reviewed).map(rule=>rule.operationNature))]}/>}
 
         <section className="order-card" aria-labelledby="order-identification-title">
           <header><div><h2 id="order-identification-title">{fiscalEditor?'Destinatário':'Identificação'}</h2><p>{fiscalOnly ? 'Destinatário da nota fiscal.' : 'Cliente, responsável e datas da operação.'}</p></div><Badge>{correction ? 'Correção da nota' : fiscalOnly ? 'Nota avulsa' : editing ? 'Rascunho em edição' : 'Pedido novo'}</Badge></header>
@@ -1967,7 +1977,7 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
                     <div className="order-inline-field order-inline-subtotal"><span>Subtotal (R$)</span><div className="order-inline-control"><output aria-label={`Subtotal de ${line.name}`} style={{fontSize:`${fittedNumericFontSize(formatLineNumber(lineTotal,true),100,12,11)}px`}}>{formatLineNumber(lineTotal,true)}</output></div></div>
                     <div className="order-item-actions"><button type="button" className="icon-button order-product-edit" disabled={fiscalOnly?fiscalAttemptLocked||!can('fiscal.prepare'):!companyId || !product?.catalogItemId || !can('catalog.edit')} onClick={()=>fiscalOnly?setEditingNoteItemId(line.id):product&&setEditingProduct(product)} aria-label={fiscalOnly?`Editar item de ${line.name} nesta nota`:`Editar cadastro de ${line.name}`} title={fiscalOnly?"Editar somente nesta nota":"Editar cadastro"}><Icon name="edit" size={16}/></button><button type="button" className="icon-button" onClick={()=>removeLine(line.id)} aria-label={`Remover ${line.name}`} title="Excluir item"><Icon name="close" size={16}/></button></div>
                   </div>
-                  {line.kind==='produto'&&<details className="order-item-taxes"><summary aria-label={`Tributos de ${line.name}${taxPending ? ' · Pendência fiscal' : ''}`}><Icon name="chevron" size={12}/><span className="tax-toggle-show">Tributos</span><span className="tax-toggle-hide">Ocultar tributos</span>{taxPending&&<Tooltip texto="Revise os dados fiscais deste item." posicao="bottom"><span className="order-item-tax-pending" role="img" aria-label="Pendência fiscal"><Icon name="warning" size={12}/></span></Tooltip>}</summary><dl className="order-item-tax-summary">{details.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{label==='CFOP'&&fiscalEditor?<input name="itemCfop" aria-label={`CFOP de ${line.name}`} inputMode="numeric" maxLength={4} value={cfop} autoComplete="off" onChange={event=>{const value=event.target.value.replace(/\D/g,'').slice(0,4);setItemTax(current=>({...current,[line.sku]:{ncm:current[line.sku]?.ncm||tax?.ncm||'',cfop:value,...(current[line.sku]?.noteItem?{noteItem:{...current[line.sku].noteItem!,cfop:value}}:{})}}));}}/>:value || '—'}</dd></div>)}</dl></details>}
+                  {line.kind==='produto'&&<details className="order-item-taxes"><summary aria-label={`Tributos de ${line.name}${taxPending ? ' · Pendência fiscal' : ''}`}><Icon name="chevron" size={12}/><span className="tax-toggle-show">Tributos</span><span className="tax-toggle-hide">Ocultar tributos</span>{taxPending&&<Tooltip texto="Revise os dados fiscais deste item." posicao="bottom"><span className="order-item-tax-pending" role="img" aria-label="Pendência fiscal"><Icon name="warning" size={12}/></span></Tooltip>}</summary><dl className="order-item-tax-summary">{details.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{label==='CFOP'&&fiscalEditor?<input name="itemCfop" aria-label={`CFOP de ${line.name}`} inputMode="numeric" maxLength={4} value={cfop} readOnly={giftRemittance || undefined} autoComplete="off" onChange={event=>{const value=event.target.value.replace(/\D/g,'').slice(0,4);setItemTax(current=>({...current,[line.sku]:{ncm:current[line.sku]?.ncm||tax?.ncm||'',cfop:value,...(current[line.sku]?.noteItem?{noteItem:{...current[line.sku].noteItem!,cfop:value}}:{})}}));}}/>:value || '—'}</dd></div>)}</dl></details>}
                 </div>;
               })}
             </div>}
@@ -1981,12 +1991,12 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
               <ChaveAtivacao id="order-bonified" aria-labelledby="order-bonified-label" checked={bonified} onChange={setGiftOrder} somenteChave style={{'--av-switch-on': commercialPricing?.primaryColor || 'var(--av-blue-700)'} as CSSProperties}/>
               <label id="order-bonified-label" htmlFor="order-bonified">Pedido bonificado</label>
             </div>}
-            {fiscalEditor&&<label className="field"><span>Condição de pagamento</span><select value={installments==='1'?'cash':'installments'} onChange={event=>setInstallments(event.target.value==='cash'?'1':'2')}><option value="cash">À vista</option><option value="installments">Parcelado</option></select></label>}
-            <label className="field"><span>Forma de pagamento{bonified ? "" : " *"}</span><select name="paymentMethod" disabled={bonified} value={bonified ? "" : paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}>{bonified ? <option value="">Sem cobrança</option> : (correction || fiscalEditor) ? <><option value="">Selecione o meio utilizado</option>{FISCAL_NOTE_PAYMENT_METHODS.map(method=><option value={method} key={method}>{method==='PIX estático'?'PIX — chave ou QR Code fixo':method==='PIX dinâmico'?'PIX — cobrança com QR Code dinâmico':method}</option>)}</> : <>
+            {fiscalEditor&&!giftRemittance&&<label className="field"><span>Condição de pagamento</span><select value={installments==='1'?'cash':'installments'} onChange={event=>setInstallments(event.target.value==='cash'?'1':'2')}><option value="cash">À vista</option><option value="installments">Parcelado</option></select></label>}
+            <label className="field"><span>Forma de pagamento{bonified || giftRemittance ? "" : " *"}</span><select name="paymentMethod" disabled={bonified || giftRemittance} value={bonified ? "" : notePaymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}>{bonified ? <option value="">Sem cobrança</option> : giftRemittance ? <option>Sem pagamento</option> : (correction || fiscalEditor) ? <><option value="">Selecione o meio utilizado</option>{FISCAL_NOTE_PAYMENT_METHODS.map(method=><option value={method} key={method}>{method==='PIX estático'?'PIX — chave ou QR Code fixo':method==='PIX dinâmico'?'PIX — cobrança com QR Code dinâmico':method}</option>)}</> : <>
               {initialOrder?.paymentMethod && !settings.payments.enabledMethods.includes(initialOrder.paymentMethod) && <option value={initialOrder.paymentMethod} disabled>{paymentMethodLabel(initialOrder.paymentMethod)} (histórico)</option>}
               {settings.payments.enabledMethods.filter(method => !fiscalOnly || method !== 'consignado').map(method => <option value={method} key={method}>{paymentMethodLabel(method)}</option>)}
             </>}</select></label>
-            {(correction || fiscalEditor) && ['PIX dinâmico','Cartão de crédito','Cartão de débito'].includes(paymentMethod) && <><label className="field"><span>Integração do pagamento</span><select name="integrationType" value={paymentDetails.integrationType} onChange={event=>setPaymentDetails(current=>({...current,integrationType:event.target.value}))}><option value="">Selecione</option><option value="1">Integrado ao sistema da empresa</option><option value="2">Pagamento externo, sem integração</option></select></label><label className="field"><span>CNPJ da instituição de pagamento</span><input name="institutionDocument" value={formatCnpj(paymentDetails.institutionDocument)} inputMode="text" autoCapitalize="characters" maxLength={18} placeholder="00.000.000/0000-00" onChange={event=>setPaymentDetails(current=>({...current,institutionDocument:sanitizarCnpj(event.target.value).slice(0,14)}))}/></label><label className="field"><span>{paymentMethod==='PIX dinâmico'?'Identificador da transação PIX (EndToEndId)':'Código de autorização do pagamento'}</span><input name="authorizationCode" value={paymentDetails.authorizationCode} placeholder={paymentDetails.integrationType==='2'?'Opcional':undefined} maxLength={128} onChange={event=>setPaymentDetails(current=>({...current,authorizationCode:event.target.value}))}/></label></>}
+            {(correction || fiscalEditor) && ['PIX dinâmico','Cartão de crédito','Cartão de débito'].includes(notePaymentMethod) && <><label className="field"><span>Integração do pagamento</span><select name="integrationType" value={paymentDetails.integrationType} onChange={event=>setPaymentDetails(current=>({...current,integrationType:event.target.value}))}><option value="">Selecione</option><option value="1">Integrado ao sistema da empresa</option><option value="2">Pagamento externo, sem integração</option></select></label><label className="field"><span>CNPJ da instituição de pagamento</span><input name="institutionDocument" value={formatCnpj(paymentDetails.institutionDocument)} inputMode="text" autoCapitalize="characters" maxLength={18} placeholder="00.000.000/0000-00" onChange={event=>setPaymentDetails(current=>({...current,institutionDocument:sanitizarCnpj(event.target.value).slice(0,14)}))}/></label><label className="field"><span>{paymentMethod==='PIX dinâmico'?'Identificador da transação PIX (EndToEndId)':'Código de autorização do pagamento'}</span><input name="authorizationCode" value={paymentDetails.authorizationCode} placeholder={paymentDetails.integrationType==='2'?'Opcional':undefined} maxLength={128} onChange={event=>setPaymentDetails(current=>({...current,authorizationCode:event.target.value}))}/></label></>}
             <label className="field"><span>Parcelas</span><select name="installments" disabled={paymentScheduleDisabled} value={paymentScheduleDisabled ? '0' : installments} onChange={(event) => setInstallments(event.target.value)}>{paymentScheduleDisabled ? <option value="0">{bonified ? "—" : "Não se aplica"}</option> : <InstallmentOptions selected={Number(installments)}/>}</select></label>
             <label className="field"><span>Primeiro vencimento</span><input type="date" name="firstDueDate" disabled={paymentScheduleDisabled} value={paymentScheduleDisabled ? '' : firstDueDate} onChange={(event) => setFirstDueDate(event.target.value)}/></label>
             {!fiscalOnly && <label className="field"><span>Entrega ou retirada</span><select value={fulfillment} onChange={(event) => setFulfillment(event.target.value)}><option>Entrega</option><option>Retirada</option><option>Serviço no local</option></select></label>}
@@ -1998,7 +2008,7 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
               taxRegime: correction?.draft.issuer?.taxRegime || issuerSelection?.snapshot?.taxRegime,
               issueDate: noteFields.issueDate || todayIso(),
             })}</dd></div></dl></details><NoteWithholdingFields value={noteFields} onChange={patchNoteFields}/></>}
-            {fiscalEditor&&<div className="note-installments field-wide"><span className="note-installments-title">Parcelas previstas</span>{previewInstallments(totals.total,installments,firstDueDate).map(part=><div key={part.number}><span>{part.number}ª parcela</span><span>{part.dueDate?new Date(part.dueDate+'T12:00:00').toLocaleDateString('pt-BR'):'Data não informada'}</span><strong>{money(part.amount)}</strong></div>)}</div>}
+            {fiscalEditor&&!giftRemittance&&<div className="note-installments field-wide"><span className="note-installments-title">Parcelas previstas</span>{previewInstallments(totals.total,installments,firstDueDate).map(part=><div key={part.number}><span>{part.number}ª parcela</span><span>{part.dueDate?new Date(part.dueDate+'T12:00:00').toLocaleDateString('pt-BR'):'Data não informada'}</span><strong>{money(part.amount)}</strong></div>)}</div>}
           </div>
         </section>
         {fiscalEditor&&<><NoteTransportFields value={noteFields} onChange={patchNoteFields}/><NoteDetailsFields value={noteFields} onChange={patchNoteFields}/><NoteObservationsFields value={noteFields} onChange={patchNoteFields} additional={notes} onAdditional={setNotes} editor={fiscalEditor}/></>}
@@ -2020,9 +2030,10 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
       <aside ref={noteSummaryRef} className={`order-summary${fiscalOnly ? ' note-summary-floating' : ''}`} aria-label={fiscalOnly ? 'Resumo da nota' : 'Resumo do pedido'}>
         <section>
           <header><span>{fiscalOnly ? 'Resumo da nota' : 'Resumo do pedido'}</span><Badge tone={!fiscalAuthorized && (fiscalNotReceived || pendingFiscalConsultation || !orderReady) ? 'warning' : 'success'}>{fiscalAuthorized ? 'Autorizada' : fiscalNotReceived ? 'NF-e não localizada' : pendingFiscalConsultation ? 'Aguardando autorização' : orderReady ? 'Pronto para confirmar' : fiscalOnly ? 'Revisar nota' : 'Revisar pedido'}</Badge></header>
-          <dl><div><dt>Itens</dt><dd>{money(fiscalEditor?productsTotal:totals.subtotal)}</dd></div><div><dt>Desconto</dt><dd>− {money(fiscalEditor?lineDiscountTotal+totals.discount:totals.discount)}</dd></div><div><dt>Frete</dt><dd>{money(commercialNumber(freight))}</dd></div>{fiscalEditor&&<><div><dt>Seguro</dt><dd>{money(commercialNumber(insurance))}</dd></div><div><dt>Outras despesas</dt><dd>{money(commercialNumber(otherExpenses))}</dd></div></>}{bonified && <div><dt>Bonificação</dt><dd>− {money(totals.total)}</dd></div>}<div className="order-total"><dt>{bonified ? "Total a cobrar" : "Total"}</dt><dd>{money(amountDue)}</dd></div></dl>
+          <dl><div><dt>Itens</dt><dd>{money(fiscalEditor?productsTotal:totals.subtotal)}</dd></div><div><dt>Desconto</dt><dd>− {money(fiscalEditor?lineDiscountTotal+totals.discount:totals.discount)}</dd></div><div><dt>Frete</dt><dd>{money(commercialNumber(freight))}</dd></div>{fiscalEditor&&<><div><dt>Seguro</dt><dd>{money(commercialNumber(insurance))}</dd></div><div><dt>Outras despesas</dt><dd>{money(commercialNumber(otherExpenses))}</dd></div></>}{bonified && <div><dt>Bonificação</dt><dd>− {money(totals.total)}</dd></div>}<div className="order-total"><dt>{giftRemittance ? 'Valor fiscal da NF-e' : bonified ? 'Total a cobrar' : 'Total'}</dt><dd>{money(amountDue)}</dd></div></dl>
+          {giftRemittance && <dl><div><dt>A cobrar</dt><dd>{money(0)}</dd></div></dl>}
           {!fiscalOnly && !bonified && <div className="order-margin"><span>Margem bruta estimada</span><strong>{percent(estimatedMargin)}</strong><small>Custo publicado: {money(totalCost)}</small></div>}
-          <div className="order-effects"><div><Icon name="stock" size={16}/><span><strong>{reserveStock ? 'Reserva prevista' : 'Sem reserva'}</strong><small>{physicalProductCount} {physicalProductCount === 1 ? 'produto físico' : 'produtos físicos'}</small></span></div><div><Icon name="money" size={16}/><span><strong>{paymentScheduleDisabled || totals.total === 0 ? 'Sem parcelas' : `${installments} ${installments === '1' ? 'parcela' : 'parcelas'}`}</strong><small>{bonified ? 'Sem cobrança' : paymentMethod.toLocaleUpperCase('pt-BR')}</small></span></div><div><Icon name="fiscal" size={16}/><span><strong>{fiscalDocument === 'nenhum' ? 'Fiscal não definido' : fiscalDocument.toLocaleUpperCase('pt-BR')}</strong><small>{fiscalDocument === 'nenhum' ? operationNature : issuerError || 'Empresa ativa aplicada automaticamente'}</small></span></div></div>
+          <div className="order-effects"><div><Icon name="stock" size={16}/><span><strong>{giftRemittance ? (stockControlEnabled ? 'Saída de estoque' : 'Controle desativado') : reserveStock ? 'Reserva prevista' : 'Sem reserva'}</strong><small>{physicalProductCount} {physicalProductCount === 1 ? 'produto físico' : 'produtos físicos'}</small></span></div><div><Icon name="money" size={16}/><span><strong>{paymentScheduleDisabled || totals.total === 0 ? 'Sem parcelas' : `${installments} ${installments === '1' ? 'parcela' : 'parcelas'}`}</strong><small>{bonified || giftRemittance ? 'Sem cobrança' : paymentMethod.toLocaleUpperCase('pt-BR')}</small></span></div><div><Icon name="fiscal" size={16}/><span><strong>{fiscalDocument === 'nenhum' ? 'Fiscal não definido' : fiscalDocument.toLocaleUpperCase('pt-BR')}</strong><small>{fiscalDocument === 'nenhum' ? operationNature : issuerError || 'Empresa ativa aplicada automaticamente'}</small></span></div></div>
         </section>
         {!fiscalOnly && ((submitted&&!fiscalSaveError) || validation.warnings.length > 0) && <section className="order-validation" aria-live="polite"><h3>Validação</h3>{submitted && !fiscalSaveError && [...validation.errors, ...(issuerError ? [issuerError] : [])].map((message) => <p className="error" key={message}><Icon name="warning" size={15}/>{message}</p>)}{validation.warnings.map((message) => <p className="warning" key={message}><Icon name="warning" size={15}/>{message}</p>)}</section>}
 
@@ -4305,7 +4316,18 @@ function FiscalItemTaxDetails({ draft }: { draft: FiscalDraftRecord }) {
   </section>;
 }
 
-function FiscalDraftDetailsDialog({ draft, remoteStatus, company, onClose, onRevalidate }: { draft: FiscalDraftRecord | null; remoteStatus?: FiscalEmissionStatus; company: CompanyProfile; onClose: () => void; onRevalidate: (draft: FiscalDraftRecord) => void }) {
+const DANFE_LABEL_ACTION = 'Imprimir DANFE Simplificado – Etiqueta';
+
+function fiscalStatusSupportsLabel(status?: FiscalEmissionStatus) {
+  if (status?.documentType !== 'nfe' || status.model !== '55' || !status.accessKey || status.canceledAt) return false;
+  const result = fiscalNoteResult(status);
+  return result.authorized && Boolean(result.xml);
+}
+
+function FiscalDraftDetailsDialog({ draft, remoteStatus, company, onClose, onRevalidate, onLabel }: {
+  draft: FiscalDraftRecord | null; remoteStatus?: FiscalEmissionStatus; company: CompanyProfile;
+  onClose: () => void; onRevalidate: (draft: FiscalDraftRecord) => void; onLabel?: (status: FiscalEmissionStatus) => void;
+}) {
   const { can } = useContext(PermissionContext);
   const [historyExpanded, setHistoryExpanded] = useState(false);
   const historySectionRef = useFiscalSectionScroll(historyExpanded, draft?.id);
@@ -4328,7 +4350,7 @@ function FiscalDraftDetailsDialog({ draft, remoteStatus, company, onClose, onRev
       <FiscalItemTaxDetails key={draft.id} draft={draft}/>
       <section ref={historySectionRef} className="fiscal-secondary-section"><div className="client-section-heading"><h3>Histórico fiscal</h3><BotaoExpandirCard variante="painel" modo="lista" somenteIcone expandido={historyExpanded} onClick={() => setHistoryExpanded((value) => !value)} contexto="histórico fiscal" controlsId={historyId} corPrimaria="var(--av-blue-900)"/></div><div id={historyId} hidden={!historyExpanded}><div className="fiscal-event-list">{draft.events.map((event, index) => <div key={`${event.date}-${index}`}><span><Icon name={event.label.includes('cancelado') ? 'close' : 'document'} size={15}/></span><div><strong>{event.label}</strong><small>{new Date(event.date).toLocaleString('pt-BR')} · {event.user}</small><p>{event.description}</p></div></div>)}</div></div></section>
     </div>
-    <footer className="dialog-footer"><BotaoAcaoCompacto variante="secundario" onClick={onClose}>Fechar</BotaoAcaoCompacto>{!concluded && <BotaoAcaoCompacto data-action-emphasis="fiscal" onClick={() => onRevalidate(draft)} disabled={!can('fiscal.prepare')}>Atualizar conferência</BotaoAcaoCompacto>}</footer>
+    <footer className="dialog-footer"><BotaoAcaoCompacto variante="secundario" onClick={onClose}>Fechar</BotaoAcaoCompacto>{remoteStatus && onLabel && can('fiscal.documents.danfe.download') && fiscalStatusSupportsLabel(remoteStatus) && <BotaoAcaoCompacto variante="secundario" data-action-emphasis="print" onClick={() => onLabel(remoteStatus)}>{DANFE_LABEL_ACTION}</BotaoAcaoCompacto>}{!concluded && <BotaoAcaoCompacto data-action-emphasis="fiscal" onClick={() => onRevalidate(draft)} disabled={!can('fiscal.prepare')}>Atualizar conferência</BotaoAcaoCompacto>}</footer>
   </Dialog>;
 }
 
@@ -4397,7 +4419,7 @@ function FiscalIssueReviewDialog({ draft, remoteStatus, company, onClose, onCorr
   </Dialog>;
 }
 
-function FiscalNoteResultDialog({ draft, status, loading, message, sharingFile, onShareReady, onClose, onDownload, onPrint, onShare, onDetails, onReview, onCancel }: { draft: FiscalDraftRecord; status?: FiscalEmissionStatus; loading?: boolean; message?: string; sharingFile?: File | null; onShareReady: () => void; onClose: () => void; onDownload: (id: string, type: FiscalArtifactType) => void; onPrint: (id: string) => void; onShare: (id: string, type: FiscalArtifactType) => void; onDetails: () => void; onReview: () => void; onCancel: () => void }) {
+function FiscalNoteResultDialog({ draft, status, loading, message, sharingFile, onShareReady, onClose, onDownload, onPrint, onLabel, onShare, onDetails, onReview, onCancel, onRetryRemittanceStock }: { draft: FiscalDraftRecord; status?: FiscalEmissionStatus; loading?: boolean; message?: string; sharingFile?: File | null; onShareReady: () => void; onClose: () => void; onDownload: (id: string, type: FiscalArtifactType) => void; onPrint: (id: string) => void; onLabel?: () => void; onShare: (id: string, type: FiscalArtifactType) => void; onDetails: () => void; onReview: () => void; onCancel: () => void; onRetryRemittanceStock: () => void }) {
   const { can } = useContext(PermissionContext);
   const [keyCopied, setKeyCopied] = useState(false);
   const [copyError, setCopyError] = useState('');
@@ -4411,7 +4433,11 @@ function FiscalNoteResultDialog({ draft, status, loading, message, sharingFile, 
       <div className={`fiscal-note-outcome ${result.tone}`} role="status" aria-live="polite"><Icon name={result.authorized ? 'check' : result.rejected || result.canceled ? 'warning' : 'clock'} size={24}/><div><strong>{loading && !status ? 'Consultando a situação da nota…' : result.title}</strong><p>{result.description}</p></div></div>
       {status?.accessKey && <dl className="fiscal-note-identity"><div><dt>Chave de acesso</dt><dd>{status.accessKey}</dd></div>{status.protocolNumber && <div><dt>Protocolo de autorização</dt><dd>{status.protocolNumber}</dd></div>}{status.authorizedAt && <div><dt>Autorizada em</dt><dd>{new Date(status.authorizedAt).toLocaleString('pt-BR')}</dd></div>}{status.cancellationProtocol && <div><dt>Protocolo de cancelamento</dt><dd>{status.cancellationProtocol}</dd></div>}</dl>}
       {status?.statusCode && !result.authorized && <p className="form-error" role="status">{status.statusCode} · {status.statusReason}</p>}
-      {(result.authorized || result.canceled) && <section aria-label="Documentos da nota"><div className="fiscal-note-files">{documents.filter(doc => can(doc.permission)).map(doc => <div key={doc.type}><Icon name={doc.icon} size={22}/><strong>{doc.label}</strong>{doc.type === 'danfe_pdf' && <BotaoAcaoCompacto variante="secundario" data-action-emphasis="print" disabled={!doc.artifact} onClick={() => doc.artifact && onPrint(doc.artifact.id)}>Imprimir DANFE</BotaoAcaoCompacto>}<BotaoAcaoCompacto variante="primario" data-action-emphasis="fiscal" disabled={!doc.artifact} onClick={()=>doc.artifact && onDownload(doc.artifact.id,doc.type)}>Baixar {doc.label}</BotaoAcaoCompacto><BotaoAcaoCompacto variante="secundario" data-action-emphasis="fiscal" disabled={!doc.artifact} onClick={()=>doc.artifact && onShare(doc.artifact.id,doc.type)}>Compartilhar {doc.label}</BotaoAcaoCompacto></div>)}</div>{(!result.xml || !result.danfe) && <p className="fiscal-note-message">{status?.consultationErrorCode ? `Não foi possível concluir os documentos. Referência: ${status.consultationErrorCode}. Consulte novamente a situação desta nota.` : 'A autorização foi confirmada; consulte a situação para obter os documentos.'}</p>}</section>}
+      {(result.authorized || result.canceled) && <section aria-label="Documentos da nota"><div className="fiscal-note-files">{documents.filter(doc => can(doc.permission)).map(doc => <div key={doc.type}><Icon name={doc.icon} size={22}/><strong>{doc.label}</strong>{doc.type === 'danfe_pdf' && <BotaoAcaoCompacto variante="secundario" data-action-emphasis="print" disabled={!doc.artifact} onClick={() => doc.artifact && onPrint(doc.artifact.id)}>Imprimir DANFE</BotaoAcaoCompacto>}{doc.type === 'danfe_pdf' && onLabel && fiscalStatusSupportsLabel(status) && <BotaoAcaoCompacto variante="secundario" data-action-emphasis="print" onClick={onLabel}>{DANFE_LABEL_ACTION}</BotaoAcaoCompacto>}<BotaoAcaoCompacto variante="primario" data-action-emphasis="fiscal" disabled={!doc.artifact} onClick={()=>doc.artifact && onDownload(doc.artifact.id,doc.type)}>Baixar {doc.label}</BotaoAcaoCompacto><BotaoAcaoCompacto variante="secundario" data-action-emphasis="fiscal" disabled={!doc.artifact} onClick={()=>doc.artifact && onShare(doc.artifact.id,doc.type)}>Compartilhar {doc.label}</BotaoAcaoCompacto></div>)}</div>{(!result.xml || !result.danfe) && <p className="fiscal-note-message">{status?.consultationErrorCode ? `Não foi possível concluir os documentos. Referência: ${status.consultationErrorCode}. Consulte novamente a situação desta nota.` : 'A autorização foi confirmada; consulte a situação para obter os documentos.'}</p>}</section>}
+      {status?.remittanceStockPending && <div>
+        <p className="fiscal-note-message" role="status">A baixa de estoque da remessa está pendente. Confira o saldo disponível.</p>
+        {can('stock.exit') && <BotaoAcaoCompacto variante="secundario" disabled={loading} onClick={onRetryRemittanceStock}>Retomar baixa de estoque</BotaoAcaoCompacto>}
+      </div>}
       {message && <p className="fiscal-note-message" role="status">{message}</p>}
       {sharingFile && <BotaoAcaoCompacto variante="primario" data-action-emphasis="fiscal" onClick={onShareReady}>Escolher aplicativo para compartilhar</BotaoAcaoCompacto>}
       <div className="fiscal-note-secondary">{(result.authorized || result.canceled) && publicUrl && /^[0-9]{6}[A-Z0-9]{12}[0-9]{26}$/.test(status?.accessKey || '') && <><BotaoAcaoCompacto variante="secundario" data-action-emphasis="fiscal" onClick={()=>window.open(publicUrl,'_blank','noopener,noreferrer')}>Situação da nota</BotaoAcaoCompacto><BotaoAcaoCompacto variante="secundario" data-action-emphasis="fiscal" onClick={()=>{setCopyError('');const copying=navigator.clipboard?.writeText(status!.accessKey);if(!copying){setCopyError('Selecione a chave de acesso acima para copiar.');return;}void copying.then(()=>setKeyCopied(true)).catch(()=>setCopyError('Não foi possível copiar. Selecione a chave de acesso acima.'));}}>{keyCopied ? 'Chave copiada' : 'Copiar chave'}</BotaoAcaoCompacto></>}{copyError && <small role="status">{copyError}</small>}<BotaoAcaoCompacto variante="discreto" data-action-emphasis="fiscal" onClick={onDetails}>Dados e histórico</BotaoAcaoCompacto>{(result.retryAvailable || (result.rejected && status?.state==='rejected')) && <BotaoAcaoCompacto variante="primario" data-action-emphasis="fiscal" onClick={onReview} disabled={!can('fiscal.prepare')}>{result.retryAvailable ? 'Voltar à nota' : 'Corrigir NF'}</BotaoAcaoCompacto>}</div>
@@ -4437,13 +4463,13 @@ function FiscalCancellationDialog({ draft, remoteStatus, loading, onClose, onSub
   </Dialog>;
 }
 
-function FiscalDraftRecordActions({ draft, remoteStatus, statusLoading, statusError, verifiedDraft, prepareLoading, canEdit, onOpen, onVerify, onDownload, onPreview, onPreviewDraft, onPrint, onCancel }: {
+function FiscalDraftRecordActions({ draft, remoteStatus, statusLoading, statusError, verifiedDraft, prepareLoading, canEdit, onOpen, onVerify, onDownload, onPreview, onPreviewDraft, onPrint, onLabel, onCancel }: {
   draft: FiscalDraftRecord; remoteStatus?: FiscalEmissionStatus; statusLoading?: boolean; statusError?: string; verifiedDraft?: boolean;
   prepareLoading?: boolean; canEdit: boolean; onOpen: () => void; onVerify?: () => void;
   onDownload?: (artifactId: string, artifactType: FiscalArtifactType) => void;
   onPreview?: (artifactId: string) => void;
   onPreviewDraft?: () => void;
-  onPrint?: (artifactId: string) => void; onCancel: () => void;
+  onPrint?: (artifactId: string) => void; onLabel?: () => void; onCancel: () => void;
 }) {
   const state = remoteStatus?.state || draft.remoteState || '';
   const authorized = Boolean(remoteStatus?.authorized || ['authorized', 'artifacts_stored', 'danfe_ready', 'canceled'].includes(state));
@@ -4476,6 +4502,10 @@ function FiscalDraftRecordActions({ draft, remoteStatus, statusLoading, statusEr
       emphasis: 'fiscal' as const, keepsMenu: true, permission: 'fiscal.view', onSelect: onPreviewDraft,
     }] : []),
     ...(danfe && onPrint ? [{ label: 'Imprimir DANFE', description: 'Abre a impressão do DANFE autorizado', icon: 'print' as IconName, emphasis: 'print' as const, onSelect: () => onPrint(danfe.id), permission: 'fiscal.documents.danfe.download' }] : []),
+    ...(onLabel && fiscalStatusSupportsLabel(remoteStatus) ? [{
+      label: DANFE_LABEL_ACTION, description: 'Escolha o tamanho e as informações da etiqueta.', icon: 'print' as IconName,
+      emphasis: 'print' as const, keepsMenu: true, onSelect: onLabel, permission: 'fiscal.documents.danfe.download',
+    }] : []),
     ...(danfe && onDownload ? [{ label: 'Baixar DANFE', description: 'Representação em PDF da nota autorizada', icon: 'print' as IconName, emphasis: 'fiscal' as const, onSelect: () => onDownload(danfe.id, danfe.artifactType), permission: 'fiscal.documents.danfe.download' }] : []),
   ];
   return <RecordActionsDialog recordKey={`nota:${draft.id}`} title={`Ações da nota · ${identity}`} description={`${draft.client} · ${draft.sourceLabel}: ${draft.originId}`} actions={actions} triggerLabel={`Ações fiscais de ${draft.originId}`} onOpenMenu={onVerify}/>;
@@ -5358,6 +5388,8 @@ function FiscalView({ companyLogoUrl='', brand='#003e73', onStatusesChange, onSa
   const [resultDraft, setResultDraft] = useState<FiscalDraftRecord | null>(null);
   const [sharingFile, setSharingFile] = useState<File | null>(null);
   const [danfePreview, setDanfePreview] = useState<{ requestId: string; url?: string; error?: string } | null>(null);
+  const [label, setLabel] = useState<{ companyId: string; emissionId: string; accessKey: string } | null>(null);
+  const openLabel = (status: FiscalEmissionStatus) => setLabel({ companyId, emissionId: status.id, accessKey: status.accessKey });
   const [draftNfePreview, setDraftNfePreview] = useState<NfeDraftPreviewInput | null>(null);
   const danfePreviewRef = useRef<{ requestId: string; controller: AbortController; url?: string } | null>(null);
   const resultOpenedRef = useRef('');
@@ -5424,14 +5456,14 @@ function FiscalView({ companyLogoUrl='', brand='#003e73', onStatusesChange, onSa
     return status && status.version >= (draft.remoteVersion || 0) ? status : undefined;
   };
 
-  const requestFiscalStatus = useCallback((draft: FiscalDraftRecord, consult = false, verifyDraft = false) => {
+  const requestFiscalStatus = useCallback((draft: FiscalDraftRecord, consult = false, verifyDraft = false, processingMessage = 'Verificando o resultado do envio na SEFAZ…') => {
     const targetId = draft.emissionId || (verifyDraft && draft.persistenceSource === 'server' ? draft.id : '');
     if (!fiscalBridgeOrigin || !targetId) return;
     if ([...pendingFiscalRequestsRef.current.values()].some(item => item.kind === 'status' && item.targetId === targetId)) return;
     const requestId = nextFiscalRequestId('status');
     const message = createFiscalStatusRequest({ requestId, emissionId: targetId, consult });
     if (!message) return;
-    setStatusSync(current => ({ ...current, [targetId]: { loading: true, message: consult ? 'Verificando o resultado do envio na SEFAZ…' : '' } }));
+    setStatusSync(current => ({ ...current, [targetId]: { loading: true, message: consult ? processingMessage : '' } }));
     const timer = window.setTimeout(() => {
       pendingFiscalRequestsRef.current.delete(requestId);
       const message = 'Não foi possível carregar o resultado desta nota. Tente novamente.';
@@ -5935,7 +5967,7 @@ function FiscalView({ companyLogoUrl='', brand='#003e73', onStatusesChange, onSa
             const sameIssuer = Boolean(issuer.document) && sanitizarCnpj(issuer.document) === sanitizarCnpj(fiscalEditor?.previewIssuer?.document || '');
             const note = draft.fiscalForm;
             const date = note?.issueDate || todayIso();
-            const context = fiscalOperationContext({id: draft.originId, client: draft.client, item: '', total: draft.total, documentType: draft.documentType, sourceLabel: draft.sourceLabel}, contact, company);
+            const context = fiscalOperationContext({id: draft.originId, client: draft.client, item: '', total: draft.total, documentType: draft.documentType, sourceLabel: draft.sourceLabel}, contact, company, issuer.state ? { uf: issuer.state } : undefined);
             const destination = recipient.state === 'EX' ? 'Exterior'
               : issuer.state && recipient.state ? issuer.state === recipient.state ? 'Dentro da UF' : 'Fora da UF'
               : context.destination;
@@ -5972,18 +6004,24 @@ function FiscalView({ companyLogoUrl='', brand='#003e73', onStatusesChange, onSa
               }),
             });
           }}
+          onLabel={fiscalBridgeOrigin && remoteStatus ? () => openLabel(remoteStatus) : undefined}
           onPrint={fiscalBridgeOrigin ? id => requestFiscalDownload(id, 'danfe_pdf', 'print') : undefined}
           onCancel={() => setCancelDraft(draft)}/></td></tr>; })}</></Table> : <EmptyState title="Nenhum documento fiscal encontrado" description="Crie uma nova nota fiscal ou ajuste a busca e os filtros para consultar os documentos do perfil."/>}
     </Panel>
     {danfePreview && <DanfePreviewDialog url={danfePreview.url} error={danfePreview.error} onClose={closeDanfePreview}/>}
     {draftNfePreview && <DraftNfePreview input={draftNfePreview} onClose={() => setDraftNfePreview(null)}/>}
-    <FiscalDraftDetailsDialog key={detailDraft?.id} draft={detailDraft ? drafts.find((draft) => draft.id === detailDraft.id) ?? detailDraft : null} remoteStatus={detailDraft?.emissionId ? remoteStatuses[detailDraft.emissionId] : undefined} company={company} onClose={() => setDetailDraft(null)} onRevalidate={onRevalidate}/>
+    <FiscalDraftDetailsDialog key={detailDraft?.id} draft={detailDraft ? drafts.find((draft) => draft.id === detailDraft.id) ?? detailDraft : null} remoteStatus={detailDraft?.emissionId ? remoteStatuses[detailDraft.emissionId] : undefined} company={company} onClose={() => setDetailDraft(null)} onRevalidate={onRevalidate} onLabel={fiscalBridgeOrigin ? openLabel : undefined}/>
     {issueDraft && issueDraft.documentType !== 'nfe' && <FiscalIssueReviewDialog onCheckout={checkoutAndShowResult}   draft={issueDraft ? onPreviewDraft?.(fiscalDraftForReview(drafts.find((draft) => draft.id === issueDraft.id) ?? issueDraft, issueDraft.emissionId ? remoteStatuses[issueDraft.emissionId] : undefined)) ?? fiscalDraftForReview(drafts.find((draft) => draft.id === issueDraft.id) ?? issueDraft) : null} onResolveIssue={(draft,key,productTarget)=>{setIssueDraft(null);if(key==='submission-status')openFiscalResult(draft);else onResolveIssue?.(draft,key,productTarget);}} remoteStatus={issueDraft?.emissionId ? remoteStatuses[issueDraft.emissionId] : undefined}  company={company}  onClose={() => setIssueDraft(null)}    onCorrect={(target) => { setIssueDraft(null); onNavigate(target); }}/>}
-    {resultDraft && <FiscalNoteResultDialog draft={currentResultDraft ?? resultDraft} status={resultEmissionId ? remoteStatuses[resultEmissionId] : undefined} loading={resultEmissionId ? statusSync[resultEmissionId]?.loading : false} message={fiscalBridgeMessage || (resultEmissionId ? statusSync[resultEmissionId]?.message : '')} sharingFile={sharingFile} onClose={()=>{resultGenerationRef.current++;setResultDraft(null);setSharingFile(null);}} onShareReady={()=>{if(!sharingFile)return;if(navigator.share&&navigator.canShare?.({files:[sharingFile]})){void navigator.share({title:'Nota fiscal',files:[sharingFile]}).then(()=>{setSharingFile(null);setFiscalBridgeMessage('');}).catch(error=>{if(error?.name!=='AbortError')setFiscalBridgeMessage('O compartilhamento não foi concluído. Você pode baixar o arquivo.');});}else{const url=URL.createObjectURL(sharingFile);const link=document.createElement('a');link.href=url;link.download=sharingFile.name;link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);setSharingFile(null);setFiscalBridgeMessage('Este navegador não oferece compartilhamento de arquivos. O documento foi baixado para compartilhar manualmente.');}}} onDownload={requestFiscalDownload} onPrint={id => requestFiscalDownload(id, 'danfe_pdf', 'print')} onShare={(id,type)=>requestFiscalDownload(id,type,'share')} onDetails={()=>{if(!actionFlow?.menu)setResultDraft(null);setDetailDraft(resultDraft);}} onReview={()=>{
+    {resultDraft && <FiscalNoteResultDialog draft={currentResultDraft ?? resultDraft} status={resultEmissionId ? remoteStatuses[resultEmissionId] : undefined} loading={resultEmissionId ? statusSync[resultEmissionId]?.loading : false} message={fiscalBridgeMessage || (resultEmissionId ? statusSync[resultEmissionId]?.message : '')} sharingFile={sharingFile} onRetryRemittanceStock={() => requestFiscalStatus(currentResultDraft ?? resultDraft, true, false, 'Conferindo a baixa de estoque…')} onClose={()=>{resultGenerationRef.current++;setResultDraft(null);setSharingFile(null);}} onShareReady={()=>{if(!sharingFile)return;if(navigator.share&&navigator.canShare?.({files:[sharingFile]})){void navigator.share({title:'Nota fiscal',files:[sharingFile]}).then(()=>{setSharingFile(null);setFiscalBridgeMessage('');}).catch(error=>{if(error?.name!=='AbortError')setFiscalBridgeMessage('O compartilhamento não foi concluído. Você pode baixar o arquivo.');});}else{const url=URL.createObjectURL(sharingFile);const link=document.createElement('a');link.href=url;link.download=sharingFile.name;link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);setSharingFile(null);setFiscalBridgeMessage('Este navegador não oferece compartilhamento de arquivos. O documento foi baixado para compartilhar manualmente.');}}} onDownload={requestFiscalDownload} onPrint={id => requestFiscalDownload(id, 'danfe_pdf', 'print')} onLabel={fiscalBridgeOrigin && resultEmissionId && remoteStatuses[resultEmissionId] ? () => openLabel(remoteStatuses[resultEmissionId]) : undefined} onShare={(id,type)=>requestFiscalDownload(id,type,'share')} onDetails={()=>{if(!actionFlow?.menu)setResultDraft(null);setDetailDraft(resultDraft);}} onReview={()=>{
       if (!actionFlow?.menu) setResultDraft(null);
       if (resultDraft.documentType === 'nfe') openFiscalDocument(currentResultDraft ?? resultDraft);
       else setIssueDraft(resultDraft);
     }} onCancel={()=>{if(!actionFlow?.menu)setResultDraft(null);setCancelDraft(resultDraft);}}/>}
+    {label && label.companyId === companyId && fiscalBridgeOrigin && can('fiscal.documents.danfe.download') && (
+      <Dialog open title="DANFE Simplificado – Etiqueta" description="" onClose={() => setLabel(null)}>
+        <DanfeLabelPanel key={label.emissionId} emissionId={label.emissionId} accessKey={label.accessKey} origin={fiscalBridgeOrigin} onClose={() => setLabel(null)}/>
+      </Dialog>
+    )}
     <FiscalNumberingDialog open={numberingOpen} ledger={numberingLedger} documentScope={settings.fiscal.documentScope} actor={activeUserName} readOnly={!can('fiscal.configure')} onClose={() => setNumberingOpen(false)} onSave={onSaveNumbering}/>
     {cancelDraft && cancelDraft.emissionId && remoteStatuses[cancelDraft.emissionId]?.authorized && remoteStatuses[cancelDraft.emissionId]?.state !== 'canceled'
       ? <FiscalCancellationDialog draft={cancelDraft} remoteStatus={remoteStatuses[cancelDraft.emissionId]} loading={statusSync[cancelDraft.emissionId]?.loading} onClose={() => setCancelDraft(null)} onSubmit={(justification) => requestFiscalCancellation(cancelDraft, remoteStatuses[cancelDraft.emissionId as string], justification)}/>
