@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "f14b3e36c9d71d45691f8de9e2562230968b3732",
+  "baseSha": "4f333136f104d62ef0753b42db166cca07bc7580",
   "configuracoesAlteradas": [],
   "resumos": {
-    "vendas": "agilizar a abertura da NF-e e mostrar avisos fiscais com orientação de correção"
+    "vendas": "permitir emissão fiscal com saldo de estoque insuficiente"
   }
 }

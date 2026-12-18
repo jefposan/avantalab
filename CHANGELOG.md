@@ -1,3 +1,8 @@
+## 3.4.0.185 — Vendas e Serviços: permitir emissão fiscal com saldo de estoque insuficiente
+
+- A remessa avulsa, manual ou por regra fiscal, segue a mesma política de saldo negativo da venda. Com o controle ligado, a baixa ocorre uma vez após a autorização, mesmo se o saldo inicial do produto ainda não foi lançado.
+- A remessa vinculada a um pedido sem cobrança pode ser emitida antes da baixa. O estoque continua no fluxo do pedido e as quantidades da nota são conferidas com ele.
+
 ## 3.4.0.184 — Vendas e Serviços: agilizar a abertura da NF-e e esclarecer os avisos fiscais
 
 - Ao editar uma nota, o destinatário salvo aparece enquanto o editor consulta seu cadastro por CPF/CNPJ. A situação fiscal detalhada é consultada por nota, ao abrir o documento ou suas ações.
