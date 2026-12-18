@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
-import {isValidCpf,isValidCnpj,validateCommercialCustomerInput} from '../../app/vendas/lib/server/commercial-customer-service.mjs';
+import {createCommercialCustomerService,isValidCpf,isValidCnpj,validateCommercialCustomerInput} from '../../app/vendas/lib/server/commercial-customer-service.mjs';
+import {handleCommercialCustomerRequest} from '../../app/vendas/lib/server/commercial-customer-http.mjs';
 import {municipalityIsResolved,resolveMunicipalityCode} from '../../app/vendas/lib/municipality.mjs';
 const source=readFileSync('app/vendas/sistema/VendasServicosPrototype.tsx','utf8');
 const start=source.indexOf('  const save = async',source.indexOf('function ClientFormDialog('));
@@ -69,4 +70,36 @@ test('mantém o formulário aberto e informa falha; fecha somente após confirma
  confirm({ok:true});
  await saving;
  assert.equal(form.result().closed, true);
+});
+
+test('consulta da nota busca somente o CPF/CNPJ exato e respeita o perfil e a permissão', async () => {
+ const companyId = '10000000-0000-4000-8000-000000000001';
+ const actorId = '10000000-0000-4000-8000-000000000002';
+ let reads = 0;
+ let allowed = true;
+ const customerService = createCommercialCustomerService({
+  repository: {
+   create: async () => assert.fail('A consulta não cadastra cliente'),
+   list: async () => assert.fail('A nota não precisa baixar a lista de clientes'),
+   findByDocument: async target => {
+    reads++;
+    assert.deepEqual(target, { companyId, document:'52998224725' });
+    return { id:'destinatario-existente', document:target.document };
+   },
+  },
+ });
+ const runtime = { configured:true, customerService, accessResolver: { resolve:async () => ({
+  authenticated:true, boundary:{ companyId, userId:actorId, moduleId:'vendas', userActive:true, membershipActive:true, companyActive:true, moduleActive:true },
+  effectivePermissions:{ 'clients.view':allowed },
+ }) } };
+ const lookup = document => handleCommercialCustomerRequest({
+  companyId, runtime, request:new Request('https://example.test/api/modulos/vendas/commercial/customers?' + new URLSearchParams({ document })),
+ });
+ const found = await lookup('529.982.247-25');
+ assert.equal(found.status, 200);
+ assert.equal((await found.json()).customers[0].id, 'destinatario-existente');
+ assert.equal((await lookup('529')).status, 400);
+ allowed = false;
+ assert.equal((await lookup('52998224725')).status, 403);
+ assert.equal(reads, 1);
 });

@@ -194,9 +194,12 @@ test('rascunho sem status abre diretamente o editor pendente, sem montar a prév
  preview=null;
  const draft={id:'draft',documentType:'nfe',emissionId,remoteState:'draft'};scope.exports.open(draft);
  assert.equal(editor,draft);assert.equal(preview,null);assert.equal(requests,1);assert.equal(refreshes,2);
- const waiting=fn.body.statements.find(n=>ts.isIfStatement(n)&&n.getText(ast).includes('data-note-editor-loading'));
+ const waiting=fn.body.statements.find(n=>ts.isIfStatement(n)&&n.getText(ast).includes('FiscalEditorLoading'));
  assert.ok(waiting);assert.ok(fn.body.statements.indexOf(waiting)<fn.body.statements.findIndex(n=>ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.getText(ast)==='editableDraft')));
  assert.doesNotMatch(waiting.getText(ast),/FiscalIssueReviewDialog/);
+ assert.match(waiting.getText(ast),/recipient=\{editingDraft.client\}/);
+ const loading=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='FiscalEditorLoading');
+ assert.match(loading.getText(ast),/CarregamentoDadosModulo/);
 });
 
 test('NF-e abre o editor pelo tipo de rascunho e consulta o resultado quando já autorizada',()=>{

@@ -1,4 +1,7 @@
 import { fiscalRecipientNotice } from './fiscal-validation.mjs';
+import { publicNfeFailure } from './nfe-xml-feedback.mjs';
+
+const publicStatusReason = (message, statusCode) => publicNfeFailure({ message: text(message), statusCode }).message;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export const FISCAL_STATUS_REQUEST_TYPE = 'AVANTALAB_VENDAS_FISCAL_STATUS_REQUEST_V1';
@@ -281,7 +284,7 @@ export function normalizeFiscalEmissionStatus(value) {
     number: integer(value?.number),
     accessKey: /^[0-9]{6}[A-Z0-9]{12}[0-9]{26}$/.test(text(value?.accessKey)) ? text(value.accessKey) : '',
     statusCode: text(value?.statusCode),
-    statusReason: text(value?.statusReason),
+    statusReason: publicStatusReason(value?.statusReason, value?.statusCode),
     protocolNumber: text(value?.protocolNumber),
     canceledAt: text(value?.canceledAt),
     authorizedAt: text(value?.authorizedAt),
@@ -446,7 +449,7 @@ export function parseFiscalIssueResponse(data) {
       signed: true, persisted: true, submitted: true, transmitted: true,
       authorized: data.emission?.authorized === true, processing: data.emission?.processing === true,
       rejected: data.emission?.rejected === true, statusCode: text(data.emission?.statusCode),
-      statusReason: text(data.emission?.statusReason), protocolStored: data.emission?.protocolStored === true,
+      statusReason: publicStatusReason(data.emission?.statusReason, data.emission?.statusCode), protocolStored: data.emission?.protocolStored === true,
       receiptConsultationPending: data.emission?.receiptConsultationPending === true,
       externalContentReturned: false, sensitiveMaterialReturned: false,
     }),
@@ -577,7 +580,7 @@ export function fiscalConsultationFeedback(status, requestError) {
     ].filter(Boolean).join(' '),
     error: false,
   };
-  if (text(requestError)) return { title: failedQuery, message: text(requestError), error: true };
+  if (text(requestError)) return { title: failedQuery, message: publicStatusReason(requestError), error: true };
   if (['submitted', 'processing'].includes(status?.state)) {
     if (status.consultationErrorCode) return {
       title: failedQuery,
@@ -588,12 +591,12 @@ export function fiscalConsultationFeedback(status, requestError) {
   }
   if (status?.state === 'rejected') return {
     title: 'NF-e rejeitada',
-    message: fiscalRecipientNotice(status.statusCode) || [text(status.statusCode), text(status.statusReason) || 'Revise os dados fiscais da nota antes de uma nova tentativa.'].filter(Boolean).join(' · '),
+    message: fiscalRecipientNotice(status.statusCode) || [text(status.statusCode), publicStatusReason(status.statusReason, status.statusCode) || 'Revise os dados fiscais da nota antes de uma nova tentativa.'].filter(Boolean).join(' · '),
     error: true,
   };
   if (status?.state === 'signed') {
     if (status.statusCode === '217') {
-      const reason = text(status.statusReason).replace(/^rejei[cç][aã]o\s*:\s*/iu, '').replace(/[.!?]+$/, '');
+      const reason = publicStatusReason(status.statusReason, status.statusCode).replace(/^rejei[cç][aã]o\s*:\s*/iu, '').replace(/[.!?]+$/, '');
       return {
         title: 'NF-e não localizada',
         message: 'Retorno 217 da SEFAZ · ' + (reason || 'NF-e não consta na base consultada') + '. A autorização ainda não foi confirmada. A série e o número foram preservados.',
@@ -624,6 +627,6 @@ export function fiscalStatusPresentation(status) {
         ? 'XML e DANFE disponíveis'
         : status?.authorized
           ? 'Autorização confirmada'
-          : text(status?.statusReason) || 'Aguardando atualização';
+          : publicStatusReason(status?.statusReason, status?.statusCode) || 'Aguardando atualização';
   return Object.freeze({ label: notReceived ? 'Não recebida pela SEFAZ' : labels[state] || text(status?.stateLabel) || 'Situação fiscal', tone, detail });
 }

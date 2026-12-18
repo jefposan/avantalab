@@ -6,6 +6,8 @@ import {createHash,verify,X509Certificate} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {DOMParser,XMLSerializer} from '@xmldom/xmldom';
 import {validateNfeXmlAgainstXsd} from '../../app/vendas/lib/server/nfe-xsd-validator.mjs';
+import {fiscalConsultationFeedback} from '../../app/vendas/lib/fiscal-status-bridge.mjs';
+import {fiscalValidationIssue} from '../../app/vendas/lib/fiscal-validation.mjs';
 import {createSyntheticNfeOrchestratorLab} from '../../app/vendas/scripts/verificar-orquestrador-nfe-local.mjs';
 import {verifyProtectedSignedNfeXml} from '../../app/vendas/lib/server/nfe-signature-lab.mjs';
 import {buildNfeAuthorizationSoapRequest} from '../../app/vendas/lib/server/nfe-authorization-service.mjs';
@@ -40,10 +42,39 @@ test('NF-e e envelope não contêm edição; digest, assinatura no documento com
   const unsignedSchema=await validateNfeXmlAgainstXsd(unsigned);assert.equal(unsignedSchema.valid,true,JSON.stringify(unsignedSchema.errors));assert.equal(unsignedSchema.executed,true);assert.equal(unsigned,unsignedBefore);assert.doesNotMatch(unsigned,/<Signature\b/);
   const formattedUnsigned=unsigned.replace(/></g,'>\n<');const formattedSchema=await validateNfeXmlAgainstXsd(formattedUnsigned);assert.equal(formattedSchema.valid,true);
   const invalidUnsigned=await validateNfeXmlAgainstXsd(unsigned.replace(/<NCM>[^<]*<\/NCM>/,''));assert.equal(invalidUnsigned.executed,true);assert.equal(invalidUnsigned.valid,false);
+  const invalidCases = [
+    [unsigned.replace(/<CEST>[^<]*<\/CEST>/g, '').replace('</NCM>', '</NCM><CEST>240</CEST>'), 'items.0.cest', /Item 1.*CEST de sete dígitos/],
+    [unsigned.replace(/<NCM>[^<]*<\/NCM>/, '<NCM>numero-invalido</NCM>'), 'items.0', /NCM de oito dígitos/],
+    [unsigned.replace(/<serie>[^<]*<\/serie>/, '<serie>numero-invalido</serie>'), 'series', /Confira a série/],
+    [unsigned.replace(/<indIEDest>[^<]*<\/indIEDest>/, '<indIEDest>numero-invalido</indIEDest>'), 'recipient.stateRegistrationIndicator', /situação da inscrição estadual/],
+    [unsigned.replace(/<modFrete>[^<]*<\/modFrete>/, '<modFrete>numero-invalido</modFrete>'), 'freightMode', /modalidade de frete/],
+    [unsigned.replace(/<tPag>[^<]*<\/tPag>/, '<tPag>numero-invalido</tPag>'), 'paymentMethod', /forma de pagamento/],
+    [unsigned.replace('</det>', '</produtoInvalido>'), 'xml', /referência AV-NFE-XSD-ESTRUTURA/],
+  ];
+  for (const [source, field, message] of invalidCases) {
+   assert.notEqual(source, unsigned);
+   const response = await validateNfeXmlAgainstXsd(source);
+   assert.equal(response.valid, false);
+   assert.ok(response.errors.some(issue => issue.field === field && message.test(issue.message)), JSON.stringify(response.errors));
+   assert.doesNotMatch(JSON.stringify(response.errors), /numero-invalido|\[facet|portalfiscal\.inf|Schemas validity|xmllint/);
+  }
   const missingRoot=await validateNfeXmlAgainstXsd(unsigned.replace(/<\/NFe>$/, '</Nota>'));assert.equal(missingRoot.valid,false);assert.ok(missingRoot.errors.some(error=>error.code==='AV-NFE-XSD-ROOT'));
   const request=buildNfeAuthorizationSoapRequest({signedXml:xml,lotId:'1'});assert.equal(request.valid,true);assert.doesNotMatch(request.envelope,/[\r\n\t]|>[ ]+</);
   const altered=xml.replace('</ide>','</ide>\n');const blocked=buildNfeAuthorizationSoapRequest({signedXml:altered,lotId:'1'});assert.equal(blocked.valid,false);assert.ok(blocked.errors.some(e=>e.code==='AV-NFE-AUTH-XML-FORMAT'));
  }finally{await lab.cleanup();}
+});
+
+test('avisos antigos de XML e retornos técnicos desconhecidos recebem texto público seguro', () => {
+ const old = "Linha 1: element CEST: Element '{http://www.portalfiscal.inf.br/nfe}CEST': [facet 'pattern'] The value '240' is not accepted.";
+ const issue = fiscalValidationIssue({ code:'NFE-XSD', field:'xml', message:old });
+ assert.equal(issue.field, 'items');
+ assert.match(issue.message, /CEST de sete dígitos/);
+ assert.doesNotMatch(issue.message, /240|facet|http/);
+ const fallback = fiscalConsultationFeedback({ state:'rejected', statusCode:'999', statusReason:'TypeError: stack /tmp/dados-fiscais.xml' });
+ assert.match(fallback.message, /retorno 999 da SEFAZ/);
+ assert.doesNotMatch(fallback.message, /TypeError|\/tmp/);
+ const business = fiscalConsultationFeedback({ state:'rejected', statusCode:'999', statusReason:'Rejeição de exemplo em linguagem clara' });
+ assert.match(business.message, /Rejeição de exemplo em linguagem clara/);
 });
 
 test('correção 588 regenera os mesmos retratos e reutiliza o número; não inventa correção para outra rejeição',async()=>{

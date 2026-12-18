@@ -1,4 +1,5 @@
 import { evaluateAccessDecision } from '../access-control.mjs';
+import { publicNfeFailure } from '../nfe-xml-feedback.mjs';
 
 export const FISCAL_EMISSION_STATUS_REFERENCE = '2026-09-05';
 
@@ -76,7 +77,7 @@ export function createFiscalEmissionStatusService({ repository, reconcile, remit
           number: Number(record.number || 0),
           accessKey: text(record.accessKey),
           statusCode: text(record.statusCode),
-          statusReason: text(record.statusReason),
+          statusReason: publicNfeFailure({ message: text(record.statusReason), statusCode: record.statusCode }).message,
           protocolNumber: text(record.protocolNumber),
           canceledAt: text(record.canceledAt),
           cancellationProtocol: text(record.cancellationProtocol),

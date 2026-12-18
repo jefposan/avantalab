@@ -170,6 +170,22 @@ test('checkout manual sem matriz: valida a combinação e só chega ao transport
   const recipientPending = await checkout('6910',nature,items,{...interstate,stateRegistration:''});
   assert.equal(recipientPending.field,'recipient.stateRegistration',JSON.stringify(recipientPending));
   assert.deepEqual(calls,[]);
+
+  for (const cest of ['240', '01234568', '01x23456']) {
+    const malformed = await checkout('6910', nature, [{ ...items[0], fiscal:{ ...items[0].fiscal, cest } }]);
+    assert.equal(malformed.code, 'NFE-CEST-FORMATO', JSON.stringify(malformed));
+    assert.equal(malformed.field, 'items.0.cest');
+    assert.match(malformed.message, /Produto: o CEST informado é inválido/);
+    assert.deepEqual(calls, []);
+  }
+  for (const cest of ['01.234.56', '']) {
+    const fixed = await checkout('6910', nature, [{ ...items[0], fiscal:{
+      ...items[0].fiscal, cest:'240', noteItemOverrides:{ cest },
+    } }]);
+    assert.equal(fixed.ok, true, JSON.stringify(fixed));
+    if (cest) assert.match(preparedXml, /<CEST>0123456<\/CEST>/);
+    else assert.doesNotMatch(preparedXml, /<CEST>/);
+  }
 });
 
 test('PostgreSQL local: sem recebíveis, baixa avulsa somente depois da autorização e reaproveitamento da baixa do pedido', async () => {

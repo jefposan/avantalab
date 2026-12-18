@@ -5,6 +5,7 @@ import { buildCommercialNfePreparationInput, commercialNfeFiscalSnapshotDigest }
 import { NFE_ISSUANCE_PREPARATION_REFERENCE } from './nfe-issuance-preparation.mjs';
 import { runNfeSignatureLab } from './nfe-signature-lab.mjs';
 import { validateNfeXmlAgainstXsd } from './nfe-xsd-validator.mjs';
+import { publicNfeFailure } from '../nfe-xml-feedback.mjs';
 
 export const COMMERCIAL_NFE_SIGNING_PREPARATION_REFERENCE = '2026-09-05';
 
@@ -98,7 +99,9 @@ export async function reconstructCommercialNfeSigningDocument({ data, expectedVe
   const generated = buildUnsignedNfeSpXml(input, { environment });
   if (!generated.valid || !generated.xml || !/^[0-9]{6}[A-Z0-9]{12}[0-9]{26}$/.test(generated.accessKey)) return { ok: false, errors: generated.errors?.length ? generated.errors : [issue('AV-NFE-SIGNING-DOCUMENT', 'fiscal', 'O documento definitivo não pôde ser montado com a numeração reservada.')] };
   const schema = await schemaValidator(generated.xml);
-  if (!schema?.executed || !schema?.valid) return { ok: false, errors: [issue('AV-NFE-SIGNING-XSD', 'fiscal', 'O documento definitivo não passou pela validação fiscal antes da assinatura.')] };
+  if (!schema?.executed || !schema?.valid) return { ok: false, errors: schema?.errors?.length
+    ? schema.errors.map(publicNfeFailure)
+    : [issue('AV-NFE-SIGNING-XSD', 'fiscal', 'Não foi possível conferir a NF-e antes da assinatura. Informe ao suporte a referência AV-NFE-SIGNING-XSD.')] };
   return { ok: true, data, rules, generated, schema, errors: [] };
 }
 

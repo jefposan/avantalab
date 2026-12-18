@@ -3,6 +3,7 @@ import {nfeAccessKeyDigit,CNPJ_FISCAL_RE} from './fiscal-identifiers.mjs';
 import {sanitizarCnpj} from '../../../lib/consultas/validators/cnpj.ts';
 import {isValidCpf} from './domain.mjs';
 import {validateIpiClassification} from './fiscal-ipi.mjs';
+import {normalizeNoteCest} from './fiscal-note-item.mjs';
 import {newFiscalNoteFields,deliveryForecastAllowed} from './fiscal-note-editor.mjs';
 export const NFE_SP_XML_REFERENCE = '2026-12-17';
 export const NFE_SP_SCHEMA_PACKAGE = 'PL_010e_v1.02';
@@ -105,7 +106,7 @@ function normalizeItem(value = {}, index = 0) {
     description: text(value.description, 120),
     gtin: digits(value.gtin, 14) || 'SEM GTIN',
     ncm: digits(value.ncm, 8),
-    cest: digits(value.cest, 7),
+    cest: normalizeNoteCest(value.cest),
     cfop: digits(value.cfop, 4),
     commercialUnit: text(value.commercialUnit, 6).toUpperCase(),
     quantity,
@@ -278,6 +279,7 @@ export function validateNfeSpXmlInput(inputValue, options) {
     requiredText(item.code, 'NFE-I02', `${prefix}.code`, `Item ${index + 1}: informe o código do produto.`);
     requiredText(item.description, 'NFE-I04', `${prefix}.description`, `Item ${index + 1}: informe a descrição do produto.`);
     if (item.ncm.length !== 8) errors.push(validationError('NFE-I05', `${prefix}.ncm`, `Item ${index + 1}: o NCM deve possuir oito dígitos.`));
+    if (item.cest && !/^\d{7}$/.test(item.cest)) errors.push(validationError('NFE-CEST-FORMATO', `${prefix}.cest`, `${item.description || item.code || 'Item ' + (index + 1)}: o CEST informado é inválido. Confira o código de sete dígitos em Itens da nota → Editar item.`));
     if (item.cfop.length !== 4) errors.push(validationError('NFE-I08', `${prefix}.cfop`, `Item ${index + 1}: o CFOP deve possuir quatro dígitos.`));
     if (!item.commercialUnit) errors.push(validationError('NFE-I09', `${prefix}.commercialUnit`, `Item ${index + 1}: informe a unidade comercial.`));
     if (!(item.quantity > 0)) errors.push(validationError('NFE-I10', `${prefix}.quantity`, `Item ${index + 1}: a quantidade deve ser maior que zero.`));

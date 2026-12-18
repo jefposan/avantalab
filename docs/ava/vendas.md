@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.183 -->
+<!-- ava-version: 3.4.0.184 -->
+
+> Revisão 3.4.0.184. Ao abrir uma NF-e, o nome salvo permanece visível durante a consulta do cadastro. Se o aviso indicar CEST inválido, use **Corrigir CEST do item** e confira o código de sete dígitos, inclusive zeros à esquerda. A edição vale somente para a nota aberta. Outros avisos indicam a seção quando o campo é identificado. Se o aviso trouxer uma referência para suporte, informe-a junto com a identificação da nota.
 
 > Revisão 3.4.0.183. **Salvar e emitir** confirma a gravação e continua com a revisão que acabou de ser salva. O formulário acompanha automaticamente a etapa da mesma NF-e. Se outra sessão alterar os dados, confira a versão salva na Central Fiscal. Os dados digitados permanecem no formulário.
 

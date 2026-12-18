@@ -22,7 +22,8 @@ export async function handleCommercialCustomerRequest({ request, runtime, compan
   let result;
   if (request.method === 'GET') {
     const url = new URL(request.url);
-    result = await runtime.customerService.list({ context: resolved.context, query: url.searchParams.get('query') || '', status: url.searchParams.get('status') || '', limit: Number(url.searchParams.get('limit') || 100), offset: Number(url.searchParams.get('offset') || 0) });
+    const document = url.searchParams.get('document');
+    result = await runtime.customerService.list({ context: resolved.context, ...(document !== null ? { document } : {}), query: url.searchParams.get('query') || '', status: url.searchParams.get('status') || '', limit: Number(url.searchParams.get('limit') || 100), offset: Number(url.searchParams.get('offset') || 0) });
   } else {
     const declared = Number(request.headers?.get?.('content-length') || 0);
     if (declared > 64_000) return reply(413, { ok: false, code: 'AV-COMMERCIAL-CUSTOMER-SIZE', message: 'O cadastro ultrapassa o limite permitido.' });

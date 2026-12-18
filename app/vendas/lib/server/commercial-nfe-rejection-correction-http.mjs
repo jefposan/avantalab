@@ -1,4 +1,5 @@
 import { NFE_REJECTION_CORRECTION_CONFIRMATION } from './commercial-nfe-rejection-correction.mjs';
+import { publicNfeFailure } from '../nfe-xml-feedback.mjs';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const KEY_PATTERN = /^[A-Za-z0-9:_-]{8,120}$/;
@@ -8,7 +9,7 @@ const text = (value) => String(value ?? '').trim();
 const reply = (status, body) => Response.json(body, { status, headers });
 
 function publicError(result) {
-  const error = Array.isArray(result?.errors) ? result.errors[0] : null;
+  const error = Array.isArray(result?.errors) ? publicNfeFailure(result.errors[0]) : null;
   const code = text(error?.code) || 'AV-NFE-CORRECTION';
   const message = text(error?.message) || 'Não foi possível revisar os dados fiscais da NF-e.';
   const status = code.includes('PERMISSION') ? 403

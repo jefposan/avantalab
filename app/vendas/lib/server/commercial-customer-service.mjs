@@ -203,6 +203,14 @@ export function createCommercialCustomerService({ repository } = {}) {
       const denied = accessError(context, 'clients.view');
       if (denied) return { ok: false, errors: [denied], customers: [] };
       try {
+        if (input.document !== undefined) {
+          const document = sanitizarCnpj(input.document);
+          if (!/^(?:\d{11}|[A-Z0-9]{12}\d{2})$/.test(document)) {
+            return { ok: false, errors: [error('AV-COMMERCIAL-CUSTOMER-DOCUMENT', 'document', 'Confira o CPF/CNPJ do destinatário.')], customers: [] };
+          }
+          const customer = await repository.findByDocument({ companyId: context.companyId, document });
+          return { ok: true, customers: customer ? [customer] : [], errors: [] };
+        }
         const customers = await repository.list({ companyId: context.companyId, ...normalizeListInput(input) });
         return { ok: true, customers, errors: [] };
       } catch (cause) {

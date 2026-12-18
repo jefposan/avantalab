@@ -2,6 +2,7 @@ import { NFE_REJECTION_CORRECTION_CONFIRMATION } from './commercial-nfe-rejectio
 import { createHash } from 'node:crypto';
 import { fiscalConsultationFeedback } from '../fiscal-status-bridge.mjs';
 import { fiscalSefazRejectionField } from '../fiscal-validation.mjs';
+import { publicNfeFailure } from '../nfe-xml-feedback.mjs';
 import { evaluateAccessDecision } from '../access-control.mjs';
 import { NFE_NUMBER_CONFLICT_REASON, NFE_NUMBER_CONFLICT_STATUS } from './nfe-number-conflict.mjs';
 
@@ -9,14 +10,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const KEY = /^[A-Za-z0-9:_-]{8,120}$/;
 const fail = (code, message) => ({ ok: false, code, message });
 const stageKey = (stage, key, id) => `${stage}:${createHash('sha256').update(`${key}:${id}`).digest('hex').slice(0,48)}`;
-const errorOf = result => ({...fail(result?.errors?.[0]?.code || 'AV-FISCAL-CHECKOUT', result?.errors?.[0]?.message || 'Não foi possível concluir a emissão. Tente novamente nesta mesma nota.'), field:String(result?.errors?.[0]?.field||'').slice(0,160)});
+const errorOf = result => publicNfeFailure({...fail(result?.errors?.[0]?.code || 'AV-FISCAL-CHECKOUT', result?.errors?.[0]?.message || 'Não foi possível concluir a emissão. Tente novamente nesta mesma nota.'), field:String(result?.errors?.[0]?.field||'').slice(0,160)});
 const publicEmission = emission => ({ emissionId: emission.id || emission.emissionId, state: emission.state, version: Number(emission.version), series: emission.series || '', number: Number(emission.number || 0), authorized: ['authorized','artifacts_stored','danfe_ready'].includes(emission.state), processing: ['submitted','processing'].includes(emission.state) });
 
 function rejection(emission, draftId) {
   const statusCode = String(emission.statusCode || '');
-  const field = fiscalSefazRejectionField(statusCode);
+  const reason = publicNfeFailure({ statusCode, message: emission.statusReason || 'A SEFAZ rejeitou a nota. Revise o retorno fiscal.' });
+  const field = fiscalSefazRejectionField(statusCode) || reason.field;
   return {
-    ...fail('AV-FISCAL-CHECKOUT-REJECTED', emission.statusReason || 'A SEFAZ rejeitou a nota. Revise o retorno fiscal.'),
+    ...fail('AV-FISCAL-CHECKOUT-REJECTED', reason.message),
     draftId,
     emission: publicEmission(emission),
     ...(/^\d{3,4}$/.test(statusCode) ? {statusCode} : {}),
@@ -26,7 +28,7 @@ function rejection(emission, draftId) {
 
 function notReceived(emission, draftId) {
   const statusCode = '217';
-  const statusReason = String(emission.statusReason || '').trim();
+  const statusReason = publicNfeFailure({ statusCode, message: String(emission.statusReason || '').trim() }).message;
   const {message} = fiscalConsultationFeedback({state:'signed',statusCode,statusReason});
   return {...fail('AV-NFE-NOT-RECEIVED', message), statusCode, statusReason, draftId, emission:publicEmission(emission)};
 }

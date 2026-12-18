@@ -2,6 +2,7 @@ import {DOMParser,XMLSerializer} from '@xmldom/xmldom';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { nfeXmlDiagnosticTag } from '../nfe-xml-feedback.mjs';
 
 export const NFE_CANCELLATION_XSD_REFERENCE = '2026-09-08';
 export const NFE_CANCELLATION_XSD_PACKAGE = 'Evento_Canc_PL_v1.01';
@@ -42,8 +43,11 @@ async function validateOneCancellationXml(xml, root = 'evento',alpha=false) {
     child.on('error', () => finish({ ...base, errors: [issue('AV-NFE-CANCEL-XSD-RUNTIME', 'backend', 'O validador local do evento não pôde ser iniciado.')] }));
     child.on('close', (code) => {
       if (code === 0) { finish({ ...base, executed: true, valid: true }); return; }
-      const message = diagnostic.replaceAll(runtime.schemaPath, runtime.schemaRoot).replace(/^\s*-:(\d+):\s*/gm, 'Linha $1: ').replace(/\s+/g, ' ').trim();
-      finish({ ...base, executed: true, errors: [issue('NFE-CANCEL-XSD', 'xml', message.slice(0, 1000) || 'O XML foi recusado pelo XSD oficial de cancelamento.')] });
+      const { tag } = nfeXmlDiagnosticTag(diagnostic);
+      const error = tag === 'xJust'
+        ? issue('NFE-CANCEL-XSD-JUSTIFICATION', 'justification', 'Confira a justificativa do cancelamento e tente novamente.')
+        : issue('NFE-CANCEL-XSD', 'xml', 'Não foi possível conferir o cancelamento. Informe ao suporte a referência NFE-CANCEL-XSD.');
+      finish({ ...base, executed: true, errors: [error] });
     });
     child.stdin.on('error', () => {});
     child.stdin.end(source, 'utf8');

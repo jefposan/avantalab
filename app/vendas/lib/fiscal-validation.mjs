@@ -1,3 +1,5 @@
+import { publicNfeFailure } from './nfe-xml-feedback.mjs';
+
 const fields=new Set('operationNature manualCfop customerId items paymentMethod integrationType institutionDocument authorizationCode installments firstDueDate orderDate deliveryDate freight generalDiscount insurance otherExpenses additionalInfo purpose direction series number issueDate exitDate exitTime purchaseOrder presence destination intermediary intermediaryDocument intermediaryId referenceKey substituteRegistration suframa deliveryForecast freightMode carrierName carrierDocument carrierRegistration carrierAddress carrierCity carrierState vehiclePlate vehicleState rntc volumeCount volumeSpecies volumeBrand volumeNumber grossWeight netWeight fiscalNotes internalNotes priceTableId retainedPis retainedCofins retainedCsll incomeTaxBase incomeTax socialSecurityBase socialSecurityTax'.split(' '));
 // Correspondência por cStat. O motivo oficial pode mencionar mais de um documento.
 const sefazFields = new Map([
@@ -35,6 +37,7 @@ export function fiscalValidationTarget(issue={}){
  if(fields.has(field))return field;
  const aliases={customer:'customerId',client:'customerId',payment:'paymentMethod','payment.method':'paymentMethod','payment.details.integrationType':'integrationType','payment.details.institutionDocument':'institutionDocument','payment.details.authorizationCode':'authorizationCode','numbering.sequence':'series','numbering':'series',reference:'referenceKey','recipient.consumerFinal':'customerId','recipient.document':'customerId','recipient.stateRegistration':'customerId','recipient.stateRegistrationIndicator':'customerId'};
  if(aliases[field])return aliases[field];
+ if(/^recipient(?:\.address(?:\.[A-Za-z]+)?|\.name)?$/.test(field))return 'customerId';
  if(/^(?:items|item)(?:\b|\[)/.test(field))return 'items';
  if(issue.code === 'AV-FISCAL-CHECKOUT-REJECTED' || /^\d{3,4}$/.test(String(issue.statusCode || '')))return '';
  const m=String(issue.message||'').toLocaleLowerCase('pt-BR');
@@ -61,5 +64,5 @@ export function fiscalValidationIssue(issue, form={}) {
  const aviso = fiscalRecipientNotice(issue?.statusCode);
  if (aviso) return {...issue, field: fiscalSefazRejectionField(issue.statusCode), message: aviso};
  if(/^\d{4}-\d{2}-\d{2}$/.test(form.issueDate||'') && form.issueDate===form.exitDate && /data de sa[ií]da menor que a data de emiss[aã]o/i.test(issue?.message||''))return {...issue,field:'exitTime',message:'A hora de saída está anterior à hora de emissão no mesmo dia. Corrija a hora de saída ou deixe-a em branco para usar o horário da emissão.'};
- return issue;
+ return publicNfeFailure(issue);
 }

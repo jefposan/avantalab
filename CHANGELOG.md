@@ -1,3 +1,9 @@
+## 3.4.0.184 — Vendas e Serviços: agilizar a abertura da NF-e e esclarecer os avisos fiscais
+
+- Ao editar uma nota, o destinatário salvo aparece enquanto o editor consulta seu cadastro por CPF/CNPJ. A situação fiscal detalhada é consultada por nota, ao abrir o documento ou suas ações.
+- O aviso de CEST inválido identifica o produto e abre o campo para corrigir somente o item da nota. A validação ocorre antes da transmissão.
+- Erros de conferência do documento apontam a seção ou o item quando identificados. Falhas sem um campo conhecido exibem uma referência para o suporte. A tela preserva os motivos claros da SEFAZ e usa mensagens próprias para retornos técnicos.
+
 ## 3.4.0.183 — Vendas e Serviços: salvar e emitir a revisão confirmada da NF-e
 
 - **Salvar e emitir** confirma a gravação antes de continuar com a revisão salva. Uma mudança de etapa sem alteração nos dados permite atualizar a versão e salvar sem recarregar a tela.

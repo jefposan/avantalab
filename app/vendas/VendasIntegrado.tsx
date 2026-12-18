@@ -668,6 +668,32 @@ export default function VendasIntegrado({ initialContext, initialCompanyId }: { 
         const {action,start,end,client,id,operationId,offset}=event.data;
         void(async()=>{try{const {data}=await supabase.auth.getSession();const token=data.session?.access_token;if(!token)throw Error('Confirme novamente sua sessão.');const params=new URLSearchParams({companyId:empresaId,offset:String(Number.isSafeInteger(offset)&&offset>=0?offset:0)});const reading=action==='list';const response=await fetch(`/api/modulos/vendas/fiscal/backup-notas?${params}`,{method:reading?'GET':'POST',headers:{Authorization:`Bearer ${token}`,...(reading?{}:{'Content-Type':'application/json'})},...(reading?{}:{body:JSON.stringify({action,start,end,client,id,requestId:operationId})}),cache:'no-store'});const result=await response.json().catch(()=>({}));port.postMessage({...result,ok:response.ok&&result.ok===true,companyId:empresaId,requestId});}catch(error){port.postMessage({ok:false,message:error instanceof Error?error.message:'Não foi possível consultar o backup.',companyId:empresaId,requestId});}finally{port.close();}})();return;
       }
+      if (event.data?.type === 'AVANTALAB_VENDAS_FISCAL_EDITOR_V1' && event.data.action === 'load-recipient') {
+        const port = event.ports?.[0];
+        const requestId = String(event.data.requestId || '');
+        const document = String(event.data.document || '');
+        if (!port || !UUID_PATTERN.test(requestId) || event.data.companyId !== empresaId) return;
+        const respond = (payload: Record<string, unknown>) => port.postMessage({ ...payload, companyId: empresaId, requestId });
+        void (async () => {
+          try {
+            const { data } = await supabase.auth.getSession();
+            const token = data.session?.access_token;
+            if (!token) throw Error('Confirme novamente sua sessão.');
+            const params = new URLSearchParams({ companyId: empresaId, document });
+            const response = await fetch(`/api/modulos/vendas/commercial/customers?${params}`, {
+              headers: { Authorization: `Bearer ${token}` },
+              cache: 'no-store', signal: AbortSignal.timeout(10_000),
+            });
+            const payload = await response.json();
+            if (activeCompanyRef.current !== empresaId) throw Error('O perfil da nota mudou.');
+            if (!response.ok || payload.ok !== true) throw Error(payload.message || 'Não foi possível consultar o destinatário.');
+            respond({ ok: true, customer: payload.customers?.[0] ? clienteParaTela(payload.customers[0]) : null });
+          } catch (error) {
+            respond({ ok: false, message: error instanceof Error && error.name === 'Error' ? error.message : 'Não foi possível consultar o destinatário.' });
+          } finally { port.close(); }
+        })();
+        return;
+      }
       if(event.data?.type==='AVANTALAB_VENDAS_FISCAL_EDITOR_V1'){
         const port=event.ports?.[0],requestId=String(event.data.requestId||'');
         if(!port||!UUID_PATTERN.test(requestId)||event.data.companyId!==empresaId||!['load','load-pricing','create-message','load-defaults','save-defaults','load-policy','save-policy','load-revenue','save-revenue','load-payments','save-payments'].includes(event.data.action))return;

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "77fb150227300f7600d25fbe1eab8cb7c675a7d5",
+  "baseSha": "f14b3e36c9d71d45691f8de9e2562230968b3732",
   "configuracoesAlteradas": [],
   "resumos": {
-    "vendas": "salvar e emitir a revisão confirmada da NF-e sem exigir recarga da tela"
+    "vendas": "agilizar a abertura da NF-e e mostrar avisos fiscais com orientação de correção"
   }
 }

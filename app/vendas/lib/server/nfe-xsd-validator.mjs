@@ -1,7 +1,9 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { NFE_SP_SCHEMA_PACKAGE } from '../nfe-sp-xml.mjs';
+import { DOMParser } from '@xmldom/xmldom';
+import { NFE_NAMESPACE, NFE_SP_SCHEMA_PACKAGE } from '../nfe-sp-xml.mjs';
+import { nfeXmlDiagnosticTag, nfeXmlFeedback } from '../nfe-xml-feedback.mjs';
 
 export const NFE_XSD_PACKAGE = NFE_SP_SCHEMA_PACKAGE;
 export const NFE_XSD_ROOT = 'nfe_v4.00.xsd';
@@ -19,25 +21,32 @@ function validationMessage(code, field, message, details = {}) {
   return { code, field, message, ...details };
 }
 
-function normalizeDiagnosticLine(value) {
-  return String(value || '')
-    .replaceAll(getNfeXsdPath(), NFE_XSD_ROOT)
-    .replace(/^\s*-:(\d+):\s*/, 'Linha $1: ')
-    .replace(/^\s*[^\n]*\.xsd:(\d+):\s*/, `XSD ${NFE_XSD_ROOT}, linha $1: `)
-    .replace(/\s*Schemas validity error\s*:\s*/i, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+function parseSchemaErrors(stderr, xml) {
+  const errors = new Map();
+  let document;
+  try {
+    if (!/<!DOCTYPE|<!ENTITY/i.test(xml)) {
+      document = new DOMParser({ onError: () => { throw Error('XML inválido'); } }).parseFromString(xml, 'application/xml');
+    }
+  } catch { /* Uma falha de leitura recebe o aviso de estrutura. */ }
 
-function parseSchemaErrors(stderr) {
-  const unique = [...new Set(String(stderr || '')
-    .split(/\r?\n/)
-    .map(normalizeDiagnosticLine)
-    .filter((line) => line && !/^- validates$/i.test(line) && !/fails to validate$/i.test(line)))];
-  return unique.slice(0, 30).map((message, index) => {
-    const lineMatch = message.match(/^Linha (\d+):/i);
-    return validationMessage('NFE-XSD', 'xml', message, { line: lineMatch ? Number(lineMatch[1]) : undefined, index: index + 1 });
-  });
+  for (const diagnostic of stderr.split(/\r?\n/).slice(0, 80)) {
+    if (!/validity error|parser error/i.test(diagnostic)) continue;
+    const line = Number(diagnostic.match(/^\s*-:(\d+):/)?.[1]) || undefined;
+    const { element, tag } = nfeXmlDiagnosticTag(diagnostic);
+    const candidates = element ? Array.from(document?.getElementsByTagNameNS(NFE_NAMESPACE, element) || []) : [];
+    const onLine = candidates.filter(node => line && node.lineNumber === line);
+    const parents = [];
+    let itemNumber;
+    for (let node = onLine.length === 1 ? onLine[0] : candidates.length === 1 ? candidates[0] : null; node?.nodeType === 1; node = node.parentNode) {
+      parents.push(node.localName);
+      const nItem = node.localName === 'det' && node.getAttribute('nItem');
+      if (nItem && /^\d{1,3}$/.test(nItem)) itemNumber = Number(nItem) || undefined;
+    }
+    const notice = nfeXmlFeedback(tag, parents, itemNumber);
+    errors.set(JSON.stringify(notice), notice);
+  }
+  return [...errors.values()].sort((a, b) => Number(a.field === 'xml') - Number(b.field === 'xml')).slice(0, 30);
 }
 
 function withStructuralSignatureEnvelope(xml) {
@@ -80,21 +89,21 @@ export async function validateNfeXmlAgainstXsd(xml, options = {}) {
   const runtime = nfeXsdRuntimeStatus();
 
   if (!source) {
-    return { executed: false, valid: false, schemaPackage: NFE_XSD_PACKAGE, schemaRoot: NFE_XSD_ROOT, errors: [validationMessage('AV-NFE-XSD-EMPTY', 'xml', 'Não há XML para validar no pacote XSD.')] };
+    return { executed: false, valid: false, schemaPackage: NFE_XSD_PACKAGE, schemaRoot: NFE_XSD_ROOT, errors: [validationMessage('AV-NFE-XSD-EMPTY', 'xml', 'Os dados da NF-e não puderam ser preparados. Abra a nota e tente novamente.')] };
   }
   if (sourceBytes > NFE_XSD_MAX_XML_BYTES) {
-    return { executed: false, valid: false, schemaPackage: NFE_XSD_PACKAGE, schemaRoot: NFE_XSD_ROOT, errors: [validationMessage('AV-NFE-XSD-SIZE', 'xml', 'O pré-XML excede o limite local de 1 MB para validação XSD.')] };
+    return { executed: false, valid: false, schemaPackage: NFE_XSD_PACKAGE, schemaRoot: NFE_XSD_ROOT, errors: [validationMessage('AV-NFE-XSD-SIZE', 'xml', 'O documento ultrapassou o tamanho aceito para conferência. Informe ao suporte a referência AV-NFE-XSD-SIZE.')] };
   }
   if (!runtime.available) {
-    return { executed: false, valid: false, schemaPackage: NFE_XSD_PACKAGE, schemaRoot: NFE_XSD_ROOT, errors: [validationMessage('AV-NFE-XSD-UNAVAILABLE', 'backend', `O validador local ou o pacote ${NFE_XSD_PACKAGE} não está disponível no servidor.`)] };
+    return { executed: false, valid: false, schemaPackage: NFE_XSD_PACKAGE, schemaRoot: NFE_XSD_ROOT, errors: [validationMessage('AV-NFE-XSD-UNAVAILABLE', 'backend', 'A conferência da NF-e está indisponível. Informe ao suporte a referência AV-NFE-XSD-UNAVAILABLE.')] };
   }
   const signaturePresent = /<(?:\w+:)?Signature\b/.test(source);
   if (signaturePresent && options.allowSignature !== true) {
-    return { executed: false, valid: false, schemaPackage: NFE_XSD_PACKAGE, schemaRoot: NFE_XSD_ROOT, errors: [validationMessage('AV-NFE-XSD-SIGNED', 'xml', 'A etapa de pré-XML aceita somente conteúdo sem assinatura real.')] };
+    return { executed: false, valid: false, schemaPackage: NFE_XSD_PACKAGE, schemaRoot: NFE_XSD_ROOT, errors: [validationMessage('AV-NFE-XSD-SIGNED', 'xml', 'O sistema encontrou uma assinatura em uma etapa inesperada. Confira a situação da mesma NF-e antes de prosseguir.')] };
   }
   const validationSource = signaturePresent ? source : withStructuralSignatureEnvelope(source);
   if (!signaturePresent && validationSource === source) {
-    return { executed: false, valid: false, schemaPackage: NFE_XSD_PACKAGE, schemaRoot: NFE_XSD_ROOT, errors: [validationMessage('AV-NFE-XSD-ROOT', 'xml', 'O elemento raiz NFe não pôde ser preparado para a validação estrutural.')] };
+    return { executed: false, valid: false, schemaPackage: NFE_XSD_PACKAGE, schemaRoot: NFE_XSD_ROOT, errors: [validationMessage('AV-NFE-XSD-ROOT', 'xml', 'Não foi possível montar a NF-e para conferência. Informe ao suporte a referência AV-NFE-XSD-ROOT.')] };
   }
 
   return new Promise((resolve) => {
@@ -113,20 +122,20 @@ export async function validateNfeXmlAgainstXsd(xml, options = {}) {
     };
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
-      finish({ executed: true, valid: false, schemaPackage: NFE_XSD_PACKAGE, schemaRoot: NFE_XSD_ROOT, errors: [validationMessage('AV-NFE-XSD-TIMEOUT', 'backend', 'A validação XSD excedeu o limite local de oito segundos.')] });
+      finish({ executed: true, valid: false, schemaPackage: NFE_XSD_PACKAGE, schemaRoot: NFE_XSD_ROOT, errors: [validationMessage('AV-NFE-XSD-TIMEOUT', 'backend', 'A conferência dos dados da NF-e demorou. Tente novamente nesta mesma nota.')] });
     }, VALIDATION_TIMEOUT_MS);
     child.stderr.on('data', (chunk) => {
       if (Buffer.byteLength(stderr, 'utf8') >= MAX_DIAGNOSTIC_BYTES) return;
       stderr += chunk.toString('utf8').slice(0, MAX_DIAGNOSTIC_BYTES);
     });
-    child.on('error', () => finish({ executed: false, valid: false, schemaPackage: NFE_XSD_PACKAGE, schemaRoot: NFE_XSD_ROOT, errors: [validationMessage('AV-NFE-XSD-RUNTIME', 'backend', 'O servidor não conseguiu iniciar o validador XSD local.')] }));
+    child.on('error', () => finish({ executed: false, valid: false, schemaPackage: NFE_XSD_PACKAGE, schemaRoot: NFE_XSD_ROOT, errors: [validationMessage('AV-NFE-XSD-RUNTIME', 'backend', 'A conferência da NF-e não pôde ser iniciada. Informe ao suporte a referência AV-NFE-XSD-RUNTIME.')] }));
     child.on('close', (code) => {
       if (code === 0) {
         finish({ executed: true, valid: true, schemaPackage: NFE_XSD_PACKAGE, schemaRoot: NFE_XSD_ROOT, errors: [] });
         return;
       }
-      const errors = parseSchemaErrors(stderr);
-      finish({ executed: true, valid: false, schemaPackage: NFE_XSD_PACKAGE, schemaRoot: NFE_XSD_ROOT, errors: errors.length ? errors : [validationMessage('NFE-XSD', 'xml', 'O pré-XML foi recusado pelo XSD oficial, sem detalhe adicional do validador.')] });
+      const errors = parseSchemaErrors(stderr, validationSource);
+      finish({ executed: true, valid: false, schemaPackage: NFE_XSD_PACKAGE, schemaRoot: NFE_XSD_ROOT, errors: errors.length ? errors : [nfeXmlFeedback()] });
     });
     child.stdin.on('error', () => {});
     child.stdin.end(validationSource, 'utf8');
