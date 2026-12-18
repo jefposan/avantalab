@@ -328,6 +328,25 @@ export async function carregarFornecedoresCustos(empresaId: string): Promise<For
   return corpo.fornecedores.map((fornecedor: Record<string, unknown>) => ({ id: texto(fornecedor.id), nome: texto(fornecedor.nome), codigo: texto(fornecedor.codigo) }));
 }
 
+export async function cadastrarFornecedorCustos(
+  empresaId: string, fornecedor: import('@/app/components/ModalCadastroFornecedor').DadosCadastroFornecedor,
+): Promise<FornecedorCustos> {
+  const { data: sessao } = await supabase.auth.getSession();
+  const token = sessao.session?.access_token;
+  if (!token) throw new Error('Confirme novamente sua sessão para cadastrar o fornecedor.');
+  const resposta = await fetch('/api/modulos/custos/fornecedores?empresaId=' + encodeURIComponent(empresaId), {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fornecedor }),
+    cache: 'no-store',
+  });
+  const corpo = await resposta.json().catch(() => ({}));
+  if (!resposta.ok || corpo.ok !== true || !corpo.fornecedor?.id) {
+    throw new Error(corpo.mensagem || 'Não foi possível cadastrar o fornecedor.');
+  }
+  return corpo.fornecedor;
+}
+
 export async function salvarProdutoCustos(produto: ProdutoCustos) {
   const payload = {
     catalogo_id: produto.catalogo_id, sku: produto.sku.trim().toUpperCase(), tipo_item: produto.tipo_item,

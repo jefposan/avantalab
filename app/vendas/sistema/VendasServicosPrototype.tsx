@@ -134,6 +134,7 @@ import { buildServiceOrderPdf, serviceOrderPdfFileName, type ServiceOrderPdfInpu
 import { FISCAL_REFERENCE_DATE, buildFiscalWorkflow, getFiscalDocumentProfile } from '../lib/fiscal-flow.mjs';
 import { municipalityIsResolved, resolveMunicipalityCode } from '../lib/municipality.mjs';
 import { normalizarEmail } from '../../lib/email';
+import ModalCadastroFornecedor, { formatarTelefoneFornecedor as formatPhone } from '@/app/components/ModalCadastroFornecedor';
 import { TAX_PROFILE_REFERENCE, evaluateCatalogTaxProfile, normalizeCatalogTaxProfile, type CatalogTaxProfile } from '../lib/tax-profile.mjs';
 import { createDefaultFiscalMatrix, normalizeFiscalMatrix, resolveFiscalMatrixRule, validateFiscalMatrix, validateFiscalMatrixPublication, type FiscalMatrix, type FiscalMatrixIssue, type FiscalMatrixRule } from '../lib/fiscal-matrix.mjs';
 import { FISCAL_HOMOLOGATION_REFERENCE, FISCAL_HOMOLOGATION_STATUSES, createDefaultFiscalHomologationPlan, normalizeFiscalHomologationPlan, validateFiscalHomologationPlan, type FiscalHomologationDocument, type FiscalHomologationPlan, type FiscalHomologationScenario, type FiscalHomologationStatus } from '../lib/fiscal-homologation.mjs';
@@ -3446,12 +3447,6 @@ function normalizeClientRecord(client: ClientRecord): ClientRecord {
   };
 }
 
-function formatPhone(value: string) {
-  const digits = value.replace(/\D/g, '').slice(0, 11);
-  if (digits.length <= 10) return digits.replace(/^(\d{2})(\d)/, '($1) $2').replace(/(\d{4})(\d)/, '$1-$2');
-  return digits.replace(/^(\d{2})(\d)/, '($1) $2').replace(/(\d{5})(\d)/, '$1-$2');
-}
-
 const nameConnectors = new Set(['da', 'das', 'de', 'do', 'dos', 'e']);
 const legalNameAcronyms = new Set(['ei', 'eireli', 'epp', 'ltda', 'me', 'mei', 'sa', 's/a', 's.a.', 's.a']);
 
@@ -3771,51 +3766,11 @@ function ClientFormDialog({ priceTables=[], focusField, open, client, clientReco
   </Dialog>;
 }
 
-function SupplierFormDialog({ open, suppliers, onClose, onSave }: { open: boolean; suppliers: SupplierRecord[]; onClose: () => void; onSave: (supplier: SupplierRecord) => Promise<ConfirmedSave> }) {
-  const [form, setForm] = useState({ name: '', document: '', contactName: '', email: '', phone: '' });
-  const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    setForm({ name: '', document: '', contactName: '', email: '', phone: '' });
-    setError('');
-    setSaving(false);
-  }, [open]);
-  if (!open) return null;
-  const update = (field: keyof typeof form, value: string) => { setForm((current) => ({ ...current, [field]: value })); setError(''); };
-  const save = async () => {
-    if (saving) return;
-    const documentDigits = sanitizarCnpj(form.document);
-    if (!form.name.trim()) { setError('Informe a razão social ou o nome do fornecedor.'); return; }
-    if (documentDigits && !isValidCnpj(documentDigits)) { setError('Informe um CNPJ válido ou deixe o campo em branco.'); return; }
-    if (documentDigits && suppliers.some((supplier) => sanitizarCnpj(supplier.document) === documentDigits)) { setError('Já existe um fornecedor cadastrado com este CNPJ.'); return; }
-    if (form.email.trim() && !isValidEmail(form.email)) { setError('Informe um e-mail válido ou deixe o campo em branco.'); return; }
-    if (form.phone.trim() && ![10, 11].includes(form.phone.replace(/\D/g, '').length)) { setError('Informe um telefone com DDD válido ou deixe o campo em branco.'); return; }
-    setSaving(true);
-    const result = await onSave({ id: `FOR-${Date.now().toString().slice(-6)}`, name: form.name.trim(), document: documentDigits ? formatCnpj(documentDigits) : '', contactName: form.contactName.trim(), email: form.email.trim(), phone: formatPhone(form.phone), active: true });
-    setSaving(false);
-    if (result.ok) {
-      onClose();
-      return;
-    }
-    setError(result.message || 'Não foi possível salvar o fornecedor. Os dados foram mantidos para uma nova tentativa.');
-  };
-  return <Dialog open title="Novo fornecedor" description="Cadastre o parceiro que poderá ser identificado nas compras e entradas de estoque deste perfil." onClose={saving ? () => undefined : onClose}>
-    <div className="dialog-body client-form">
-      <section className="client-form-section" aria-labelledby="supplier-identification-title">
-        <div className="client-section-heading"><h3 id="supplier-identification-title">Identificação e contato</h3><p>O cadastro fica vinculado exclusivamente ao perfil empresarial acessado.</p></div>
-        <div className="form-grid">
-          <label className="field field-wide"><span>Razão social ou nome *</span><input autoFocus value={form.name} onChange={(event) => update('name', event.target.value)} placeholder="Nome usado para identificar o fornecedor"/></label>
-          <label className="field"><span>CNPJ</span><input inputMode="text" autoCapitalize="characters" maxLength={18} value={form.document} onChange={(event) => update('document', formatCnpj(event.target.value))} placeholder="00.000.000/0000-00"/></label>
-          <label className="field"><span>Contato principal</span><input value={form.contactName} onChange={(event) => update('contactName', event.target.value)} placeholder="Nome do contato"/></label>
-          <label className="field"><span>Telefone</span><input inputMode="tel" value={form.phone} onChange={(event) => update('phone', formatPhone(event.target.value))} placeholder="(00) 00000-0000"/></label>
-          <label className="field"><span>E-mail</span><input type="email" value={form.email} onChange={(event) => update('email', normalizarEmail(event.target.value))} placeholder="compras@fornecedor.com.br"/></label>
-        </div>
-      </section>
-      {error && <p className="form-error" role="alert">{error}</p>}
-    </div>
-    <footer className="dialog-footer"><BotaoAcaoCompacto type="button" variante="secundario" onClick={onClose} disabled={saving}>Cancelar</BotaoAcaoCompacto><BotaoAcaoCompacto type="button" variante="primario" onClick={() => void save()} disabled={saving}>{saving ? 'Salvando…' : 'Cadastrar fornecedor'}</BotaoAcaoCompacto></footer>
-  </Dialog>;
+function SupplierFormDialog({ open, suppliers, onClose, onSave }: {
+  open: boolean; suppliers: SupplierRecord[]; onClose: () => void; onSave: (supplier: SupplierRecord) => Promise<ConfirmedSave>;
+}) {
+  return <ModalCadastroFornecedor aberto={open} fornecedores={suppliers} onFechar={onClose}
+    onSalvar={fornecedor => onSave({ ...fornecedor, id: 'FOR-' + Date.now().toString().slice(-6), active: true })} />;
 }
 
 function operationBelongsToClient(record: CreatedRecord, client: ClientRecord) {

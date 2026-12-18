@@ -22,6 +22,7 @@ export function donosDoArquivo(file){
  if(/\.test\.[cm]?[jt]sx?$/.test(file))return [];
  if(/^(?:docs\/|tests\/|planejamento\/|output\/|\.github\/)/.test(file)||/^(?:AGENTS\.md|CHANGELOG\.md|avanta-(?:escopo-entrega|entrega).*\.json|app\/lib\/(?:version|ava-conhecimento)\.ts)$/.test(file)||/\.md$/.test(file))return [];
  if(file==='supabase/migrations/20261217153000_marketplace_serialize_offer_publication.sql')return ['anuncios'];
+ if(['app/components/ModalCadastroFornecedor.tsx','app/components/ModalCadastroFornecedor.module.css','app/vendas/lib/server/commercial-supplier-service.mjs','supabase/migrations/20261218161500_vendas_cadastro_fornecedor_compartilhado.sql'].includes(file))return ['custos','vendas'];
  if(['app/lib/categorias-catalogo.ts','supabase/migrations/20261218150000_categorias_catalogo_empresa.sql','scripts/importar-catalogo-tridium.mjs'].includes(file))return ['custos','vendas'];
  if(file==='supabase/operations/vendas_revisar_chave_protegida.sql')return ['vendas'];
  if(file==='scripts/preparar-validacao-lote.mjs')return [];

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "baseSha": "ac349afbf0bad8a742eadbdcc2a949f8efb36847",
+  "baseSha": "958403389628e57f4eaefe4b253ee6d2b357b92e",
   "configuracoesAlteradas": [],
   "resumos": {
-    "custos": "cadastrar e filtrar categorias e subcategorias do catálogo",
-    "vendas": "filtrar catálogo e relatórios por categoria e subcategoria"
+    "custos": "cadastrar fornecedor na ficha do produto",
+    "vendas": "compartilhar o formulário de cadastro de fornecedor com Custos"
   }
 }

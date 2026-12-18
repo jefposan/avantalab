@@ -5,6 +5,7 @@ import { resolverFiscalProduto, usaFiscalEmpresa } from '@/app/lib/fiscal-produt
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import DetalhesRolaveis from '@/app/components/DetalhesRolaveis';
 import CampoBusca from '@/app/components/CampoBusca';
+import ModalCadastroFornecedor from '@/app/components/ModalCadastroFornecedor';
 import { nomesCategoriasCatalogo, opcoesSubcategoriasCatalogo, type SubcategoriaCatalogo } from '@/app/lib/categorias-catalogo';
 import CampoCategoriaCatalogo from './CampoCategoriaCatalogo';
 import ModalConfirmacao from '@/app/components/ModalConfirmacao';
@@ -15,7 +16,7 @@ import { formatarMoeda, formatarMoedaDigitada, moedaDigitadaParaNumero, normaliz
 import { supabase } from '@/app/lib/supabase';
 import type { CustosAccess } from './CustosClient';
 import TabelasPrecosView from './TabelasPrecosView';
-import { alterarPublicacaoAvantaVendasCatalogo, alterarStatusCatalogoEmpresa, aplicarAcaoLoteCatalogo, carregarCategoriasCatalogo, carregarSubcategoriasCatalogo, carregarCustos, carregarFornecedoresCustos, criarCatalogoComProdutos, enviarImagemProduto, excluirProdutoCustos, moverProdutosParaCatalogo, salvarCatalogoEmpresa, salvarDocumentoCustos, salvarPrecoTabela, salvarProdutoCustos, type AcaoLoteCatalogo } from './repository';
+import { alterarPublicacaoAvantaVendasCatalogo, alterarStatusCatalogoEmpresa, aplicarAcaoLoteCatalogo, cadastrarFornecedorCustos, carregarCategoriasCatalogo, carregarSubcategoriasCatalogo, carregarCustos, carregarFornecedoresCustos, criarCatalogoComProdutos, enviarImagemProduto, excluirProdutoCustos, moverProdutosParaCatalogo, salvarCatalogoEmpresa, salvarDocumentoCustos, salvarPrecoTabela, salvarProdutoCustos, type AcaoLoteCatalogo } from './repository';
 import { validarPlanilhaCatalogo, type ProdutoImportadoCatalogo } from './importacao-catalogo';
 import {
   calcularComposicao, composicaoVazia, documentoVazio, novoProduto, precoEfetivoTabela, proximoCodigo, sugerirCodigosEmpresa,
@@ -106,7 +107,10 @@ export default function CustosWorkspace({ companyId, access, initialNewType, ini
   useEffect(() => { const timer = window.setTimeout(() => void recarregar(empresaProntaRef.current === companyId), 0); return () => window.clearTimeout(timer); }, [companyId, recarregar]);
   useEffect(() => {
     let ativo = true;
-    void carregarFornecedoresCustos(companyId).then((lista) => { if (ativo) setFornecedores(lista); }).catch(() => { if (ativo) setFornecedores([]); });
+    setFornecedores([]);
+    void carregarFornecedoresCustos(companyId).then((lista) => {
+      if (ativo) setFornecedores(atuais => [...new Map([...lista, ...atuais].map(fornecedor => [fornecedor.id, fornecedor])).values()]);
+    }).catch(() => { /* O cadastro pode continuar mesmo se a lista estiver indisponível. */ });
     return () => { ativo = false; };
   }, [companyId]);
   useEffect(() => {
@@ -172,7 +176,9 @@ export default function CustosWorkspace({ companyId, access, initialNewType, ini
       </div>
       {aba === 'visao' && <VisaoGeral produtos={produtosDisponiveis} documento={documento} produtoAtivo={produtoAtivo} onSelecionar={selecionarProduto} onAbrir={() => abrirAba('produtos')} onAtualizar={() => void recarregar()} />}
       {aba === 'catalogos' && <CatalogosView onGerenciar={(id) => { setCatalogoFiltroId(id); abrirAba('produtos'); }} companyId={companyId} catalogos={catalogos} fornecedores={fornecedores} podeEditar={access.podeEditar} onRecarregar={() => recarregar(true)} onErro={setErro} />}
-      {aba === 'produtos' && <ProdutosView key={companyId} catalogoFiltroId={catalogoFiltroId} onCatalogoFiltro={setCatalogoFiltroId} onProductCancel={onProductCancel} onProductBusyChange={onProductBusyChange} embeddedProduct={embeddedProduct} onProductSaved={onProductSaved} initialProductId={initialProductId} perfilFiscal={perfilFiscal} companyId={companyId} catalogoId={catalogoId} catalogos={catalogos} produtos={produtosDisponiveis} fornecedores={fornecedores} tabelas={tabelasPreco} precos={precosTabela} setProdutos={setProdutos} documento={documento} produtoAtivoId={produtoAtivoId} initialNewType={initialNewType} solicitacaoInicio={solicitacaoInicioProdutos} onSelecionar={selecionarProduto} onDocumento={salvarDocumento} onSalvarProduto={salvarProduto} onEnviarImagem={enviarImagem} podeEditar={access.podeEditar} onRecarregar={() => recarregar(true)} onEdicaoPendente={setEdicaoPendente} onErro={setErro} />}
+      {aba === 'produtos' && <ProdutosView key={companyId} catalogoFiltroId={catalogoFiltroId} onCatalogoFiltro={setCatalogoFiltroId} onProductCancel={onProductCancel} onProductBusyChange={onProductBusyChange} embeddedProduct={embeddedProduct} onProductSaved={onProductSaved} initialProductId={initialProductId} perfilFiscal={perfilFiscal} companyId={companyId} catalogoId={catalogoId} catalogos={catalogos} produtos={produtosDisponiveis} fornecedores={fornecedores} tabelas={tabelasPreco} precos={precosTabela} setProdutos={setProdutos} documento={documento} produtoAtivoId={produtoAtivoId} initialNewType={initialNewType} onFornecedorCadastrado={(fornecedor) => setFornecedores(atuais =>
+        [fornecedor, ...atuais.filter(item => item.id !== fornecedor.id)].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')))}
+        solicitacaoInicio={solicitacaoInicioProdutos} onSelecionar={selecionarProduto} onDocumento={salvarDocumento} onSalvarProduto={salvarProduto} onEnviarImagem={enviarImagem} podeEditar={access.podeEditar} onRecarregar={() => recarregar(true)} onEdicaoPendente={setEdicaoPendente} onErro={setErro} />}
       {aba === 'precos' && <TabelasPrecosView companyId={companyId} catalogoId={catalogoId} produtos={produtosParaTabelas(produtosDisponiveis, catalogos)} tabelas={tabelasPreco} precos={precosTabela} podeEditar={access.podeEditar} onRecarregar={() => recarregar(true)} onErro={setErro} />}
       {aba === 'recursos' && <RecursosView catalogoId={catalogoId} documento={documento} produtos={produtosDisponiveis} fornecedores={fornecedores} setProdutos={setProdutos} onDocumento={salvarDocumento} onSalvarProduto={salvarProduto} podeEditar={access.podeEditar} onErro={setErro} />}
       {aba === 'simulacoes' && <SimulacoesView documento={documento} onDocumento={salvarDocumento} podeEditar={access.podeEditar} onErro={setErro} />}
@@ -381,8 +387,9 @@ function CatalogosView({ onGerenciar, companyId, catalogos, fornecedores, podeEd
   </>;
 }
 
-function ProdutosView({ catalogoFiltroId, onCatalogoFiltro, perfilFiscal, companyId, catalogoId, catalogos, produtos, fornecedores, tabelas, precos, setProdutos, documento, produtoAtivoId, initialNewType, initialProductId, solicitacaoInicio, onSelecionar, onDocumento, onSalvarProduto, onEnviarImagem, podeEditar, onRecarregar, onEdicaoPendente, onErro, embeddedProduct = false, onProductSaved, onProductCancel, onProductBusyChange }: {
+function ProdutosView({ onFornecedorCadastrado, catalogoFiltroId, onCatalogoFiltro, perfilFiscal, companyId, catalogoId, catalogos, produtos, fornecedores, tabelas, precos, setProdutos, documento, produtoAtivoId, initialNewType, initialProductId, solicitacaoInicio, onSelecionar, onDocumento, onSalvarProduto, onEnviarImagem, podeEditar, onRecarregar, onEdicaoPendente, onErro, embeddedProduct = false, onProductSaved, onProductCancel, onProductBusyChange }: {
   embeddedProduct?: boolean; onProductSaved?: (produto: ProdutoCustos) => void; onProductCancel?:()=>void; onProductBusyChange?:(busy:boolean)=>void;
+  onFornecedorCadastrado: (fornecedor: FornecedorCustos) => void;
   catalogoFiltroId: string; onCatalogoFiltro: (id: string) => void;
   perfilFiscal: object; companyId: string; catalogoId: string; catalogos: CatalogoEmpresa[]; produtos: ProdutoCustos[]; fornecedores: FornecedorCustos[]; tabelas: TabelaPreco[]; precos: PrecoTabelaItem[]; setProdutos: React.Dispatch<React.SetStateAction<ProdutoCustos[]>>;
   documento: DocumentoCustos; produtoAtivoId: string; initialNewType?: 'produto'; initialProductId?: string; solicitacaoInicio: number; onSelecionar: (id: string) => void;
@@ -391,6 +398,9 @@ function ProdutosView({ catalogoFiltroId, onCatalogoFiltro, perfilFiscal, compan
   onRecarregar: () => Promise<void>; onEdicaoPendente: (pendente: boolean) => void; onErro: (texto: string) => void;
 }) {
   const cabecalhoListaId = useId();
+  const fornecedorId = useId();
+  const [fornecedorAberto, setFornecedorAberto] = useState(false);
+  const [fornecedorSalvando, setFornecedorSalvando] = useState(false);
   const produtoSelecionado = produtos.find((produto) => produto.id === produtoAtivoId);
   const [modo, setModo] = useState<'lista' | 'cadastro'>(initialNewType || (initialProductId && produtoSelecionado?.id === initialProductId) ? 'cadastro' : 'lista');
   const [tipoLista, setTipoLista] = useState<TipoItem>('produto');
@@ -428,7 +438,7 @@ function ProdutosView({ catalogoFiltroId, onCatalogoFiltro, perfilFiscal, compan
   const [composicao, setComposicao] = useState<ComposicaoCusto>(() => produtoSelecionado ? documento.composicoes[produtoSelecionado.id] || composicaoVazia() : composicaoVazia());
   const [referenciaEdicao, setReferenciaEdicao] = useState(() => JSON.stringify({ rascunho, composicao }));
   const [salvando, setSalvando] = useState(false);
-  useEffect(()=>onProductBusyChange?.(salvando),[salvando,onProductBusyChange]);
+  useEffect(() => onProductBusyChange?.(salvando || fornecedorSalvando), [salvando, fornecedorSalvando, onProductBusyChange]);
   const [confirmarInativacao, setConfirmarInativacao] = useState(false);
   const [produtoParaExcluir, setProdutoParaExcluir] = useState<ProdutoCustos | null>(null);
   const [erroExclusao, setErroExclusao] = useState('');
@@ -811,7 +821,23 @@ function ProdutosView({ catalogoFiltroId, onCatalogoFiltro, perfilFiscal, compan
                 setSubcategorias(atuais => [...atuais, subcategoria]);
               }} onAtualizar={() => void atualizarCategorias()} />
             <Field label="Marca"><input value={rascunho.marca} onChange={(e) => alterar('marca', e.target.value)} /></Field>
-            <Field label="Fornecedor"><select value={rascunho.fornecedor_id} onChange={(e) => alterar('fornecedor_id', e.target.value)}><option value="">Não informado</option>{fornecedores.map((fornecedor) => <option key={fornecedor.id} value={fornecedor.id}>{fornecedor.codigo ? `${fornecedor.codigo} · ` : ''}{fornecedor.nome}</option>)}</select></Field>
+            <div className={styles.field}>
+              <label htmlFor={fornecedorId}>Fornecedor</label>
+              <div className={styles.categoriaControle}>
+                <select id={fornecedorId} value={rascunho.fornecedor_id} onChange={(e) => alterar('fornecedor_id', e.target.value)}>
+                  <option value="">Não informado</option>
+                  {rascunho.fornecedor_id && !fornecedores.some(fornecedor => fornecedor.id === rascunho.fornecedor_id) &&
+                    <option value={rascunho.fornecedor_id}>Fornecedor indisponível</option>}
+                  {fornecedores.map(fornecedor => <option key={fornecedor.id} value={fornecedor.id}>
+                    {fornecedor.codigo ? fornecedor.codigo + ' · ' : ''}{fornecedor.nome}
+                  </option>)}
+                </select>
+                <BotaoAcaoCompacto somenteIcone aria-label="Novo fornecedor" aria-haspopup="dialog"
+                  disabled={!podeEditar || salvando} onClick={() => setFornecedorAberto(true)}>
+                  <Icon name="plus" size={18} />
+                </BotaoAcaoCompacto>
+              </div>
+            </div>
             <Field label="Unidade"><input value={rascunho.unidade} onChange={(e) => alterar('unidade', e.target.value)} /></Field>
             <Field label="Preço de venda da empresa"><MoneyInput value={rascunho.preco_venda} onChange={(valor) => alterar('preco_venda', valor)} label="Preço de venda da empresa" mostrarAjustes={false} /></Field>
             <Field label="Descrição" wide><textarea rows={2} value={rascunho.descricao} onChange={(e) => alterar('descricao', e.target.value)} /></Field>
@@ -850,6 +876,13 @@ function ProdutosView({ catalogoFiltroId, onCatalogoFiltro, perfilFiscal, compan
       <footer className={styles.saveBar}>{rascunho.id && !embeddedProduct ? <div className={styles.saveDangerActions}>{rascunho.ativo && <button type="button" className={styles.dangerLink} onClick={() => setConfirmarInativacao(true)}>Inativar cadastro</button>}<button type="button" className={styles.dangerLink} onClick={() => solicitarExclusao(rascunho)}>Excluir cadastro</button></div> : <span />}
         <div><small>Salvar registra o cadastro e a composição em uma única ação.</small><button type="button" className={styles.secondaryButton} onClick={voltarParaLista}>Cancelar</button><button type="button" className={styles.primaryButton} onClick={() => void salvar()}>Salvar</button></div></footer>
     </fieldset>
+    <ModalCadastroFornecedor aberto={fornecedorAberto} onFechar={() => setFornecedorAberto(false)}
+      onOcupado={setFornecedorSalvando} onSalvar={async (dados) => {
+        const fornecedor = await cadastrarFornecedorCustos(companyId, dados);
+        onFornecedorCadastrado(fornecedor);
+        alterar('fornecedor_id', fornecedor.id);
+        return { ok: true };
+      }} />
     <ModalConfirmacao aberto={confirmarInativacao} titulo={`Inativar ${rascunho.nome || 'cadastro'}?`} mensagem="O item ficará inativo no Catálogo e em Custos. Composição e histórico serão preservados para consulta e eventual reativação." textoCancelar="Manter ativo" textoConfirmar="Inativar" carregando={salvando} corPrimaria="var(--custos-brand)" variante="alerta" aoCancelar={() => setConfirmarInativacao(false)} aoConfirmar={() => void inativar()} />
     <ModalConfirmacao aberto={Boolean(produtoParaExcluir)} titulo={`Excluir ${produtoParaExcluir?.nome || 'cadastro'}?`} mensagem={erroExclusao ? `A exclusão não foi concluída: ${erroExclusao}` : 'O cadastro deixará de aparecer nas listas e não poderá mais ser usado. Composição, preços, versões de custos e todos os lançamentos anteriores serão preservados nos históricos.'} textoCancelar="Cancelar" textoConfirmar="Excluir cadastro" carregando={salvando} corPrimaria="var(--custos-brand)" variante="destrutiva" aoCancelar={() => { if (!salvando) setProdutoParaExcluir(null); }} aoConfirmar={() => void excluirCadastro()} />
     <ModalConfirmacao aberto={confirmarDescarte} titulo="Descartar alterações?" mensagem={produtoPendenteId ? 'As mudanças ainda não foram salvas. Se continuar, a edição será descartada e o outro item será aberto.' : 'As mudanças ainda não foram salvas. Se continuar, a edição será descartada e a lista será aberta.'} textoCancelar="Continuar editando" textoConfirmar="Descartar alterações" corPrimaria="var(--custos-brand)" variante="alerta" aoCancelar={() => { setConfirmarDescarte(false); setProdutoPendenteId(''); }} aoConfirmar={descartarEdicao} />

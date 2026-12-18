@@ -1,9 +1,9 @@
 {
-  "baseDeploymentId": "dpl_4HT5XFKCawNsigzrju7hCZG2FNYe",
+  "baseDeploymentId": "dpl_92X5vZMGQuvcPQTsfoW7oqrSLUvS",
   "migrations": [
     {
-      "path": "supabase/migrations/20261218150000_categorias_catalogo_empresa.sql",
-      "sha256": "3030602bc39715a623e7e583ed9f19a806afe0951d36ccb8eb8af60c4446af6b"
+      "path": "supabase/migrations/20261218161500_vendas_cadastro_fornecedor_compartilhado.sql",
+      "sha256": "bd8215fa67009dc8d2c827521407881a76c733443b87e0d0c459b9cb34a201fc"
     }
   ]
 }

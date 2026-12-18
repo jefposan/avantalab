@@ -1,0 +1,10 @@
+.formulario { display: grid; gap: 14px; }
+.campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.campos .nome { grid-column: 1 / -1; }
+.campos label { display: grid; min-width: 0; gap: 4px; color: var(--muted, var(--av-text-muted)); font-size: 12px; font-weight: 500; }
+.formulario .campos input { box-sizing: border-box; min-width: 0; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--border, var(--av-border)); border-radius: 12px; color: var(--text, var(--av-text)); background: var(--surface-soft, var(--surface)); font: inherit; font-size: 14px; }
+.acoes { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 540px) {
+  .campos { grid-template-columns: minmax(0, 1fr); }
+  .formulario .campos input { min-height: 48px; }
+}

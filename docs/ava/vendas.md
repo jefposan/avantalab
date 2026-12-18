@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.178 -->
+<!-- ava-version: 3.4.0.179 -->
+
+> Revisão 3.4.0.179. Cadastre fornecedores em **Vendas e Serviços → Novo → Fornecedor** ou no botão **+** de **Fornecedor** na ficha do produto, em Custos e Precificação. Pela ficha, ao cadastrar, o novo fornecedor fica selecionado. Salve o produto para confirmar o vínculo.
 
 > Revisão 3.4.0.178. Em **Custos e Precificação → Produtos e serviços**, selecione a **Categoria** no cadastro. Use **+ → Salvar categoria** para incluir e selecionar um novo nome. Depois salve o produto para aplicar o vínculo. Marque uma ou mais **Subcategorias** da categoria selecionada. O **+** de Subcategorias cria um nome nessa categoria e já o marca. Ao trocar de categoria, marque novamente as subcategorias que se aplicam. Nos catálogos e nos relatórios de produtos e estoque, filtre pela classificação atual.
 

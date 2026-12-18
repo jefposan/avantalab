@@ -1,3 +1,8 @@
+## 3.4.0.179 — Custos e Precificação e Vendas e Serviços: cadastrar fornecedor na ficha do produto
+
+- O botão **+** no campo **Fornecedor** abre o mesmo formulário de Vendas e Serviços. Ao cadastrar, o fornecedor fica selecionado na ficha em edição. O vínculo é confirmado ao salvar o produto.
+- O cadastro continua disponível em **Novo → Fornecedor** em Vendas e Serviços. As duas entradas usam a mesma gravação, numeração e auditoria de fornecedores da empresa.
+
 ## 3.4.0.178 — Custos e Precificação e Vendas e Serviços: categorias e subcategorias do catálogo
 
 - O cadastro de produtos e serviços oferece a lista de categorias da empresa e o botão **+** para incluir uma categoria. Ao salvar, o nome fica disponível na lista e selecionado no cadastro em edição.

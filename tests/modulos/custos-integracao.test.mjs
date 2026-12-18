@@ -377,7 +377,9 @@ test('insumo fiscal preserva uma identidade com composição, estoque e emissão
 });
 
 test('produtos e insumos escolhem o mesmo fornecedor da empresa', () => {
-  assert.match(workspace, /<Field label="Fornecedor"><select value=\{rascunho\.fornecedor_id\}/);
+  assert.match(workspace, /<select id=\{fornecedorId\} value=\{rascunho\.fornecedor_id\}/);
+  assert.match(workspace, /aria-label="Novo fornecedor"/);
+  assert.match(workspace, /alterar\('fornecedor_id', fornecedor\.id\)/);
   assert.match(workspace, /<Field label="Fornecedor"><select disabled=\{!podeEditar \|\| salvando\} value=\{form\.fornecedor_id/);
   assert.match(tiposCustos, /fornecedor_id/);
   assert.match(repositorio, /carregarFornecedoresCustos/);
