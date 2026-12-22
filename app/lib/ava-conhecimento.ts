@@ -1,3 +1,4 @@
+// Revisão 3.4.0.197: login e acompanhamento de pedidos no PWA Saldão Ofertas. Sem impacto operacional nos guias da Ava.
 // Revisão 3.4.0.196: a NF-e abre os documentos automaticamente após a autorização. Sem impacto operacional em Gestão.
 // Revisão 3.4.0.195: cartão externo na NF-e permite deixar o CNPJ da instituição em branco. Sem impacto operacional em Gestão.
 // Revisão 3.4.0.192: o agendamento do pedido confirmado no Saldão Aline abre o WhatsApp administrativo com o código do pedido. Sem impacto operacional em Gestão e AvantaVendas.

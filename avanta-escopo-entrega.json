@@ -1,1 +1,10 @@
-{"schemaVersion":1,"baseSha":"e9b696f85abcbdaf92fd64140d5aec6e7a3f9718","configuracoesAlteradas":[],"resumos":{"vendas":"agilizar a emissão da NF-e e abrir os documentos após a autorização"}}
+{
+  "schemaVersion": 1,
+  "baseSha": "954bf0c46fed37aeb5e4ecfa6efc243e310f245a",
+  "configuracoesAlteradas": [
+    "saldao"
+  ],
+  "resumos": {
+    "saldao": "login, Minhas compras e checkout vinculado"
+  }
+}

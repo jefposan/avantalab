@@ -21,10 +21,13 @@ Da raiz, executar `npm ci`, `npm --prefix services/saldao-aline test` e
 ## Compartilhado
 
 A Gestão mantém autenticação, concessões, seleção do perfil e conexões OAuth.
-O PWA atual é uma projeção pública de uma única empresa autorizada, sem login.
+A vitrine do PWA é aberta. Com `SALDAO_CONTA_COMPRADOR=1` em produção, a
+compra exige login do cliente pelo Supabase Auth e celular validado pelo
+Twilio Verify. O varejo usa as credenciais do projeto Saldão.
 Estoque e vendas usam os mesmos serviços e dados existentes. Webhooks de
 pagamento e rotas administrativas que possuem consumidores permanecem onde
-estão; este encaminhamento não muda a configuração do Asaas. Não há migrações.
+estão. A migração de contas de compradores cria o cadastro validado e vincula
+a reserva de estoque ao comprador na própria transação.
 Por padrão, o checkout permanece fechado. A entrega 3.4.0.92 libera a compra
 pública autorizada com a carteira Aline já existente no cofre, sem reconectar
 contas. A ativação exige as flags de checkout, webhooks, agendador e fatura,
@@ -71,6 +74,14 @@ webhook e reconciliação fazem essa confirmação. As simulações permanecem
 bloqueadas fora do ambiente local. Não executar transação real para testar a
 separação. A ampliação para outros perfis exige revisar também recebedor,
 contatos, checkout e vínculo do pedido, sem herdar a carteira da loja atual.
+
+## Conta do comprador
+
+O login retoma a oferta em aberto. A área **Minhas compras** consulta somente os
+pedidos ligados à conta autenticada. Os pedidos legados preservam o acompanhamento
+pelo link original. No cartão, o formulário seguro do Asaas abre em outra aba.
+Ao voltar ao PWA, a situação é consultada novamente. O pagamento confirmado permite
+agendar entrega ou retirada no WhatsApp administrativo.
 
 ## Recebimento Asaas — entrega 3.4.0.85
 

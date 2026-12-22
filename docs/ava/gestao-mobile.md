@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.196 -->
+<!-- ava-version: 3.4.0.197 -->
+
+> Revisão 3.4.0.197. Sem impacto operacional neste ambiente. Login e acompanhamento de pedidos no PWA público Saldão Ofertas.
 
 > Revisão 3.4.0.196. Sem impacto operacional neste ambiente.
 

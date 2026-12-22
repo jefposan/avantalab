@@ -34,7 +34,7 @@ test('catálogo, metadados e imagem executam no pacote sem proxy para APIs da Ge
   const page = read('app/ofertas/saldao-aline/page.tsx');
   const image = read('app/ofertas/saldao-aline/imagem/route.ts');
   assert.match(catalog, /@\/app\/modules\/ofertas\/catalogo-publico/);
-  assert.match(catalog, /return catalogoOficial\(request\)/);
+  assert.match(catalog, /await catalogoOficial\(request\)/);
   assert.match(page, /metadadosDoSaldao\(\(await searchParams\).oferta, readPublicOffers\)/);
   assert.match(image, /@\/app\/modules\/ofertas\/imagem-publica/);
   for (const source of [catalog, page, image]) assert.doesNotMatch(source, /responderSaldao|handler\.mjs|fetch\(/);
@@ -78,6 +78,7 @@ test('checkout encaminhado aceita somente as duas origens públicas existentes',
   const ts = await import('typescript');
   const { runInNewContext } = await import('node:vm');
   const exported = {}, origins = [];
+  let contaAtiva = false;
   const compiled = ts.transpileModule(read('app/api/ofertas/saldao-aline/pix/route.ts'), {
     compilerOptions: {module: ts.ModuleKind.CommonJS},
   }).outputText;
@@ -90,6 +91,11 @@ test('checkout encaminhado aceita somente as duas origens públicas existentes',
       consultarCheckoutPublicoAsaas() { throw new Error('Consulta não prevista'); },
     };
     if (name.endsWith('/pagamento-local')) return {pagamentoLocalAtivo: () => false};
+    if (name.endsWith('/conta-comprador-servidor')) return {contaCompradorAtiva: () => contaAtiva};
+    if (name.endsWith('/checkout-comprador')) return {
+      autorizarCheckoutComprador: () => new Response(null, {status: 401}),
+      iniciarPixComprador() { throw new Error('Compra sem sessão'); },
+    };
     if (name.endsWith('/fatura-cartao-oficial') || name.endsWith('/cartao-sandbox-local') || name.endsWith('/parcelamento-cartao') || name === 'qrcode') return {};
     throw new Error('Dependência não prevista: ' + name);
   }});
@@ -99,6 +105,13 @@ test('checkout encaminhado aceita somente as duas origens públicas existentes',
     }));
     assert.equal(response.status, origin && ['https://avantalab.com.br', 'https://avanta-saldao-aline.vercel.app'].includes(origin) ? 200 : 403);
   }
-  assert.deepEqual(origins, ['https://avantalab.com.br', 'https://avanta-saldao-aline.vercel.app',
-    'https://avanta-saldao-aline.vercel.app', 'https://avanta-saldao-aline.vercel.app']);
+  assert.deepEqual(origins, ['https://avantalab.com.br', 'https://avanta-saldao-aline.vercel.app']);
+  contaAtiva = true;
+  for (const metodo of ['PIX', 'CREDIT_CARD']) {
+    const response = await exported.POST(new Request('https://pwa.test/api/ofertas/saldao-aline/pix', {
+      method: 'POST', headers: {origin: 'https://avantalab.com.br'}, body: JSON.stringify({metodo}),
+    }));
+    assert.equal(response.status, 401);
+  }
+  assert.equal(origins.length, 2);
 });

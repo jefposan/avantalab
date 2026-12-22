@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.196 -->
+<!-- ava-version: 3.4.0.197 -->
+
+> Revisão 3.4.0.197. Sem impacto operacional neste ambiente. Login e acompanhamento de pedidos no PWA público Saldão Ofertas.
 
 > Revisão 3.4.0.196. **Salvar e emitir** primeiro confirma a gravação da própria NF-e e depois solicita o envio. Após a autorização, o card da nota abre automaticamente com o protocolo e as ações de DANFE, etiqueta e XML. Uma rejeição ou retorno pendente aparece na nota para correção ou consulta.
 

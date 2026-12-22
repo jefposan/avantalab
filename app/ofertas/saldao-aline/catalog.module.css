@@ -405,3 +405,11 @@
 .clearanceHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
 .clearanceHeader .badges{flex-shrink:0;text-align:right}
 .clearanceHeader .badges span{background:#f9eeee;color:#8d4846;padding:3px 7px;font-size:10px;font-weight:500}
+
+.menuComprador {
+  display: flex;
+  justify-content: flex-end;
+  width: min(100%, 1120px);
+  margin-inline: auto;
+  padding-inline: 16px;
+}

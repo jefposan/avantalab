@@ -1,3 +1,9 @@
+## 3.4.0.197 — Saldão Ofertas: login, Minhas compras e checkout vinculado
+
+- O comprador entra ou cria conta, confirma o celular por SMS e retoma a oferta no ponto em que parou. Google e Apple continuam disponíveis.
+- Minhas compras mostra a situação dos pedidos vinculados à conta e permite acompanhar o pagamento ou agendar a entrega pelo WhatsApp administrativo.
+- Pix e cartão usam o recebedor do Saldão Aline. O cartão usa a página segura do Asaas e mantém o parcelamento de até 10 vezes.
+
 ## 3.4.0.196 — Vendas e Serviços: agilizar a emissão da NF-e e abrir os documentos após a autorização
 
 - **Salvar e emitir** aguarda a confirmação da gravação da mesma nota e mostra a etapa atual. A lista fiscal é atualizada em segundo plano após o resultado.

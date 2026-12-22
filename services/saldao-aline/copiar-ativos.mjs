@@ -14,3 +14,9 @@ await copyFile(
   new URL('../../public/images/marketplaces/mercado-livre.png', import.meta.url),
   new URL('mercado-livre.png', logos),
 );
+
+const provedores = ['apple-logo-white.svg', 'google-logo.svg'];
+await Promise.all(provedores.map(nome => copyFile(
+  new URL('../../public/images/' + nome, import.meta.url),
+  new URL('./public/images/' + nome, import.meta.url),
+)));

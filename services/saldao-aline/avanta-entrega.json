@@ -1,1 +1,1 @@
-{"baseDeploymentId":"dpl_GTknYGp5p8AEEyqAvZudJN88LQbi","migrations":[]}
+{"baseDeploymentId":"dpl_XuutUCLbyX5DXo7NvbMBXwAqqGtW","migrations":[{"path":"supabase/migrations/20261222200000_ofertas_contas_compradores.sql","sha256":"5b923b1b4593bdc907e1876865c385182fbc524cdec1bdef20f0cdfbb72c1cc6"}]}

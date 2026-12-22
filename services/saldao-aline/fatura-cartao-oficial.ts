@@ -11,13 +11,14 @@ import { cotarFaturaCartaoAsaas, urlFaturaCartaoAsaas } from '@/app/modules/ofer
 import { parcelasCorrespondemAFatura } from '@/app/modules/ofertas/confirmar-fatura-cartao-asaas';
 import { carregarRecebedorPagamentoAsaas } from '@/app/modules/ofertas/recebedor-pix-asaas';
 import { readPublicOffers } from '@/app/modules/ofertas/server';
+import { pedidoPertenceAoComprador } from '@/services/saldao-aline/conta-comprador-servidor';
 
 type Asaas = ReturnType<typeof criarConexaoPagamentoOfertasAsaas>;
 type Plano = NonNullable<Awaited<ReturnType<typeof cotarFaturaCartaoAsaas>>>;
 const headers = { 'Cache-Control': 'no-store' };
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-export async function iniciarFaturaCartaoSaldao(request: Request, dados: Record<string, unknown>) {
+export async function iniciarFaturaCartaoSaldao(request: Request, dados: Record<string, unknown>, compradorId?: string) {
   const origem = request.headers.get('origin');
   if (origem !== 'https://avantalab.com.br' && origem !== 'https://avanta-saldao-aline.vercel.app') {
     return new Response(null, { status: 403, headers });
@@ -56,6 +57,9 @@ export async function iniciarFaturaCartaoSaldao(request: Request, dados: Record<
     if (consulta.error) throw consulta.error;
     const anterior = consulta.data;
     if (anterior) {
+      if (compradorId && !await pedidoPertenceAoComprador(db, tentativa, compradorId)) {
+        return new Response(null, { status: 404, headers });
+      }
       const reserva = await db.from('marketplace_stock_reservations').select('product_id')
         .eq('empresa_id', OFFERS_COMPANY).eq('id', anterior.reserva_id).single();
       if (reserva.error) throw reserva.error;
@@ -87,7 +91,7 @@ export async function iniciarFaturaCartaoSaldao(request: Request, dados: Record<
     const { offers } = await readPublicOffers();
     const item = offers.find(offer => offer.id === oferta);
     const cotacao = item && await cotarCheckoutOferta(db, item, canal);
-    if (!cotacao) return Response.json({ mensagem: 'Oferta sem saldo disponível.' }, { status: 409, headers });
+    if (!item || !cotacao) return Response.json({ mensagem: 'Oferta sem saldo disponível.' }, { status: 409, headers });
     if (precoExibidoCentavos !== undefined && precoExibidoCentavos !== cotacao.valorCentavos) {
       return Response.json({ mensagem: 'O preço mudou. Confira o valor atualizado da oferta.' }, { status: 409, headers });
     }
@@ -95,13 +99,14 @@ export async function iniciarFaturaCartaoSaldao(request: Request, dados: Record<
     if (!plano || plano.total !== totalCentavos) {
       return Response.json({ mensagem: 'As condições de parcelamento mudaram. Confira o valor antes de continuar.' }, { status: 409, headers });
     }
-    const reserva = await db.rpc('ofertas_reservar_checkout_fatura', {
+    const reserva = await db.rpc(compradorId ? 'ofertas_reservar_pedido_comprador' : 'ofertas_reservar_checkout_fatura', {
+      ...(compradorId ? { p_usuario: compradorId, p_produto_nome: item.name.trim().slice(0, 250) } : {}),
       p_pedido: tentativa, p_empresa: OFFERS_COMPANY, p_produto: cotacao.produtoId, p_estoque: cotacao.estoqueId,
       p_ator: prontidao.ator, p_cliente: 'fatura_cartao_pendente', p_valor: plano.total,
       p_metodo: 'CREDIT_CARD', p_carteira: carteira, p_comprador_hash: identificacao, p_canal: canal, p_parcelas: parcelas,
     });
     if (reserva.error) throw reserva.error;
-    if (reserva.data === 'limite') return Response.json({ mensagem: 'Você já tem pedidos aguardando pagamento.' }, { status: 429, headers });
+    if (reserva.data === 'limite') return Response.json({ codigo: 'limite_pedidos_pendentes', mensagem: 'Você já tem pedidos aguardando pagamento.' }, { status: 429, headers });
     if (reserva.data === 'conflito') return new Response(null, { status: 409, headers });
     if (reserva.data !== 'novo') return pendente();
     return responder(await emitirFaturaCartaoAsaas(db, asaas, { pedido: tentativa, comprador: { nome, cpf }, plano }));

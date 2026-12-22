@@ -2,3 +2,6 @@
 /next-env.d.ts
 /*.tsbuildinfo
 /public/ofertas/
+
+/public/images/apple-logo-white.svg
+/public/images/google-logo.svg

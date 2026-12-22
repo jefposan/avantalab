@@ -6,6 +6,7 @@ const hooks = registerHooks({resolve(specifier, context, next) {
   if (specifier === 'server-only') return {url:'data:text/javascript,export{}',shortCircuit:true};
   const mock = source => ({url:'data:text/javascript,' + encodeURIComponent(source),shortCircuit:true});
   if (specifier.endsWith('/confirmar-fatura-cartao-asaas')) return next(new URL('../../app/modules/ofertas/confirmar-fatura-cartao-asaas.ts',import.meta.url).href, context);
+  if (specifier.endsWith('/conta-comprador-servidor')) return mock('export const pedidoPertenceAoComprador=async()=>false;');
   if (specifier.endsWith('/emitir-fatura-cartao-asaas')) return mock("export const cotarFaturaCartaoAsaas=()=>null;export const urlFaturaCartaoAsaas=url=>url??null;");
   const names = {'/cadastro-perfil':'validarCpf','/catalog':'OFFERS_COMPANY','/checkout-publico-asaas':'bancoCheckoutPublicoAsaas','/checkout-publico-prontidao':'conferirCheckoutPublico','/cotacao-checkout':'cotarCheckoutOferta','/recebedor-pix-asaas':'carregarRecebedorPagamentoAsaas','/server':'readPublicOffers'};
   const name = Object.entries(names).find(([suffix])=>specifier.endsWith(suffix))?.[1];

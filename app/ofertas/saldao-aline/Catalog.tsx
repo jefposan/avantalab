@@ -16,12 +16,15 @@ import {OFFERS_CONTACTS,OFFERS_GROUP,offerMoney,offerSharePrice,offerContactUrl,
 import styles from './catalog.module.css';
 import GaleriaProduto from './GaleriaProduto';
 import PixModal from './PixModal';
+import ContaComprador, { intencaoComprador, type PerfilComprador, type RascunhoComprador } from './ContaComprador';
+import { apiComprador, authComprador } from './comprador-cliente';
+import type { Session } from '@supabase/supabase-js';
 import type { TaxaCartao } from '@/app/modules/ofertas/parcelamento-cartao';
 import RodapeCompra from './RodapeCompra';
 import type { VendedorPublico } from './vendedorPublico';
 type Metodo = 'PIX' | 'CREDIT_CARD';
 type Compra = {oferta: Offer; canal: 'online' | 'saldao'; total: number};
-type Data={offers:Offer[];updatedAt:string;pixAtivo?:boolean;pagamentoOficial?:boolean;pagamentoTeste?:boolean;faturaCartao?:boolean;pagamentoIndisponivel?:boolean;taxasCartao?:{ateSeis: TaxaCartao; ateDez: TaxaCartao};taxasCartaoTeste?:{ateSeis: TaxaCartao; ateDez: TaxaCartao}};
+type Data={offers:Offer[];updatedAt:string;pixAtivo?:boolean;pagamentoOficial?:boolean;pagamentoTeste?:boolean;contaComprador?:boolean;faturaCartao?:boolean;pagamentoIndisponivel?:boolean;taxasCartao?:{ateSeis: TaxaCartao; ateDez: TaxaCartao};taxasCartaoTeste?:{ateSeis: TaxaCartao; ateDez: TaxaCartao}};
 export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: VendedorPublico | null; ofertaInicial?: string}){
  const [data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState('all'),[sort,setSort]=useState('name'),[limit,setLimit]=useState(12),[selected,setSelected]=useState<{id:string;name:string;marketplace:string;shareUrl?:string}|null>(null),[contacts,setContacts]=useState<{offerId?:string}|null>(null);
  const seenFeatured=useRef(new Set<string>());
@@ -30,6 +33,15 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
  const [pix,setPix]=useState<(Compra & {metodo: Metodo})|null>(null);
  const [compra,setCompra]=useState<Compra|null>(null);
  const [metodo,setMetodo]=useState<Metodo|null>(null);
+ const [sessao,setSessao]=useState<Session|null>(null);
+ const [perfil,setPerfil]=useState<PerfilComprador|null>(null);
+ const [contaModal,setContaModal]=useState<'comprar'|'historico'|'retorno'|null>(null);
+ const [checandoConta,setChecandoConta]=useState(false);
+ const [erroConta,setErroConta]=useState('');
+ const rascunhoComprador=useRef<RascunhoComprador|null>(null);
+ const contaAtiva=data?.contaComprador===true;
+ const usuarioId=sessao?.user.id;
+ const token=sessao?.access_token;
  const checkoutAtivo = Boolean(data?.pixAtivo || data?.pagamentoOficial);
  const checkoutVisivel=checkoutAtivo||data?.pagamentoIndisponivel===true;
  const formasDisponiveis = data?.pixAtivo && data?.pagamentoOficial ? 'Pix ou cartão' : data?.pixAtivo ? 'Pix' : 'Cartão de crédito';
@@ -37,7 +49,21 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
   setMetodo(null);
   setCompra({oferta, canal, total});
  }
+ function continuarPagamento(compraAtual: Compra, forma: Metodo) {
+  if (!contaAtiva || perfil?.verificado) {
+   setPix({...compraAtual, metodo:forma});
+   return;
+  }
+  const url=new URL(window.location.href);
+  url.searchParams.set('oferta',compraAtual.oferta.id);
+  url.searchParams.set('compra',compraAtual.canal);
+  url.searchParams.set('metodo',forma);
+  history.replaceState(history.state,'',url);
+  setFocusId(compraAtual.oferta.id);
+  setContaModal('comprar');
+ }
  const [pedidoRetorno,setPedidoRetorno]=useState('');
+ const [metodoRetorno,setMetodoRetorno]=useState<Metodo>('CREDIT_CARD');
  const [showBackTop,setShowBackTop]=useState(false);
  const rodape=useRef<HTMLElement>(null);
  const [espacoRodape,setEspacoRodape]=useState(0);
@@ -63,6 +89,106 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
   const pedido=parametros.get('pagamento');
   if(pedido&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(pedido))setPedidoRetorno(pedido);
  },[]);
+ useEffect(()=>{
+  if(!contaAtiva)return;
+  let ativo=true;
+  const auth=authComprador().auth;
+  const url=new URL(window.location.href);
+  const codigo=url.searchParams.get('code');
+  const retorno=url.searchParams.get('acesso')==='comprador';
+  const inscricao=auth.onAuthStateChange((_evento,atual)=>{
+   if(ativo)setSessao(atual);
+  }).data.subscription;
+  setChecandoConta(true);
+  void (async()=>{
+   try{
+    if(retorno){
+     let intencao: { destino?: string; expiracao?: number; oferta?: string; pagamento?: string; compra?: string; metodo?: string } = {};
+     try { intencao=JSON.parse(sessionStorage.getItem(intencaoComprador) ?? '{}') ?? {}; } catch {}
+     sessionStorage.removeItem(intencaoComprador);
+     const parametrosOriginais=new URLSearchParams(window.location.search);
+     for(const chave of ['acesso','code','error','error_code','error_description'])url.searchParams.delete(chave);
+     const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+     if((intencao.expiracao ?? 0)>Date.now()){
+      if(intencao.oferta&&uuid.test(intencao.oferta))url.searchParams.set('oferta',intencao.oferta);
+      if(intencao.pagamento&&uuid.test(intencao.pagamento))url.searchParams.set('pagamento',intencao.pagamento);
+      if(url.searchParams.has('oferta') && (intencao.compra==='online'||intencao.compra==='saldao')){
+       url.searchParams.set('compra',intencao.compra);
+       if(intencao.metodo==='PIX'||intencao.metodo==='CREDIT_CARD')url.searchParams.set('metodo',intencao.metodo);
+      }
+     }
+     url.hash='';
+     history.replaceState(history.state,'',url);
+     const pedido=url.searchParams.get('pagamento');
+     const pendente=pedido?'retorno':url.searchParams.has('compra')?'comprar':'historico';
+     if(ativo){
+      setFocusId(url.searchParams.get('oferta') ?? '');
+      if(pedido&&uuid.test(pedido))setPedidoRetorno(pedido);
+      setContaModal(pendente);
+     }
+     if(!codigo||parametrosOriginais.has('error'))throw new Error('O login foi interrompido. Tente entrar novamente.');
+     const troca=await auth.exchangeCodeForSession(codigo);
+     if(troca.error)throw new Error('Não foi possível concluir o login. Tente novamente.');
+     if(ativo)setSessao(troca.data.session);
+    }else{
+     const atual=await auth.getSession();
+     if(atual.error)throw atual.error;
+     if(ativo)setSessao(atual.data.session);
+    }
+   }catch(e){if(ativo)setErroConta(e instanceof Error?e.message:'Sua sessão está indisponível. Tente entrar novamente.');}
+   finally{if(ativo)setChecandoConta(false);}
+  })();
+  return()=>{ativo=false;inscricao.unsubscribe();};
+ },[contaAtiva]);
+
+ const contaToken=useRef(token);
+ contaToken.current=token;
+ useEffect(()=>{
+  setPerfil(null);
+  if(!contaAtiva||!usuarioId||!contaToken.current)return;
+  const controller=new AbortController();
+  setChecandoConta(true);
+  setErroConta('');
+  void apiComprador<PerfilComprador>('/conta',contaToken.current,{signal:controller.signal})
+   .then(p=>{if(!controller.signal.aborted)setPerfil(p);})
+   .catch(e=>{if(!controller.signal.aborted)setErroConta(e.message);})
+   .finally(()=>{if(!controller.signal.aborted)setChecandoConta(false);});
+  return()=>controller.abort();
+ },[contaAtiva,usuarioId]);
+
+ useEffect(()=>{
+  if(!contaAtiva||!pedidoRetorno||checandoConta)return;
+  if(!perfil?.verificado)setContaModal('retorno');
+ },[contaAtiva,pedidoRetorno,checandoConta,perfil]);
+
+ useEffect(()=>{
+  if(!contaAtiva||!perfil?.verificado)return;
+  if(contaModal==='retorno'){setContaModal(null);return;}
+  if(contaModal!=='comprar')return;
+  const url=new URL(window.location.href);
+  const canal=url.searchParams.get('compra');
+  const oferta=data?.offers.find(item=>item.id===url.searchParams.get('oferta'));
+  const total=canal==='saldao' ? oferta?.clearance?.priceCents :
+   canal==='online'&&oferta?.online?.links.length ? Math.min(...oferta.online.links.map(link=>link.priceCents)) : null;
+  const forma=url.searchParams.get('metodo');
+  if(oferta&&total&&(canal==='online'||canal==='saldao')&&checkoutAtivo){
+   const retomada={oferta,canal,total} satisfies Compra;
+   setCompra(retomada);
+   const formaDisponivel=(forma==='PIX'&&data?.pixAtivo)||(forma==='CREDIT_CARD'&&data?.pagamentoOficial);
+   if(formaDisponivel) {
+    setMetodo(forma);
+    setPix({...retomada,metodo:forma});
+   }
+  }else{
+   setCompra(null);
+   setShareMessage('A oferta mudou ou está indisponível. Confira o catálogo antes de pagar.');
+  }
+  url.searchParams.delete('compra');
+  url.searchParams.delete('metodo');
+  history.replaceState(history.state,'',url);
+  setContaModal(null);
+ },[contaAtiva,perfil,contaModal,data,checkoutAtivo]);
+
  const requestVersion=useRef(0);
  const [atualizando,setAtualizando]=useState(false),[avisoAtualizacao,setAvisoAtualizacao]=useState('');
  const atualizacaoEmCurso=useRef(false);
@@ -72,7 +198,7 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
  const featuredOffers=useMemo(()=>(data?.offers||[]).filter(ofertaEmDestaque)
   .sort((a,b)=>Date.parse(b.featuredAt!)-Date.parse(a.featuredAt!)), [data]);
  const promoOpen=featuredOffers.some(offer=>offer.id===promoId);
- const distanciaAtualizacao=usePuxarParaAtualizar(atualizar,atualizando||!!pix||!!compra||!!contacts||!!selected||!!pedidoRetorno||!!shareFallback||install.instructions||promoOpen);
+ const distanciaAtualizacao=usePuxarParaAtualizar(atualizar,atualizando||!!pix||!!compra||!!contacts||!!selected||!!pedidoRetorno||!!contaModal||!!shareFallback||install.instructions||promoOpen);
  useEffect(()=>{
   const controller=new AbortController();
   let consultando=false;
@@ -173,6 +299,9 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
  return <main data-preparing={preparando} data-ofertas-viewport="ready" className={`${styles.page} ${styles.catalogPage}`} style={{'--brand':'#cf0201','--footer-visible':`${espacoRodape}px`} as React.CSSProperties}>
   {preparando&&<div className={styles.productLoading} role="status" aria-label="Carregando produto" aria-busy="true"><LoadingPontos cor="var(--brand)"/></div>}
   <header ref={cabecalho} className={styles.header}><a className={styles.logo} href="/ofertas/saldao-aline"><img src="/ofertas/aline-logo.png" alt="Saldão Aline" width="120" height="80"/></a><div className={`${styles.headerActions} ${!mostrarInstalacao?styles.headerActionsSolo:''}`}><a className={styles.groupButton} href={OFFERS_GROUP} target="_blank" rel="noopener noreferrer"><span><svg className={styles.groupIcon} aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.149-.67.15-.198.297-.767.966-.94 1.164-.174.199-.347.224-.644.075-.298-.149-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.654-2.06-.173-.297-.018-.458.131-.606.134-.133.298-.347.447-.521.149-.173.198-.297.298-.496.099-.198.05-.372-.025-.521-.075-.149-.67-1.612-.918-2.207-.242-.579-.487-.5-.67-.51h-.57c-.199 0-.521.075-.794.372-.272.298-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.214 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.693.626.712.226 1.36.194 1.871.117.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.174-1.413-.075-.124-.273-.198-.57-.347M12 21.5a9.5 9.5 0 0 1-4.84-1.32l-.35-.21-3.62.95.97-3.53-.23-.36A9.5 9.5 0 1 1 12 21.5M12 0A12 12 0 0 0 1.6 18L0 24l6.15-1.61A12 12 0 1 0 12 0"/></svg>Entrar no grupo ↗</span></a><BotaoAcaoCompacto somenteIcone variante="discreto" className={styles.refreshOffers} aria-label="Atualizar ofertas" title="Atualizar ofertas" aria-busy={atualizando} disabled={atualizando} onClick={()=>void atualizar()}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></BotaoAcaoCompacto>{mostrarInstalacao&&<div className={styles.installRow}><BotaoAcaoCompacto somenteIcone variante="discreto" className={styles.installDismiss} aria-label="Ocultar aviso de instalação" disabled={install.busy} onClick={()=>{install.closeInstructions();setInstalacaoOculta(true);}}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></BotaoAcaoCompacto><InstalarPwa nome="Saldão Aline" estado={install} rotuloBotao="Instalar"/></div>}</div></header>
+  {contaAtiva&&<nav className={styles.menuComprador} aria-label="Conta de compras">
+    <BotaoAcaoCompacto variante="discreto" onClick={()=>{setErroConta('');setContaModal('historico');}}>Minhas compras</BotaoAcaoCompacto>
+  </nav>}
   {data?.pagamentoTeste&&<p className={styles.notice} role="note">Simulação local: produtos e estoque de teste. Nenhuma cobrança real.</p>}
   <IndicadorPuxarAtualizar distancia={distanciaAtualizacao} atualizando={atualizando} cabecalhoRef={cabecalho}/>
   <p className={styles.refreshStatus} role="status" aria-live="polite">{avisoAtualizacao}</p>
@@ -263,11 +392,21 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
   {shown.length>limit&&<button className={styles.more} onClick={()=>setLimit(n=>n+12)}>Mostrar mais produtos ({shown.length-limit})</button>}
   </div>
   <div className={styles.floatingActions}>{showBackTop&&<BotaoAcaoCompacto className={styles.backTop} somenteIcone aria-label="Voltar ao topo" onClick={goToTop}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg></BotaoAcaoCompacto>}<button className={styles.floating} aria-label="Falar pelo WhatsApp: escolher contato" onClick={()=>setContacts({})}>WhatsApp</button></div>
-  {pedidoRetorno&&<PixModal teste={data?.pagamentoTeste} pedidoRetorno={pedidoRetorno} oferta={focusId} nome="Pedido do Saldão Aline" canal="saldao" metodo="CREDIT_CARD" oficial onFechar={()=>{
+  {contaModal&&<ContaComprador key={usuarioId??'visitante'} sessao={sessao} perfil={perfil} inicializando={checandoConta}
+   erroAcesso={erroConta} rascunho={rascunhoComprador} destino={contaModal} aoAtualizar={setPerfil} aoAbrirPedido={(id,forma)=>{setContaModal(null);setMetodoRetorno(forma);setPedidoRetorno(id);}}
+   aoFechar={()=>{
+    rascunhoComprador.current=null;
+    const url=new URL(window.location.href);
+    if(contaModal==='comprar'){url.searchParams.delete('compra');url.searchParams.delete('metodo');setCompra(null);}
+    if(contaModal==='retorno'){url.searchParams.delete('pagamento');setPedidoRetorno('');}
+    history.replaceState(history.state,'',url);
+    setContaModal(null);
+   }}/>}
+  {data&&pedidoRetorno&&!contaModal&&(!contaAtiva||perfil?.verificado)&&<PixModal acessoToken={contaAtiva?token:undefined} teste={data?.pagamentoTeste} pedidoRetorno={pedidoRetorno} oferta={focusId} nome="Pedido do Saldão Aline" canal="saldao" metodo={metodoRetorno} oficial onFechar={()=>{
     setPedidoRetorno('');
     const url=new URL(location.href);url.searchParams.delete('pagamento');history.replaceState(history.state,'',url);
   }}/>}
-  {compra&&!pix&&<CardExpandidoModal aberto rotulo="Forma de pagamento" onFechar={()=>setCompra(null)} variante="compacto">
+  {compra&&!pix&&!contaModal&&<CardExpandidoModal aberto rotulo="Forma de pagamento" onFechar={()=>setCompra(null)} variante="compacto">
    <section className={`${styles.dialog} ${styles.paymentSelector}`}>
     <header><h2>Forma de pagamento</h2><button type="button" aria-label="Fechar formas de pagamento" onClick={()=>setCompra(null)}>×</button></header>
     <div className={styles.paymentSummary}><p>{compra.oferta.name}</p><div><span>Total</span><strong>{offerMoney(compra.total)}</strong></div></div>
@@ -278,11 +417,11 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
     </fieldset>
     <footer><BotaoAcaoCompacto variante="primario" disabled={!metodo||!!error} onClick={()=>{
      if (!metodo) return;
-     setPix({...compra,metodo});
+     continuarPagamento(compra,metodo);
     }}>Continuar <span aria-hidden="true">→</span></BotaoAcaoCompacto></footer>
    </section>
   </CardExpandidoModal>}
-  {pix&&<PixModal teste={data?.pagamentoTeste} oferta={pix.oferta.id} nome={pix.oferta.name} valorCentavos={pix.total} faturaCartao={data?.faturaCartao} taxasCartao={data?.taxasCartao ?? data?.taxasCartaoTeste} canal={pix.canal} oficial={data?.pagamentoOficial} metodo={pix.metodo} onFechar={()=>setPix(null)}/>}
+  {pix&&!contaModal&&(!contaAtiva||perfil?.verificado)&&<PixModal onVerPedidos={contaAtiva ? ()=>{setPix(null);setErroConta('');setContaModal('historico');} : undefined} acessoToken={contaAtiva?token:undefined} nomeVerificado={perfil?.nome} teste={data?.pagamentoTeste} oferta={pix.oferta.id} nome={pix.oferta.name} valorCentavos={pix.total} faturaCartao={data?.faturaCartao} taxasCartao={data?.taxasCartao ?? data?.taxasCartaoTeste} canal={pix.canal} oficial={data?.pagamentoOficial} metodo={pix.metodo} onFechar={()=>setPix(null)}/>}
   {selected&&<CardExpandidoModal aberto rotulo={selectingToShare?'Escolher anúncio para compartilhar':'Escolher anúncio para comprar'} onFechar={()=>setSelected(null)} variante="compacto">
    <section className={styles.dialog}>
     <header><h2>{selected.marketplace}</h2><button type="button" aria-label="Fechar seleção de anúncio" onClick={()=>setSelected(null)}>×</button></header>

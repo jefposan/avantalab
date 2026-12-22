@@ -6,11 +6,15 @@ import CardExpandidoModal from '@/app/components/CardExpandidoModal';
 import styles from './catalog.module.css';
 import { offerMoney } from '@/app/modules/ofertas/catalog';
 import { whatsappAgendamentoPedido } from './whatsapp-agendamento';
+import { enderecoCheckoutCartao } from './link-checkout-cartao';
 import { calcularParcelamento, taxaCartaoSimulada, type TaxaCartao } from '@/app/modules/ofertas/parcelamento-cartao';
 
 type Status = 'PENDING' | 'confirmado' | 'cancelado' | 'em_conferencia';
 type Pix = { pedido: string; payload: string; encodedImage: string };
 type Props = {
+  acessoToken?: string;
+  onVerPedidos?: () => void;
+  nomeVerificado?: string;
   oferta: string;
   nome: string;
   valorCentavos?: number;
@@ -26,10 +30,11 @@ type Props = {
 
 const endpoint = '/api/ofertas/saldao-aline/pix';
 
-export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = false, taxasCartao, canal, onFechar, oficial = false, pedidoRetorno, teste = false, metodo = 'PIX' }: Props) {
+export default function PixModal({ onVerPedidos, acessoToken, nomeVerificado, oferta, nome, valorCentavos, faturaCartao = false, taxasCartao, canal, onFechar, oficial = false, pedidoRetorno, teste = false, metodo = 'PIX' }: Props) {
   const [pix, setPix] = useState<Pix | null>(null);
   const [status, setStatus] = useState<Status>('PENDING');
   const [erro, setErro] = useState('');
+  const [limitePedidos, setLimitePedidos] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const [pedidoCopiado, setPedidoCopiado] = useState(false);
   const numeroPedido = useRef<HTMLTextAreaElement>(null);
@@ -57,12 +62,38 @@ export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = f
     if (oficial && !comprador && !pedidoRetorno) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
+    let pedidoEmConsulta = '';
+    let consultando = false;
+    const consultarAoVoltar = () => {
+      if (document.visibilityState === 'visible' && pedidoEmConsulta && !consultando) {
+        void consultar(pedidoEmConsulta);
+      }
+    };
+    const limparConsulta = () => {
+      controller.abort();
+      clearTimeout(timer);
+      window.removeEventListener('focus', consultarAoVoltar);
+      document.removeEventListener('visibilitychange', consultarAoVoltar);
+    };
+    if (metodo === 'CREDIT_CARD') {
+      window.addEventListener('focus', consultarAoVoltar);
+      document.addEventListener('visibilitychange', consultarAoVoltar);
+    }
     const signal = () => AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
     const chave = 'saldao-aline:pagamento:v1:' + oferta + ':' + canal + ':' + metodo + (acompanharParcelas ? ':' + parcelas : '');
     async function consultar(pedido: string) {
+      if (consultando || controller.signal.aborted) return;
+      clearTimeout(timer);
+      consultando = true;
+      pedidoEmConsulta = pedido;
       let encerrar = false;
       try {
-        const resposta = await fetch(endpoint + '?' + new URLSearchParams({ pedido }), { cache: 'no-store', signal: signal() });
+        const resposta = await fetch(endpoint + '?' + new URLSearchParams({ pedido }), { cache: 'no-store', signal: signal(), headers: acessoToken ? { Authorization: 'Bearer ' + acessoToken } : undefined });
+        if ([401, 403, 404].includes(resposta.status)) {
+          encerrar = true;
+          if (!controller.signal.aborted) setErro('Não foi possível acessar este pedido. Entre na conta usada na compra e abra Minhas compras.');
+          return;
+        }
         if (!resposta.ok) throw new Error();
         const estado = (await resposta.json()).status as Status;
         if (!['PENDING', 'confirmado', 'cancelado', 'em_conferencia'].includes(estado)) throw new Error();
@@ -79,20 +110,22 @@ export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = f
       } catch {
         if (!controller.signal.aborted) setErro('A consulta falhou. Vamos tentar novamente em instantes.');
       } finally {
+        consultando = false;
+        if (encerrar) pedidoEmConsulta = '';
         if (!controller.signal.aborted && !encerrar) timer = setTimeout(() => void consultar(pedido), 2000);
       }
     }
 
     if (pedidoRetorno) {
       void consultar(pedidoRetorno);
-      return () => { controller.abort(); clearTimeout(timer); };
+      return limparConsulta;
     }
 
     const prazoCartao = metodo === 'CREDIT_CARD' ? AbortSignal.timeout(35_000) : undefined;
     async function gerar(id: string, restam: number) {
       try {
         const resposta = await fetch(endpoint, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          method: 'POST', headers: { 'Content-Type': 'application/json', ...(acessoToken ? { Authorization: 'Bearer ' + acessoToken } : {}) },
           body: JSON.stringify({ oferta, canal, tentativa: id, metodo, precoExibidoCentavos: valorCentavos, ...(acompanharParcelas ? { parcelas, totalCentavos: opcaoAtual?.total } : {}), ...comprador }), signal: prazoCartao ? AbortSignal.any([controller.signal, prazoCartao]) : signal(),
         });
         if (resposta.status === 202 && restam > 0 && !controller.signal.aborted) {
@@ -103,6 +136,7 @@ export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = f
           throw new Error('O Asaas ainda não confirmou a fatura. Tente consultar novamente este pedido.');
         }
         const dados = await resposta.json().catch(() => null);
+        if (!controller.signal.aborted) setLimitePedidos(dados?.codigo === 'limite_pedidos_pendentes');
         if (!resposta.ok) throw new Error(dados?.mensagem || 'Não foi possível iniciar o pagamento. Tente novamente.');
         if (controller.signal.aborted) return;
         if (['confirmado', 'cancelado', 'em_conferencia'].includes(dados?.status)) {
@@ -117,7 +151,7 @@ export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = f
           const simulacao = process.env.NODE_ENV === 'development' && teste &&
             ['localhost','127.0.0.1'].includes(location.hostname) && url.origin === location.origin &&
             url.pathname === '/ofertas/saldao-aline/cartao-teste';
-          const checkout = url.origin === 'https://asaas.com' && url.pathname === '/checkoutSession/show';
+          const checkout = !!enderecoCheckoutCartao(url.href);
           const fatura = faturaCartao && ['https://asaas.com','https://www.asaas.com'].includes(url.origin) &&
             /^\/i\/[a-z0-9_-]+$/i.test(url.pathname) && !url.username && !url.password;
           if (!simulacao && !checkout && !fatura) throw new Error();
@@ -146,11 +180,8 @@ export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = f
       timer = setTimeout(() => setErro('Não foi possível iniciar a compra neste navegador.'), 0);
     }
 
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, [oferta, canal, tentativa, comprador, oficial, metodo, pedidoRetorno, teste, acompanharParcelas, parcelas, opcaoAtual?.total, faturaCartao, valorCentavos]);
+    return limparConsulta;
+  }, [acessoToken, oferta, canal, tentativa, comprador, oficial, metodo, pedidoRetorno, teste, acompanharParcelas, parcelas, opcaoAtual?.total, faturaCartao, valorCentavos]);
 
   async function copiar() {
     if (!pix) return;
@@ -173,7 +204,7 @@ export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = f
     evento.preventDefault();
     const form = new FormData(evento.currentTarget);
     setErro('');
-    setComprador({ nome: String(form.get('nome') ?? ''), cpf: String(form.get('cpf') ?? '') });
+    setComprador({ nome: nomeVerificado ?? String(form.get('nome') ?? ''), cpf: String(form.get('cpf') ?? '') });
   }
 
   return <CardExpandidoModal aberto rotulo={titulo} onFechar={onFechar} variante="compacto">
@@ -200,7 +231,8 @@ export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = f
         <textarea ref={input} id="pix-copia-cola" className={styles.shareLink} readOnly value={pix.payload} rows={2} />
         <BotaoAcaoCompacto variante="primario" onClick={() => void copiar()}>{copiado ? 'Código copiado' : 'Copiar código Pix'}</BotaoAcaoCompacto>
       </div>}
-      {linkCartao && <a className={styles.buy} href={linkCartao} target="_blank" rel="noopener noreferrer">{teste ? 'Abrir simulação do cartão ↗' : 'Continuar no Asaas ↗'}</a>}
+      {linkCartao && <a className={styles.buy} href={linkCartao} target="_blank" rel="noopener noreferrer">{teste ? 'Abrir simulação do cartão ↗' : 'Continuar para pagamento seguro ↗'}</a>}
+      {linkCartao && !teste && <p>Você vai preencher os dados do cartão na página segura do Asaas, em outra aba.</p>}
       {oficial && !comprador && !pedidoRetorno && <form className={styles.pagamentoComprador} onSubmit={informarComprador}>
         {acompanharParcelas&&<div className={styles.parcelamentoCartao}>
           <fieldset className={styles.opcoesParcelamento}>
@@ -237,15 +269,16 @@ export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = f
             <small>{opcaoAtual.acrescimo ? `Inclui ${offerMoney(opcaoAtual.acrescimo)} de acréscimo${teste ? ' simulado' : ''}` : 'Sem acréscimo'}</small>
           </div>}
         </div>}
-        <label>Nome completo <input name="nome" required minLength={5} maxLength={120} autoComplete="name" /></label>
-        <label>CPF <input name="cpf" required inputMode="numeric" maxLength={14} autoComplete="off" /></label>
-        <BotaoAcaoCompacto variante="primario" type="submit">Continuar</BotaoAcaoCompacto>
+        {!nomeVerificado && <label>Nome completo <input name="nome" required minLength={5} maxLength={120} autoComplete="name" /></label>}
+        <label>CPF para emissão no Asaas <input name="cpf" required inputMode="numeric" maxLength={14} autoComplete="off" /></label>
+        <BotaoAcaoCompacto variante="primario" type="submit">{metodo === 'PIX' ? 'Gerar Pix' : 'Emitir pagamento no cartão'}</BotaoAcaoCompacto>
       </form>}
       {status === 'PENDING' && !pix && !linkCartao && (!oficial || comprador || pedidoRetorno) && !erro &&
         <p role="status">{pedidoRetorno ? 'Aguardando confirmação do pagamento…' : metodo === 'PIX' ? 'Gerando Pix…' : 'Preparando pagamento…'}</p>}
       {erro && <p role="alert">{erro}</p>}
-      {erro && !pix && !linkCartao && <BotaoAcaoCompacto variante="secundario" onClick={() => { setErro(''); setTentativa(n => n + 1); }}>Tentar novamente</BotaoAcaoCompacto>}
-      {erro && comprador && !pix && !linkCartao && <BotaoAcaoCompacto variante="discreto" onClick={() => { setErro(''); setComprador(null); }}>Corrigir dados</BotaoAcaoCompacto>}
+      {erro && limitePedidos && onVerPedidos && <BotaoAcaoCompacto variante="primario" onClick={onVerPedidos}>Ver meus pedidos</BotaoAcaoCompacto>}
+      {erro && !limitePedidos && !pix && !linkCartao && <BotaoAcaoCompacto variante="secundario" onClick={() => { setErro(''); setTentativa(n => n + 1); }}>Tentar novamente</BotaoAcaoCompacto>}
+      {erro && !limitePedidos && comprador && !pix && !linkCartao && <BotaoAcaoCompacto variante="discreto" onClick={() => { setErro(''); setComprador(null); }}>Corrigir dados</BotaoAcaoCompacto>}
     </section>
   </CardExpandidoModal>;
 }

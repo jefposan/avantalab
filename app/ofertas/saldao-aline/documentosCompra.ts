@@ -17,7 +17,7 @@ export const documentos = {
   privacidade: {
     titulo: 'Política de privacidade',
     textos: [
-      'Na compra direta, usamos nome e CPF para identificar o comprador e processar o pedido e o pagamento. Os dados necessários à cobrança são enviados ao Asaas. No pagamento com cartão, os dados do cartão são informados na página do Asaas.',
+      'Na compra direta, usamos nome, e-mail, CPF e celular para identificar o comprador, proteger o acesso à conta e processar o pedido. O Twilio verifica o celular por SMS. O histórico fica associado à conta usada para comprar. Os dados necessários à cobrança são enviados ao Asaas. No pagamento com cartão, os dados do cartão são informados na página do Asaas.',
       'Você pode solicitar informação sobre o tratamento dos seus dados, acesso ou correção pelo atendimento. A versão final detalhará a identificação do responsável, a duração do tratamento e os canais para exercer os seus direitos.',
     ],
   },
