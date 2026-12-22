@@ -1,8 +1,1 @@
-{
-  "schemaVersion": 1,
-  "baseSha": "1e23c48eccbd5f5e0170899f32ea2244d35c58c7",
-  "configuracoesAlteradas": [],
-  "resumos": {
-    "saldao": "enviar o agendamento da compra ao WhatsApp administrativo"
-  }
-}
+{"schemaVersion":1,"baseSha":"ffaf69cf02f9aa6b669a1628ce4472ef1d4ed039","configuracoesAlteradas":[],"resumos":{"saldao":"corrigir emissão e recuperar fatura de cartão pelo pedido"}}

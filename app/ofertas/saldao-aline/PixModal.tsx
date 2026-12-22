@@ -88,15 +88,19 @@ export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = f
       return () => { controller.abort(); clearTimeout(timer); };
     }
 
+    const prazoCartao = metodo === 'CREDIT_CARD' ? AbortSignal.timeout(35_000) : undefined;
     async function gerar(id: string, restam: number) {
       try {
         const resposta = await fetch(endpoint, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ oferta, canal, tentativa: id, metodo, precoExibidoCentavos: valorCentavos, ...(acompanharParcelas ? { parcelas, totalCentavos: opcaoAtual?.total } : {}), ...comprador }), signal: signal(),
+          body: JSON.stringify({ oferta, canal, tentativa: id, metodo, precoExibidoCentavos: valorCentavos, ...(acompanharParcelas ? { parcelas, totalCentavos: opcaoAtual?.total } : {}), ...comprador }), signal: prazoCartao ? AbortSignal.any([controller.signal, prazoCartao]) : signal(),
         });
         if (resposta.status === 202 && restam > 0 && !controller.signal.aborted) {
           timer = setTimeout(() => void gerar(id, restam - 1), 1500);
           return;
+        }
+        if (resposta.status === 202) {
+          throw new Error('O Asaas ainda não confirmou a fatura. Tente consultar novamente este pedido.');
         }
         const dados = await resposta.json().catch(() => null);
         if (!resposta.ok) throw new Error(dados?.mensagem || 'Não foi possível iniciar o pagamento. Tente novamente.');
@@ -125,7 +129,9 @@ export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = f
         await consultar(dados.pedido);
 
       } catch (falha) {
-        if (!controller.signal.aborted) setErro(falha instanceof Error && falha.message ? falha.message : 'Não foi possível iniciar o pagamento. Tente novamente.');
+        if (!controller.signal.aborted) setErro(prazoCartao?.aborted
+          ? 'O Asaas ainda não confirmou a fatura. Tente consultar novamente este pedido.'
+          : falha instanceof Error && falha.message ? falha.message : 'Não foi possível iniciar o pagamento. Tente novamente.');
       }
     }
 

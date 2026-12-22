@@ -1,3 +1,4 @@
+import { iniciarFaturaCartaoSaldao } from '../../../../../fatura-cartao-oficial';
 import { consultarCheckoutPublicoAsaas, iniciarCheckoutPublicoAsaas } from '@/app/modules/ofertas/checkout-publico-asaas';
 import { emitirFaturaSandbox, faturaSandboxConfirmada } from '../../../../../cartao-sandbox-local';
 import { calcularParcelamento } from '@/app/modules/ofertas/parcelamento-cartao';
@@ -26,8 +27,18 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const url = new URL(request.url);
-  if (!pagamentoLocalAtivo(url)) return iniciarCheckoutPublicoAsaas(request, request.headers.get('origin') === 'https://avantalab.com.br'
-    ? 'https://avantalab.com.br' : 'https://avanta-saldao-aline.vercel.app');
+  if (!pagamentoLocalAtivo(url)) {
+    const origem = request.headers.get('origin') === 'https://avantalab.com.br'
+      ? 'https://avantalab.com.br' : 'https://avanta-saldao-aline.vercel.app';
+    if (request.headers.get('origin') === origem && process.env.SALDAO_ASAAS_FATURA_CARTAO === '1') {
+      const corpo = await request.clone().text();
+      if (corpo.length > 4096) return new Response(null, { status: 413, headers });
+      let dados;
+      try { dados = JSON.parse(corpo); } catch { return new Response(null, { status: 400, headers }); }
+      if (dados?.metodo === 'CREDIT_CARD') return iniciarFaturaCartaoSaldao(request, dados);
+    }
+    return iniciarCheckoutPublicoAsaas(request, origem);
+  }
   if (request.headers.get('origin') !== origemPagamentoLocal(request)) return new Response(null, { status: 403, headers });
   const dados = await request.json().catch(() => null);
   if (!pedidoLocalValido(dados?.tentativa) || dados.oferta !== ofertaLocal.id ||

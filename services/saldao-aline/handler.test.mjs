@@ -81,7 +81,7 @@ test('checkout encaminhado aceita somente as duas origens públicas existentes',
   const compiled = ts.transpileModule(read('app/api/ofertas/saldao-aline/pix/route.ts'), {
     compilerOptions: {module: ts.ModuleKind.CommonJS},
   }).outputText;
-  runInNewContext(compiled, {exports: exported, URL, Response, require(name) {
+  runInNewContext(compiled, {exports: exported, URL, Response, process: {env: {}}, require(name) {
     if (name.endsWith('/checkout-publico-asaas')) return {
       iniciarCheckoutPublicoAsaas(request, expectedOrigin) {
         origins.push(expectedOrigin);
@@ -90,7 +90,7 @@ test('checkout encaminhado aceita somente as duas origens públicas existentes',
       consultarCheckoutPublicoAsaas() { throw new Error('Consulta não prevista'); },
     };
     if (name.endsWith('/pagamento-local')) return {pagamentoLocalAtivo: () => false};
-    if (name.endsWith('/cartao-sandbox-local') || name.endsWith('/parcelamento-cartao') || name === 'qrcode') return {};
+    if (name.endsWith('/fatura-cartao-oficial') || name.endsWith('/cartao-sandbox-local') || name.endsWith('/parcelamento-cartao') || name === 'qrcode') return {};
     throw new Error('Dependência não prevista: ' + name);
   }});
   for (const origin of ['https://avantalab.com.br', 'https://avanta-saldao-aline.vercel.app', 'https://outro.test', null]) {

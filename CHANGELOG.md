@@ -1,3 +1,7 @@
+## 3.4.0.193 — Saldão Ofertas: tratar a espera da fatura de cartão
+
+- A emissão independe do domínio de retorno. A mesma tentativa recupera pelo Asaas uma fatura sem vínculo, após conferir comprador, referência e parcelas. A tela oferece nova consulta após a espera, sem reemitir.
+
 ## 3.4.0.192 — Saldão Ofertas: enviar o agendamento da compra ao WhatsApp administrativo
 
 - Na confirmação da compra, **Agendar o envio ou retirada** abre uma mensagem com o código do pedido para o contato administrativo.
