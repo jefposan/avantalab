@@ -1,3 +1,7 @@
+## 3.4.0.195 — Vendas e Serviços: liberar NF-e com cartão externo sem CNPJ da instituição
+
+- Na NF-e, cartão de crédito ou débito externo deixa o CNPJ da instituição de pagamento opcional. A emissão com cartão integrado exige o CNPJ e o código de autorização.
+
 ## 3.4.0.193 — Saldão Ofertas: tratar a espera da fatura de cartão
 
 - A emissão independe do domínio de retorno. A mesma tentativa recupera pelo Asaas uma fatura sem vínculo, após conferir comprador, referência e parcelas. A tela oferece nova consulta após a espera, sem reemitir.

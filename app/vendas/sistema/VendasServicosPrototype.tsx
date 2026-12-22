@@ -1782,6 +1782,17 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
   };
   const updateLine = (id: string, patch: Partial<OrderLine>) => setLines((current) => current.map((line) => line.id === id ? { ...line, ...patch } : line));
   const removeLine = (id: string) => setLines((current) => current.filter((line) => line.id !== id));
+  const changePaymentIntegration = (integrationType: string) => {
+    setPaymentDetails(current => ({ ...current, integrationType }));
+    if (integrationType !== '2' || notePaymentMethod === 'PIX dinâmico') return;
+    if (fiscalSaveIssue?.code !== 'AV-FISCAL-PAYMENT' && fiscalSaveIssue?.code !== 'AV-NFE-CORRECTION-NOTE') return;
+    const field = fiscalSaveIssue.field;
+    if ((field === 'institutionDocument' || field === 'authorizationCode') && !paymentDetails[field]?.trim()) {
+      setFiscalSaveIssue(null);
+      setFiscalSaveError('');
+      setValidationFocus(null);
+    }
+  };
   const showIssue=(issue:ConfirmedSave)=>{const explained=fiscalValidationIssue(issue,noteFields);setFiscalSaveError(explained.message);setFiscalSaveIssue(explained);setValidationFocus(current=>({...explained,attempt:(current?.attempt||0)+1}));};
   useEffect(()=>{
     if(!validationFocus||savingFiscal||fiscalAuthorized||!formRef.current)return;
@@ -2037,7 +2048,20 @@ function NewOrderView({ companyLogoUrl = '', navigationRef, onBusyChange, compan
               {initialOrder?.paymentMethod && !settings.payments.enabledMethods.includes(initialOrder.paymentMethod) && <option value={initialOrder.paymentMethod} disabled>{paymentMethodLabel(initialOrder.paymentMethod)} (histórico)</option>}
               {settings.payments.enabledMethods.filter(method => !fiscalOnly || method !== 'consignado').map(method => <option value={method} key={method}>{paymentMethodLabel(method)}</option>)}
             </>}</select></label>
-            {(correction || fiscalEditor) && ['PIX dinâmico','Cartão de crédito','Cartão de débito'].includes(notePaymentMethod) && <><label className="field"><span>Integração do pagamento</span><select name="integrationType" value={paymentDetails.integrationType} onChange={event=>setPaymentDetails(current=>({...current,integrationType:event.target.value}))}><option value="">Selecione</option><option value="1">Integrado ao sistema da empresa</option><option value="2">Pagamento externo, sem integração</option></select></label><label className="field"><span>CNPJ da instituição de pagamento</span><input name="institutionDocument" value={formatCnpj(paymentDetails.institutionDocument)} inputMode="text" autoCapitalize="characters" maxLength={18} placeholder="00.000.000/0000-00" onChange={event=>setPaymentDetails(current=>({...current,institutionDocument:sanitizarCnpj(event.target.value).slice(0,14)}))}/></label><label className="field"><span>{paymentMethod==='PIX dinâmico'?'Identificador da transação PIX (EndToEndId)':'Código de autorização do pagamento'}</span><input name="authorizationCode" value={paymentDetails.authorizationCode} placeholder={paymentDetails.integrationType==='2'?'Opcional':undefined} maxLength={128} onChange={event=>setPaymentDetails(current=>({...current,authorizationCode:event.target.value}))}/></label></>}
+            {(correction || fiscalEditor) && ['PIX dinâmico','Cartão de crédito','Cartão de débito'].includes(notePaymentMethod) && <>
+              <label className="field"><span>Integração do pagamento</span>
+                <select name="integrationType" value={paymentDetails.integrationType} onChange={event=>changePaymentIntegration(event.target.value)}>
+                  <option value="">Selecione</option><option value="1">Integrado ao sistema da empresa</option><option value="2">Pagamento externo, sem integração</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>CNPJ da instituição de pagamento{paymentDetails.integrationType==='2' && notePaymentMethod!=='PIX dinâmico' ? ' (opcional)' : ''}</span>
+                <input name="institutionDocument" value={formatCnpj(paymentDetails.institutionDocument)} inputMode="text" autoCapitalize="characters" maxLength={18} placeholder="00.000.000/0000-00" onChange={event=>setPaymentDetails(current=>({...current,institutionDocument:sanitizarCnpj(event.target.value).slice(0,14)}))}/>
+              </label>
+              <label className="field"><span>{paymentMethod==='PIX dinâmico'?'Identificador da transação PIX (EndToEndId)':'Código de autorização do pagamento'}</span>
+                <input name="authorizationCode" value={paymentDetails.authorizationCode} placeholder={paymentDetails.integrationType==='2'?'Opcional':undefined} maxLength={128} onChange={event=>setPaymentDetails(current=>({...current,authorizationCode:event.target.value}))}/>
+              </label>
+            </>}
             <label className="field"><span>Parcelas</span><select name="installments" disabled={paymentScheduleDisabled} value={paymentScheduleDisabled ? '0' : installments} onChange={(event) => setInstallments(event.target.value)}>{paymentScheduleDisabled ? <option value="0">{bonified ? "—" : "Não se aplica"}</option> : <InstallmentOptions selected={Number(installments)}/>}</select></label>
             <label className="field"><span>Primeiro vencimento</span><input type="date" name="firstDueDate" disabled={paymentScheduleDisabled} value={paymentScheduleDisabled ? '' : firstDueDate} onChange={(event) => setFirstDueDate(event.target.value)}/></label>
             {!fiscalOnly && <label className="field"><span>Entrega ou retirada</span><select value={fulfillment} onChange={(event) => setFulfillment(event.target.value)}><option>Entrega</option><option>Retirada</option><option>Serviço no local</option></select></label>}

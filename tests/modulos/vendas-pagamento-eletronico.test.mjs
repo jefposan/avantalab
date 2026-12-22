@@ -9,6 +9,21 @@ test('pagamentos eletrônicos normalizam máscara sem mudar CNPJ, integração o
   assert.deepEqual(normalizeElectronicPayment(method,{...details,institutionDocument:'10.573.521/0001-91'}).details,details);
  }
 });
+
+test('cartão externo pode omitir o CNPJ e valida valores preenchidos',()=>{
+ for(const method of ['Cartão de crédito','Cartão de débito']){
+  const external={integrationType:'2'};
+  for(const institutionDocument of ['',undefined,'   ']){
+   assert.deepEqual(normalizeElectronicPayment(method,{...external,institutionDocument}).details,
+    {integrationType:'2',institutionDocument:'',authorizationCode:''});
+  }
+  for(const institutionDocument of ['1057','./-',123]){
+   assert.equal(normalizeElectronicPayment(method,{...external,institutionDocument}).error.field,'institutionDocument');
+  }
+  assert.match(normalizeElectronicPayment(method,{...details,institutionDocument:''}).error.message,/cartão integrado/i);
+ }
+ assert.equal(normalizeElectronicPayment('PIX dinâmico',{integrationType:'2'}).error.field,'institutionDocument');
+});
 test('cada erro mantém destino preciso e PIX usa o nome do identificador',()=>{
  for(const field of ['integrationType','institutionDocument','authorizationCode']){
   const {error}=normalizeElectronicPayment('Cartão de crédito',{...details,[field]:''});

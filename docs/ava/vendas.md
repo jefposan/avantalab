@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.193 -->
+<!-- ava-version: 3.4.0.195 -->
+
+> Revisão 3.4.0.195. Em **Totais e pagamento** da NF-e, selecione o tipo de integração usado na cobrança. Para cartão de crédito ou débito em **Pagamento externo, sem integração**, o CNPJ da instituição e o código de autorização são opcionais. Para cartão integrado, informe ambos com os dados reais da transação. A identificação do marketplace fica em **Detalhes da operação → Intermediador / marketplace**.
 
 > Revisão 3.4.0.193. Sem impacto operacional neste ambiente.
 

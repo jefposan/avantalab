@@ -149,12 +149,12 @@ test('emissão avulsa mantém o meio selecionado e identifica integração, CNPJ
  }
 });
 
-test('nota avulsa permite cartão externo sem código de autorização',async()=>{
+test('nota avulsa permite cartão externo sem CNPJ nem código de autorização',async()=>{
  const {newFiscalNoteFields}=await import('../../app/vendas/lib/fiscal-note-editor.mjs');
  let snapshot;
  const service=createStandaloneFiscalService({repository:{create:async args=>{snapshot=args;return {draftId};}},customerResolver:async()=>customer,catalogResolver:async()=>({items:[product]}),issuerResolver:async()=>issuer});
- const result=await service.create({context,input:{...input,fiscalForm:newFiscalNoteFields(),payment:{...input.payment,method:'Cartão de crédito',details:{integrationType:'2',institutionDocument:'10573521000191',authorizationCode:''}}}});
- assert.equal(result.ok,true,JSON.stringify(result.errors));assert.equal(snapshot.payment.details.authorizationCode,'');assert.equal(snapshot.payment.method,'Cartão de crédito');
+ const result=await service.create({context,input:{...input,fiscalForm:newFiscalNoteFields(),payment:{...input.payment,method:'Cartão de crédito',details:{integrationType:'2',institutionDocument:'',authorizationCode:''}}}});
+ assert.equal(result.ok,true,JSON.stringify(result.errors));assert.equal(snapshot.payment.details.institutionDocument,'');assert.equal(snapshot.payment.details.authorizationCode,'');assert.equal(snapshot.payment.method,'Cartão de crédito');
 });
 
 test('CFOP editado fica somente na nota; inválido é recusado sem gravar',async()=>{

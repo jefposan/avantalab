@@ -1,1 +1,1 @@
-{"schemaVersion":1,"baseSha":"ffaf69cf02f9aa6b669a1628ce4472ef1d4ed039","configuracoesAlteradas":[],"resumos":{"saldao":"corrigir emissão e recuperar fatura de cartão pelo pedido"}}
+{"schemaVersion":1,"baseSha":"f7986c42573f8604a60ee0b9a838c27705821623","configuracoesAlteradas":[],"resumos":{"vendas":"liberar NF-e com cartão externo sem CNPJ da instituição"}}
