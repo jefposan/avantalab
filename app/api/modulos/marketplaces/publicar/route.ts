@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { authorizeMarketplace, managementFailure, MarketplaceError } from '@/app/modules/marketplaces/services/management-access';
 import { uuidIsValid } from '@/app/modules/marketplaces/services/listing-model';
 import { loadConnection } from '@/app/modules/marketplaces/services/mercadolivre-management';
-import { publishMercadoLivreCatalog } from '@/app/modules/marketplaces/services/mercadolivre-publication';
+import { publishMercadoLivreCatalog, revalidateMercadoLivreOffer } from '@/app/modules/marketplaces/services/mercadolivre-publication';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -15,7 +15,9 @@ export async function POST(request: Request) {
       throw new MarketplaceError(400, 'local_product_required', 'Selecione um produto em Produtos cadastrados antes de publicar.');
     }
     const connection = await loadConnection(db, empresaId, body.connectionId);
-    const result = await publishMercadoLivreCatalog(db, connection, usuario.id, body.requestKey, body.form);
+    const result = body.validationOnly === true
+      ? await revalidateMercadoLivreOffer(db, connection, body.form)
+      : await publishMercadoLivreCatalog(db, connection, usuario.id, body.requestKey, body.form);
     return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return managementFailure(error); }
 }

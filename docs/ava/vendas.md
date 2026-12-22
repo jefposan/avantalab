@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.185 -->
+<!-- ava-version: 3.4.0.186 -->
+
+> Revisão 3.4.0.186. Sem impacto operacional.
 
 > Revisão 3.4.0.185. A emissão fiscal pode seguir com saldo insuficiente, tanto no preenchimento manual quanto com regras da empresa. Na remessa avulsa, com o controle ligado, a baixa ocorre uma vez após a autorização e o saldo pode ficar negativo. Na remessa vinculada, confira os itens e as quantidades do pedido sem cobrança. A baixa fica no fluxo do pedido e pode ser lançada depois da emissão. Se a baixa automática da remessa avulsa ficar pendente, use **Retomar baixa de estoque** na situação da nota.
 

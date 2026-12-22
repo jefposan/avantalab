@@ -1,3 +1,7 @@
+## 3.4.0.186 — Anúncios Marketplace: conferir ofertas idênticas e abrir o anúncio existente
+
+- Permite conferir duplicação sem enviar um anúncio. O aviso de oferta idêntica aponta para o anúncio existente no Mercado Livre.
+
 ## 3.4.0.185 — Vendas e Serviços: permitir emissão fiscal com saldo de estoque insuficiente
 
 - A remessa avulsa, manual ou por regra fiscal, segue a mesma política de saldo negativo da venda. Com o controle ligado, a baixa ocorre uma vez após a autorização, mesmo se o saldo inicial do produto ainda não foi lançado.

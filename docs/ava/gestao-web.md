@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.185 -->
+<!-- ava-version: 3.4.0.186 -->
+
+> Revisão 3.4.0.186. Em **Preparar outra oferta**, use **Conferir oferta** para checar duplicação na conta escolhida. O aviso de oferta idêntica oferece acesso ao anúncio existente.
 
 > Revisão 3.4.0.185. Sem impacto operacional neste ambiente.
 

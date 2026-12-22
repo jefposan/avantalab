@@ -683,6 +683,7 @@ export function sameMercadoLivreOffer(form: PublicationForm, item: Record<string
     && mercadoLivreItemCondition(item) === form.condition
     && item.listing_type_id === form.listingType
     && shipping.mode === form.shippingMode
+    && shipping.local_pick_up !== true
     && (shipping.free_shipping === true) === (form.freeShipping === true)
     && warranty.warrantyType === form.warrantyType
     && duration(warranty.warrantyType, warranty.warrantyTime) === duration(form.warrantyType, form.warrantyTime);
@@ -715,12 +716,23 @@ async function checkExistingMercadoLivreOffers(db: SupabaseClient, connection: S
       throw new MarketplaceError(503, 'publication_links', `O Mercado Livre retornou as condições do anúncio ${id} incompletas. Confira o anúncio antes de tentar novamente.`);
     }
     openOffer = true;
-    if (sameMercadoLivreOffer(form, item)) throw new MarketplaceError(409, 'identical_offer', `Já existe uma oferta com estas condições nesta conta (${id}). Abra o anúncio em Anunciados ou altere as condições da nova oferta.`);
+    if (sameMercadoLivreOffer(form, item)) {
+      const conflict = new MarketplaceError(409, 'identical_offer', `Já existe uma oferta idêntica nesta conta (${id}). Abra o anúncio existente ou altere as condições para publicar.`);
+      conflict.existingListingUrl = `https://produto.mercadolivre.com.br/MLB-${id.slice(3)}-_JM`;
+      throw conflict;
+    }
   }
   if (openOffer) {
     const sync = await db.from('marketplace_inventory_settings').select('enabled').eq('empresa_id', connection.empresa_id).maybeSingle();
     if (sync.error || !sync.data?.enabled) throw new MarketplaceError(409, 'inventory_disabled', 'Ative a sincronização de estoque antes de publicar outra oferta com saldo compartilhado.');
   }
+}
+
+export async function revalidateMercadoLivreOffer(db: SupabaseClient, connection: SellerConnection, raw: unknown) {
+  const form = parsePublicationForm(raw);
+  const product = await getLocalProduct(db, connection.empresa_id, form.localProductId);
+  await checkExistingMercadoLivreOffers(db, connection, product.id, form);
+  return { status: 'offer_checked' as const };
 }
 
 export async function publishMercadoLivreCatalog(db: SupabaseClient, connection: SellerConnection, actor: string, requestKey: unknown, raw: unknown) {

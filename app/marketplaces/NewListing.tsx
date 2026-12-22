@@ -100,7 +100,30 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
     return () => clearTimeout(timer);
   }, [publicationSucceeded, publicationSummary, pendingPanelOpen]);
   const [matched, setMatched] = useState(false);
-  const [message, setMessage] = useState('');
+  const [feedback, setFeedback] = useState({ message: '', existingListingUrl: '' });
+  const { message, existingListingUrl } = feedback;
+  const setMessage = (message: string) => setFeedback({ message, existingListingUrl: '' });
+  function showPublicationFailure(failure: unknown) {
+    const feedbackError = failure as Error & { code?: string; existingListingUrl?: string };
+    setFeedback({
+      message: feedbackError.message || 'Não foi possível conferir a oferta.',
+      existingListingUrl: feedbackError.code === 'identical_offer' ? feedbackError.existingListingUrl || '' : '',
+    });
+  }
+  async function revalidateOffer() {
+    setPreparing(true);
+    setTechnicalDetails('');
+    setMessage('');
+    try {
+      await request('publicar', { empresaId: companyId, connectionId: accountId, validationOnly: true, form }, AbortSignal.timeout(60_000));
+      setMessage('Nenhuma oferta idêntica nesta conta. Você pode continuar a preparação.');
+    } catch (failure) {
+      showPublicationFailure(failure);
+    } finally {
+      setPreparing(false);
+      requestAnimationFrame(() => document.getElementById('new-publication-error')?.focus());
+    }
+  }
   const [publishedId, setPublishedId] = useState('');
   const [submittedErrors, setErrors] = useState<Record<string, string>>({});
   const [requestKey, setRequestKey] = useState(() => crypto.randomUUID());
@@ -403,7 +426,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
         if (Object.values(detail.fields || {}).some(Boolean)) focusFirstError(detail.fields || {});
         else { const diagnostic = document.getElementById('new-publication-error'); diagnostic?.scrollIntoView({ block: 'center', behavior: 'auto' }); diagnostic?.focus(); }
       });
-      setMessage(detail.message || 'Não foi possível confirmar a publicação. Confira a lista antes de tentar novamente.');
+      showPublicationFailure(failure);
       // Só recusa explícita permite nova tentativa. Timeout, resultado parcial ou erro
       // desconhecido mantêm a chave: uma resposta perdida pode ter criado o anúncio.
       if (['invalid_fields', 'identical_offer', 'inventory_disabled', 'publication_links'].includes(detail.code || '')) setRequestKey(crypto.randomUUID());
@@ -801,7 +824,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
       </aside>
       <div className={styles.preparationActions} role="group" aria-label="Ações do anúncio">
         <Tooltip texto="Fecha o formulário do anúncio."><BotaoAcaoCompacto className={styles.preparationCancel} disabled={!hasCancellableDraft || publishing || preparing} onClick={onClosePreparation ?? clearPreparation}>Cancelar anúncio</BotaoAcaoCompacto></Tooltip>
-        <Tooltip texto="Consulta novamente os dados e requisitos do produto."><BotaoAcaoCompacto id="new-preparation" className={styles.preparationReview} disabled={!canManage || !selectedAccount || preparing || publishing || !!publishedId} onClick={() => void prepare(form.ean, product.id, form.categoryId)}>Revalidar dados</BotaoAcaoCompacto></Tooltip>
+        <Tooltip texto="Consulta novamente os dados e requisitos do produto."><BotaoAcaoCompacto id="new-preparation" className={styles.preparationReview} disabled={!canManage || !selectedAccount || preparing || publishing || !!publishedId} onClick={() => additionalOffer ? void revalidateOffer() : void prepare(form.ean, product.id, form.categoryId)}>{additionalOffer ? 'Conferir oferta' : 'Revalidar dados'}</BotaoAcaoCompacto></Tooltip>
         {multiAccount && <Tooltip texto="Mostra o que falta e indica onde corrigir."><BotaoAcaoCompacto disabled={publishing || preparing} onClick={() => setPendingPanelOpen(true)}>{`Pendências (${pendingCount})`}</BotaoAcaoCompacto></Tooltip>}
         {activeAttempt && publicationOutcomes.length > 0 && <Tooltip texto="Mostra o resultado da última tentativa e o motivo de cada pendência."><BotaoAcaoCompacto className={styles.preparationReview} disabled={preparing || publishing} onClick={()=>{setPublicationSummary(activeAttempt.summary);setPublicationNeedsReview(true);setPublicationSucceeded(true);}}>Último resultado</BotaoAcaoCompacto></Tooltip>}
         {form.localProductId && <Tooltip texto="Grava a ficha e a embalagem no cadastro local."><BotaoAcaoCompacto className={styles.preparationReview} disabled={!canManage || !hasLocalChanges || preparing || publishing || !!publishedId} onClick={() => void saveProductContent()}>Salvar alterações</BotaoAcaoCompacto></Tooltip>}
@@ -817,6 +840,7 @@ export default function NewListing({ multiAccountEnabled=false, preparationScope
     {contentSaved && !hasLocalChanges && <p role="status" className={styles.catalogSuccess}>Alterações salvas no cadastro do produto.</p>}
     {(message || technicalDetails) && <section className={styles.newListingFooter} aria-label="Retorno da preparação">
       {message && <p id="new-publication-error" tabIndex={-1} className={`${publishedId ? styles.catalogSuccess : styles.connectionMessage} ${styles.publicationDiagnostic}`} role={publishedId ? 'status' : 'alert'}>{message}</p>}
+      {existingListingUrl && <a href={existingListingUrl} target="_blank" rel="noopener noreferrer">Abrir anúncio existente no Mercado Livre ↗</a>}
       {technicalDetails && <details><summary>Detalhes técnicos (última tentativa)</summary><p className={styles.publicationDiagnostic}>{technicalDetails}</p></details>}
     </section>}
   </div></>;

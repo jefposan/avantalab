@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "4f333136f104d62ef0753b42db166cca07bc7580",
+  "baseSha": "20a767f8f45c3b1422432840235f99fda3bdf856",
   "configuracoesAlteradas": [],
   "resumos": {
-    "vendas": "permitir emissão fiscal com saldo de estoque insuficiente"
+    "anuncios": "conferir ofertas idênticas e abrir o anúncio existente"
   }
 }
