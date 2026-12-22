@@ -1,3 +1,4 @@
+// Revisão 3.4.0.196: a NF-e abre os documentos automaticamente após a autorização. Sem impacto operacional em Gestão.
 // Revisão 3.4.0.195: cartão externo na NF-e permite deixar o CNPJ da instituição em branco. Sem impacto operacional em Gestão.
 // Revisão 3.4.0.192: o agendamento do pedido confirmado no Saldão Aline abre o WhatsApp administrativo com o código do pedido. Sem impacto operacional em Gestão e AvantaVendas.
 // Revisão 3.4.0.185: A remessa avulsa admite saldo negativo e a vinculada pode ser emitida antes da baixa no pedido. Sem impacto operacional em Gestão.
@@ -3628,3 +3629,4 @@ GUIAS['vendas'] += ' Em Notas Fiscais, abra Ações > Imprimir DANFE Simplificad
 GUIAS['vendas'] += ' Na etiqueta do DANFE Simplificado, leia o aviso exibido no painel. Se houver uma referência no aviso, informe-a ao suporte para localizar a etapa que falhou.';
 GUIAS['vendas'] += ' Ao abrir uma NF-e, o destinatário salvo aparece durante a consulta do cadastro. Se surgir um aviso de CEST inválido, use Corrigir CEST do item para conferir o código de sete dígitos, inclusive zeros à esquerda. A correção feita ali vale para a nota em edição. Se o aviso não indicar um campo e apresentar uma referência, informe-a ao suporte junto com a identificação da nota.';
 GUIAS['vendas'] += ' Na NF-e, cartão externo sem integração permite deixar o CNPJ da instituição e o código de autorização em branco. No cartão integrado, preencha ambos com os dados da transação. Marketplace é identificado em Detalhes da operação, no campo Intermediador / marketplace.';
+GUIAS['vendas'] += ' Salvar e emitir confirma a gravação da própria NF-e antes do envio. Após a autorização, o card abre automaticamente com protocolo, DANFE, etiqueta e XML. Em caso de retorno pendente ou rejeição, confira o aviso no editor.';

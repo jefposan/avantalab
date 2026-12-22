@@ -114,7 +114,8 @@ export async function runFiscalCheckout({ runtime, context, input }) {
     const preparationConflict = revisionConflict();
     if (preparationConflict) return preparationConflict;
     if (!runtime.nfeAutomaticIssuanceService?.continue) return withEmission(fail('AV-FISCAL-CHECKOUT-SERVICE','O serviço de emissão não está disponível. Consulte Ver serviço.'));
-    if (emission?.id) {
+    // Antes de reservar e também no serviço de emissão, imediatamente antes do envio.
+    if (emission?.state === 'prepared') {
       const remittanceError = await runtime.remittanceStock?.checkBeforeIssue({ context, emissionId: emission.id });
       if (remittanceError) return withEmission({ ...fail('AV-FISCAL-REMITTANCE-STOCK', remittanceError), field: 'operationNature' });
     }
@@ -157,6 +158,9 @@ export async function runFiscalCheckout({ runtime, context, input }) {
     }
     const result = sent.result;
     if (result?.emissionId !== emission.id || !['authorized','processing','rejected'].includes(result.state) || !Number.isSafeInteger(result.version) || result.version < 1 || !String(result.series || '').trim() || !Number.isSafeInteger(result.number) || result.number < 1 || result.transmitted !== true || result.submitted !== true || result.signed !== true || result.persisted !== true) return fail('AV-FISCAL-CHECKOUT-UNCONFIRMED','O envio não pôde ser confirmado. Tente novamente nesta mesma nota.');
+    // O retorno síncrono já foi gravado. A rota lê a situação e os documentos
+    // atualizados pelo ID, sem reler o retrato completo de itens e totais.
+    if (result.state === 'authorized') return withEmission({ ok: true, message: authorizationMessage }, result);
     const refreshed = (await load())?.emission;
     const final = refreshed && Number(refreshed.version) >= result.version ? refreshed : result;
     if (final.state === 'rejected') return rejection(final, draftId);
@@ -186,7 +190,10 @@ export async function handleFiscalCheckoutRequest({ request, runtime }) {
     if (result.emission?.emissionId && runtime.statusService) {
       try {
         const saved = await runtime.statusService.get({ boundary: access.boundary, effectivePermissions: access.effectivePermissions, emissionId: result.emission.emissionId });
-        if (saved.ok) result.status = saved.emission;
+        if (saved.ok && saved.emission.id === result.emission.emissionId && saved.emission.version >= result.emission.version) {
+          result.status = saved.emission;
+          result.emission = publicEmission(saved.emission);
+        }
       } catch { /* o resultado de emissão já registrado permanece válido */ }
     }
     return reply(result.ok?200:result.code?.includes('PERMISSION')?403:result.code?.includes('NOT-FOUND')?404:409,result);

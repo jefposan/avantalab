@@ -218,7 +218,8 @@ export default function VendasIntegrado({ initialContext, initialCompanyId }: { 
   const [perfilCadastro, setPerfilCadastro] = useState<Record<string, unknown> | null>(null);
   const [logoUrl, setLogoUrl] = useState('');
   const [corPrimaria, setCorPrimaria] = useState('#003e73');
-  const [documentosFiscais, setDocumentosFiscais] = useState<unknown[]>([]);
+  const [documentosFiscais, setDocumentosFiscais] = useState<{ perfilId: string; documents: unknown[] }>();
+  const documentosFiscaisGenerationRef = useRef(0);
   const [erro, setErro] = useState('');
   const [iframePronto, setIframePronto] = useState(false);
   const [heroPronta, setHeroPronta] = useState(false);
@@ -274,18 +275,18 @@ export default function VendasIntegrado({ initialContext, initialCompanyId }: { 
     iframeRef.current.contentWindow.postMessage({
       type: FISCAL_DOCUMENTS_MESSAGE_TYPE,
       companyId: empresaId,
-      documents: documentosFiscais,
+      documents: documentosFiscais?.perfilId === empresaId ? documentosFiscais.documents : [],
     }, origemPrototipo);
   }, [documentosFiscais, empresaId, iframePronto, origemPrototipo]);
 
   const carregarDocumentosFiscais = useCallback(async (perfilId: string, token: string) => {
-    if (!UUID_PATTERN.test(perfilId)) { setDocumentosFiscais([]); return; }
+    if (activeCompanyRef.current !== perfilId) return;
+    const generation = ++documentosFiscaisGenerationRef.current;
+    if (!UUID_PATTERN.test(perfilId)) return;
     try {
       const documents=await fetchCommercialPages({url:`/api/modulos/vendas/fiscal/documents?companyId=${perfilId}`,key:'documents',token});
-      if(activeCompanyRef.current===perfilId)setDocumentosFiscais(documents);
-    } catch {
-      if(activeCompanyRef.current===perfilId)setDocumentosFiscais([]);
-    }
+      if (activeCompanyRef.current === perfilId && generation === documentosFiscaisGenerationRef.current) setDocumentosFiscais({ perfilId, documents });
+    } catch { /* Mantém a última lista confirmada se a atualização falhar. */ }
   }, []);
 
   const carregarPermissoes = useCallback(async (perfilId: string) => {
@@ -652,12 +653,13 @@ export default function VendasIntegrado({ initialContext, initialCompanyId }: { 
         void (async () => {
           try {
             const { data } = await supabase.auth.getSession();
-            if (!data.session?.access_token) { deliver({ ok: false, message: 'Confirme novamente sua sessão.' }); return; }
+            if (!data.session?.access_token || activeCompanyRef.current !== empresaId) { deliver({ ok: false, message: 'Confirme novamente o perfil e sua sessão.' }); return; }
             const params = new URLSearchParams({ companyId: empresaId });
             const response = await fetch(`/api/modulos/vendas/fiscal/checkout?${params}`, { method: 'POST', headers: { Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: input.action, draftId: input.draftId, originOrderId: input.originOrderId, expectedVersion: input.expectedVersion, expectedCorrectionRevision: input.expectedCorrectionRevision, idempotencyKey: input.idempotencyKey, series: input.series, nextNumber: input.nextNumber }) });
             const payload = await response.json().catch(() => ({ ok: false, message: 'A resposta não pôde ser confirmada. Atualize a situação antes de tentar novamente.' }));
-            if (!['numbering','save-numbering'].includes(input.action)) await carregarDocumentosFiscais(empresaId, data.session.access_token).catch(() => {});
+            if (activeCompanyRef.current !== empresaId) { deliver({ ok: false, message: 'O perfil mudou. Consulte a nota no perfil de origem.' }); return; }
             deliver({ ...payload, ok: response.ok && payload.ok === true });
+            if (!['numbering','save-numbering'].includes(input.action)) void carregarDocumentosFiscais(empresaId, data.session.access_token);
           } catch { deliver({ ok: false, message: 'A conexão foi interrompida. Consulte a situação da nota antes de tentar novamente.' }); }
         })();
         return;
@@ -710,13 +712,22 @@ export default function VendasIntegrado({ initialContext, initialCompanyId }: { 
           try {
             const { data } = await supabase.auth.getSession();
             const token = data.session?.access_token;
-            if (!token) { deliver(false, 'Confirme novamente sua sessão.'); return; }
+            if (!token || activeCompanyRef.current !== empresaId) { deliver(false, 'Confirme novamente o perfil e sua sessão.'); return; }
             const params = new URLSearchParams({ companyId: empresaId });
             const response = await fetch(`/api/modulos/vendas/fiscal/documents?${params}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ document }), cache: 'no-store' });
             const payload = await response.json().catch(() => ({}));
             if (!response.ok || payload.ok !== true) { deliver(false, payload.message || 'Não foi possível preparar a nota avulsa.','',payload); return; }
-            await carregarDocumentosFiscais(empresaId, token);
-            deliver(true, 'Nota fiscal salva para conferência.', String(payload.document?.draftId || ''), {version:payload.document?.version});
+            if (activeCompanyRef.current !== empresaId) { deliver(false, 'O perfil mudou. Consulte a nota no perfil de origem.'); return; }
+            const draftId = String(payload.document?.draftId || '');
+            const version = Number(payload.document?.version);
+            if (!UUID_PATTERN.test(draftId) || (document?.draftId && draftId !== document.draftId)
+              || (document?.saveOnly === true && (!Number.isSafeInteger(version) || version < 1))) {
+              deliver(false, 'O servidor não confirmou a gravação desta nota. Seus dados permanecem no formulário.');
+              return;
+            }
+            deliver(true, 'Nota fiscal salva para conferência.', draftId, { version });
+            // Salvar e emitir atualiza a lista após o checkout, sem duplicar a recarga.
+            if (document?.saveOnly !== false) void carregarDocumentosFiscais(empresaId, token);
           } catch { deliver(false, 'A conexão fiscal foi interrompida. Tente novamente com os mesmos dados.'); }
         })();
         return;
@@ -1286,7 +1297,7 @@ export default function VendasIntegrado({ initialContext, initialCompanyId }: { 
             const payload = await response.json().catch(() => ({}));
             if (!response.ok || payload.ok !== true) { fail(payload.message || 'Não foi possível revisar os dados fiscais da NF-e.',payload); return; }
             destination.postMessage({ type: responseType, requestId, ok: true, emission: payload.emission }, origemPrototipo);
-            await carregarDocumentosFiscais(empresaId, token);
+            if (event.data.saveOnly === true) void carregarDocumentosFiscais(empresaId, token);
             return;
           }
           if (event.data.type === FISCAL_CANCELLATION_REQUEST_TYPE) {

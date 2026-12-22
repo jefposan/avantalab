@@ -1,3 +1,8 @@
+## 3.4.0.196 — Vendas e Serviços: agilizar a emissão da NF-e e abrir os documentos após a autorização
+
+- **Salvar e emitir** aguarda a confirmação da gravação da mesma nota e mostra a etapa atual. A lista fiscal é atualizada em segundo plano após o resultado.
+- A autorização abre automaticamente o card existente com protocolo, DANFE, etiqueta e XML. Pendências e rejeições permanecem no editor.
+
 ## 3.4.0.195 — Vendas e Serviços: liberar NF-e com cartão externo sem CNPJ da instituição
 
 - Na NF-e, cartão de crédito ou débito externo deixa o CNPJ da instituição de pagamento opcional. A emissão com cartão integrado exige o CNPJ e o código de autorização.

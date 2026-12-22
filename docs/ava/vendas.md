@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.195 -->
+<!-- ava-version: 3.4.0.196 -->
+
+> Revisão 3.4.0.196. **Salvar e emitir** primeiro confirma a gravação da própria NF-e e depois solicita o envio. Após a autorização, o card da nota abre automaticamente com o protocolo e as ações de DANFE, etiqueta e XML. Uma rejeição ou retorno pendente aparece na nota para correção ou consulta.
 
 > Revisão 3.4.0.195. Em **Totais e pagamento** da NF-e, selecione o tipo de integração usado na cobrança. Para cartão de crédito ou débito em **Pagamento externo, sem integração**, o CNPJ da instituição e o código de autorização são opcionais. Para cartão integrado, informe ambos com os dados reais da transação. A identificação do marketplace fica em **Detalhes da operação → Intermediador / marketplace**.
 

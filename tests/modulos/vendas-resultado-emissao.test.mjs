@@ -82,7 +82,7 @@ test('concluir emissão abre a nota certa; pendência de cadastro continua na co
  let response,opened=[],reads=[];
  let cache={[emissionId]:{...status,state:'signed',version:5,statusCode:'217',authorized:false}};
  let sync={[emissionId]:{loading:false,message:'',feedback:{title:'NF-e não localizada'}}};
- const scope={exports:{},isNfeAuthorizedState,onCheckout:async()=>response,openFiscalResult:draft=>opened.push(draft),
+ const scope={exports:{},isNfeAuthorizedState,onCheckout:async()=>response,openFiscalResult:(draft,status)=>opened.push({ ...draft, status }),completeActions(){},onEditorSaved(){},
   setRemoteStatuses:update=>{cache=update(cache);},setStatusSync:update=>{sync=update(sync);},
   requestFiscalStatus:(draft,...flags)=>reads.push([draft.emissionId,...flags])};
  vm.runInNewContext(ts.transpileModule(declaration.getText(ast)+'\nexports.run=checkoutAndShowResult;',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,scope);
@@ -92,23 +92,31 @@ test('concluir emissão abre a nota certa; pendência de cadastro continua na co
  opened=[];await scope.exports.run(draft,'save');assert.equal(opened.length,0);
  response={ok:false,emission:{emissionId,state:'submitted',version:5}};await scope.exports.run(draft,'issue');assert.equal(opened.length,0);
  response={ok:false,code:'AV-FISCAL-CHECKOUT-REJECTED',emission:{emissionId,state:'rejected',version:6}};await scope.exports.run(draft,'issue');assert.equal(opened.length,0);
- response={ok:true,draftId:'saved-draft',emission:{emissionId,state:'authorized',version:7}};
- await scope.exports.run({...draft,emissionId},'retry',false);
- assert.equal(cache[emissionId].state,'authorized');
- assert.equal(cache[emissionId].statusCode,'');
+ const authorizedStatus={...status,version:7,state:'danfe_ready',statusCode:'100'};
+ response={ok:true,draftId:'saved-draft',emission:{emissionId,state:'authorized',version:7},status:authorizedStatus};
+ await scope.exports.run({...draft,emissionId},'retry');
+ assert.equal(cache[emissionId].state,'danfe_ready');
+ assert.equal(opened[0].status,authorizedStatus);
+ assert.equal(opened[0].status.artifacts.length,2);
+ assert.equal(cache[emissionId].statusCode,'100');
  assert.equal(sync[emissionId].feedback,undefined);
+ assert.equal(opened.length,1);
+ assert.deepEqual(reads,[]);
+ opened=[];
+
+ response={...response,status:{...authorizedStatus,version:8,state:'canceled'}};
+ await scope.exports.run({...draft,emissionId},'issue');
  assert.equal(opened.length,0);
- assert.deepEqual(reads,[[emissionId]]);
 
  // O checkout traz a confirmação da consulta mesmo se o status detalhado falhar.
  cache[emissionId]={...cache[emissionId],state:'submitted',version:8,authorized:false};
  response={ok:false,code:'AV-NFE-NOT-RECEIVED',statusCode:'217',statusReason:'NF-e não consta na base de dados da SEFAZ',emission:{emissionId,state:'signed',version:9,number:1,series:'1'}};
- await scope.exports.run({...draft,emissionId},'issue',false);
+ await scope.exports.run({...draft,emissionId},'issue');
  assert.equal(cache[emissionId].state,'signed');
  assert.equal(cache[emissionId].statusCode,'217');
  assert.equal(cache[emissionId].statusReason,response.statusReason);
  assert.equal(cache[emissionId].number,1);
- assert.deepEqual(reads,[[emissionId],[emissionId]]);
+ assert.deepEqual(reads,[[emissionId]]);
  assert.equal(opened.length,0);
 });
 
@@ -128,7 +136,7 @@ test('GET nunca consulta SEFAZ; POST explícito consulta e conserva os controles
 test('Consultar situação aponta para a rota fiscal exclusiva e a rejeição retorna sem emissão',async()=>{
  const source=readFileSync('app/vendas/sistema/VendasServicosPrototype.tsx','utf8');
  assert.match(source,/onClick=\{\(\)=>\{setFiscalSaveError\(''\);setFiscalSaveIssue\(null\);pendingFiscalConsultation\.run\(\);\}\}/);
- assert.match(source,/consultation:\{run:\(\)=>requestFiscalStatus\(rejectedDraft,true\)/);
+ assert.match(source,/consultation:\{run:\(\)=>requestFiscalStatus\(rejectedDraft,true,false,undefined,true\)/);
  let submitted=0,record={...status,state:'submitted',recoveryJobs:[]};
  const repository={configured:true,findEmissionStatus:async()=>record};
  const service=createFiscalEmissionStatusService({repository,reconcile:async()=>{record={...record,state:'rejected',statusCode:'588',statusReason:'Rejeição simulada'};}});
@@ -168,7 +176,7 @@ test('reabrir nota carregada conserva documentos e não dispara leitura ou consu
  const fn=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name.text==='FiscalView');
  const declaration=fn.body.statements.find(n=>ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.text==='openFiscalResult'));
  let calls=0,opened,cache={[emissionId]:status};
- const scope={exports:{},resultGenerationRef:{current:0},setEditingDraft(){},setIssueDraft(){},setDetailDraft(){},setSharingFile(){},setFiscalBridgeMessage(){},setResultDraft:value=>opened=value,remoteStatuses:cache,requestFiscalStatus:()=>calls++,requestedEmissionsRef:{current:new Set()},setRemoteStatuses:update=>{cache=update(cache);}};
+ const scope={exports:{},resultGenerationRef:{current:0},setEditingDraft(){},setIssueDraft(){},setDetailDraft(){},setSharingFile(){},setFiscalBridgeMessage(){},setResultDraft:value=>opened=value,remoteStatuses:cache,latestFiscalStatus:draft=>cache[draft.emissionId],requestFiscalStatus:()=>calls++,setRemoteStatuses:update=>{cache=update(cache);}};
  vm.runInNewContext(ts.transpileModule(declaration.getText(ast)+'\nexports.open=openFiscalResult;',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,scope);
  scope.exports.open({id:'draft',emissionId});assert.equal(calls,0);assert.equal(opened.emissionId,emissionId);assert.equal(cache[emissionId].artifacts.length,2);
  scope.exports.open({id:'draft',emissionId},status);assert.equal(calls,0);assert.equal(cache[emissionId].state,'danfe_ready');

@@ -31,6 +31,30 @@ test('uma única ação valida, numera, assina e envia; não encerra como apenas
  const repeat=await f.run();assert.equal(repeat.ok,true);assert.deepEqual(f.calls,['open','validate','number','sign-send']);
 });
 
+test('autorização síncrona evita reler os itens e devolve o estado e os documentos da própria emissão', async () => {
+ const f = fixture('number_reserved');
+ let draftReads = 0;
+ const loadDraft = f.runtime.fiscalDraftRepository.get;
+ f.runtime.fiscalDraftRepository.get = async scope => {
+  draftReads++;
+  return loadDraft(scope);
+ };
+ const artifacts = [{ artifactType:'processed_xml' }, { artifactType:'danfe_pdf' }];
+ f.runtime.statusService = { get: async ({emissionId: id}) => {
+  assert.equal(id, emissionId);
+  return { ok:true, emission: { ...f.getEmission(), state:'danfe_ready', version:9, artifacts, protocolNumber:'135260000000001' } };
+ }};
+ const request = new Request(`https://example.test/checkout?companyId=${companyId}`, {method:'POST',body:JSON.stringify(input)});
+ const response = await handleFiscalCheckoutRequest({request,runtime:f.runtime});
+ const result = await response.json();
+ assert.equal(response.status,200);
+ assert.equal(draftReads,1);
+ assert.equal(result.emission.state,'danfe_ready');
+ assert.equal(result.emission.version,9);
+ assert.equal(result.status.protocolNumber,'135260000000001');
+ assert.deepEqual(result.status.artifacts,artifacts);
+});
+
 test('emite somente a revisão confirmada ao salvar e bloqueia outra revisão antes do envio', async () => {
  for (const competingStep of ['before', 'prepare', 'number', null]) {
   const f = fixture('draft');
