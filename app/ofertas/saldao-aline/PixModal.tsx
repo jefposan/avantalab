@@ -4,7 +4,8 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import CardExpandidoModal from '@/app/components/CardExpandidoModal';
 import styles from './catalog.module.css';
-import { OFFERS_CONTACTS, offerMoney } from '@/app/modules/ofertas/catalog';
+import { offerMoney } from '@/app/modules/ofertas/catalog';
+import { whatsappAgendamentoPedido } from './whatsapp-agendamento';
 import { calcularParcelamento, taxaCartaoSimulada, type TaxaCartao } from '@/app/modules/ofertas/parcelamento-cartao';
 
 type Status = 'PENDING' | 'confirmado' | 'cancelado' | 'em_conferencia';
@@ -181,9 +182,8 @@ export default function PixModal({ oferta, nome, valorCentavos, faturaCartao = f
           <BotaoAcaoCompacto variante="secundario" aria-label="Copiar número do pedido" onClick={()=>void copiarPedido()}>{pedidoCopiado?'Copiado':'Copiar'}</BotaoAcaoCompacto>
           {pedidoCopiado&&<span className={styles.copyFeedback} role="status">Número do pedido copiado.</span>}
         </div>}
-        <a className={styles.whatsapp} href={`${OFFERS_CONTACTS[0].url}?text=${encodeURIComponent(
-          `Olá! Meu pagamento no Saldão Aline foi confirmado. Gostaria de combinar a retirada ou o envio.${pedidoConfirmado ? ` Pedido: ${pedidoConfirmado}.` : ''}`,
-        )}`} target="_blank" rel="noopener noreferrer">Agendar o envio ou retirada</a>
+        {pedidoConfirmado && <a className={styles.whatsapp} href={whatsappAgendamentoPedido(pedidoConfirmado)}
+          target="_blank" rel="noopener noreferrer">Agendar o envio ou retirada</a>}
       </>}
       {status === 'cancelado' && <p role="status"><strong>{metodo === 'PIX' ? 'Pix expirado.' : 'Pagamento encerrado.'}</strong> A reserva foi liberada.</p>}
       {status === 'em_conferencia' && <p role="status">Pagamento em conferência. Entre em contato para acompanhar seu pedido.</p>}

@@ -146,3 +146,15 @@ test('a mensagem mantém a URL completa do anúncio e o link curto abre a mesma 
  assert.equal(response.headers.get('Location'),offerPermalink(id));
  assert.equal((await GET(request,{params:Promise.resolve({codigo:'invalid'})})).status,404);
 });
+
+test('agendamento leva o código do pedido somente ao WhatsApp do administrativo', async () => {
+ const { whatsappAgendamentoPedido } = await import('../../app/ofertas/saldao-aline/whatsapp-agendamento.ts');
+ const codigo = 'ad42b0c6-8e84-4cf2-9315-4af38a3bd9b9';
+ const url = new URL(whatsappAgendamentoPedido(codigo));
+ assert.equal(url.origin + url.pathname, 'https://wa.me/5511987885611');
+ assert.deepEqual(url.searchParams.get('text')?.split('\n\n'), [
+  'Olá! Acabei de concluir a compra no Saldão Aline.',
+  `Código do pedido: ${codigo}`,
+  'Gostaria de combinar a entrega ou a retirada. Podem me ajudar?',
+ ]);
+});

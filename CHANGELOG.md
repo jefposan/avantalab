@@ -1,3 +1,7 @@
+## 3.4.0.192 — Saldão Ofertas: enviar o agendamento da compra ao WhatsApp administrativo
+
+- Na confirmação da compra, **Agendar o envio ou retirada** abre uma mensagem com o código do pedido para o contato administrativo.
+
 ## 3.4.0.186 — Anúncios Marketplace: conferir ofertas idênticas e abrir o anúncio existente
 
 - Permite conferir duplicação sem enviar um anúncio. O aviso de oferta idêntica aponta para o anúncio existente no Mercado Livre.

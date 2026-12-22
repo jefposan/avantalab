@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "20a767f8f45c3b1422432840235f99fda3bdf856",
+  "baseSha": "1e23c48eccbd5f5e0170899f32ea2244d35c58c7",
   "configuracoesAlteradas": [],
   "resumos": {
-    "anuncios": "conferir ofertas idênticas e abrir o anúncio existente"
+    "saldao": "enviar o agendamento da compra ao WhatsApp administrativo"
   }
 }
