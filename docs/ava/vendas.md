@@ -89,6 +89,8 @@ Referências [NT 2025.001 v1.03, regra 805](https://www.nfe.fazenda.gov.br/PORTA
 
 > Revisão 3.4.0.153. Sem impacto operacional.
 
+> Revisão 3.4.0.198-av242: Ao trocar de perfil no AvantaVendas, o aplicativo abre a Sala de Botões do perfil selecionado.
+
 > Revisão 3.4.0.152-av241: Top clientes começa recolhido e usa o mesmo botão Expandir/Recolher do Estoque consignado. Ao expandir um dos dois, o Dashboard rola até o cabeçalho do card ficar abaixo dos filtros fixos. As linhas de Top clientes têm a altura de referência do Estoque consignado.
 
 > Na mesma revisão, a engrenagem da Meta mensal abre Meta do período no Dashboard. Defina o valor e toque em Salvar meta. O card é atualizado sem mudar de tela ou de período; fechar sem salvar mantém a meta anterior.
@@ -319,7 +321,7 @@ Referências [NT 2025.001 v1.03, regra 805](https://www.nfe.fazenda.gov.br/PORTA
 > Revisão 3.4.0.28: Revisão das tentativas de publicação em Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.26: Ajustes na publicação de Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
-<!-- avantavendas-asset-revision: 241 -->
+<!-- avantavendas-asset-revision: 242 -->
 
 > Revisão 3.4.0.25: Recarga da lista de Produtos cadastrados na Gestão Web, sem impacto operacional neste aplicativo.
 
