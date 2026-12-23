@@ -22,6 +22,7 @@ test('o aviso pertence ao botão Novidades antes e depois da mudança de posiç�
     const novidadesVistasPorPerfil = new Map();
     const NOVIDADES_AVANTAVENDAS_DEZEMBRO_2026 = lote;
     const conteudosSecundariosCarregados = true;
+    const trocaContaVendasEmCurso = null;
     ${funcoes}
     ${menu.slice(0, menu.indexOf('\n}\n') + 3)}
     ({ renderMenuMobile, marcarNovidadesVistas });

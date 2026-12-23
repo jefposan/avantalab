@@ -1,3 +1,7 @@
+<!-- ava-version: 3.4.0.205 -->
+
+> Revisão 3.4.0.205. Sem impacto operacional neste ambiente.
+
 <!-- ava-version: 3.4.0.204 -->
 
 > Revisão 3.4.0.204. Em Resultado de vendas, use Origem da venda → APP Saldão para ver compras por Pix ou cartão no aplicativo. Compras antigas ligadas ao pedido do Asaas também aparecem nesse filtro. As vendas registradas manualmente ficam em Venda direta. Em AvantaPreços → Vendas, Buscar pedido do APP Saldão abre o pedido pelo número recebido do comprador. O mês selecionado fica marcado em todas as linhas da tabela.

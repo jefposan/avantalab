@@ -1,3 +1,7 @@
+## 3.4.0.205-av244 - AvantaVendas: recuperar a carga ao trocar de perfil
+
+- A Sala não mostra dados vazios como se estivessem confirmados. O indicador ocupa o lugar do lápis, com novas tentativas em falhas temporárias. Se não recuperar, o card oferece Tentar novamente e, quando houver outra conta, Trocar de perfil.
+
 ## 3.4.0.204 — Anúncios Marketplace e AvantaPreços: identificar a origem APP Saldão e localizar pedidos
 
 - Origem da venda separa APP Saldão de Venda direta, inclusive para compras anteriores por Pix ou cartão vinculadas ao Asaas. O mesmo nome aparece nos detalhes e nos avisos.

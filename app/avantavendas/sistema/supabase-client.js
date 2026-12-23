@@ -459,7 +459,7 @@
     return { ...data, empresa_nome: consulta?.empresa_nome || null };
   }
 
-  async function buscarAcessoVendas(usuarioConfirmado = null) {
+  async function buscarAcessoVendas(usuarioConfirmado = null, contaSolicitada = '') {
     const user = usuarioConfirmado || await currentUser();
     atualizarProgresso('access', 1, 4, 'Identificando seu acesso');
     if (!user) {
@@ -474,7 +474,7 @@
     const [acessosRes, solicitacaoRes, contasDisponiveis] = await Promise.all([
       requireClient().rpc('meus_acessos_vendas_mobile_rpc'),
       requireClient().from('vendas_mobile_solicitacoes_acesso').select('*').eq('user_id', user.id).order('atualizado_em', { ascending: false }).limit(1).maybeSingle(),
-      listarContasVendas().catch(() => []),
+      contaSolicitada ? listarContasVendas() : listarContasVendas().catch(() => []),
     ]);
     if (acessosRes.error) throw acessosRes.error;
     if (solicitacaoRes.error) throw solicitacaoRes.error;
@@ -484,7 +484,9 @@
     try {
       empresaContexto = JSON.parse(localStorage.getItem('avantalab_mobile_sistema_contexto') || 'null')?.empresaId || '';
     } catch { /* preferência inválida */ }
-    const contaContexto = contasDisponiveis.find((conta) => conta.id === contaAtivaId()) || contasDisponiveis[0] || null;
+    const contaContexto = contasDisponiveis.find((conta) => conta.id === (contaSolicitada || contaAtivaId()))
+      || (!contaSolicitada ? contasDisponiveis[0] : null) || null;
+    if (contaSolicitada && !contaContexto) throw new Error('Este perfil não está disponível para este acesso.');
     const vinculosRes = contaContexto?.id
       ? await requireClient().rpc('meus_vinculos_comerciais_vendas_mobile_rpc', { p_conta_id: contaContexto.id })
       : { data: [], error: null };
@@ -536,8 +538,7 @@
     };
   }
 
-  async function listarCatalogoVendas() {
-    const contaId = contaAtivaId();
+  async function listarCatalogoVendas(contaId = contaAtivaId()) {
     if (!contaId) return { produtos: [], pacotes: [] };
     const { data, error } = await carregarTodasPaginas(() => requireClient()
       .from('vendas_mobile_produtos')
@@ -678,11 +679,12 @@
     };
   }
 
-  async function loadAll(contextoPreparado = null) {
+  async function loadAll(contextoPreparado = null, contaSolicitada = '') {
+    const contaNaPartida = contaAtivaId();
     const user = contextoPreparado?.user || await currentUser();
     if (!user) return { user: null, produtos: [], pacotes: [], clientes: [], vendas: [], pagamentos: [], agenda: [], conteudos: null, divulgacaoPastas: [], divulgacaoMateriais: [], moduloAtivo: true };
 
-    const acessoVendas = contextoPreparado?.acessoVendas || await buscarAcessoVendas(user);
+    const acessoVendas = (!contaSolicitada && contextoPreparado?.acessoVendas) || await buscarAcessoVendas(user, contaSolicitada);
     if (!acessoVendas.acesso) {
       atualizarProgresso('data', 1, 1, 'Conta do Vendas não liberada');
       return { user, produtos: [], pacotes: [], clientes: [], vendas: [], pagamentos: [], agenda: [], conteudos: null, divulgacaoPastas: [], divulgacaoMateriais: [], moduloAtivo: true, ...acessoVendas };
@@ -712,16 +714,18 @@
     let contasVendas = Array.isArray(contextoPreparado?.contasVendas)
       ? contextoPreparado.contasVendas
       : (Array.isArray(acessoVendas.contasVendas) ? acessoVendas.contasVendas : await listarContasVendas());
+    if (contaSolicitada && !contasVendas.some((conta) => conta.id === contaSolicitada)) throw new Error('Este perfil não está disponível para este acesso.');
     if (!contasVendas.length) {
       atualizarProgresso('data', 0, 1, 'Preparando sua conta de vendas');
       const contaInicial = await garantirContaVendas();
-      definirContaAtiva(contaInicial.id);
+      if (contaAtivaId() === contaNaPartida) definirContaAtiva(contaInicial.id);
       contasVendas = [contaInicial];
     }
-    let contaId = contextoPreparado?.contaId || contaAtivaId();
+    let contaId = contaSolicitada || contextoPreparado?.contaId || contaAtivaId();
     if (!contasVendas.some((conta) => conta.id === contaId)) contaId = contasVendas[0]?.id || '';
     if (!contaId) throw new Error('Nenhuma conta de vendas está disponível para este acesso.');
-    definirContaAtiva(contaId);
+    // Uma leitura atrasada não pode gravar sua seleção sobre a troca iniciada pelo usuário.
+    if (!contaSolicitada && contaAtivaId() === contaNaPartida) definirContaAtiva(contaId);
     const contaVendasAtiva = contasVendas.find((conta) => conta.id === contaId) || null;
     // Novidades e Divulgação são carregadas depois que a interface é liberada.
     // Elas não podem atrasar produtos, clientes e o acesso à Sala de Botões.
@@ -750,7 +754,7 @@
     const vinculosComerciais = vinculosRes.data || [];
     const vinculoAtivo = vinculosComerciais.find((vinculo) => vinculo.ativo) || null;
     const [catalogoRes, clientesRes, pedidosRes, pagamentosRes, agendaRes, integracaoRes, preferenciasRes] = await Promise.all([
-      acompanharEtapaDados(listarCatalogoVendas(), 'Carregando produtos'),
+      acompanharEtapaDados(listarCatalogoVendas(contaId), 'Carregando produtos'),
       acompanharEtapaDados(carregarTodasPaginas(() => client
         .from('vendas_mobile_clientes')
         .select('*')

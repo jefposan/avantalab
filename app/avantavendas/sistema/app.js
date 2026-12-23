@@ -195,6 +195,7 @@ let timerRetomadaVendas = null;
 let ultimaAtualizacaoRetomadaVendas = 0;
 let sincronizacaoRetomadaAguardandoTela = false;
 let contaLeituraPendenteVendas = '';
+let trocaContaVendasEmCurso = null;
 let complementosAcessoVendasPendente = null;
 let ultimaAtualizacaoComplementosVendas = 0;
 const CONTEXTO_RETOMADA_VENDAS_PREFIXO = 'avantalab.vendas_mobile.retomada.v1.';
@@ -2009,6 +2010,7 @@ function clientesFiltrados() {
 
 function assinaturaVisualSalaBotoes() {
   return JSON.stringify({
+    trocaConta: trocaContaVendasEmCurso?.fase || '',
     temaEscuro: Boolean(state.temaEscuro),
     ordem: itensSalaBotoesOrdenados().map(([id]) => id),
     organizando: Boolean(state.organizandoSalaBotoes),
@@ -2155,7 +2157,7 @@ function render() {
   const cabecalhoAnterior = app.querySelector('.system-header');
   cabecalhoAnterior?.remove();
   app.innerHTML = `
-    <aside class="sidebar ${state.menuAberto ? 'open' : ''}">
+    <aside class="sidebar ${state.menuAberto ? 'open' : ''}" ${trocaContaVendasEmCurso ? 'inert' : ''}>
       <button class="sidebar-brand brand-home" onclick="abrirSalaBotoes()" aria-label="Ir para a sala de botões">${logoVendas()}</button>
       <nav class="side-nav">
         ${tab('dashboard', 'home', 'Dashboard')}
@@ -2174,14 +2176,18 @@ function render() {
     </aside>
     <div class="main-area" data-vendas-aba="${escapeAttr(state.aba)}">
       <div data-system-header-slot></div>
-      <main class="content-area">${renderConteudo()}</main>
+      <main class="content-area">${trocaContaVendasEmCurso
+        ? (trocaContaVendasEmCurso.fase === 'carregando' ? '<p class="troca-conta-status-desktop" role="status">Carregando conta…</p>' : '')
+        : renderConteudo()}</main>
     </div>
     ${state.menuAberto ? renderMenuMobile() : ''}
     ${state.aba === 'novo-pedido' ? `<button class="fab" onclick="abrirCarrinho()">${svgIcon('shopping-cart')}</button>` : ''}
     ${state.agendaFormAberto && state.aba !== 'agenda' ? renderFormularioAgendaVendas() : ''}
+    ${renderErroTrocaContaVendas()}
   `;
   preservarCabecalhoSistema(cabecalhoAnterior, aniversariantesHoje, agendamentosHoje);
   sincronizarNavegacaoInferior();
+  mostrarErroTrocaContaVendas();
   if (preservarRolagemConteudo && rolagemConteudoAnterior > 0) {
     requestAnimationFrame(() => {
       const conteudoAtual = app.querySelector('.content-area');
@@ -2974,13 +2980,20 @@ function renderMenuMobile() {
   const agendamentosHoje = agendamentosHojeVendas();
   const pendenciasVoz = solicitacoesVozPendentes();
   const vozIndisponivel = estaSemRedeVendas();
+  const trocandoConta = Boolean(trocaContaVendasEmCurso);
+  const atalhosInertes = trocandoConta ? 'inert' : '';
+  const controleOrganizar = trocandoConta
+    ? (trocaContaVendasEmCurso.fase === 'carregando'
+      ? '<span class="troca-conta-status-sala" role="status"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i>Carregando conta…</span>'
+      : '')
+    : `<button type="button" class="mobile-menu-organize" onclick="alternarOrganizacaoSalaBotoes()" aria-label="${organizando ? 'Concluir organização da sala' : 'Organizar sala'}" title="${organizando ? 'Concluir' : 'Organizar sala'}">${iconeOrganizarSala(organizando)}</button>`;
   return `<section class="mobile-menu is-loading-images" aria-label="Menu principal" aria-busy="true">
     <header class="mobile-menu-header${agendamentosHoje.length ? ' has-agenda-alert' : ''}"><div class="mobile-menu-brand">${logoVendas()}</div><div class="system-header-actions">${acoesCabecalhoSistema(aniversariantesHoje, agendamentosHoje)}</div></header>
-    ${pendenciasVoz.length ? `<button type="button" class="mobile-voice-pending-notice" onclick="abrirPendenciasSolicitacaoVoz()" aria-label="${pendenciasVoz.length} solicitação${pendenciasVoz.length === 1 ? '' : 'ões'} por voz pendente${pendenciasVoz.length === 1 ? '' : 's'}">
+    ${pendenciasVoz.length ? `<button type="button" ${atalhosInertes} class="mobile-voice-pending-notice" onclick="abrirPendenciasSolicitacaoVoz()" aria-label="${pendenciasVoz.length} solicitação${pendenciasVoz.length === 1 ? '' : 'ões'} por voz pendente${pendenciasVoz.length === 1 ? '' : 's'}">
       <span class="mobile-voice-pending-icon">${svgIconEstavel('mic')}</span><span><b>${pendenciasVoz.length} solicitação${pendenciasVoz.length === 1 ? '' : 'ões'} pendente${pendenciasVoz.length === 1 ? '' : 's'}</b><small>Toque para concluir ou cancelar</small></span><i aria-hidden="true">${pendenciasVoz.length}</i>
     </button>` : ''}
-    <div class="mobile-menu-grid-wrap${organizando ? ' is-organizing' : ''}"><div class="mobile-menu-organize-row"><span class="mobile-menu-organize-instruction" aria-live="polite" ${organizando ? '' : 'hidden'}>Segure e arraste. As setas também movem.</span><button type="button" class="mobile-menu-organize" onclick="alternarOrganizacaoSalaBotoes()" aria-label="${organizando ? 'Concluir organização da sala' : 'Organizar sala'}" title="${organizando ? 'Concluir' : 'Organizar sala'}">${iconeOrganizarSala(organizando)}</button></div><div class="mobile-menu-grid">${itens.map(([idAba, arquivo, label]) => `<button type="button" data-sala-botao="${idAba}" class="mobile-menu-card${organizando ? ' is-organizable' : ''}" ${organizando ? `aria-roledescription="item reordenável" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown" onpointerdown="iniciarArrasteSalaBotoes(event,'${idAba}')" onpointermove="moverArrasteSalaBotoes(event)" onpointerup="finalizarArrasteSalaBotoes(event)" onpointercancel="finalizarArrasteSalaBotoes(event)" onkeydown="moverSalaBotoesTeclado(event,'${idAba}')"` : `onclick="setAba('${idAba}')"`}><img src="./assets/menu/${arquivo}" alt="${label}" decoding="sync" fetchpriority="high" onerror="this.closest('.mobile-menu-card')?.classList.add('image-failed')" /><span class="mobile-menu-card-fallback" aria-hidden="true">${escapeHtml(label)}</span>${renderContadorNovidades(idAba)}</button>`).join('')}</div></div>
-    <div class="mobile-menu-assistance${state.solicitacaoVozAtiva ? ' has-voice-command' : ''}">
+    <div class="mobile-menu-grid-wrap${organizando ? ' is-organizing' : ''}"><div class="mobile-menu-organize-row"><span class="mobile-menu-organize-instruction" aria-live="polite" ${organizando ? '' : 'hidden'}>Segure e arraste. As setas também movem.</span>${controleOrganizar}</div><div class="mobile-menu-grid" ${atalhosInertes}>${itens.map(([idAba, arquivo, label]) => `<button type="button" data-sala-botao="${idAba}" class="mobile-menu-card${organizando ? ' is-organizable' : ''}" ${organizando ? `aria-roledescription="item reordenável" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown" onpointerdown="iniciarArrasteSalaBotoes(event,'${idAba}')" onpointermove="moverArrasteSalaBotoes(event)" onpointerup="finalizarArrasteSalaBotoes(event)" onpointercancel="finalizarArrasteSalaBotoes(event)" onkeydown="moverSalaBotoesTeclado(event,'${idAba}')"` : `onclick="setAba('${idAba}')"`}><img src="./assets/menu/${arquivo}" alt="${label}" decoding="sync" fetchpriority="high" onerror="this.closest('.mobile-menu-card')?.classList.add('image-failed')" /><span class="mobile-menu-card-fallback" aria-hidden="true">${escapeHtml(label)}</span>${renderContadorNovidades(idAba)}</button>`).join('')}</div></div>
+    <div class="mobile-menu-assistance${state.solicitacaoVozAtiva ? ' has-voice-command' : ''}" ${atalhosInertes}>
       <button type="button" class="mobile-ava-card" onclick="abrirChatIAVendas()">
         <span class="mobile-ava-logo" role="img" aria-label="Ava"></span>
         <span>Pergunte para a Ava...</span>
@@ -3009,7 +3022,7 @@ function renderMenuMobile() {
         </aside>
       </div>` : ''}
     </div>
-    <div class="mobile-menu-bottom"><button class="mobile-menu-wide" onclick="setAba('configuracoes')"><img src="./assets/menu/13_Configurações.png" alt="Configurações" decoding="sync" fetchpriority="high" /></button><button class="mobile-menu-wide" onclick="sairMenuMobile()"><img src="./assets/menu/14_Sair.png" alt="Sair" decoding="sync" fetchpriority="high" /></button></div>
+    <div class="mobile-menu-bottom" ${atalhosInertes}><button class="mobile-menu-wide" onclick="setAba('configuracoes')"><img src="./assets/menu/13_Configurações.png" alt="Configurações" decoding="sync" fetchpriority="high" /></button><button class="mobile-menu-wide" onclick="sairMenuMobile()"><img src="./assets/menu/14_Sair.png" alt="Sair" decoding="sync" fetchpriority="high" /></button></div>
   </section>`;
 }
 
@@ -3516,6 +3529,7 @@ function sincronizarNavegacaoInferior() {
     return;
   }
   if (atual?.dataset.assinatura === assinatura) {
+    atual.inert = Boolean(trocaContaVendasEmCurso);
     if (atual.parentElement !== destino) {
       destino.appendChild(atual);
       // Após reconstruir o conteúdo, estabelecer a posição anterior antes do
@@ -3528,6 +3542,7 @@ function sincronizarNavegacaoInferior() {
   if (atual) atual.remove();
   destino.insertAdjacentHTML('beforeend', renderNavegacaoInferior());
   navegacaoInferiorPersistida = document.getElementById('vendas-bottom-nav');
+  if (navegacaoInferiorPersistida) navegacaoInferiorPersistida.inert = Boolean(trocaContaVendasEmCurso);
   navegacaoInferiorPersistida?.setAttribute('data-assinatura', assinatura);
 }
 
@@ -3608,6 +3623,7 @@ function abrirAcoesRapidas() {
 async function sairSistema(destinoForcado = '') {
   if (sairSistema.emCurso) return;
   sairSistema.emCurso = true;
+  trocaContaVendasEmCurso = null;
   if (document.getElementById('sheetBackdrop')?.__aoFecharDivulgacaoRapida) fecharSheet(null, true);
   revisaoContaVendasAtiva += 1;
   const destinoLogout = destinoForcado || (origemAcessoVendas() === 'gestao' ? '/?entrar=1' : '/avantavendas?entrar=1');
@@ -4542,7 +4558,8 @@ function podeAplicarDadosRetomadaVendas() {
     && state.aba !== 'novo-pedido' && !state.agendaFormAberto && !state.agendaItemMovendo && !state.organizandoSalaBotoes && !arrasteCardsConfiguracoes;
 }
 
-async function carregarDadosBackend(mostrarCarregamento = true, manterPreparacaoAteRecursos = false, preservarTelaAtual = false, retomada = false) {
+async function carregarDadosBackend(mostrarCarregamento = true, manterPreparacaoAteRecursos = false, preservarTelaAtual = false, retomada = false, troca = null) {
+  if (trocaContaVendasEmCurso && trocaContaVendasEmCurso !== troca) return;
   const revisaoAoIniciar = revisaoDadosOperacionais;
   const revisaoContaAoIniciar = revisaoContaVendasAtiva;
   const contaAoIniciar = contaVendasDoContextoAtual();
@@ -4553,8 +4570,12 @@ async function carregarDadosBackend(mostrarCarregamento = true, manterPreparacao
   try {
     const contextoPreparado = contextoAberturaVendas;
     contextoAberturaVendas = null;
-    let dados = await comLimiteDeTempo(window.VendasDb.loadAll(contextoPreparado));
-    if (dados.user) {
+    let dados = await comLimiteDeTempo(troca
+      ? window.VendasDb.loadAll(null, troca.contaId)
+      : window.VendasDb.loadAll(contextoPreparado));
+    if (troca && !dados.user) throw Object.assign(new Error('Sessão expirada.'), { status: 401 });
+    if (troca && (!dados.acesso || dados.contaVendasAtiva?.id !== troca.contaId)) throw new Error('Não foi possível confirmar o acesso a este perfil.');
+    if (dados.user && !troca) {
       const pendente = JSON.parse(localStorage.getItem('avantalab.vendas_mobile.solicitacao_pendente') || 'null');
       if (pendente?.codigo && pendente?.nome) {
         await comLimiteDeTempo(window.VendasDb.solicitarAcesso(pendente));
@@ -4623,14 +4644,19 @@ async function carregarDadosBackend(mostrarCarregamento = true, manterPreparacao
       state.contasVendas = dados.contasVendas || [];
       state.contaVendasAtiva = dados.contaVendasAtiva || null;
       state.perfisFinanceiros = dados.perfisFinanceiros || [];
-      await window.VendasDb.assinarAtualizacoesCatalogo?.(agendarAtualizacaoCatalogoPublicado, dados.user);
+      const assinaturaCatalogo = window.VendasDb.assinarAtualizacoesCatalogo?.(agendarAtualizacaoCatalogoPublicado, dados.user);
+      if (!troca) await assinaturaCatalogo;
+      else void Promise.resolve(assinaturaCatalogo).catch((erro) => console.warn('Não foi possível observar o catálogo.', erro));
       if (!contextoContaVendasPermaneceAtual(revisaoContaAoIniciar, contaDaResposta)) return;
-      await salvarCacheVendas();
+      if (!troca) await salvarCacheVendas();
+      else void salvarCacheVendas();
       if (requisicaoAtual !== requisicaoCarregamentoBackendVendas || !contextoContaVendasPermaneceAtual(revisaoContaAoIniciar, contaDaResposta)) return;
       ultimaAtualizacaoRetomadaVendas = Date.now();
       contaLeituraPendenteVendas = '';
+      if (troca) return true;
     }
   } catch (error) {
+    if (troca) throw error;
     if (requisicaoAtual !== requisicaoCarregamentoBackendVendas || !contextoContaVendasPermaneceAtual(revisaoContaAoIniciar, contaAoIniciar)) return;
     console.error(error);
     if (retomada && state.autenticado && !erroSessaoExpiradaVendas(error)
@@ -4644,16 +4670,19 @@ async function carregarDadosBackend(mostrarCarregamento = true, manterPreparacao
     if (!preservarTelaAtual) state.autenticado = false;
     erroDesteCarregamento = traduzErro(error);
   } finally {
-    if (requisicaoAtual !== requisicaoCarregamentoBackendVendas) return;
-    carregandoBackend = false;
-    if (!retomada) {
-      provedorOAuthNativoPendente = '';
-      limparLoginSocialPendenteVendas();
+    if (!troca && requisicaoAtual !== requisicaoCarregamentoBackendVendas) return;
+    // A troca mantém a Sala visível; seu coordenador decide sucesso ou recuperação.
+    if (!troca) {
+      carregandoBackend = false;
+      if (!retomada) {
+        provedorOAuthNativoPendente = '';
+        limparLoginSocialPendenteVendas();
+      }
+      if (!retomada || !state.autenticado || !state.acessoVendas || state.premiumVendasBloqueado || state.moduloVendasAtivo === false || podeAplicarDadosRetomadaVendas()) render();
+      else sincronizacaoRetomadaAguardandoTela = true;
+      if (!manterPreparacaoAteRecursos) liberarAlturaPreparacao();
+      if (erroDesteCarregamento) toast(erroDesteCarregamento, { tipo: 'erro' });
     }
-    if (!retomada || !state.autenticado || !state.acessoVendas || state.premiumVendasBloqueado || state.moduloVendasAtivo === false || podeAplicarDadosRetomadaVendas()) render();
-    else sincronizacaoRetomadaAguardandoTela = true;
-    if (!manterPreparacaoAteRecursos) liberarAlturaPreparacao();
-    if (erroDesteCarregamento) toast(erroDesteCarregamento, { tipo: 'erro' });
   }
 }
 
@@ -4730,6 +4759,7 @@ function agendarAtualizacaoCatalogoPublicado() {
 }
 
 async function atualizarCatalogoPublicadoAutomaticamente() {
+  if (trocaContaVendasEmCurso) return;
   if (atualizacaoCatalogoEmAndamento || !backendAtivo || !state.autenticado) return;
   if (carregandoBackend || preparandoRecursosSala) {
     agendarAtualizacaoCatalogoPublicado();
@@ -8721,14 +8751,85 @@ function salvarNomeEmpresaComprovantes() {
 
 async function trocarContaVendas(contaId) {
   if (!contaId || contaId === state.contaVendasAtiva?.id) return;
+  trocaContaVendasEmCurso = null;
+  window.VendasDb.definirContaAtiva(contaId);
+  prepararTrocaContaVendas(contaId);
+  requisicaoCarregamentoBackendVendas += 1;
+  carregandoBackend = false;
+  const troca = { contaId, revisao: revisaoContaVendasAtiva, fase: 'carregando', executando: false };
+  trocaContaVendasEmCurso = troca;
+  await carregarContaSelecionadaVendas(troca);
+}
+
+async function carregarContaSelecionadaVendas(troca = trocaContaVendasEmCurso) {
+  const atual = () => trocaContaVendasEmCurso === troca && state.autenticado
+    && contextoContaVendasPermaneceAtual(troca.revisao, troca.contaId);
+  if (!troca || troca.executando || trocaContaVendasEmCurso !== troca || !state.autenticado
+      || troca.revisao !== revisaoContaVendasAtiva || state.contaVendasAtiva?.id !== troca.contaId) return;
+  // Entre tentativas, outra aba pode ter alterado a seleção persistida.
+  if (!atual()) window.VendasDb.definirContaAtiva(troca.contaId);
+  troca.executando = true;
+  troca.fase = 'carregando';
+  render();
   try {
-    window.VendasDb.definirContaAtiva(contaId);
-    prepararTrocaContaVendas(contaId);
-    await carregarDadosBackend(true, false, true);
-    toast(`Conta ${state.contaVendasAtiva?.nome || 'de vendas'} carregada.`);
-  } catch (error) {
-    toast(traduzErro(error), { tipo: error?.persistenciaPendente ? "informacao" : "erro" });
+    const esperas = [0, 750, 1600];
+    for (const espera of esperas) {
+      if (espera) await new Promise((resolve) => window.setTimeout(resolve, espera));
+      if (!atual()) return;
+      if (navigator.onLine === false) break;
+      try {
+        const carregou = await carregarDadosBackend(false, false, true, false, troca);
+        if (!atual()) return;
+        if (!carregou) break;
+        trocaContaVendasEmCurso = null;
+        render();
+        if (!state.premiumVendasBloqueado && state.moduloVendasAtivo !== false) {
+          void carregarConteudosSecundariosVendas(false).catch(() => {});
+        }
+        return;
+      } catch (erro) {
+        if (!atual()) return;
+        if (Number(erro?.status) === 401 || erroSessaoExpiradaVendas(erro)) {
+          trocaContaVendasEmCurso = null;
+          invalidarSessaoRetomadaVendas();
+          return;
+        }
+        const status = Number(erro?.status);
+        if (status === 403 || !(erroTemporarioPersistencia(erro) || status === 429 || status >= 500)) break;
+      }
+    }
+    if (!atual()) return;
+    troca.fase = 'erro';
+    render();
+  } finally {
+    troca.executando = false;
+    if (trocaContaVendasEmCurso === troca && state.autenticado && troca.fase === 'carregando' && !atual()) {
+      troca.fase = 'erro';
+      render();
+    }
   }
+}
+
+function renderErroTrocaContaVendas() {
+  if (trocaContaVendasEmCurso?.fase !== 'erro') return '';
+  const outroPerfil = (state.contasVendas || []).some((conta) => conta.id !== trocaContaVendasEmCurso.contaId);
+  return `<dialog id="erroTrocaContaVendas" class="troca-conta-dialog" aria-labelledby="erroTrocaContaTitulo" oncancel="event.preventDefault()">
+    <span class="troca-conta-dialog-icon">${svgIconEstavel('alert-circle')}</span>
+    <h2 id="erroTrocaContaTitulo">Não foi possível carregar esta conta</h2>
+    <button type="button" class="primary" autofocus onclick="carregarContaSelecionadaVendas()">Tentar novamente</button>
+    ${outroPerfil ? '<button type="button" class="ghost" onclick="abrirSeletorRecuperacaoVendas()">Trocar de perfil</button>' : ''}
+  </dialog>`;
+}
+
+function mostrarErroTrocaContaVendas() {
+  const dialogo = document.getElementById('erroTrocaContaVendas');
+  if (dialogo && !dialogo.open && !document.getElementById('sheetBackdrop')) dialogo.showModal();
+}
+
+function abrirSeletorRecuperacaoVendas() {
+  if (!(state.contasVendas || []).some((conta) => conta.id !== trocaContaVendasEmCurso?.contaId)) return;
+  document.getElementById('erroTrocaContaVendas')?.close();
+  abrirContasVendas();
 }
 
 function abrirContasVendas() {
@@ -8749,10 +8850,8 @@ async function criarContaVendas() {
   if (nome.length < 2) { abrirAvisoSobreSheetVendas('Nome do perfil necessário', 'Informe o nome do perfil de vendas.', 'novaContaVendasNome'); return; }
   try {
     const conta = await window.VendasDb.criarContaVendas(nome, empresaId || null);
-    window.VendasDb.definirContaAtiva(conta.id);
-    prepararTrocaContaVendas(conta.id);
-    await carregarDadosBackend(true, false, true);
-    toast('Perfil de vendas criado e selecionado.');
+    if (!state.contasVendas.some((perfil) => perfil.id === conta.id)) state.contasVendas = [...state.contasVendas, conta];
+    await trocarContaVendas(conta.id);
   } catch (error) { abrirAvisoSobreSheetVendas('Não foi possível criar o perfil', traduzErro(error), 'novaContaVendasNome'); }
 }
 
@@ -13255,6 +13354,7 @@ function fecharSheet(evento = null, descartarRetorno = false) {
   if (sheetAtual?.__recebimentosOrigem?.isConnected) sheetAtual.__recebimentosOrigem.focus({ preventScroll: true });
   if (!descartarRetorno && sheetAtual?.__origemAtalhoSala?.isConnected) sheetAtual.__origemAtalhoSala.focus({ preventScroll: true });
   if (sincronizacaoRetomadaAguardandoTela) agendarRetomadaVendas();
+  if (!descartarRetorno && trocaContaVendasEmCurso?.fase === 'erro') queueMicrotask(mostrarErroTrocaContaVendas);
 }
 
 function escapeHtml(v) {
@@ -13344,6 +13444,7 @@ function invalidarSessaoRetomadaVendas() {
 
 async function sincronizarAoReconectarVendas() {
   if (retomadaVendasPendente) return retomadaVendasPendente;
+  if (trocaContaVendasEmCurso) return;
   if (!backendAtivo || !navigator.onLine || !state.autenticado || !state.acessoVendas
     || document.visibilityState === 'hidden' || carregandoBackend || preparandoRecursosSala
     || loginSocialPendente || concluindoOAuthNativoVendas || processandoRetornoOAuthNativoVendas) return;
@@ -13411,7 +13512,13 @@ function observarRetomadaVendas() {
   if (solicitacaoVendasAguardandoAprovacao()) agendarAtualizacaoVinculoAprovado();
 }
 
-window.addEventListener('online', observarRetomadaVendas);
+window.addEventListener('online', () => {
+  if (trocaContaVendasEmCurso?.fase === 'erro') {
+    if (!document.getElementById('sheetBackdrop')) void carregarContaSelecionadaVendas();
+    return;
+  }
+  observarRetomadaVendas();
+});
 window.addEventListener('offline', () => {
   modoOfflineVendas = true;
   atualizarAcoesCabecalhoSistemaVendas();
@@ -13532,6 +13639,8 @@ window.carregarMaisClientesPagamentos = carregarMaisClientesPagamentos;
 window.abrirPagamentoClienteDetalhe = abrirPagamentoClienteDetalhe;
 window.alterarStatusCliente = alterarStatusCliente;
 window.abrirDetalhesCliente = abrirDetalhesCliente;
+window.carregarContaSelecionadaVendas = carregarContaSelecionadaVendas;
+window.abrirSeletorRecuperacaoVendas = abrirSeletorRecuperacaoVendas;
 window.carregarMaisDetalhesCliente = carregarMaisDetalhesCliente;
 window.voltarParaDetalhesCliente = voltarParaDetalhesCliente;
 window.abrirPedidoCliente = abrirPedidoCliente;

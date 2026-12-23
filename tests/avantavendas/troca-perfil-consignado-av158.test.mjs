@@ -9,11 +9,12 @@ const app = readFileSync(resolve(raiz, 'app/avantavendas/sistema/app.js'), 'utf8
 
 test('a troca abre a sala do perfil selecionado antes da carga, inclusive ao voltar para uma conta anterior', async () => {
   const trecho = (de, ate) => app.slice(app.indexOf(de), app.indexOf(ate, app.indexOf(de)));
-  const estado = { aba: 'clientes', menuAberto: false, busca: 'pesquisa anterior', contasVendas: [{ id: 'a' }, { id: 'b' }], contaVendasAtiva: { id: 'a' } };
+  const estado = { autenticado: true, aba: 'clientes', menuAberto: false, busca: 'pesquisa anterior', contasVendas: [{ id: 'a' }, { id: 'b' }], contaVendasAtiva: { id: 'a' } };
   const cargas = [];
   const rolagens = [];
   const contexto = {
     state: estado, revisaoContaVendasAtiva: 0, revisaoNavegacaoManual: 0,
+    trocaContaVendasEmCurso: null, requisicaoCarregamentoBackendVendas: 0, carregandoBackend: false,
     rolagemPorAba: { clientes: 300 }, timerPreferenciasServidor: null,
     requisicaoConteudosSecundariosVendas: 0, requisicaoAtualizacaoDivulgacao: 0,
     sessionStorage: { removeItem: () => {} },
@@ -22,8 +23,12 @@ test('a troca abre a sala do perfil selecionado antes da carga, inclusive ao vol
     cancelarGestoAtualizacaoDivulgacao: () => {}, limparSelecaoMateriaisDivulgacao: () => {},
     encerrarPreparoArquivoMaterialDivulgacao: () => {},
     rolarConteudoPrincipalVendas: (y) => rolagens.push(y),
-    carregarDadosBackend: async (...args) => {
-      cargas.push([estado.contaVendasAtiva.id, estado.aba, estado.menuAberto, ...args]);
+    navigator: { onLine: true }, render: () => {},
+    contextoContaVendasPermaneceAtual: (revisao, contaId) => contexto.revisaoContaVendasAtiva === revisao && estado.contaVendasAtiva.id === contaId,
+    carregarConteudosSecundariosVendas: async () => {},
+    carregarDadosBackend: async (visivel, manter, preservar, retomada, troca) => {
+      cargas.push([troca.contaId, estado.aba, estado.menuAberto, visivel, manter, preservar, retomada]);
+      return true;
     },
     toast: () => {}, traduzErro: (erro) => { throw erro; },
   };
@@ -38,11 +43,11 @@ test('a troca abre a sala do perfil selecionado antes da carga, inclusive ao vol
   assert.equal(estado.aba, 'produtos');
   await contexto.trocarContaVendas('a');
   assert.deepEqual(cargas, [
-    ['b', 'dashboard', true, true, false, true],
-    ['a', 'dashboard', true, true, false, true],
+    ['b', 'dashboard', true, false, false, true, false],
+    ['a', 'dashboard', true, false, false, true, false],
   ]);
   assert.deepEqual(rolagens, [0, 0]);
-  assert.match(app, /async function criarContaVendas\(\)[\s\S]*?prepararTrocaContaVendas\(conta\.id\);\s*await carregarDadosBackend/);
+  assert.match(app, /async function criarContaVendas\(\)[\s\S]*?await trocarContaVendas\(conta\.id\)/);
 });
 
 test('troca de perfil limpa dados visíveis e invalida respostas do perfil anterior', () => {
@@ -65,7 +70,7 @@ test('troca de perfil limpa dados visíveis e invalida respostas do perfil anter
   assert.match(app, /function contextoContaVendasPermaneceAtual\(revisao, contaId\)/);
   assert.match(app, /if \(!contextoContaVendasPermaneceAtual\(revisaoContaAoIniciar, contaAoIniciar\)\) return;/);
   assert.match(app, /async function atualizarCatalogoPublicadoAutomaticamente\(\)[\s\S]*contextoContaVendasPermaneceAtual\(revisaoContaAoIniciar, contaAoIniciar\)/);
-  assert.match(app, /window\.VendasDb\.definirContaAtiva\(contaId\);\s*prepararTrocaContaVendas\(contaId\);\s*await carregarDadosBackend/s);
+  assert.match(app, /window\.VendasDb\.definirContaAtiva\(contaId\);\s*prepararTrocaContaVendas\(contaId\);[\s\S]*?await carregarContaSelecionadaVendas\(troca\)/);
 });
 
 test('pedido gerado do consignado permite selecionar uma data passada ou atual', () => {

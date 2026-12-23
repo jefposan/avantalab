@@ -105,6 +105,7 @@ function fluxoRetomada(plataforma = 'web') {
     Date: class extends Date { static now() { return agora; } },
     state: { autenticado: true, acessoVendas: {}, usuario: { id: 'jeff' }, contaVendasAtiva: { id: 'bora' }, moduloVendasAtivo: true, aba: 'clientes', menuAberto: false, agendaItens: [], produtos: ['existente'] },
     backendAtivo: true, modoOfflineVendas: false, carregandoBackend: false, preparandoRecursosSala: false,
+    trocaContaVendasEmCurso: null,
     loginSocialPendente: '', concluindoOAuthNativoVendas: false, processandoRetornoOAuthNativoVendas: false,
     revisaoContaVendasAtiva: 1, revisaoNavegacaoManual: 0, revisaoDadosOperacionais: 0,
     ultimaAtualizacaoRetomadaVendas: 0, retomadaVendasPendente: null, timerRetomadaVendas: null,

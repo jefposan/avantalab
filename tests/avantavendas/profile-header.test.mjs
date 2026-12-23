@@ -89,7 +89,7 @@ test('nomes de perfil continuam escapados em texto e atributos', () => {
 });
 
 test('Sala de Botões reutiliza as mesmas ações universais do cabeçalho', () => {
-  const menu = fonte.slice(fonte.indexOf('function renderMenuMobile()'), fonte.indexOf('function renderMenuMobile()') + 1200);
+  const menu = fonte.slice(fonte.indexOf('function renderMenuMobile()'), fonte.indexOf('let carregamentoSolicitacaoVozVendas'));
   assert.match(menu, /acoesCabecalhoSistema\(aniversariantesHoje, agendamentosHoje\)/);
   assert.doesNotMatch(fonte.slice(inicio, fim), /mostrarTrocaPerfil/);
 });

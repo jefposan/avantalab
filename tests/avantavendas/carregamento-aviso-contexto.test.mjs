@@ -7,6 +7,7 @@ const trecho = fonte.slice(fonte.indexOf('async function carregarDadosBackend(')
 function ambiente() {
   const avisos = []; let tentativas = 0;
   const ctx = vm.createContext({
+    trocaContaVendasEmCurso: null,
     revisaoDadosOperacionais: 0, revisaoContaVendasAtiva: 0, requisicaoCarregamentoBackendVendas: 0,
     contaVendasDoContextoAtual: () => 'conta', contextoContaVendasPermaneceAtual: () => true,
     carregandoBackend: false, contextoAberturaVendas: null, state: { autenticado: true, acessoVendas: {} },

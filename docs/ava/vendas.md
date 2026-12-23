@@ -1,3 +1,7 @@
+<!-- ava-version: 3.4.0.205 -->
+
+> Revisão 3.4.0.205-av244: Na troca de conta, Carregando conta… toma temporariamente o lugar do lápis na Sala de Botões. Se a carga falhar, use Tentar novamente ou, quando existir outro perfil disponível, Trocar de perfil. Uma falha de rede não significa que a conta esteja vazia.
+
 <!-- ava-version: 3.4.0.204 -->
 
 > Revisão 3.4.0.204. Sem impacto operacional em Vendas e Serviços ou AvantaVendas.
@@ -329,7 +333,7 @@ Referências [NT 2025.001 v1.03, regra 805](https://www.nfe.fazenda.gov.br/PORTA
 > Revisão 3.4.0.28: Revisão das tentativas de publicação em Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.26: Ajustes na publicação de Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
-<!-- avantavendas-asset-revision: 243 -->
+<!-- avantavendas-asset-revision: 244 -->
 
 > Revisão 3.4.0.25: Recarga da lista de Produtos cadastrados na Gestão Web, sem impacto operacional neste aplicativo.
 

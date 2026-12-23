@@ -26,6 +26,7 @@ function ambiente() {
   const ctx = vm.createContext({
     state: { menuAberto: true, aba: 'dashboard', atalhoInferiorEsquerdo: 'tema', atalhoInferiorDireito: 'agenda' },
     acaoNavegacaoInferiorEmCurso: '', navegacaoInferiorPersistida: null,
+    trocaContaVendasEmCurso: null,
     app: { querySelector: () => area }, iconeNavegacaoInferior: () => '<svg></svg>',
     document: { getElementById: () => nav, querySelector: () => nav ? indicador : null },
   });

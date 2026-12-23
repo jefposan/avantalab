@@ -1,9 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "70ef810df3e9adcbcd0bff4dc30c12ef094906d0",
+  "baseSha": "cab55df2eb2e7ba79de5721bfc427df9649a5b49",
   "configuracoesAlteradas": [],
   "resumos": {
-    "anuncios": "identificar as vendas do APP Saldão, buscar pelo número do pedido e destacar o mês selecionado",
-    "avantaprecos": "identificar as vendas do APP Saldão, buscar pelo número do pedido e destacar o mês selecionado"
+    "avantavendas": "recuperar a carga ao trocar de perfil sem deslocar a Sala de Botões"
   }
 }
