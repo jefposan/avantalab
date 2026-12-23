@@ -38,7 +38,7 @@ function editorFor(opened, onCreated) {
     exports: {}, savingFiscal: false, fiscalAuthorized: false, finishBusyRef: {current:false}, setFiscalSaveTitle(){},
     setSavePhase(){}, setFiscalSaveError(){}, setFiscalSaveIssue(){}, fiscalOnly:false,
     orderReady:true, fiscalAttemptLocked:false, correction:null, fiscalEditor:null,
-    initialRecord: null,
+    initialRecord: null, recipient: { loading: false },
     savedRecordRef:{current:{persistence:{operationId:opened.id, version:opened.version}}},
     draftIdentity:{id:'2026/1',persistenceKey:'sessao-b-confirmar'},
     clientName:customer.legalName, selectedClient:customer, noteFields:{priceTableId:'standard'},

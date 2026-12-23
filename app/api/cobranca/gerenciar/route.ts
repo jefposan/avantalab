@@ -1,3 +1,4 @@
+import { reunirFaturasDeVigencia } from '../../../../supabase/functions/_shared/faturas-vigencia';
 import { NextResponse } from 'next/server';
 import { notificarAcessosModulos } from '@/app/lib/navegacao-acessos-servidor';
 import {
@@ -473,7 +474,7 @@ export async function DELETE(request: Request) {
 
   const { data: local } = await acesso.db
     .from('assinaturas')
-    .select('status, ciclo, trial_fim, valido_ate, gateway_subscription_id')
+    .select('id, status, ciclo, trial_fim, valido_ate, gateway_subscription_id')
     .eq('empresa_id', empresaId)
     .maybeSingle();
   if (!local) return NextResponse.json({ erro: true, mensagem: 'Assinatura não encontrada.' }, { status: 404 });
@@ -493,8 +494,19 @@ export async function DELETE(request: Request) {
       }, { status: 502 });
     }
     if (preservarPeriodoPago) {
+      const { data: registradas, error: erroFaturas } = await acesso.db.from('assinatura_faturas')
+            .select('id:gateway_payment_id,dueDate:vencimento,status')
+            .eq('assinatura_id', local.id)
+            .eq('empresa_id', empresaId)
+            .eq('gateway_subscription_id', local.gateway_subscription_id);
+      if (erroFaturas) {
+        return NextResponse.json({
+          erro: true,
+          mensagem: 'Não foi possível confirmar o período já pago. Nenhum cancelamento foi realizado.',
+        }, { status: 502 });
+      }
       acessoAte = calcularFimPeriodoPago(
-        cobrancas.data?.data || [],
+        reunirFaturasDeVigencia(cobrancas.data?.data || [], registradas || []),
         local.ciclo === 'anual' ? 'anual' : 'mensal',
         local.valido_ate,
       );

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "cf074c1a2b6bd8bf2d714b3568ea59788d3d8acf",
+  "baseSha": "4077d387a13c5b37ce5f28af41e61c9bf8a47096",
   "configuracoesAlteradas": [],
   "resumos": {
-    "saldao": "alinhar os botões da oferta e mostrar a foto no pagamento com cartão"
+    "gestao": "preservar a vigência já paga ao encerrar a renovação"
   }
 }

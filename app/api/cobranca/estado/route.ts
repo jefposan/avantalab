@@ -1,3 +1,4 @@
+import { reunirFaturasDeVigencia } from '../../../../supabase/functions/_shared/faturas-vigencia';
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { resolverEstadoAcessoParaUsuario } from '../../../lib/cobranca-servidor';
@@ -109,15 +110,28 @@ export async function GET(request: Request) {
         const trialVigente = assinatura.status === 'trial'
           && !!assinatura.trial_fim
           && new Date(assinatura.trial_fim) > new Date();
-        novoStatus = trialVigente ? 'trial' : 'cancelada';
-        validoAte = trialVigente
-          ? null
-          : calcularFimPeriodoPago(
-            pagamentos,
+        if (trialVigente) {
+          novoStatus = 'trial';
+          validoAte = null;
+          limparCheckoutTrial = true;
+        } else {
+          const { data: registradas, error: erroFaturas } = await admin.from('assinatura_faturas')
+            .select('id:gateway_payment_id,dueDate:vencimento,status')
+            .eq('assinatura_id', assinatura.id)
+            .eq('empresa_id', empresaId)
+            .eq('gateway_subscription_id', assinatura.gateway_subscription_id);
+          const fimPago = calcularFimPeriodoPago(
+            reunirFaturasDeVigencia(pagamentos, registradas || []),
             assinatura.ciclo === 'anual' ? 'anual' : 'mensal',
             assinatura.valido_ate,
-          ) || new Date().toISOString();
-        limparCheckoutTrial = trialVigente;
+          );
+          if (!erroFaturas && (cobrancas.ok || fimPago)) {
+            novoStatus = 'cancelada';
+            validoAte = fimPago || new Date().toISOString();
+          } else {
+            console.error('Conciliação da assinatura adiada: histórico de cobrança indisponível.');
+          }
+        }
       } else if (temVencida) {
         novoStatus = 'inadimplente';
         if (assinatura.status !== 'inadimplente' || !assinatura.valido_ate) {
@@ -185,7 +199,9 @@ export async function GET(request: Request) {
           ...(limparCheckoutTrial ? { gateway_subscription_id: null } : {}),
           ...(ciclo ? { ciclo } : {}),
           atualizado_em: new Date().toISOString(),
-        }).eq('id', assinatura.id);
+        }).eq('id', assinatura.id)
+          .eq('gateway_subscription_id', assinatura.gateway_subscription_id)
+          .eq('status', assinatura.status);
         if (erroAtualizacao) {
           console.error('Erro ao persistir conciliação da assinatura:', erroAtualizacao.message);
         }

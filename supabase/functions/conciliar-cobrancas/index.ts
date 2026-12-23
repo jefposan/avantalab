@@ -1,3 +1,4 @@
+import { reunirFaturasDeVigencia } from '../_shared/faturas-vigencia.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 type Assinatura = {
@@ -195,11 +196,28 @@ Deno.serve(async () => {
           const trialVigente = assinatura.status === 'trial'
             && !!assinatura.trial_fim
             && new Date(assinatura.trial_fim) > new Date();
-          status = trialVigente ? 'trial' : 'cancelada';
-          validoAte = trialVigente
-            ? null
-            : fimPeriodoPago(pagamentos, assinatura.ciclo, assinatura.valido_ate) || new Date().toISOString();
-          limparCheckoutTrial = trialVigente;
+          if (trialVigente) {
+            status = 'trial';
+            validoAte = null;
+            limparCheckoutTrial = true;
+          } else {
+            const { data: registradas, error: erroFaturas } = await db.from('assinatura_faturas')
+            .select('id:gateway_payment_id,dueDate:vencimento,status')
+            .eq('assinatura_id', assinatura.id)
+            .eq('empresa_id', assinatura.empresa_id)
+            .eq('gateway_subscription_id', assinatura.gateway_subscription_id);
+            if (erroFaturas) throw erroFaturas;
+            const fimPago = fimPeriodoPago(
+              reunirFaturasDeVigencia(pagamentos, registradas || []),
+              assinatura.ciclo,
+              assinatura.valido_ate,
+            );
+            if (!pagamentosResposta && !fimPago) {
+              throw new Error('Conciliação da assinatura adiada: histórico de cobrança indisponível.');
+            }
+            status = 'cancelada';
+            validoAte = fimPago || new Date().toISOString();
+          }
         } else if (temVencida) {
           status = 'inadimplente';
           if (assinatura.status !== 'inadimplente' || !assinatura.valido_ate) {
@@ -238,7 +256,9 @@ Deno.serve(async () => {
             ...(limparCheckoutTrial ? { gateway_subscription_id: null } : {}),
             ...(ciclo && !assinatura.plano_agendado ? { ciclo } : {}),
             atualizado_em: new Date().toISOString(),
-          }).eq('id', assinatura.id);
+          }).eq('id', assinatura.id)
+            .eq('gateway_subscription_id', assinatura.gateway_subscription_id)
+            .eq('status', assinatura.status);
           if (erroAtualizacao) throw erroAtualizacao;
           atualizadas++;
         }

@@ -153,6 +153,7 @@ test('pedido restaurado abre um novo retrato no editor e só numera e envia na e
     for (const migration of [
       '20260905153000_vendas_fiscal_privado',
       '20260905154000_vendas_fiscal_recuperacao',
+      '20260905163000_vendas_rejeicoes_correcoes',
       '20261106031000_vendas_exclusao_rascunho',
       '20261110180200_vendas_emissao_ambiente',
     ]) await db.exec(readFileSync(`supabase/migrations/${migration}.sql`, 'utf8'));

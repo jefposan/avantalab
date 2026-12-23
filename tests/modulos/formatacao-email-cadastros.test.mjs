@@ -5,7 +5,7 @@ import test from 'node:test';
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 
 test('campos de e-mail dos cadastros normalizam letras para minúsculas ao digitar', async () => {
-  const [vendas, gestao, perfil, autenticacao, cobranca, paywall, adicional, projetos, recebimentos] = await Promise.all([
+  const [vendas, gestao, perfil, autenticacao, cobranca, paywall, adicional, projetos, recebimentos, fornecedor] = await Promise.all([
     read('../../app/vendas/sistema/VendasServicosPrototype.tsx'),
     read('../../app/gestao/page.tsx'),
     read('../../app/components/CadastroPerfilModal.tsx'),
@@ -15,12 +15,14 @@ test('campos de e-mail dos cadastros normalizam letras para minúsculas ao digit
     read('../../app/components/PerfilAdicionalPremiumModal.tsx'),
     read('../../app/projetos/components/ProjectHome.tsx'),
     read('../../app/recebimentos/components/ListaColaboradores.tsx'),
+    read('../../app/components/ModalCadastroFornecedor.tsx'),
   ]);
 
-  for (const source of [vendas, gestao, perfil, autenticacao, cobranca, paywall, adicional, projetos, recebimentos]) {
+  for (const source of [vendas, gestao, perfil, autenticacao, cobranca, paywall, adicional, projetos, recebimentos, fornecedor]) {
     assert.match(source, /normalizarEmail/);
   }
-  assert.equal((vendas.match(/normalizarEmail\(event\.target\.value\)/g) || []).length, 3);
+  assert.equal((vendas.match(/normalizarEmail\(event\.target\.value\)/g) || []).length, 2);
+  assert.match(fornecedor, /alterar\('email', normalizarEmail\(event\.target\.value\)\)/);
   assert.match(gestao, /setEditUsuarioEmail\(normalizarEmail\(e\.target\.value\)\)/);
   assert.match(gestao, /setUsuarioEmail\(normalizarEmail\(e\.target\.value\)\)/);
   assert.match(perfil, /set\('email_empresa', normalizarEmail\(e\.target\.value\)\)/);

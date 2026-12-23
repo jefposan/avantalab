@@ -1,3 +1,4 @@
+import { reunirFaturasDeVigencia } from '../../../../supabase/functions/_shared/faturas-vigencia';
 import { NextResponse } from 'next/server';
 import { notificarAcessosModulos } from '@/app/lib/navegacao-acessos-servidor';
 import { createClient } from '@supabase/supabase-js';
@@ -243,12 +244,24 @@ export async function POST(request: Request) {
           limparCheckoutTrial = true;
         } else if (encerramentoExterno && assinaturaGw) {
           const cobrancas = await listarCobrancasAssinaturaAsaas(assinaturaGw);
-          if (!cobrancas.ok) throw new Error('Não foi possível confirmar o período pago da assinatura encerrada.');
-          validoAte = calcularFimPeriodoPago(
-            cobrancas.data?.data || [],
+          if (!cobrancas.ok && cobrancas.status !== 404) {
+            throw new Error('Não foi possível confirmar o período pago da assinatura encerrada.');
+          }
+          const { data: registradas, error: erroFaturas } = await db.from('assinatura_faturas')
+            .select('id:gateway_payment_id,dueDate:vencimento,status')
+            .eq('assinatura_id', assinaturaAtual.id)
+            .eq('empresa_id', assinaturaAtual.empresa_id)
+            .eq('gateway_subscription_id', assinaturaGw);
+          if (erroFaturas) throw erroFaturas;
+          const fimPago = calcularFimPeriodoPago(
+            reunirFaturasDeVigencia(cobrancas.data?.data || [], registradas || []),
             assinaturaAtual.ciclo === 'anual' ? 'anual' : 'mensal',
             assinaturaAtual.valido_ate,
-          ) || new Date().toISOString();
+          );
+          if (!cobrancas.ok && !fimPago) {
+            throw new Error('Não foi possível confirmar o período pago da assinatura encerrada.');
+          }
+          validoAte = fimPago || new Date().toISOString();
         } else {
           // Estorno e chargeback suspendem o acesso imediatamente.
           validoAte = new Date().toISOString();

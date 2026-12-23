@@ -1,3 +1,7 @@
+## 3.4.0.201 — Gestão: preservar o acesso durante o período pago da assinatura
+
+- O encerramento de uma recorrência Asaas usa também o histórico local de faturas da mesma assinatura para determinar até quando o perfil pode acessar a Gestão e seus módulos. Uma consulta sem histórico disponível é reavaliada antes de encerrar o acesso.
+
 ## 3.4.0.200 — Saldão Ofertas: alinhar os botões da oferta e mostrar a foto no pagamento com cartão
 
 - O card que abre o pagamento com cartão no Asaas mostra a foto da oferta junto ao nome do produto. O checkout esclarece quem processa o pagamento.

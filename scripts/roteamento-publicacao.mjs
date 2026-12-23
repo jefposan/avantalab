@@ -25,6 +25,8 @@ export function donosDoArquivo(file){
  if(file==='supabase/migrations/20261222200000_ofertas_contas_compradores.sql'||file==='app/components/BotoesSociaisAcesso.tsx')return ['saldao'];
  if(['app/components/ModalCadastroFornecedor.tsx','app/components/ModalCadastroFornecedor.module.css','app/vendas/lib/server/commercial-supplier-service.mjs','supabase/migrations/20261218161500_vendas_cadastro_fornecedor_compartilhado.sql'].includes(file))return ['custos','vendas'];
  if(['app/lib/categorias-catalogo.ts','supabase/migrations/20261218150000_categorias_catalogo_empresa.sql','scripts/importar-catalogo-tridium.mjs'].includes(file))return ['custos','vendas'];
+ // O reconciliador roda no Supabase. O mesmo pacote de cobrança afeta as APIs da Gestão.
+ if(['supabase/functions/conciliar-cobrancas/index.ts','supabase/functions/_shared/faturas-vigencia.ts'].includes(file))return ['gestao'];
  if(file==='supabase/operations/vendas_revisar_chave_protegida.sql')return ['vendas'];
  if(file==='scripts/preparar-validacao-lote.mjs')return [];
  if(file==='app/lib/lote-preview-routing.mjs')return ['gestao'];

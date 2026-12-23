@@ -6,11 +6,11 @@ import {dirname,join,resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {isVendasRoute} from '../../services/vendas-web/management-routing.mjs';
 
-test('Vendas retira exatamente suas 32 entradas e restaura bytes após falha, preservando cadastro, jobs e outros módulos',async()=>{
+test('Vendas retira exatamente suas 33 entradas e restaura bytes após falha, preservando cadastro, jobs e outros módulos',async()=>{
  const directory=await mkdtemp(join(tmpdir(),'gestao-vendas-test-'));
  const api=(await readdir('app/api/modulos/vendas',{recursive:true})).map(f=>join('app/api/modulos/vendas',f)).filter(isVendasRoute);
  const vendas=['app/vendas/page.tsx','app/vendas/sistema/page.tsx',...api];
- assert.equal(vendas.length,32);
+ assert.equal(vendas.length,33);
  const retained=['app/vendas/VendasIntegrado.tsx','app/vendas/sistema/VendasServicosPrototype.tsx','app/api/perfil-cadastro/route.ts','app/api/modulos/permissoes/route.ts','app/api/vendas/conta/route.ts','app/api/cron/fiscal/route.ts','app/marketplaces/page.tsx','app/api/modulos/marketplaces/conexoes/mercado-livre/callback/route.ts'];
  try{
   for(const file of [...vendas,...retained]){await mkdir(dirname(join(directory,file)),{recursive:true});await writeFile(join(directory,file),file);}

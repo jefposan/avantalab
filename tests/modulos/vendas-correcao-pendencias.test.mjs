@@ -50,7 +50,7 @@ test('atalho de produto atravessa a autorização existente e só abre o cadastr
 
 test('atalho aguarda o produto carregar, abre uma vez e não substitui edição posterior',()=>{
  const source=readFileSync('app/custos/CustosWorkspace.tsx','utf8');const start=source.indexOf('  const initialProductAppliedRef =');const end=source.indexOf('  useEffect(() => {\n    if (modo',start);assert.ok(start>0&&end>start);
- let callback;const writes=[];const ref={current:''};const sandbox={useRef:()=>ref,useEffect:fn=>{callback=fn;},initialProductId:'wanted',produtoSelecionado:undefined,documento:{composicoes:{}},composicaoVazia:()=>({itens:[]}),setRascunho:x=>writes.push(x.id),setComposicao(){},registrarReferenciaEdicao(){},setModo:mode=>writes.push(mode)};
+ let callback;const writes=[];const ref={current:''};const sandbox={useRef:()=>ref,useEffect:fn=>{callback=fn;},initialProductId:'wanted',produtoSelecionado:undefined,rascunho:{id:''},documento:{composicoes:{}},composicaoVazia:()=>({itens:[]}),setRascunho:x=>writes.push(x.id),setComposicao(){},registrarReferenciaEdicao(){},setModo:mode=>writes.push(mode)};
  vm.createContext(sandbox);const code=ts.transpileModule(source.slice(start,end),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;vm.runInContext(code,sandbox);callback();assert.equal(writes.length,0);
  sandbox.produtoSelecionado={id:'wanted'};callback();assert.deepEqual(writes,['wanted','cadastro']);callback();assert.equal(writes.length,2);
  sandbox.initialProductId='foreign';callback();assert.equal(writes.length,2);

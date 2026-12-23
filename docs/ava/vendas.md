@@ -1,4 +1,6 @@
-<!-- ava-version: 3.4.0.200 -->
+<!-- ava-version: 3.4.0.201 -->
+
+> Revisão 3.4.0.201. Se a renovação for encerrada, o perfil e os módulos habilitados continuam disponíveis até o fim do período já pago. Se houver bloqueio antes do prazo, peça ao suporte para conferir a vigência antes de contratar novamente.
 
 > Revisão 3.4.0.200. Sem impacto operacional. Ajuste visual e de identificação no checkout do Saldão Ofertas.
 
