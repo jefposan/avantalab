@@ -1,3 +1,7 @@
+<!-- ava-version: 3.4.0.200 -->
+
+> Revisão 3.4.0.200. Sem impacto operacional. Ajuste visual e de identificação no checkout do Saldão Ofertas.
+
 <!-- ava-version: 3.4.0.199 -->
 
 > Revisão 3.4.0.199. Sem impacto operacional. Ajuste visual na navegação dos detalhes da oferta do Saldão.

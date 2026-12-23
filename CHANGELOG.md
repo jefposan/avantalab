@@ -1,3 +1,7 @@
+## 3.4.0.200 — Saldão Ofertas: alinhar os botões da oferta e mostrar a foto no pagamento com cartão
+
+- O card que abre o pagamento com cartão no Asaas mostra a foto da oferta junto ao nome do produto. O checkout esclarece quem processa o pagamento.
+
 ## 3.4.0.199 — Saldão Ofertas: alinhar Voltar e Minhas compras
 
 - Nos detalhes da oferta, **Voltar** fica à esquerda e **Minhas compras** à direita na mesma linha.

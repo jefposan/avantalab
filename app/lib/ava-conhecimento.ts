@@ -1,3 +1,4 @@
+// Revisão 3.4.0.200: foto e identificação da instituição de pagamento no checkout do Saldão Ofertas, sem impacto operacional.
 // Revisão 3.4.0.199: alinhamento visual das ações nos detalhes do Saldão Ofertas, sem impacto operacional.
 // Revisão 3.4.0.197: login e acompanhamento de pedidos no PWA Saldão Ofertas. Sem impacto operacional nos guias da Ava.
 // Revisão 3.4.0.196: a NF-e abre os documentos automaticamente após a autorização. Sem impacto operacional em Gestão.

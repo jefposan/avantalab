@@ -4,7 +4,7 @@ export const documentos = {
     textos: [
       'Confira a condição do produto, o valor total, a forma de pagamento e as condições de entrega ou retirada antes de concluir. As compras iniciadas em um marketplace são concluídas na própria plataforma, onde também ficam os dados do pedido.',
       'Os produtos do Saldão são entregues em mãos ou retirados pessoalmente. Antes de pagar, confirme com a loja a modalidade disponível, o local, o prazo e eventual custo.',
-      'Nas compras diretas, o pagamento por Pix ou cartão é processado pelo Asaas. Guarde a confirmação e o número do pedido para acompanhar a compra ou pedir atendimento.',
+      'Nas compras diretas, o pagamento por Pix ou cartão é processado pelo Asaas, instituição de pagamento autorizada pelo Banco Central. Guarde a confirmação e o número do pedido para acompanhar a compra ou pedir atendimento.',
     ],
   },
   devolucoes: {

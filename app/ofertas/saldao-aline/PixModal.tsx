@@ -17,6 +17,7 @@ type Props = {
   nomeVerificado?: string;
   oferta: string;
   nome: string;
+  imagem?: string | null;
   valorCentavos?: number;
   faturaCartao?: boolean;
   taxasCartao?: {ateSeis: TaxaCartao; ateDez: TaxaCartao};
@@ -30,7 +31,7 @@ type Props = {
 
 const endpoint = '/api/ofertas/saldao-aline/pix';
 
-export default function PixModal({ onVerPedidos, acessoToken, nomeVerificado, oferta, nome, valorCentavos, faturaCartao = false, taxasCartao, canal, onFechar, oficial = false, pedidoRetorno, teste = false, metodo = 'PIX' }: Props) {
+export default function PixModal({ onVerPedidos, acessoToken, nomeVerificado, oferta, nome, imagem, valorCentavos, faturaCartao = false, taxasCartao, canal, onFechar, oficial = false, pedidoRetorno, teste = false, metodo = 'PIX' }: Props) {
   const [pix, setPix] = useState<Pix | null>(null);
   const [status, setStatus] = useState<Status>('PENDING');
   const [erro, setErro] = useState('');
@@ -133,7 +134,7 @@ export default function PixModal({ onVerPedidos, acessoToken, nomeVerificado, of
           return;
         }
         if (resposta.status === 202) {
-          throw new Error('O Asaas ainda não confirmou a fatura. Tente consultar novamente este pedido.');
+          throw new Error('O Asaas ainda não confirmou a emissão da cobrança. Consulte o pedido novamente.');
         }
         const dados = await resposta.json().catch(() => null);
         if (!controller.signal.aborted) setLimitePedidos(dados?.codigo === 'limite_pedidos_pendentes');
@@ -164,7 +165,7 @@ export default function PixModal({ onVerPedidos, acessoToken, nomeVerificado, of
 
       } catch (falha) {
         if (!controller.signal.aborted) setErro(prazoCartao?.aborted
-          ? 'O Asaas ainda não confirmou a fatura. Tente consultar novamente este pedido.'
+          ? 'O Asaas ainda não confirmou a emissão da cobrança. Consulte o pedido novamente.'
           : falha instanceof Error && falha.message ? falha.message : 'Não foi possível iniciar o pagamento. Tente novamente.');
       }
     }
@@ -210,7 +211,12 @@ export default function PixModal({ onVerPedidos, acessoToken, nomeVerificado, of
   return <CardExpandidoModal aberto rotulo={titulo} onFechar={onFechar} variante="compacto">
     <section className={styles.dialog} style={{ '--brand': '#cf0201' } as React.CSSProperties}>
       <header><h2>{titulo}</h2><button type="button" aria-label="Fechar pagamento" onClick={onFechar}>×</button></header>
-      {!pedidoRetorno && status !== 'confirmado' && <p>{nome}</p>}
+      {!pedidoRetorno && status !== 'confirmado' && (linkCartao && imagem
+        ? <div className={styles.produtoRedirecionamento}>
+            <img src={imagem} width={72} height={72} alt="" referrerPolicy="no-referrer" />
+            <p>{nome}</p>
+          </div>
+        : <p>{nome}</p>)}
       {teste && <p className={styles.simulationNote} role="note">Simulação — nenhuma cobrança real.</p>}
       {status === 'confirmado' && <>
         <p className={styles.purchaseSuccess} role="status"><strong>Parabéns pela sua compra!</strong><span>Seu pagamento foi confirmado.</span></p>
@@ -232,7 +238,7 @@ export default function PixModal({ onVerPedidos, acessoToken, nomeVerificado, of
         <BotaoAcaoCompacto variante="primario" onClick={() => void copiar()}>{copiado ? 'Código copiado' : 'Copiar código Pix'}</BotaoAcaoCompacto>
       </div>}
       {linkCartao && <a className={styles.buy} href={linkCartao} target="_blank" rel="noopener noreferrer">{teste ? 'Abrir simulação do cartão ↗' : 'Continuar para pagamento seguro ↗'}</a>}
-      {linkCartao && !teste && <p>Você vai preencher os dados do cartão na página segura do Asaas, em outra aba.</p>}
+      {linkCartao && !teste && <p>Ao continuar, você será direcionado para a página segura do Banco Asaas.</p>}
       {oficial && !comprador && !pedidoRetorno && <form className={styles.pagamentoComprador} onSubmit={informarComprador}>
         {acompanharParcelas&&<div className={styles.parcelamentoCartao}>
           <fieldset className={styles.opcoesParcelamento}>
@@ -270,7 +276,7 @@ export default function PixModal({ onVerPedidos, acessoToken, nomeVerificado, of
           </div>}
         </div>}
         {!nomeVerificado && <label>Nome completo <input name="nome" required minLength={5} maxLength={120} autoComplete="name" /></label>}
-        <label>CPF para emissão no Asaas <input name="cpf" required inputMode="numeric" maxLength={14} autoComplete="off" /></label>
+        <label>CPF para emitir a cobrança pelo Asaas <input name="cpf" required inputMode="numeric" maxLength={14} autoComplete="off" /></label>
         <BotaoAcaoCompacto variante="primario" type="submit">{metodo === 'PIX' ? 'Gerar Pix' : 'Emitir pagamento no cartão'}</BotaoAcaoCompacto>
       </form>}
       {status === 'PENDING' && !pix && !linkCartao && (!oficial || comprador || pedidoRetorno) && !erro &&

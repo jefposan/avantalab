@@ -425,7 +425,7 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
     <p>Antes de pagar, confirme com o Saldão a modalidade, o prazo e eventual custo de retirada ou envio.</p>
     <fieldset className={styles.paymentMethods} aria-label="Selecione a forma de pagamento">
      {data?.pixAtivo&&<label><input type="radio" name="forma-pagamento" checked={metodo==='PIX'} onChange={()=>setMetodo('PIX')}/><span><strong>Pix</strong><small>QR Code ou Pix Copia e Cola</small></span></label>}
-     {data?.pagamentoOficial&&<label><input type="radio" name="forma-pagamento" checked={metodo==='CREDIT_CARD'} onChange={()=>setMetodo('CREDIT_CARD')}/><span><strong>Cartão de crédito</strong><small>Pagamento pelo Asaas</small></span></label>}
+     {data?.pagamentoOficial&&<label><input type="radio" name="forma-pagamento" checked={metodo==='CREDIT_CARD'} onChange={()=>setMetodo('CREDIT_CARD')}/><span><strong>Cartão de crédito</strong><small>Pagamento processado pelo Asaas</small></span></label>}
     </fieldset>
     <footer><BotaoAcaoCompacto variante="primario" disabled={!metodo||!!error} onClick={()=>{
      if (!metodo) return;
@@ -433,7 +433,7 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
     }}>Continuar <span aria-hidden="true">→</span></BotaoAcaoCompacto></footer>
    </section>
   </CardExpandidoModal>}
-  {pix&&!contaModal&&(!contaAtiva||perfil?.verificado)&&<PixModal onVerPedidos={contaAtiva ? ()=>{setPix(null);setErroConta('');setContaModal('historico');} : undefined} acessoToken={contaAtiva?token:undefined} nomeVerificado={perfil?.nome} teste={data?.pagamentoTeste} oferta={pix.oferta.id} nome={pix.oferta.name} valorCentavos={pix.total} faturaCartao={data?.faturaCartao} taxasCartao={data?.taxasCartao ?? data?.taxasCartaoTeste} canal={pix.canal} oficial={data?.pagamentoOficial} metodo={pix.metodo} onFechar={()=>setPix(null)}/>}
+  {pix&&!contaModal&&(!contaAtiva||perfil?.verificado)&&<PixModal onVerPedidos={contaAtiva ? ()=>{setPix(null);setErroConta('');setContaModal('historico');} : undefined} acessoToken={contaAtiva?token:undefined} nomeVerificado={perfil?.nome} teste={data?.pagamentoTeste} oferta={pix.oferta.id} nome={pix.oferta.name} imagem={pix.oferta.image} valorCentavos={pix.total} faturaCartao={data?.faturaCartao} taxasCartao={data?.taxasCartao ?? data?.taxasCartaoTeste} canal={pix.canal} oficial={data?.pagamentoOficial} metodo={pix.metodo} onFechar={()=>setPix(null)}/>}
   {selected&&<CardExpandidoModal aberto rotulo={selectingToShare?'Escolher anúncio para compartilhar':'Escolher anúncio para comprar'} onFechar={()=>setSelected(null)} variante="compacto">
    <section className={styles.dialog}>
     <header><h2>{selected.marketplace}</h2><button type="button" aria-label="Fechar seleção de anúncio" onClick={()=>setSelected(null)}>×</button></header>
