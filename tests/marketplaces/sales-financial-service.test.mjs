@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import * as model from '../../app/modules/marketplaces/sales-financial.ts';
 import {readMlPurchaseConditions} from '../../app/modules/marketplaces/purchase-conditions.ts';
-import {reportPeriod} from '../../app/modules/marketplaces/sales-report.ts';
+import {isLocalSaleOrigin,reportPeriod} from '../../app/modules/marketplaces/sales-report.ts';
 class MarketplaceError extends Error{constructor(status,code,message){super(message);this.status=status;this.code=code;}}
 const objectValue=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
 const compiled=ts.transpileModule(readFileSync('app/modules/marketplaces/services/sales-financial.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
@@ -29,7 +29,7 @@ function fixture({seller='123',orderSeller='123',cost=12,missingCost=false,rowsC
   if(name==='server-only')return{};
   if(name==='../sales-financial')return model;
   if(name==='../purchase-conditions')return {readMlPurchaseConditions};
-  if(name==='../sales-report')return{reportPeriod};
+  if(name==='../sales-report')return{isLocalSaleOrigin,reportPeriod};
   if(name==='./management-access')return{MarketplaceError};
   if(name==='./listing-model')return{objectValue,uuidIsValid:v=>/^[a-f0-9-]{36}$/.test(v)};
   if(name==='./mercadolivre-management')return{loadConnection:async(_db,c,id)=>{assert.equal(c,company);assert.equal(id,'account-a');return{seller_reference:seller};},mlRequest:async(_db,_connection,path)=>{

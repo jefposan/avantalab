@@ -1,7 +1,8 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { aggregateSalesReport, type ReportFilters, type ReportLine, type SalesReport } from '../sales-report';
+import { aggregateSalesReport, isLocalSaleOrigin, type ReportFilters, type ReportLine, type SalesReport } from '../sales-report';
 import { MarketplaceError } from './management-access';
+import { pedidosVitrinePorVenda } from './pedidos-vitrine';
 
 const record=(value:unknown):Record<string,unknown>=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
 const cents=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&Number.isSafeInteger(Math.round(value*100))?Math.round(value*100):null;
@@ -35,9 +36,12 @@ export async function loadSalesReport(db:SupabaseClient,companyId:string,year:nu
       }else if(filters.warehouseId)query.eq('warehouse_id',filters.warehouseId);
       const {data,error}=await query.range(offset,offset+499).abortSignal(AbortSignal.timeout(Math.max(1,deadline-Date.now())));
       if(error)throw new MarketplaceError(503,'report_unavailable','Não foi possível consultar todas as vendas. Nenhum total parcial foi exibido.');
+      const pedidos = kind === 'direct' && isLocalSaleOrigin(filters.provider)
+        ? await pedidosVitrinePorVenda(db, companyId, (data ?? []).map(row => String(row.id)), deadline)
+        : undefined;
       for(const raw of data||[]){
         const row=record(raw);
-        if(kind==='direct')lines.push({date:String(row.sold_on),provider:'direct',accountId:'',warehouseId:String(row.warehouse_id),gross:Number.isSafeInteger(Number(row.total_cents))?Number(row.total_cents):null,units:Number(row.quantity)||0,status:String(row.status),currency:'BRL'});
+        if(kind==='direct')lines.push({date:String(row.sold_on),provider:pedidos?.has(String(row.id))?'app_saldao':'direct',accountId:'',warehouseId:String(row.warehouse_id),gross:Number.isSafeInteger(Number(row.total_cents))?Number(row.total_cents):null,units:Number(row.quantity)||0,status:String(row.status),currency:'BRL'});
         else lines.push({date:String(row.sold_at||''),provider:String(row.provider),accountId:String(row.connection_id),warehouseId:'unassigned',gross:cents(row.total),units:(Array.isArray(row.items)?row.items:[]).reduce((sum,item)=>sum+(Number(record(item).quantity)||0),0),status:String(row.status),currency:String(row.currency||'')});
       }
       if(!data||data.length<500)return;
@@ -45,7 +49,7 @@ export async function loadSalesReport(db:SupabaseClient,companyId:string,year:nu
     throw new MarketplaceError(503,'report_limit','O período excedeu o limite seguro de leitura. Nenhum total parcial foi exibido.');
   }
   // Online warehouse history was not persisted. Never infer it from today's Online warehouse.
-  if(filters.provider!=='direct'&&(!filters.warehouseId||filters.warehouseId==='unassigned'))await read('online');
-  if((!filters.provider||filters.provider==='direct')&&!filters.accountId&&filters.warehouseId!=='unassigned')await read('direct');
+  if(!isLocalSaleOrigin(filters.provider)&&(!filters.warehouseId||filters.warehouseId==='unassigned'))await read('online');
+  if((!filters.provider||isLocalSaleOrigin(filters.provider))&&!filters.accountId&&filters.warehouseId!=='unassigned')await read('direct');
   return {year,months:aggregateSalesReport(lines,year,filters),accounts:accountOptions,warehouses:warehouseOptions,generatedAt:new Date().toISOString()};
 }

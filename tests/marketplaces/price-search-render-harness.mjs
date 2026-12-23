@@ -25,7 +25,8 @@ export function createSearchRenderFixture(overrides={}){
    if(full==='app/marketplaces/product-stock-events')return load(full+'.ts');
    if(full.includes('app/modules/marketplaces/') && (full.endsWith('/product-post') || full.endsWith('/offer-caption.ts')))return load(full.endsWith('.ts')?full:full+'.ts');
    if(full==='app/modules/marketplaces/publication-shipping')return require(resolve(root,full+'.ts'));
-   if(full==='app/lib/formatters'||full==='app/lib/version')return load(full+'.ts');
+   if(full==='app/modules/marketplaces/sales-report')return require(resolve(root,full+'.ts'));
+   if(full==='app/lib/formatters'||full==='app/lib/version'||full==='app/modules/marketplaces/pedidos-vitrine')return load(full+'.ts');
    if(full.endsWith('/pwa-update'))return {startPricePwaUpdate:()=>undefined};
    if(full.endsWith('/ProductUnitCostForm')||full.endsWith('/ClearanceOfferForm')||full.endsWith('/PriceCatalogCard'))return load(full+'.tsx');
    if(['app/components/CampoMoeda','app/components/ChaveAtivacao'].includes(full))return load(full+'.tsx');

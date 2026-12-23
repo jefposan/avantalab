@@ -4,7 +4,7 @@ import BotaoExpandirCard from '@/app/components/BotaoExpandirCard';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import LoadingPontos from '@/app/components/LoadingPontos';
 import { formatarMoeda } from '@/app/lib/formatters';
-import { REPORT_MONTHS, reportTotal, toggleReportMonth, type SalesReport as Report } from '@/app/modules/marketplaces/sales-report';
+import { REPORT_MONTHS, REPORT_ORIGINS, isLocalSaleOrigin, reportTotal, toggleReportMonth, type SalesReport as Report } from '@/app/modules/marketplaces/sales-report';
 import MarketplaceSelect from './MarketplaceSelect';
 import type {MonthlySaleRow} from '@/app/modules/marketplaces/sales-report-list';
 import MonthlySalesList from './MonthlySalesList';
@@ -85,6 +85,7 @@ export default function SalesReport({companyId,brand,dark,refreshKey=0,initialMo
   const costLabel=(value:number,count:number)=>selected&&selected.orders>0&&count===0?'A apurar':money(value);
   const coverage=(count:number)=>selected&&count>0&&count<selected.orders?`${count}/${selected.orders} pedidos · parcial`:'';
 
+  const origins = REPORT_ORIGINS.filter(origin => origin.value !== 'magalu' || data?.accounts.some(account => account.provider === 'magalu'));
   const salesListToggle = month !== null ? <BotaoAcaoCompacto aria-expanded={salesListOpen} aria-controls={`${id}-sales-list`} onClick={()=>setSalesListOpen(open=>!open)}>{salesListOpen?'Ocultar vendas':'Ver vendas do mês'}</BotaoAcaoCompacto> : null;
 
   return <article ref={root} className={`${styles.panel} ${reportStyles.report} ${dark?reportStyles.dark:''}`} style={{'--brand':brand} as CSSProperties} aria-labelledby={`${id}-title`}>
@@ -95,8 +96,8 @@ export default function SalesReport({companyId,brand,dark,refreshKey=0,initialMo
     </div></div>
     <div id="sales-report-content" hidden={!expanded}>
       <div className={reportStyles.filters}>
-        <MarketplaceSelect label="Marketplace" placeholder="Todos" options={[{value:'',label:'Todos'},{value:'mercado_livre',label:'Mercado Livre'},{value:'magalu',label:'Magalu'},{value:'direct',label:'Vendas diretas'}]} value={provider} onChange={value=>{setProvider(value);setAccount('');}}/>
-        <MarketplaceSelect label="Conta" placeholder="Todas" disabled={provider==='direct'} options={[{value:'',label:'Todas'},...(data?.accounts||[]).filter(a=>!provider||a.provider===provider)]} value={accountId} onChange={setAccount}/>
+        <MarketplaceSelect label="Origem da venda" placeholder="Todos" options={origins} value={provider} onChange={value=>{setProvider(value);setAccount('');}}/>
+        <MarketplaceSelect label="Conta" placeholder="Todas" disabled={isLocalSaleOrigin(provider)} options={[{value:'',label:'Todas'},...(data?.accounts||[]).filter(a=>!provider||a.provider===provider)]} value={accountId} onChange={setAccount}/>
         <MarketplaceSelect label="Estoque" placeholder="Todos" options={[{value:'',label:'Todos'},...(data?.warehouses||[])]} value={warehouseId} onChange={setWarehouse}/>
         <MarketplaceSelect label="Ano" placeholder="Selecione" options={years} value={String(year)} onChange={value=>{setYear(Number(value));setMonth(null);}}/>
       </div>

@@ -301,6 +301,11 @@
 .salesPageToolbar > button[data-av-action="compact"] > span { min-height: var(--sales-toolbar-height); }
 .salesPage > article { min-width: 0; }
 
+.buscaPedidoVitrine { display: grid; gap: 4px; margin: 0 0 12px; }
+.buscaPedidoVitrine label { font-size: 13px; font-weight: 500; }
+.buscaPedidoVitrine > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.buscaPedidoVitrine > p { margin: 0; font-size: 13px; }
+.salePushSettings h1 { overflow-wrap: anywhere; }
 .salePushSettings { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; width: min(calc(100% - 24px), 960px); margin: 12px auto; padding: 12px; border: 1px solid #cbd5e1; border-radius: 12px; background: #f8fafc; color: #1e293b; }
 .salesPage .salePushSettings { width: 100%; margin: 0; }
 .salePushSettings > div { flex: 1 1 200px; min-width: 0; }

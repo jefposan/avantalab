@@ -171,8 +171,9 @@ test('Vendas aparece com os lotes e abre o relatório do mês para o perfil auto
  assert.match(manager.render().html,/Criar Lote<\/button>.*Editar Lotes<\/button>.*>Vendas<\/button>/);
  manager.state.salesCompanyId='fictitious';
  assert.match(manager.render().html,/data-month="(?:[1-9]|1[0-2])">Resultado de vendas/);
+ assert.match(manager.render().html,/Buscar pedido do APP Saldão/);
  const dedicated=createSearchRenderFixture({company:{id:'fictitious',nome:'Consulta',perfil:'consulta_precos'},salesCompanyId:'fictitious'});
- assert.doesNotMatch(dedicated.render().html,/>Vendas<\/button>|Resultado de vendas/);
+ assert.doesNotMatch(dedicated.render().html,/>Vendas<\/button>|Resultado de vendas|Buscar pedido do APP Saldão/);
  dedicated.state.company.canViewSales=true;
  assert.match(dedicated.render().html,/Resultado de vendas/);
 });

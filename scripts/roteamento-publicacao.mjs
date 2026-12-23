@@ -53,6 +53,11 @@ export function donosDoArquivo(file){
  if(file==='app/components/ConteudoAvantaVendasRemoto.tsx')return ['gestao','gestao_mobile'];
  if(file==='app/components/NovidadesVendasModal.tsx')return ['gestao','gestao_mobile','avantavendas'];
  if(file==='app/conteudo-avantavendas/ConteudoAvantaVendas.tsx')return ['avantavendas'];
+ if(['app/modules/marketplaces/direct-sales.ts','app/modules/marketplaces/services/direct-sales.ts','app/modules/marketplaces/pedidos-vitrine.ts','app/modules/marketplaces/services/pedidos-vitrine.ts'].includes(file))return ['anuncios','avantaprecos'];
+ if(file==='app/api/modulos/marketplaces/vendas-diretas/route.ts')return ['anuncios','avantaprecos'];
+ if(/^app\/marketplaces\/(?:SalesReport\.tsx|MonthlySalesList\.tsx|sales-report\.module\.css)$/.test(file)
+  || /^app\/modules\/marketplaces\/(?:services\/)?(?:sales-report(?:-api|-list)?|sales-financial)\.ts$/.test(file))return ['anuncios','avantaprecos'];
+ if(/^supabase\/functions\/processar-avisos-venda-avantaprecos\//.test(file))return ['avantaprecos'];
  if(/^app\/modules\/marketplaces\/services\/(?:local-products|local-price-consultation|mercadolivre-price-consultation)\.ts$/.test(file))return ['anuncios','avantaprecos'];
  if(/^app\/modules\/ofertas\//.test(file))return ['saldao','anuncios'];
  if(file==='app/components/ImportadorDespesasRemoto.tsx')return ['gestao'];

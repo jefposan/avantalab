@@ -19,3 +19,13 @@ test('filtro vazio exibe todas as vendas; uma ou várias seleções restringem c
   assert.deepEqual(salesByMarketplaces(sales, ['magalu']).map(sale => sale.id), ['magalu']);
   assert.deepEqual(salesByMarketplaces(sales, ['magalu', 'mercado_livre']).map(sale => sale.id), ['ml-legacy', 'ml', 'magalu']);
 });
+
+test('APP Saldão e Venda direta distinguem a origem sem perder o filtro por estoque', () => {
+  const stock='estoque';
+  const manual = { id:'manual', provider:'direct', directSale:{warehouseId:stock} };
+  const app = { id:'app', provider:'direct', directSale:{warehouseId:stock,pedidoVitrine:{codigo:'pedido',metodo:'PIX'}} };
+  const mixed = [manual, app, ...sales];
+  assert.deepEqual(salesByMarketplaces(mixed, ['app_saldao']), [app]);
+  assert.deepEqual(salesByMarketplaces(mixed, ['direct']), [manual]);
+  assert.deepEqual(salesByMarketplaces(mixed, ['warehouse:estoque']), [manual,app]);
+});

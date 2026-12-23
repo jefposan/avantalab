@@ -3,7 +3,7 @@ import {useEffect,useState} from 'react';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import LoadingPontos from '@/app/components/LoadingPontos';
 import {formatarMoeda} from '@/app/lib/formatters';
-import {REPORT_MONTHS,type ReportFilters} from '@/app/modules/marketplaces/sales-report';
+import {REPORT_MONTHS,isLocalSaleOrigin,reportOriginLabel,type ReportFilters} from '@/app/modules/marketplaces/sales-report';
 import {monthlySaleStatus,type MonthlySaleRow,type MonthlySalesPage} from '@/app/modules/marketplaces/sales-report-list';
 import type {FinancialEntry,FinancialMonth} from '@/app/modules/marketplaces/sales-financial';
 import {marketplaceClientRequest} from './Anunciados';
@@ -31,8 +31,8 @@ export default function MonthlySalesList({id,refreshKey=0,companyId,year,month,f
     {onOpenSale && <ul className={css.monthSaleCards} aria-label="Vendas do mês">
       {data.rows.map(row => {
         const title = row.items[0]?.title || 'Pedido';
-        const providerLabel = row.provider === 'mercado_livre' ? 'Mercado Livre' : row.provider === 'magalu' ? 'Magalu' : 'Venda direta';
-        const account = row.provider === 'direct' ? row.warehouse : row.account;
+        const providerLabel = reportOriginLabel(row.provider);
+        const account = isLocalSaleOrigin(row.provider) ? row.warehouse : row.account;
         const financial = entries.find(entry => entry.id === row.id && entry.revision === row.revision)?.value || row.financial;
         return <li key={row.id}><button type="button" className={css.monthSaleCard}
           aria-label={`Ver detalhes de ${title}, pedido ${row.orderId}`}
@@ -45,12 +45,12 @@ export default function MonthlySalesList({id,refreshKey=0,companyId,year,month,f
     </ul>}
     <div data-mobile-cards={!!onOpenSale || undefined} className={css.monthSalesScroll} role="region" aria-label="Lista de vendas do mês" tabIndex={0}>
      <table className={css.monthSalesTable}><caption className={css.srOnly}>Pedidos do mês. Canceladas, estornadas e pagamentos pendentes não entram no total confirmado.</caption>
-      <thead><tr>{['Data','Produto / pedido','Marketplace / conta','Estoque','Qtd.','Bruto','Taxas','Frete','Líquido','Situação'].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>
+      <thead><tr>{['Data','Produto / pedido','Origem / conta','Estoque','Qtd.','Bruto','Taxas','Frete','Líquido','Situação'].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>
       <tbody>{data.rows.map(row=>{
        const financial=entries.find(entry=>entry.id===row.id&&entry.revision===row.revision)?.value||row.financial;
        return <tr key={row.id} data-excluded={!row.included}>
         <td>{dateLabel(row.date)}</td><td><details><summary>{row.items.map(item=>item.title).join(' · ')||'Pedido'}</summary><div className={css.saleDetails}><strong>Pedido {row.orderId}</strong>{row.items.map((item,i)=><p key={i}>{item.quantity} × {item.title}<br/>Unitário: {money(item.unitPrice)}</p>)}</div></details></td>
-        <td>{row.provider==='mercado_livre'?'Mercado Livre':row.provider==='magalu'?'Magalu':'Venda direta'}<small>{row.account}</small></td><td>{row.warehouse}</td><td>{row.units}</td><td>{money(row.gross)}</td>
+        <td>{reportOriginLabel(row.provider)}{row.account && <small>{row.account}</small>}</td><td>{row.warehouse}</td><td>{row.units}</td><td>{money(row.gross)}</td>
         <td>{money(row.included?financial?.fees??null:null)}</td><td>{money(row.included?financial?.freight??null:null)}</td><td>{money(row.included?financial?.net??null:null)}</td>
         <td><strong>{monthlySaleStatus(row.status)}</strong>{!row.included&&<small>Fora do total</small>}</td>
        </tr>;

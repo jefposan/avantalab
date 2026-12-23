@@ -6,7 +6,7 @@ import {loadConnection,mlRequest} from './mercadolivre-management';
 import {loadMagaluConnection,magaluRequest} from './magalu-request';
 import {magaluPage} from '../magalu-sales-model';
 import {objectValue,uuidIsValid} from './listing-model';
-import {reportPeriod,type ReportFilters} from '../sales-report';
+import {isLocalSaleOrigin,reportPeriod,type ReportFilters} from '../sales-report';
 import {emptyFinancialMonths,magaluFinancial,toCents,type FinancialValue,type FinancialEntry} from '../sales-financial';
 
 type FinancialRow = Record<string, unknown>;
@@ -95,7 +95,7 @@ export async function processPendingRevenueFinancial(db: SupabaseClient) {
 export async function loadFinancialBatch(db: SupabaseClient, companyId: string, year: number, filters: ReportFilters, cursor: string) {
   if (cursor && !uuidIsValid(cursor)) throw new MarketplaceError(400, 'invalid_cursor', 'Consulta financeira inválida.');
   const months = emptyFinancialMonths(), entries: FinancialEntry[] = [];
-  if (filters.provider === 'direct' || filters.warehouseId && filters.warehouseId !== 'unassigned') return { months, entries, cursor: null, issues: [] };
+  if (isLocalSaleOrigin(filters.provider) || filters.warehouseId && filters.warehouseId !== 'unassigned') return { months, entries, cursor: null, issues: [] };
   const pageSize = 25, deadline = Date.now() + 21_000;
   const query = db.from('marketplace_sales').select(selection).eq('empresa_id', companyId)
     .in('provider', filters.provider ? [filters.provider] : ['mercado_livre', 'magalu']).in('status', ['paid', 'confirmed'])

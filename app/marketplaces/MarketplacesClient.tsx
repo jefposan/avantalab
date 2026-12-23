@@ -52,6 +52,7 @@ import Vendas from './Vendas';
 import SalesFilters from './SalesFilters';
 import WarehousesPanel from './WarehousesPanel';
 import { saleGroup, salesInPeriod, salesSummary, type SaleGroup, type SalePeriod } from '@/app/modules/marketplaces/sales-status';
+import { APP_SALDAO } from '@/app/modules/marketplaces/pedidos-vitrine';
 import { SALES_MARKETPLACES, saleMarketplace, salesByMarketplaces, salesByView, type SalesMarketplace, type SalesView } from '@/app/modules/marketplaces/sales-marketplace-filter';
 import {DIRECT_SALES_CHANGED} from '@/app/modules/marketplaces/direct-sales';
 import type { MarketplaceSale } from '@/app/modules/marketplaces/services/mercadolivre-sales';
@@ -509,6 +510,7 @@ export default function MarketplacesClient({ companyId, initialContext, connecti
         stocks.set(value, { value, label: sale.directSale.warehouseName });
       }
     }
+    if (salesView === 'all') channels.push({ value: 'direct', label: 'Venda direta' }, { value: 'app_saldao', label: APP_SALDAO });
     return [...channels, ...stocks.values()];
   }, [accounts, sales, salesView]);
   const selectedSalesMarketplaces = useMemo(() => salesMarketplaces.filter(value => availableSalesMarketplaces.some(option => option.value === value)), [salesMarketplaces, availableSalesMarketplaces]);

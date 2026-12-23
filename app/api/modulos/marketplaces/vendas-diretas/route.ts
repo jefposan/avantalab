@@ -3,6 +3,7 @@ import {NextResponse} from 'next/server';
 import {authorizePriceConsultation} from '@/app/modules/marketplaces/services/price-access';
 import {authorizeMarketplace,MarketplaceError,managementFailure} from '@/app/modules/marketplaces/services/management-access';
 import {directSalePermission,directSaleCommand,listDirectSales} from '@/app/modules/marketplaces/services/direct-sales';
+import {vendasComPedidoVitrine} from '@/app/modules/marketplaces/services/pedidos-vitrine';
 import {priceStockProduct} from '@/app/modules/marketplaces/services/price-product-stock';
 import {warehouseContext} from '@/app/modules/marketplaces/services/warehouses';
 import {readPriceSettings} from '@/app/modules/marketplaces/services/price-settings';
@@ -15,7 +16,8 @@ export async function GET(request:Request){
   if(!a.dedicated)await authorizeMarketplace(request,a.empresaId,'view');
   const canSell=await directSalePermission(a.db,a.empresaId,a.usuario.id,a.perfil);
   if(!canSell)await authorizeMarketplace(request,a.empresaId,'view');
-  return NextResponse.json({sales:await listDirectSales(a.db,a.empresaId,p.get('productId')||undefined),canSell},{headers});
+  const sales = await listDirectSales(a.db, a.empresaId, p.get('productId') || undefined);
+  return NextResponse.json({ sales: await vendasComPedidoVitrine(a.db, a.empresaId, sales), canSell }, { headers });
  }catch(e){return managementFailure(e);}
 }
 export async function POST(request:Request){

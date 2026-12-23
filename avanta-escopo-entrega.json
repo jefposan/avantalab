@@ -1,8 +1,9 @@
 {
   "schemaVersion": 1,
-  "baseSha": "b3687f08627c8bc7954ee95223658bc79b313f77",
+  "baseSha": "70ef810df3e9adcbcd0bff4dc30c12ef094906d0",
   "configuracoesAlteradas": [],
   "resumos": {
-    "avantavendas": "acessar os pedidos pelo card de Pagamentos"
+    "anuncios": "identificar as vendas do APP Saldão, buscar pelo número do pedido e destacar o mês selecionado",
+    "avantaprecos": "identificar as vendas do APP Saldão, buscar pelo número do pedido e destacar o mês selecionado"
   }
 }

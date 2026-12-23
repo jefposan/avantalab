@@ -30,8 +30,8 @@ self.addEventListener('push', event => {
   try { payload = event.data?.json(); } catch { return; }
   const id = /^[a-f0-9-]{36}$/i;
   if (payload?.type !== 'avantaprecos-sale' || !id.test(payload.saleId) || !id.test(payload.companyId)) return;
-  const sources = ['Mercado Livre', 'Venda direta', 'Saldão Ofertas', 'Marketplace'];
-  const source = sources.includes(payload.source) ? payload.source : '';
+  const sources = ['Mercado Livre', 'Venda direta', 'APP Saldão', 'Magazine Luiza', 'Marketplace'];
+  const source = payload.source === 'Saldão Ofertas' ? 'APP Saldão' : sources.includes(payload.source) ? payload.source : '';
   event.waitUntil(self.registration.showNotification(source ? 'Venda confirmada · ' + source : 'Nova venda confirmada', {
     body: String(payload.body || 'Toque para ver o pedido.').slice(0, 150),
     icon: '/images/marketplaces-mobile-icon-192.png',

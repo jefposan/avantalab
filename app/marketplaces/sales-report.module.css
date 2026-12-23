@@ -19,8 +19,19 @@
 .table td,.table tr>:last-child { text-align:right;white-space:nowrap; }
 .table thead th,.table tfoot th,.table tfoot td { font-weight:600; }
 .table thead,.table tfoot { background:var(--report-surface); }
-.table tbody tr:nth-child(even) { background:var(--report-surface); }
-.table tr[data-selected="true"] { background:color-mix(in srgb,var(--brand) 14%,var(--report-surface)); }
+.table tbody tr:where(:nth-child(even)):not([data-selected="true"]) { background:var(--report-surface); }
+.table tbody tr[data-selected="true"] {
+  --month-selection-accent: #003e73;
+  --month-selection-marker: var(--month-selection-accent);
+  background: color-mix(in srgb, var(--month-selection-marker) 12%, var(--report-surface));
+}
+.dark .table tbody tr[data-selected="true"] {
+  --month-selection-marker: color-mix(in srgb, var(--month-selection-accent) 40%, var(--report-ink));
+}
+.table tbody tr[data-selected="true"] th {
+  box-shadow: inset 3px 0 var(--month-selection-marker);
+  font-weight: var(--av-font-weight-title, 600);
+}
 .charts { display:grid;gap:10px;align-content:start;min-width:0; }
 .chart { overflow-x:auto;border-radius:12px;background:var(--report-surface);padding:8px 12px;min-width:0; }
 .chart h3 { margin:0 0 8px;font-size:12px;line-height:1.2;font-weight:600;text-transform:uppercase;background:color-mix(in srgb,var(--brand) 6%,var(--report-surface));padding:7px;border-radius:8px;text-align:center; }
@@ -56,7 +67,11 @@
 
 @media screen { .report:has(> [id="sales-report-content"]:not([hidden])) { min-block-size:max(0px,calc(100dvh - var(--marketplace-navigation-height,200px) - 8px)); } }
 
-@media (hover:hover) { .table tbody tr:hover { background:color-mix(in srgb,var(--brand) 12%,var(--report-surface)); } .table tbody tr[data-selected="true"]:hover { background:color-mix(in srgb,var(--brand) 20%,var(--report-surface)); } }
+@media (hover: hover) {
+  .table tbody tr:not([data-selected="true"]):hover {
+    background: color-mix(in srgb, var(--brand) 12%, var(--report-surface));
+  }
+}
 
 .table tbody tr { position:relative; }
 .monthButton { border:0;padding:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer; }

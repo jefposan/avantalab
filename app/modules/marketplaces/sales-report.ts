@@ -1,3 +1,21 @@
+import { APP_SALDAO } from './pedidos-vitrine.ts';
+
+export const REPORT_ORIGINS = [
+  { value: '', label: 'Todos' },
+  { value: 'direct', label: 'Venda direta' },
+  { value: 'mercado_livre', label: 'Mercado Livre' },
+  { value: 'magalu', label: 'Magazine Luiza' },
+  { value: 'app_saldao', label: APP_SALDAO },
+];
+
+export function reportOriginLabel(provider: string) {
+  return REPORT_ORIGINS.find(origin => origin.value === provider)?.label ?? 'Origem não identificada';
+}
+
+export function isLocalSaleOrigin(provider: string) {
+  return provider === 'direct' || provider === 'app_saldao';
+}
+
 /** Read-only reporting contract. Money is always aggregated in integer cents. */
 export type ReportLine = {
   date: string; provider: string; accountId: string; warehouseId: string;
@@ -25,7 +43,7 @@ export function aggregateSalesReport(lines: ReportLine[], year: number, filters:
   const months = Array.from({length:12},(_,i)=>({month:i+1,gross:0,orders:0,units:0,missingGross:0,pendingCosts:0}));
   for (const line of lines) {
     // Pending payments, cancelled/refunded and ambiguous partial refunds never become confirmed revenue.
-    if (!(line.status==='paid' || line.status==='confirmed' && ['magalu','direct'].includes(line.provider)) || line.currency !== 'BRL') continue;
+    if (!(line.status==='paid' || line.status==='confirmed' && (line.provider === 'magalu' || isLocalSaleOrigin(line.provider))) || line.currency !== 'BRL') continue;
     if (filters.provider && line.provider!==filters.provider || filters.accountId && line.accountId!==filters.accountId || filters.warehouseId && line.warehouseId!==filters.warehouseId) continue;
     const period=reportPeriod(line.date);
     if (!period || period.year!==year) continue;

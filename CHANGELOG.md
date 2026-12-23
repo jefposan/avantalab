@@ -1,3 +1,9 @@
+## 3.4.0.204 — Anúncios Marketplace e AvantaPreços: identificar a origem APP Saldão e localizar pedidos
+
+- Origem da venda separa APP Saldão de Venda direta, inclusive para compras anteriores por Pix ou cartão vinculadas ao Asaas. O mesmo nome aparece nos detalhes e nos avisos.
+- Em Vendas, localize o pedido pelo número enviado ao comprador. No AvantaPreços, abra Buscar pedido do APP Saldão.
+- Em Resultado de vendas, o mês selecionado ganha fundo azul suave e traço lateral tanto nas linhas claras quanto nas alternadas.
+
 ## 3.4.0.202-av243 - AvantaVendas: acessar os pedidos pelo card de Pagamentos
 
 - Registrar pagamento ocupa a largura do card. Ver pagamentos e Ver pedidos ficam lado a lado; o novo atalho abre a aba Pedidos do cliente selecionado.

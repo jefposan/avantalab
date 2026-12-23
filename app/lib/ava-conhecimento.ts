@@ -1,3 +1,6 @@
+// Revisão 3.4.0.204: o filtro Origem da venda distingue APP Saldão de Venda direta, inclusive no histórico de pedidos do Asaas.
+// Revisão 3.4.0.203: sem impacto operacional. A tabela de resultados sinaliza o mês selecionado em todas as linhas.
+// Revisão 3.4.0.202: buscar a venda pelo número enviado ao comprador do Saldão Ofertas.
 // Revisão 3.4.0.201: o encerramento da renovação preserva o acesso até o final do período já pago. Se a assinatura aparecer bloqueada antes do prazo, oriente a conferir a vigência com o suporte antes de contratar novamente.
 // Revisão 3.4.0.200: foto e identificação da instituição de pagamento no checkout do Saldão Ofertas, sem impacto operacional.
 // Revisão 3.4.0.199: alinhamento visual das ações nos detalhes do Saldão Ofertas, sem impacto operacional.
@@ -3567,7 +3570,7 @@ GUIAS['gestao-web'] += ' Revisão 3.4.0.100: Conta de recebimento do APP mostra 
 
 // Revisão 3.4.0.100: preferências do painel de configurações e edições de usuários existentes usam salvamento automático; criação de usuário e ações Asaas permanecem explícitas.
 
-GUIAS['gestao-web'] += ' Em AvantaPreços, o botão Vendas fica ao lado das ações de lote e abre o Resultado de vendas para perfis já autorizados no Marketplace ou usuários dedicados com Registrar vendas. Ative ou desative as notificações pela chave Avisos de venda na área Vendas. No celular, os cards de Vendas do mês abrem o mesmo detalhe do pedido usado pelo aviso de venda confirmada. Os avisos do Mercado Livre, Magalu e vendas diretas exibem a quantidade e o título dos itens vendidos.';
+GUIAS['gestao-web'] += ' Em AvantaPreços, o botão Vendas fica ao lado das ações de lote e abre o Resultado de vendas para perfis já autorizados no Marketplace ou usuários dedicados com Registrar vendas. Ative ou desative as notificações pela chave Avisos de venda na área Vendas. No celular, os cards de Vendas do mês abrem o mesmo detalhe do pedido usado pelo aviso de venda confirmada. Os avisos de venda exibem a origem (Mercado Livre, Magazine Luiza, Venda direta ou APP Saldão), a quantidade e o título dos itens. No Resultado de vendas, selecione Origem da venda → APP Saldão para encontrar Pix e cartão ligados ao checkout do Asaas, inclusive no histórico. Venda direta filtra os registros manuais.';
 
 GUIAS['gestao-web'] += ' Na ficha do AvantaPreços, Preço do Saldão pode ser alterado com Editar preços. A vitrine, os posts e os formulários de venda do Saldão usam o valor salvo. Os preços dos anúncios externos são editados por conta em Anúncios Marketplace.';
 
@@ -3635,3 +3638,5 @@ GUIAS['vendas'] += ' Na etiqueta do DANFE Simplificado, leia o aviso exibido no 
 GUIAS['vendas'] += ' Ao abrir uma NF-e, o destinatário salvo aparece durante a consulta do cadastro. Se surgir um aviso de CEST inválido, use Corrigir CEST do item para conferir o código de sete dígitos, inclusive zeros à esquerda. A correção feita ali vale para a nota em edição. Se o aviso não indicar um campo e apresentar uma referência, informe-a ao suporte junto com a identificação da nota.';
 GUIAS['vendas'] += ' Na NF-e, cartão externo sem integração permite deixar o CNPJ da instituição e o código de autorização em branco. No cartão integrado, preencha ambos com os dados da transação. Marketplace é identificado em Detalhes da operação, no campo Intermediador / marketplace.';
 GUIAS['vendas'] += ' Salvar e emitir confirma a gravação da própria NF-e antes do envio. Após a autorização, o card abre automaticamente com protocolo, DANFE, etiqueta e XML. Em caso de retorno pendente ou rejeição, confira o aviso no editor.';
+
+for (const ambiente of ['gestao-web', 'gestao-mobile'] as const) GUIAS[ambiente] += ' Em Anúncios Marketplace, abra Vendas e cole em Buscar venda o número completo do pedido enviado pelo APP Saldão. No AvantaPreços, abra Vendas e use Buscar pedido do APP Saldão. O código localiza a venda vinculada em qualquer período da empresa selecionada.';

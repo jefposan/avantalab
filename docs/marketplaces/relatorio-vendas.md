@@ -42,7 +42,7 @@ Validação: testes de cálculos, cache, identidade, cobertura, leitura sem escr
 
 Posição: final de MarketplacesClient, depois dos painéis reordenáveis; Produtos cadastrados é o último painel na ordem oficial. O quadro não participa da reordenação. Não altera o período global de Vendas.
 
-Filtros próprios: marketplace (inclui vendas diretas), conta, estoque e ano. Tabela e barras representam os 12 meses. Selecionar mês detalha os indicadores e Do bruto ao líquido; selecionar novamente/Ver ano inteiro retorna ao acumulado anual. Mudança de ano limpa o mês. Recolher preserva os filtros.
+O relatório filtra por origem da venda, conta, estoque e ano. APP Saldão inclui vendas ligadas a um pedido Asaas de produção, inclusive as anteriores. Venda direta inclui registros manuais. Mercado Livre e Magazine Luiza usam suas contas de marketplace. Sem filtro de origem, cada venda entra uma vez no total. Tabela e barras representam os 12 meses. Selecionar mês detalha os indicadores e Do bruto ao líquido; selecionar novamente/Ver ano inteiro retorna ao acumulado anual. Mudança de ano limpa o mês. Recolher preserva os filtros.
 
 ## Fontes e critérios
 

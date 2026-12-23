@@ -3,6 +3,7 @@
 import LabelNativePrint from './LabelNativePrint';
 import CampoBusca from '@/app/components/CampoBusca';
 import {saleMatchesSearch} from '@/app/modules/marketplaces/sales-search';
+import {APP_SALDAO,codigoPedidoVitrine} from '@/app/modules/marketplaces/pedidos-vitrine';
 import {shippingLabelFilename} from '@/app/modules/marketplaces/label-download';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -78,12 +79,38 @@ export default function Vendas({ companyId, accountId, onAccountChange, group, o
   const [copyError, setCopyError] = useState('');
   const [order, setOrder] = useState<DateOrder>('desc');
   const [search,setSearch]=useState('');
+  const [revisaoBusca, setRevisaoBusca] = useState(0);
+  const [buscaPedido, setBuscaPedido] = useState<{ chave: string; venda?: Sale | null; erro?: string }>();
+  const codigoPedido = codigoPedidoVitrine(search);
+  const chaveBusca = codigoPedido && `${companyId}:${codigoPedido}:${revisaoBusca}`;
   useEffect(()=>setSearch(''),[companyId,view]);
   const [nativePrintBusy,setNativePrintBusy]=useState(false);
   const alertScrollDone = useRef(false);
-  const orderedSales = useMemo(() => sortSalesByDate(sales.filter(sale=>saleMatchesSearch(sale,search)), order), [sales, search, order]);
+  const vendasFiltradas = useMemo(() => sortSalesByDate(sales.filter(sale=>saleMatchesSearch(sale,search)), order), [sales, search, order]);
   const directRequest=useCallback<LotsRequest>((path,options)=>request?request(path,options):marketplaceClientRequest(path.replace('/api/modulos/marketplaces/',''),options?.body?JSON.parse(String(options.body)):undefined,options?.signal||undefined,options?.method),[request]);
-  const directAccounts=[...new Map(sales.filter(s=>s.directSale).map(s=>[s.connectionId,{value:s.connectionId,label:`${s.directSale!.warehouseName} · Venda direta`}])).values()];
+  useEffect(() => {
+    if (!codigoPedido || !chaveBusca || !expanded) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({ empresaId: companyId, pedidoVitrine: codigoPedido });
+    void directRequest(`/api/modulos/marketplaces/vendas?${params}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) })
+      .then(result => {
+        if (!controller.signal.aborted) setBuscaPedido({ chave: chaveBusca, venda: (result as { sale: Sale | null }).sale });
+      })
+      .catch(cause => {
+        if (!controller.signal.aborted) setBuscaPedido({ chave: chaveBusca, erro: cause instanceof Error ? cause.message : 'Não foi possível consultar o pedido.' });
+      });
+    return () => controller.abort();
+  }, [chaveBusca, codigoPedido, companyId, directRequest, expanded]);
+  const resultadoPedido = buscaPedido?.chave === chaveBusca ? buscaPedido : undefined;
+  const orderedSales = resultadoPedido?.venda ? [resultadoPedido.venda] : vendasFiltradas;
+  const erroLista = codigoPedido ? resultadoPedido?.erro ?? '' : error;
+  const carregandoLista = codigoPedido ? !resultadoPedido : loading;
+
+  function atualizarVendas() {
+    if (codigoPedido) setRevisaoBusca(n => n + 1);
+    else onRefresh();
+  }
+  const directAccounts=[...new Map(sales.filter(s=>s.directSale).map(s=>[s.connectionId,{value:s.connectionId,label:`${s.directSale!.warehouseName} · Estoque`}])).values()];
   const confirmedTotal=orderedSales.filter(s=>['paid','confirmed'].includes(s.status)).reduce((sum,s)=>sum+(s.total??0),0);
 
   async function printLabel(sale: Sale, selectedFormat?: 'pdf' | 'zpl2', downloadOnly = false) {
@@ -144,8 +171,8 @@ export default function Vendas({ companyId, accountId, onAccountChange, group, o
   }
 
   return <section className={`${styles.panel} ${styles.salesPanel}`} aria-labelledby="sales-title">
-    <div className={`${styles.panelHeading} ${!expanded ? styles.panelHeadingCollapsed : ''}`}><div className={styles.salesTitleAndView}><h2 id="sales-title">Vendas · <span className={styles.panelHeadingCount}>{orderedSales.length}{search.trim()?` de ${sales.length}`:''}</span></h2>{onViewChange && <div className={styles.salesViewSwitch} role="group" aria-label="Origem das vendas"><BotaoAcaoCompacto aria-pressed={view==='all'} onClick={()=>onViewChange('all')}>Todos</BotaoAcaoCompacto><BotaoAcaoCompacto aria-pressed={view==='online'} onClick={()=>onViewChange('online')}>Online</BotaoAcaoCompacto><BotaoAcaoCompacto aria-pressed={view==='direct'} onClick={()=>onViewChange('direct')}>Saldão</BotaoAcaoCompacto></div>}</div><div className={styles.panelHeadingActions}>{reorderHandle}<DateOrderButton context="Vendas" order={order} onChange={setOrder} disabled={loading} /><Tooltip texto="Atualizar vendas e envios"><BotaoAcaoCompacto onClick={onRefresh} disabled={loading}>{loading ? 'Atualizando…' : 'Atualizar'}</BotaoAcaoCompacto></Tooltip><BotaoExpandirCard variante="painel" somenteIcone modo="lista" contexto="Vendas" controlsId="sales-content" expandido={expanded} onClick={() => onExpandedChange(!expanded)} corPrimaria={brand} darkMode={dark} /></div></div>
-    <div id="sales-content" hidden={!expanded} aria-busy={loading}>
+    <div className={`${styles.panelHeading} ${!expanded ? styles.panelHeadingCollapsed : ''}`}><div className={styles.salesTitleAndView}><h2 id="sales-title">Vendas · <span className={styles.panelHeadingCount}>{orderedSales.length}{search.trim()&&!codigoPedido?` de ${sales.length}`:''}</span></h2>{onViewChange && <div className={styles.salesViewSwitch} role="group" aria-label="Origem das vendas"><BotaoAcaoCompacto aria-pressed={view==='all'} onClick={()=>onViewChange('all')}>Todos</BotaoAcaoCompacto><BotaoAcaoCompacto aria-pressed={view==='online'} onClick={()=>onViewChange('online')}>Online</BotaoAcaoCompacto><BotaoAcaoCompacto aria-pressed={view==='direct'} onClick={()=>onViewChange('direct')}>Saldão</BotaoAcaoCompacto></div>}</div><div className={styles.panelHeadingActions}>{reorderHandle}<DateOrderButton context="Vendas" order={order} onChange={setOrder} disabled={loading} /><Tooltip texto="Atualizar vendas e envios"><BotaoAcaoCompacto onClick={atualizarVendas} disabled={carregandoLista}>{carregandoLista ? 'Atualizando…' : 'Atualizar'}</BotaoAcaoCompacto></Tooltip><BotaoExpandirCard variante="painel" somenteIcone modo="lista" contexto="Vendas" controlsId="sales-content" expandido={expanded} onClick={() => onExpandedChange(!expanded)} corPrimaria={brand} darkMode={dark} /></div></div>
+    <div id="sales-content" hidden={!expanded} aria-busy={carregandoLista}>
     <div className={`${styles.salesListFilters} ${styles.salesFiltersWithSearch} ${view==='direct'?styles.salesDirectFilters:''}`}>
       <label className={styles.salesSearchField}><span>Buscar venda</span><CampoBusca value={search} onChange={setSearch} aria-label="Buscar por produto, pedido ou valor" placeholder="Produto, pedido ou valor" autoComplete="off" autoCorrect="off" spellCheck={false}/></label>
       {view !== 'direct' && <MarketplaceSelect label="Conta das vendas" value={accountId} placeholder="Todas as contas" onChange={onAccountChange} options={[{ value: '', label: 'Todas as contas' }, ...accounts.map((account) => ({ value: account.id, label: accountDisplayName(account) })),...directAccounts]} className={styles.salesAccountFilter} />}
@@ -155,12 +182,12 @@ export default function Vendas({ companyId, accountId, onAccountChange, group, o
       ]} />
       <MarketplaceSelect label={view==='all'?'Origem das vendas':view==='direct'?'Estoque de origem':'Canal de venda'} values={selectedMarketplaces} placeholder={view==='all'?'Todas as origens':view==='direct'?'Todos os estoques':'Todos os canais'} disabled={!marketplaceOptions.length} onValuesChange={values => onMarketplacesChange(values as SalesMarketplace[])} options={[{ value: '', label: view==='all'?'Todas as origens':view==='direct'?'Todos os estoques':'Todos os canais' }, ...marketplaceOptions]} />
     </div>
-    <p className={styles.salesScopeHelp}>{view==='direct'?'Vendas manuais do período selecionado, identificadas pelo estoque de origem.':'Vale a última situação escolhida, aqui ou no cabeçalho. O período é o mesmo. A seleção de canais filtra esta lista de vendas.'}</p>
-    {!loading&&!error&&<p className={styles.salesScopeHelp}>Total confirmado {search.trim()?'na busca':'nos filtros'}: <strong>{money.format(confirmedTotal)}</strong> · Canceladas e pagamentos pendentes não entram neste total.</p>}
+    <p className={styles.salesScopeHelp}>{codigoPedido?`A busca pelo número completo do pedido do ${APP_SALDAO} consulta todo o histórico desta empresa.`:view==='direct'?'Vendas do período selecionado, identificadas pelo estoque de origem.':'Vale a última situação escolhida, aqui ou no cabeçalho. O período é o mesmo. A seleção de canais filtra esta lista de vendas.'}</p>
+    {!carregandoLista&&!erroLista&&<p className={styles.salesScopeHelp}>Total confirmado {search.trim()?'na busca':'nos filtros'}: <strong>{money.format(confirmedTotal)}</strong> · Canceladas e pagamentos pendentes não entram neste total.</p>}
     {awaitingUpdates > 0 && <p className={styles.salesScopeHelp} role="status">Há atualizações de vendas em processamento. Use Atualizar para conferir novamente.</p>}
     {printError && <p className={styles.salesError} role="alert">{printError}</p>}
     {warnings.map(warning => <p key={warning} className={styles.salesError} role="status">{warning}</p>)}
-    {loading ? <CarregamentoDadosModulo ativo variante="local" esqueletos titulo="Vendas" mensagem="Carregando vendas…" corPrimaria={brand} temaEscuro={dark} /> : error ? <p className={styles.salesError} role="alert">{error}</p> : !orderedSales.length ? <p className={styles.salesEmpty}>{search.trim()?'Nenhuma venda encontrada para esta busca nos filtros selecionados.':'Nenhuma venda encontrada nos filtros selecionados.'}</p> : <div className={styles.salesList}>{orderedSales.map((sale) => { if(sale.directSale)return <div className={styles.saleCard} key={sale.id}><DirectSaleRow sale={sale.directSale} companyId={companyId} request={directRequest} dark={dark} brand={brand} canSell={canManage} onUpdated={onRefresh}/></div>; const provider = providerBrand(sale.provider); return <article key={sale.id} className={styles.saleCard} ref={sale.id === saleToOpen && open === sale.id ? row => { if (row && !alertScrollDone.current) { alertScrollDone.current = true; requestAnimationFrame(() => { if (row.isConnected) scrollMarketplaceRow(row); }); } } : undefined}>
+    {carregandoLista ? <CarregamentoDadosModulo ativo variante="local" esqueletos titulo="Vendas" mensagem={codigoPedido?'Buscando pedido…':'Carregando vendas…'} corPrimaria={brand} temaEscuro={dark} /> : erroLista ? <p className={styles.salesError} role="alert">{erroLista}</p> : !orderedSales.length ? <p className={styles.salesEmpty}>{codigoPedido?'Pedido não encontrado nesta empresa.':search.trim()?'Nenhuma venda encontrada para esta busca nos filtros selecionados.':'Nenhuma venda encontrada nos filtros selecionados.'}</p> : <div className={styles.salesList}>{orderedSales.map((sale) => { if(sale.directSale)return <div className={styles.saleCard} key={sale.id}><DirectSaleRow sale={sale.directSale} companyId={companyId} request={directRequest} dark={dark} brand={brand} canSell={canManage} onUpdated={atualizarVendas}/></div>; const provider = providerBrand(sale.provider); return <article key={sale.id} className={styles.saleCard} ref={sale.id === saleToOpen && open === sale.id ? row => { if (row && !alertScrollDone.current) { alertScrollDone.current = true; requestAnimationFrame(() => { if (row.isConnected) scrollMarketplaceRow(row); }); } } : undefined}>
       <div id={`sale-header-${sale.id}`} className={`${styles.saleSummary} ${open === sale.id ? styles.saleSummaryExpanded : ''}`} onClick={event => {
         const row = event.currentTarget;
         const opening = open !== sale.id;

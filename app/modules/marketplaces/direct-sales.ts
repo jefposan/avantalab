@@ -1,7 +1,9 @@
+import type { PedidoVitrine } from './pedidos-vitrine';
+
 export type DirectSale = {
  id:string; productId:string; warehouseId:string; warehouseName:string; productName:string; ean:string|null; picture:string|null;
  quantity:number; unitPriceCents:number; totalCents:number; soldOn:string; status:'confirmed'|'cancelled'; returnedQuantity:number;
- note:string; cancellationNote:string|null; revision:number; createdAt:string; updatedAt:string;
+ pedidoVitrine?:PedidoVitrine; note:string; cancellationNote:string|null; revision:number; createdAt:string; updatedAt:string;
 };
 export const DIRECT_SALES_PATH='/api/modulos/marketplaces/vendas-diretas';
 export const DIRECT_SALES_CHANGED='avanta:marketplace-direct-sales-changed';

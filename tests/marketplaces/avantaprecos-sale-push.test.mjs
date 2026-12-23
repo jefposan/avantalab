@@ -29,6 +29,10 @@ test('push do AvantaPreços abre o pedido certo com o PWA fechado', async () => 
   assert.equal(notifications[0].title, 'Venda confirmada · Mercado Livre');
   assert.equal(notifications[0].body, body);
   assert.equal(notifications[0].tag, `avantaprecos-sale-${saleId}`);
+  for (const source of ['APP Saldão','Saldão Ofertas']) {
+    await run('push', { data: { json: () => ({ type: 'avantaprecos-sale', saleId, companyId, body, source }) } });
+    assert.equal(notifications.at(-1).title, 'Venda confirmada · APP Saldão');
+  }
   let closed = false;
   await run('notificationclick', { notification: { ...notifications[0], close: () => { closed = true; } } });
   assert.ok(closed);

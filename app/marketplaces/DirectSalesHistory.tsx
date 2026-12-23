@@ -4,6 +4,7 @@ import DetalhesRolaveis from '@/app/components/DetalhesRolaveis';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import Image from 'next/image';
 import {DIRECT_SALES_PATH,type DirectSale} from '@/app/modules/marketplaces/direct-sales';
+import {rotuloPedidoVitrine} from '@/app/modules/marketplaces/pedidos-vitrine';
 import {warehousePillColor} from '@/app/modules/marketplaces/warehouses';
 import {marketplaceDateLabel} from '@/app/modules/marketplaces/date-format';
 import type {LotsRequest} from './usePriceLotCapture';
@@ -35,7 +36,8 @@ export function DirectSaleRow({sale:s,companyId,request,canSell,onUpdated,dark,b
  return <article className={`${styles.row} ${styles.scope} ${dark?styles.dark:''}`} style={{'--brand':brand||'#003e73'} as React.CSSProperties}>
   <div id={headerId} className={styles.saleIdentity}>{s.picture&&<Image unoptimized width={48} height={48} className={styles.photo} src={s.picture} alt={`Foto de ${s.productName}`}/>}
   <h3>{s.productName}</h3><p>EAN: {s.ean||'Não informado'}</p>
-  <span className={styles.badge} style={{'--warehouse-pill':warehousePillColor(s.warehouseId)} as React.CSSProperties}>{s.warehouseName} · Venda direta</span>
+  <span className={styles.badge} style={{'--warehouse-pill':warehousePillColor(s.warehouseId)} as React.CSSProperties}>{s.warehouseName} · {s.pedidoVitrine?rotuloPedidoVitrine(s.pedidoVitrine):'Venda direta'}</span>
+  {s.pedidoVitrine&&<p style={{overflowWrap:'anywhere'}}>Pedido {s.pedidoVitrine.codigo}</p>}
   <p>{marketplaceDateLabel(s.soldOn)} · {s.quantity} un. × {directMoney(s.unitPriceCents)} · <strong>{directMoney(s.totalCents)}</strong></p>
   </div><DetalhesRolaveis cabecalhoId={headerId} rotulo={`Detalhes da venda de ${s.productName}`} className={styles.saleDetailsScroll}>
   {s.note&&<p>{s.note}</p>}

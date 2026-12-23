@@ -7,8 +7,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import * as model from '../../app/modules/marketplaces/sales-report.ts';
 import * as financial from '../../app/modules/marketplaces/sales-financial.ts';
 const compiled=ts.transpileModule(readFileSync('app/marketplaces/SalesReport.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
-function render({selected=null,loading=false,error='',gross=10000,orders=1,dark=false,complete=false}={}){
- const states=[true,true,2026,'','','',selected,{year:2026,months:Array.from({length:12},(_,i)=>({month:i+1,gross:i===9?gross:0,orders:i===9?orders:0,units:i===9?2:0,missingGross:0,pendingCosts:i===9?orders:0})),accounts:[],warehouses:[],generatedAt:'2026-10-27'},loading,error,0,JSON.stringify(['company',2026,'','','']),{scope:'',months:financial.emptyFinancialMonths()},false,[]];
+function render({selected=null,loading=false,error='',gross=10000,orders=1,dark=false,complete=false,accounts=[]}={}){
+ const states=[true,true,2026,'','','',selected,{year:2026,months:Array.from({length:12},(_,i)=>({month:i+1,gross:i===9?gross:0,orders:i===9?orders:0,units:i===9?2:0,missingGross:0,pendingCosts:i===9?orders:0})),accounts,warehouses:[],generatedAt:'2026-10-27'},loading,error,0,JSON.stringify(['company',2026,'','','']),{scope:'',months:financial.emptyFinancialMonths()},false,[]];
  if(complete){const months=financial.emptyFinancialMonths();months[9]={month:10,fees:1500,freight:500,adjustments:0,net:8000,feeOrders:1,freightOrders:1,netOrders:1};states[12]={scope:JSON.stringify(['company',2026,'','',''])+':'+JSON.stringify(states[7].months),months};}
  const updates=[];let index=0;
  const mockReact={...React,useId:()=> 'report',useRef:()=>({current:null}),useState:()=>{const n=index++;return[states[n],value=>updates.push({n,value})];},useMemo:fn=>fn(),useEffect(){}};
@@ -35,7 +35,9 @@ function render({selected=null,loading=false,error='',gross=10000,orders=1,dark=
 import * as requireRuntime from 'react/jsx-runtime';
 test('renderiza filtros, tabela de 12 meses, ações acessíveis e custos ausentes sem líquido inventado',()=>{
  const {html}=render();
- for(const label of ['Marketplace','Conta','Estoque','Ano','Resultado de vendas','Desempenho mensal','Do bruto ao líquido','A apurar','Origem não identificada'])assert.ok(html.includes(label),label);
+ for(const label of ['Origem da venda','Venda direta','APP Saldão','Conta','Estoque','Ano','Resultado de vendas','Desempenho mensal','Do bruto ao líquido','A apurar','Origem não identificada'])assert.ok(html.includes(label),label);
+ assert.doesNotMatch(html,/Magazine Luiza/);
+ assert.match(render({accounts:[{value:'magalu-a',label:'Conta Magalu',provider:'magalu'}]}).html,/Magazine Luiza/);
  assert.equal((html.match(/class="barButton"/g)||[]).length,12);
  assert.ok(html.includes('aria-pressed="false"'));assert.ok(html.includes('role="row"')||html.includes('<tbody>'));
  assert.ok(html.includes('R$ 100,00'));assert.ok(!html.includes('Líquido</span><strong>R$'));

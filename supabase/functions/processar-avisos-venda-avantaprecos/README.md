@@ -1,5 +1,7 @@
 # Avisos de venda do AvantaPreços
 
+O título dos avisos identifica a origem. APP Saldão indica uma venda vinculada ao checkout Asaas de produção, por Pix ou cartão. Para ativar o rótulo no envio, a atualização da função Edge acompanha a entrega do AvantaPreços.
+
 A migração `20261210180000_avantaprecos_sale_push` cria as inscrições e a fila
 isoladas. Publicar a função com a verificação JWT padrão e reutilizar as
 chaves VAPID da Gestão. Configurar o JWT público legado no Vault como

@@ -7,11 +7,11 @@ const source=readFileSync('app/modules/marketplaces/services/sales-report.ts','u
 const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 class MarketplaceError extends Error{constructor(status,code,message){super(message);this.status=status;this.code=code;}}
 const mod={exports:{}};
-new Function('require','module','exports',compiled)(name=>name==='server-only'?{}:name==='../sales-report'?model:{MarketplaceError},mod,mod.exports);
+new Function('require','module','exports',compiled)(name=>name==='server-only'?{}:name==='../sales-report'?model:name==='./pedidos-vitrine'?{pedidosVitrinePorVenda:async(db,company,ids)=>db.pedidosVitrine(company,ids)}:{MarketplaceError},mod,mod.exports);
 const {loadSalesReport}=mod.exports;
-function database({online=[],direct=[],failPage=false}={}){
+function database({online=[],direct=[],checkoutIds=[],failPage=false}={}){
  const calls=[];
- return {calls,from(table){const call={table,filters:[],range:null};calls.push(call);const q={
+ return {calls,pedidosVitrine(company,ids){assert.equal(company,'company-a');return new Map(ids.filter(id=>checkoutIds.includes(id)).map(id=>[id,{}]));},from(table){const call={table,filters:[],range:null};calls.push(call);const q={
   select(columns){call.columns=columns;return q;},eq(k,v){call.filters.push(['eq',k,v]);return q;},in(k,v){call.filters.push(['in',k,v]);return q;},gte(k,v){call.filters.push(['gte',k,v]);return q;},lt(k,v){call.filters.push(['lt',k,v]);return q;},order(){return q;},range(a,b){call.range=[a,b];return q;},abortSignal(){return q;},
   then(resolve,reject){let data=table==='marketplace_connections'?[{id:'account-a',provider:'mercado_livre',seller_name:'Adriano'}]:table==='marketplace_warehouses'?[{id:'stock-a',name:'Saldão'}]:table==='marketplace_sales'?online:direct;
    const offset=call.range?.[0]||0;if(call.range)data=data.slice(offset,call.range[1]+1);
@@ -27,6 +27,23 @@ test('lê colunas mínimas por empresa, agrega no servidor e não consulta produ
  for(const call of db.calls)assert.ok(call.filters.some(([op,k,v])=>op==='eq'&&k==='empresa_id'&&v==='company-a'));
  assert.equal(db.calls.length,4);assert.ok(db.calls.every(c=>!c.columns.includes('*')));
 });
+test('APP Saldão e Venda direta separam vendas históricas do mesmo estoque no total mensal',async()=>{
+ const template={warehouse_id:'stock-a',sold_on:'2026-10-20',quantity:1,status:'confirmed'};
+ const db=database({online:[row],direct:[
+  {...template,id:'manual',total_cents:3000},
+  {...template,id:'pix',total_cents:5000},
+  {...template,id:'cartao',total_cents:7000},
+ ],checkoutIds:['pix','cartao']});
+ const filters={accountId:'',warehouseId:'stock-a'};
+ const app=await loadSalesReport(db,'company-a',2026,{...filters,provider:'app_saldao'});
+ const direct=await loadSalesReport(db,'company-a',2026,{...filters,provider:'direct'});
+ const all=await loadSalesReport(db,'company-a',2026,{...filters,provider:''});
+ assert.deepEqual([app.months[9].orders,app.months[9].gross],[2,12000]);
+ assert.deepEqual([direct.months[9].orders,direct.months[9].gross],[1,3000]);
+ assert.equal(all.months[9].gross,app.months[9].gross+direct.months[9].gross);
+ assert.ok(!db.calls.some(call=>call.table==='marketplace_sales'));
+});
+
 test('não retorna total parcial quando segunda página falha',async()=>{
  const db=database({online:Array.from({length:501},(_,i)=>({...row,id:String(i)})),failPage:true});
  await assert.rejects(loadSalesReport(db,'company-a',2026,{provider:'',accountId:'',warehouseId:''}),{code:'report_unavailable'});

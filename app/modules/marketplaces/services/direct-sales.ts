@@ -28,7 +28,7 @@ export async function listDirectSales(db:SupabaseClient,companyId:string,product
  }
 }
 export function directSaleAsMarketplace(s:DirectSale):MarketplaceSale {
- return {provider:'direct',directSale:s,id:s.id,connectionId:`warehouse:${s.warehouseId}`,orderId:s.id,soldAt:`${s.soldOn}T12:00:00-03:00`,status:s.status==='cancelled'?'cancelled':'paid',shipmentId:null,shipmentStatus:null,shipmentSubstatus:null,labelStatus:'unavailable',seenAt:null,createdAt:s.createdAt,updatedAt:s.updatedAt,buyer:null,total:s.totalCents/100,currency:'BRL',items:[{title:s.productName,quantity:s.quantity,unitPrice:s.unitPriceCents/100,ean:s.ean}]};
+ return {provider:'direct',directSale:s,id:s.id,connectionId:`warehouse:${s.warehouseId}`,orderId:s.pedidoVitrine?.codigo ?? s.id,soldAt:`${s.soldOn}T12:00:00-03:00`,status:s.status==='cancelled'?'cancelled':'paid',shipmentId:null,shipmentStatus:null,shipmentSubstatus:null,labelStatus:'unavailable',seenAt:null,createdAt:s.createdAt,updatedAt:s.updatedAt,buyer:null,total:s.totalCents/100,currency:'BRL',items:[{title:s.productName,quantity:s.quantity,unitPrice:s.unitPriceCents/100,ean:s.ean}]};
 }
 export function directCommandData(input:unknown) {
  const b=objectValue(input),d:Record<string,unknown>={};

@@ -1,3 +1,7 @@
+<!-- ava-version: 3.4.0.204 -->
+
+> Revisão 3.4.0.204. Sem impacto operacional em Vendas e Serviços ou AvantaVendas.
+
 <!-- ava-version: 3.4.0.202 -->
 
 > Revisão 3.4.0.202-av243: Na tela Pagamentos, toque em Ver pedidos no card do cliente para abrir o histórico na aba Pedidos, sem refazer a busca. Ver pagamentos e Registrar pagamento continuam disponíveis.

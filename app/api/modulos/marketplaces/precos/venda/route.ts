@@ -1,8 +1,11 @@
+import { APP_SALDAO } from '@/app/modules/marketplaces/pedidos-vitrine';
+import { buscarVendaDoPedidoVitrine, pedidosVitrinePorVenda } from '@/app/modules/marketplaces/services/pedidos-vitrine';
 import { authorizePriceSales } from '@/app/modules/marketplaces/services/price-access';
 import { managementFailure, MarketplaceError } from '@/app/modules/marketplaces/services/management-access';
 import { objectValue, uuidIsValid } from '@/app/modules/marketplaces/services/listing-model';
 import { readStoredFinancial, sameFinancialRevision } from '@/app/modules/marketplaces/services/sales-financial';
 import { publicDirectSale, directSaleAsMarketplace } from '@/app/modules/marketplaces/services/direct-sales';
+import type { DirectSale } from '@/app/modules/marketplaces/direct-sales';
 import { toCents } from '@/app/modules/marketplaces/sales-financial';
 
 export const runtime = 'nodejs';
@@ -10,6 +13,12 @@ export async function GET(request: Request) {
   try {
     const params = new URL(request.url).searchParams;
     const { db, empresaId } = await authorizePriceSales(request, params.get('empresaId'));
+    const codigoPedido = params.get('pedidoVitrine');
+    if (codigoPedido !== null) {
+      const venda = await buscarVendaDoPedidoVitrine(db, empresaId, codigoPedido);
+      if (!venda) throw new MarketplaceError(404, 'storefront_order_not_found', `Pedido do ${APP_SALDAO} não encontrado nesta empresa.`);
+      return respostaVendaDireta(venda);
+    }
     const saleId = params.get('id');
     if (!uuidIsValid(saleId)) throw new MarketplaceError(400, 'invalid_sale', 'Pedido inválido.');
     const { data: sale, error } = await db.from('marketplace_sales')
@@ -22,12 +31,8 @@ export async function GET(request: Request) {
       if (direct.error) throw direct.error;
       if (!direct.data) throw new MarketplaceError(404, 'sale_not_found', 'Pedido não encontrado nesta empresa.');
       const record = publicDirectSale(direct.data);
-      const detail = directSaleAsMarketplace(record);
-      return Response.json({
-        orderId: detail.orderId, provider: 'direct', account: record.warehouseName, status: detail.status,
-        date: detail.soldAt, items: [{ title: record.productName, quantity: record.quantity, unitPrice: record.unitPriceCents }],
-        gross: record.totalCents, fees: null, freight: null, net: null,
-      }, { headers: { 'Cache-Control': 'private, no-store' } });
+      const pedidos = await pedidosVitrinePorVenda(db, empresaId, [record.id]);
+      return respostaVendaDireta({ ...record, pedidoVitrine: pedidos.get(record.id) });
     }
     const snapshot = objectValue(sale.snapshot);
     const [account, financial] = await Promise.all([
@@ -46,4 +51,14 @@ export async function GET(request: Request) {
       fees: costs?.fees ?? null, freight: costs?.freight ?? null, net: costs?.net ?? null,
     }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) { return managementFailure(error); }
+}
+
+function respostaVendaDireta(record: DirectSale) {
+  const detail = directSaleAsMarketplace(record);
+  return Response.json({
+    orderId: detail.orderId, provider: record.pedidoVitrine ? 'app_saldao' : 'direct', account: record.warehouseName, status: detail.status,
+    date: detail.soldAt, items: [{ title: record.productName, quantity: record.quantity, unitPrice: record.unitPriceCents }],
+    gross: record.totalCents, fees: null, freight: null, net: null,
+    ...(record.pedidoVitrine ? { pedidoVitrine: record.pedidoVitrine } : {}),
+  }, { headers: { 'Cache-Control': 'private, no-store' } });
 }

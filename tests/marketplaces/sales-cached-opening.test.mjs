@@ -9,6 +9,10 @@ test('abertura de Marketplaces mantém os totais e reserva detalhes para depois 
  vm.runInNewContext(ts.transpileModule(readFileSync('app/api/modulos/marketplaces/vendas/route.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports,URL,Date,Promise,Set,require(name){
   if(name==='next/server')return{NextResponse:{json:value=>value}};
   if(name.includes('management-access'))return{authorizeMarketplace:async()=>({db:{from(table){calls.push(table);return builder;}},empresaId:'company'}),managementFailure:e=>{throw e;},MarketplaceError:Error};
+  if(name.endsWith('services/pedidos-vitrine'))return{
+   buscarVendaDoPedidoVitrine(){throw Error('A listagem comum não consulta um pedido do Saldão por número');},
+   vendasComPedidoVitrine:async(_db,_empresa,vendas)=>{assert.equal(vendas.length,0);return vendas;},
+  };
   if(name.includes('magalu-sales-model'))return{salesAccountAvailable:()=>true};
   if(name.endsWith('services/direct-sales'))return{listDirectSales:async()=>[],directSaleAsMarketplace:x=>x};
   if(name.endsWith('services/mercadolivre-sales'))return{listSales:async (_db,_empresa,_ids,options)=>{det.push(options?.resumoInicial);return[{id:'saved',title:'Venda salva'}];},processSaleNotifications(){throw Error('Não pode sincronizar na abertura local');}};

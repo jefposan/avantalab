@@ -6,7 +6,7 @@ import React from 'react';
 import * as runtime from 'react/jsx-runtime';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {monthlySaleStatus} from '../../app/modules/marketplaces/sales-report-list.ts';
-import {REPORT_MONTHS} from '../../app/modules/marketplaces/sales-report.ts';
+import {REPORT_MONTHS,isLocalSaleOrigin,reportOriginLabel} from '../../app/modules/marketplaces/sales-report.ts';
 const compiled=ts.transpileModule(readFileSync('app/marketplaces/MonthlySalesList.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
 const base={id:'paid',revision:'rev',orderId:'123',date:'2026-10-10T12:00:00Z',provider:'mercado_livre',account:'Adriano',warehouse:'Origem não identificada',status:'paid',included:true,gross:1000,units:1,items:[{title:'Produto',quantity:1,unitPrice:1000}],financial:null};
 function render({loading=false,error='',empty=false}={}){
@@ -18,7 +18,7 @@ function render({loading=false,error='',empty=false}={}){
  new Function('require','module','exports',compiled)(name=>{
   if(name==='react')return react;if(name==='react/jsx-runtime')return runtime;
   if(name.endsWith('.css'))return{__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})};
-  if(name.includes('sales-report-list'))return{monthlySaleStatus};if(name.includes('sales-report'))return{REPORT_MONTHS};
+  if(name.includes('sales-report-list'))return{monthlySaleStatus};if(name.includes('sales-report'))return{REPORT_MONTHS,isLocalSaleOrigin,reportOriginLabel};
   if(name.includes('formatters'))return{formatarMoeda:n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})};
   if(name.includes('BotaoAcaoCompacto'))return component;if(name.includes('LoadingPontos'))return()=>React.createElement('span',{},'Loading');return{};
  },mod,mod.exports);

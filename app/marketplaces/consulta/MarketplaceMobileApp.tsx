@@ -20,9 +20,11 @@ import styles from './marketplaces-mobile.module.css';
 import recebimentosStyles from '@/app/recebimentos/recebimentos.module.css';
 import ColaboradorTopbar from '@/app/recebimentos/components/ColaboradorTopbar';
 import type { MonthlySaleRow } from '@/app/modules/marketplaces/sales-report-list';
+import { APP_SALDAO, codigoPedidoVitrine } from '@/app/modules/marketplaces/pedidos-vitrine';
 import PriceSaleDetail from './PriceSaleDetail';
 import PriceSaleNotifications from './PriceSaleNotifications';
 import SalesReport from '../SalesReport';
+import { isLocalSaleOrigin } from '@/app/modules/marketplaces/sales-report';
 import PriceLotsPanel from '../PriceLotsPanel';
 import usePriceSettings from '../usePriceSettings';
 import PriceProductStock, { type StockChannel } from '../PriceProductStock';
@@ -373,7 +375,22 @@ export default function MarketplaceMobileApp() {
   const [salesCompanyId, setSalesCompanyId] = useState('');
   const [notificationSaleId, setNotificationSaleId] = useState('');
   const [selectedMonthlySale, setSelectedMonthlySale] = useState<MonthlySaleRow | null>(null);
-  const showingSaleDetail = Boolean(notificationSaleId || selectedMonthlySale);
+  const [numeroPedidoDigitado, setNumeroPedidoDigitado] = useState('');
+  const [numeroPedidoConsultado, setNumeroPedidoConsultado] = useState<{ empresa: string; codigo: string } | null>(null);
+  const [erroNumeroPedido, setErroNumeroPedido] = useState('');
+  const pedidoEmConsulta = numeroPedidoConsultado?.empresa === company?.id ? numeroPedidoConsultado : null;
+  const showingSaleDetail = Boolean(notificationSaleId || selectedMonthlySale || pedidoEmConsulta);
+
+  function consultarNumeroPedido(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    const codigo = codigoPedidoVitrine(numeroPedidoDigitado);
+    if (!codigo || !company) {
+      setErroNumeroPedido('Cole o número completo do pedido recebido do cliente.');
+      return;
+    }
+    setErroNumeroPedido('');
+    setNumeroPedidoConsultado({ empresa: company.id, codigo });
+  }
   const [lotsPanel, setLotsPanel] = useState<{ id?: string; create?: boolean } | null>(null);
 
   const selectCompany = useCallback(async (selected: Company) => {
@@ -869,7 +886,8 @@ export default function MarketplaceMobileApp() {
     {salesOpen && company ? <main className={styles.salesPage}>
       <div className={styles.salesPageToolbar}>
         <BotaoAcaoCompacto onClick={() => {
-          if (selectedMonthlySale) setSelectedMonthlySale(null);
+          if (pedidoEmConsulta) setNumeroPedidoConsultado(null);
+          else if (selectedMonthlySale) setSelectedMonthlySale(null);
         else if (notificationSaleId) {
             const url = new URL(window.location.href);
             url.searchParams.delete('venda');
@@ -881,10 +899,21 @@ export default function MarketplaceMobileApp() {
         {!showingSaleDetail && <PriceSaleNotifications key={company.id} companyId={company.id} request={request} />}
       </div>
       {selectedMonthlySale && <PriceSaleDetail key={selectedMonthlySale.id} companyId={company.id} saleId={selectedMonthlySale.id} request={request}
-        summary={{ ...selectedMonthlySale, account: selectedMonthlySale.provider === 'direct' ? selectedMonthlySale.warehouse : selectedMonthlySale.account,
+        summary={{ ...selectedMonthlySale, account: isLocalSaleOrigin(selectedMonthlySale.provider) ? selectedMonthlySale.warehouse : selectedMonthlySale.account,
           fees: selectedMonthlySale.financial?.fees ?? null, freight: selectedMonthlySale.financial?.freight ?? null, net: selectedMonthlySale.financial?.net ?? null }} />}
       {notificationSaleId && <PriceSaleDetail key={notificationSaleId} companyId={company.id} saleId={notificationSaleId} request={request} />}
-      {!notificationSaleId && <div hidden={!!selectedMonthlySale}>
+      {pedidoEmConsulta && <PriceSaleDetail key={`${company.id}:${pedidoEmConsulta.codigo}`} companyId={company.id} codigoPedidoVitrine={pedidoEmConsulta.codigo} request={request} />}
+      {!notificationSaleId && <div hidden={!!selectedMonthlySale || !!pedidoEmConsulta}>
+        <form className={styles.buscaPedidoVitrine} onSubmit={consultarNumeroPedido}>
+          <label htmlFor="codigo-pedido-vitrine">Buscar pedido do {APP_SALDAO}</label>
+          <div>
+            <CampoBusca id="codigo-pedido-vitrine" value={numeroPedidoDigitado} onChange={valor => { setNumeroPedidoDigitado(valor); setErroNumeroPedido(''); }}
+              placeholder="Cole o número do pedido" maxLength={500} autoComplete="off" autoCorrect="off" spellCheck={false}
+              aria-invalid={!!erroNumeroPedido} aria-describedby={erroNumeroPedido ? 'erro-pedido-vitrine' : undefined} />
+            <BotaoAcaoCompacto variante="secundario" type="submit" disabled={!numeroPedidoDigitado.trim()}>Buscar</BotaoAcaoCompacto>
+          </div>
+          {erroNumeroPedido && <p id="erro-pedido-vitrine" role="alert">{erroNumeroPedido}</p>}
+        </form>
         <SalesReport companyId={company.id} dark={effectiveDark} brand={priceSettings.settings?.profileColor || '#003E73'}
           initialMonth={Number(new Intl.DateTimeFormat('en', { month: 'numeric', timeZone: 'America/Sao_Paulo' }).format(new Date()))}
           request={requestSalesReport} compactMonthlyChart panelExpanded onOpenSale={setSelectedMonthlySale} />

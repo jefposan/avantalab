@@ -1,3 +1,4 @@
+import { buscarVendaDoPedidoVitrine, vendasComPedidoVitrine } from '@/app/modules/marketplaces/services/pedidos-vitrine';
 import { NextResponse } from 'next/server';
 import { authorizeMarketplace, managementFailure, MarketplaceError } from '@/app/modules/marketplaces/services/management-access';
 import { loadConnection } from '@/app/modules/marketplaces/services/mercadolivre-management';
@@ -14,14 +15,19 @@ export async function GET(request: Request) {
   try {
     const params = new URL(request.url).searchParams;
     const { db, empresaId } = await authorizeMarketplace(request, params.get('empresaId'));
+    const codigoPedido = params.get('pedidoVitrine');
+    if (codigoPedido !== null) {
+      const venda = await buscarVendaDoPedidoVitrine(db, empresaId, codigoPedido);
+      return NextResponse.json({ sale: venda ? directSaleAsMarketplace(venda) : null }, { headers: { 'Cache-Control': 'private, no-store' } });
+    }
     const allAccounts = params.get('scope') === 'all';
     const localOnly = params.get('localOnly') === '1';
     const resumoInicial = localOnly && params.get('hero') === '1';
     const vendasDiretasEmCurso = allAccounts
-      ? listDirectSales(db, empresaId).then(
-          data => ({ sales: data.map(directSaleAsMarketplace), failure: null }),
-          error => ({ sales: [], failure: { error } }),
-        )
+      ? listDirectSales(db, empresaId).then(async data => {
+          const sales = await vendasComPedidoVitrine(db, empresaId, data);
+          return { sales: sales.map(directSaleAsMarketplace), failure: null };
+        }).catch(error => ({ sales: [], failure: { error } }))
       : Promise.resolve({ sales: [] as Awaited<ReturnType<typeof listSales>>, failure: null });
     const vendasDiretas = async (warnings: string[]) => {
       const result = await vendasDiretasEmCurso;
