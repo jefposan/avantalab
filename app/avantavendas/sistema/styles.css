@@ -1807,10 +1807,16 @@ button.connection-header-indicator .connection-header-divider { height: 12px; }
 .debt-values .credit b { color: #059669; }
 .debt-values .last-payment { border-color: #bae6fd; background: #f0f9ff; }
 .debt-values .last-payment b { color: #0369a1; letter-spacing: .02em; }
-.debt-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 16px 16px; }
-.debt-details { display: flex; width: 100%; min-height: 38px; align-items: center; justify-content: center; gap: 6px; margin: 0; border-radius: var(--vendas-raio-acao); padding: 7px 9px; font-size: 10px; font-weight: 850; }
+.debt-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 16px 16px; }
+.debt-details { display: flex; width: 100%; min-width: 0; min-height: 44px; align-items: center; justify-content: center; gap: 6px; margin: 0; border-radius: var(--vendas-raio-acao); padding: 7px 9px; font-size: 11px; font-weight: 850; }
 .debt-details .svg-icon { width: 14px; height: 14px; flex: 0 0 14px; }
-.debt-details span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.debt-details span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.debt-register { grid-column: 1 / -1; }
+.debt-history { color: #0A1F44; border: 1px solid #bfdef3; background: #eff8ff; }
+.debt-details:focus-visible { outline: 2px solid var(--vendas-pedido); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .debt-history:hover { border-color: var(--vendas-pedido); }
+}
 .payment-clients-more { justify-self: center; min-width: min(100%,260px); min-height: 38px; border-radius: var(--vendas-raio-acao); }
 .settings-page { display: grid; max-width: 900px; gap: 16px; margin: 0 auto; padding-top: 122px; }
 .settings-page > h2 { display: flex; align-items: center; gap: 10px; margin: 0; border-bottom: 1px solid #e2e5e8; padding-bottom: 10px; font-size: 25px; }
@@ -2339,8 +2345,7 @@ body.settings-kanban-arrastando { cursor: grabbing; user-select: none; -webkit-u
 .client-payment,
 .client-order,
 .password-button,
-.install-button,
-.debt-actions button {
+.install-button {
   color: #fff;
   background: #0A1F44;
 }
@@ -2378,8 +2383,7 @@ body.settings-kanban-arrastando { cursor: grabbing; user-select: none; -webkit-u
   .client-payment:hover,
   .client-order:hover,
   .password-button:hover,
-  .install-button:hover,
-  .debt-actions button:hover { background: #1687D9; }
+  .install-button:hover { background: #1687D9; }
 }
 .forgot-link, .login-register button { color: #1F8A9E; }
 .remember-option input:checked + span { border-color: #1F8A9E; background: #1F8A9E; }
@@ -3272,6 +3276,7 @@ body.settings-kanban-arrastando { cursor: grabbing; user-select: none; -webkit-u
 .dark-theme .order-product-entry h3, .dark-theme .order-draft-items h3, .dark-theme .order-draft-items article b, .dark-theme .transaction-totals b, .dark-theme .payment-balance-summary b, .dark-theme .payment-detail-summary b { color: #f8fafc; }
 .dark-theme .order-draft-items article small, .dark-theme .payment-client-list > button small, .dark-theme .payment-edit-summary span, .dark-theme .payment-edit-note { color: #94a3b8; }
 .dark-theme .debt-card { border-color: #334155; background: #172033; }
+.dark-theme .debt-history { color: #e0f2fe; border-color: #476586; background: #1b304a; }
 .dark-theme .debt-values > div { border-color: #334155; background: #111d2f; }
 .dark-theme .debt-values .last-payment { border-color: #0e7490; background: #102838; }
 .dark-theme .debt-values .last-payment b { color: #7dd3fc; }
@@ -3424,9 +3429,8 @@ html.agenda-form-open, body.agenda-form-open { overflow: hidden; overscroll-beha
   .debt-values > div { padding: 6px; }
   .debt-values small { margin-bottom: 2px; font-size: 8px; }
   .debt-values b { font-size: 12px; }
-  .debt-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; padding: 0 10px 10px; }
-  .debt-details { min-width: 0; min-height: 31px; overflow: hidden; padding: 5px 7px; font-size: 9px; }
-  .debt-details span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .debt-actions { gap: 6px; padding: 0 10px 10px; }
+  .debt-details { padding: 5px 7px; }
 
   .dashboard-page { padding-top: 204px; }
   .produtos-page { padding-top: 240px; }

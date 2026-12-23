@@ -1,3 +1,7 @@
+## 3.4.0.202-av243 - AvantaVendas: acessar os pedidos pelo card de Pagamentos
+
+- Registrar pagamento ocupa a largura do card. Ver pagamentos e Ver pedidos ficam lado a lado; o novo atalho abre a aba Pedidos do cliente selecionado.
+
 ## 3.4.0.201 — Gestão: preservar o acesso durante o período pago da assinatura
 
 - O encerramento de uma recorrência Asaas usa também o histórico local de faturas da mesma assinatura para determinar até quando o perfil pode acessar a Gestão e seus módulos. Uma consulta sem histórico disponível é reavaliada antes de encerrar o acesso.

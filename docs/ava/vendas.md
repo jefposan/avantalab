@@ -1,3 +1,7 @@
+<!-- ava-version: 3.4.0.202 -->
+
+> Revisão 3.4.0.202-av243: Na tela Pagamentos, toque em Ver pedidos no card do cliente para abrir o histórico na aba Pedidos, sem refazer a busca. Ver pagamentos e Registrar pagamento continuam disponíveis.
+
 <!-- ava-version: 3.4.0.201 -->
 
 > Revisão 3.4.0.201. Se a renovação for encerrada, o perfil e os módulos habilitados continuam disponíveis até o fim do período já pago. Se houver bloqueio antes do prazo, peça ao suporte para conferir a vigência antes de contratar novamente.
@@ -321,7 +325,7 @@ Referências [NT 2025.001 v1.03, regra 805](https://www.nfe.fazenda.gov.br/PORTA
 > Revisão 3.4.0.28: Revisão das tentativas de publicação em Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.26: Ajustes na publicação de Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
-<!-- avantavendas-asset-revision: 242 -->
+<!-- avantavendas-asset-revision: 243 -->
 
 > Revisão 3.4.0.25: Recarga da lista de Produtos cadastrados na Gestão Web, sem impacto operacional neste aplicativo.
 

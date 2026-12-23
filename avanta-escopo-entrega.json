@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "4077d387a13c5b37ce5f28af41e61c9bf8a47096",
+  "baseSha": "b3687f08627c8bc7954ee95223658bc79b313f77",
   "configuracoesAlteradas": [],
   "resumos": {
-    "gestao": "preservar a vigência já paga ao encerrar a renovação"
+    "avantavendas": "acessar os pedidos pelo card de Pagamentos"
   }
 }

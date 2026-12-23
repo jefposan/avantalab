@@ -11853,7 +11853,11 @@ function renderClienteDebito(c) {
   const saldo = saldoFinanceiroCliente(c.id);
   const ultimoPagamento = pagamentosDoCliente(c.id)[0];
   const dataUltimoPagamento = ultimoPagamento ? dataCompactaBR(`${ultimoPagamento.data_pagamento}T12:00:00`) : '—';
-  return `<article class="debt-card"><header><span>${svgIcon('user')}</span><div><h3>${escapeHtml(c.nome)}</h3></div><button type="button" class="client-more" aria-label="Agendar cliente" onclick="abrirMenuCliente('${c.id}','pagamentos')">⋮</button></header><div class="debt-values"><div class="pending"><small>Pendente</small><b>${moeda(saldo.debito)}</b></div><div class="consigned"><small>Consignado</small><b>${moeda(saldo.consignado)}</b></div><div class="credit"><small>Crédito</small><b>${moeda(saldo.credito)}</b></div><div class="last-payment"><small>Último pagamento</small><b>${dataUltimoPagamento}</b></div></div><div class="debt-actions"><button class="debt-details primary" onclick="abrirPagamentoCliente('${c.id}')">${svgIcon('dollar')}<span>Registrar pagamento</span></button><button class="debt-details ghost" onclick="abrirPagamentosCliente('${c.id}')">${svgIcon('credit-card')}<span>Ver pagamentos</span></button></div></article>`;
+  return `<article class="debt-card"><header><span>${svgIcon('user')}</span><div><h3>${escapeHtml(c.nome)}</h3></div><button type="button" class="client-more" aria-label="Agendar cliente" onclick="abrirMenuCliente('${c.id}','pagamentos')">⋮</button></header><div class="debt-values"><div class="pending"><small>Pendente</small><b>${moeda(saldo.debito)}</b></div><div class="consigned"><small>Consignado</small><b>${moeda(saldo.consignado)}</b></div><div class="credit"><small>Crédito</small><b>${moeda(saldo.credito)}</b></div><div class="last-payment"><small>Último pagamento</small><b>${dataUltimoPagamento}</b></div></div><div class="debt-actions">
+    <button type="button" class="debt-details debt-register primary" onclick="abrirPagamentoCliente('${c.id}')">${svgIcon('dollar')}<span>Registrar pagamento</span></button>
+    <button type="button" class="debt-details debt-history" onclick="abrirPagamentosCliente('${c.id}')">${svgIcon('credit-card')}<span>Ver pagamentos</span></button>
+    <button type="button" class="debt-details debt-history" onclick="abrirDetalhesCliente('${c.id}','pedidos')">${svgIcon('shopping-cart')}<span>Ver pedidos</span></button>
+  </div></article>`;
 }
 
 function renderVender() {
