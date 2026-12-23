@@ -296,16 +296,28 @@ export default function Catalog({vendedor,ofertaInicial=''}: {vendedor: Vendedor
   if (links.length === 1) window.open(links[0].url, '_blank', 'noopener,noreferrer');
   else setSelected({id: oferta.id, name: oferta.name, marketplace});
  }
+ const botaoMinhasCompras = (
+  <BotaoAcaoCompacto variante="discreto" onClick={()=>{setErroConta('');setContaModal('historico');}}>
+   Minhas compras
+  </BotaoAcaoCompacto>
+ );
  return <main data-preparing={preparando} data-ofertas-viewport="ready" className={`${styles.page} ${styles.catalogPage}`} style={{'--brand':'#cf0201','--footer-visible':`${espacoRodape}px`} as React.CSSProperties}>
   {preparando&&<div className={styles.productLoading} role="status" aria-label="Carregando produto" aria-busy="true"><LoadingPontos cor="var(--brand)"/></div>}
   <header ref={cabecalho} className={styles.header}><a className={styles.logo} href="/ofertas/saldao-aline"><img src="/ofertas/aline-logo.png" alt="Saldão Aline" width="120" height="80"/></a><div className={`${styles.headerActions} ${!mostrarInstalacao?styles.headerActionsSolo:''}`}><a className={styles.groupButton} href={OFFERS_GROUP} target="_blank" rel="noopener noreferrer"><span><svg className={styles.groupIcon} aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.149-.67.15-.198.297-.767.966-.94 1.164-.174.199-.347.224-.644.075-.298-.149-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.654-2.06-.173-.297-.018-.458.131-.606.134-.133.298-.347.447-.521.149-.173.198-.297.298-.496.099-.198.05-.372-.025-.521-.075-.149-.67-1.612-.918-2.207-.242-.579-.487-.5-.67-.51h-.57c-.199 0-.521.075-.794.372-.272.298-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.214 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.693.626.712.226 1.36.194 1.871.117.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.174-1.413-.075-.124-.273-.198-.57-.347M12 21.5a9.5 9.5 0 0 1-4.84-1.32l-.35-.21-3.62.95.97-3.53-.23-.36A9.5 9.5 0 1 1 12 21.5M12 0A12 12 0 0 0 1.6 18L0 24l6.15-1.61A12 12 0 1 0 12 0"/></svg>Entrar no grupo ↗</span></a><BotaoAcaoCompacto somenteIcone variante="discreto" className={styles.refreshOffers} aria-label="Atualizar ofertas" title="Atualizar ofertas" aria-busy={atualizando} disabled={atualizando} onClick={()=>void atualizar()}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></BotaoAcaoCompacto>{mostrarInstalacao&&<div className={styles.installRow}><BotaoAcaoCompacto somenteIcone variante="discreto" className={styles.installDismiss} aria-label="Ocultar aviso de instalação" disabled={install.busy} onClick={()=>{install.closeInstructions();setInstalacaoOculta(true);}}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></BotaoAcaoCompacto><InstalarPwa nome="Saldão Aline" estado={install} rotuloBotao="Instalar"/></div>}</div></header>
-  {contaAtiva&&<nav className={styles.menuComprador} aria-label="Conta de compras">
-    <BotaoAcaoCompacto variante="discreto" onClick={()=>{setErroConta('');setContaModal('historico');}}>Minhas compras</BotaoAcaoCompacto>
+  {!focusId&&contaAtiva&&<nav className={styles.menuComprador} aria-label="Conta de compras">
+    {botaoMinhasCompras}
   </nav>}
   {data?.pagamentoTeste&&<p className={styles.notice} role="note">Simulação local: produtos e estoque de teste. Nenhuma cobrança real.</p>}
   <IndicadorPuxarAtualizar distancia={distanciaAtualizacao} atualizando={atualizando} cabecalhoRef={cabecalho}/>
   <p className={styles.refreshStatus} role="status" aria-live="polite">{avisoAtualizacao}</p>
-  <div className={`${styles.container} ${styles.catalogContent}`}><section className={`${styles.intro} ${focusId?styles.productHeader:''}`}>{focusId&&<BotaoAcaoCompacto variante="secundario" aria-label="Voltar às ofertas" onClick={clearFocus}>‹ Voltar</BotaoAcaoCompacto>}<h1 className="sr-only" id="offers-title" tabIndex={-1}>Ofertas Saldão Aline</h1></section>
+  <div className={`${styles.container} ${styles.catalogContent}`}>
+  <header className={styles.intro}>
+   <h1 className="sr-only" id="offers-title" tabIndex={-1}>Ofertas Saldão Aline</h1>
+   {focusId&&<nav className={styles.productHeader} aria-label="Navegação da oferta">
+    <BotaoAcaoCompacto variante="secundario" aria-label="Voltar às ofertas" onClick={clearFocus}>‹ Voltar</BotaoAcaoCompacto>
+    {contaAtiva&&botaoMinhasCompras}
+   </nav>}
+  </header>
   {!focusId&&<>
   <div className={styles.search}><svg className={styles.searchIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><CampoBusca aria-label="Pesquisar produtos" value={query} onChange={v=>{setQuery(v);setLimit(12);}} placeholder="Buscar produto, marca ou detalhe"/></div>
   <div className={styles.filters}>

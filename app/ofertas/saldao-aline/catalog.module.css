@@ -242,10 +242,7 @@
 .productLoading>span{margin:0}
 .conditionFilters{justify-content:center}
 
-/* Voltar e título compartilham a mesma linha no produto aberto. */
-.intro.productHeader{display:flex;align-items:center;gap:8px;margin-bottom:12px}
-.intro.productHeader h1{flex:1;min-width:0;margin:0}
-.productHeader>button{flex:none}
+.productHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
 
 /* Diálogos em portal também precisam respeitar os limites da própria caixa. */
 .dialog,.dialog *{box-sizing:border-box}

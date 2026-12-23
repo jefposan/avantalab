@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "0449d019e7c79d0251824845bfb770918c5b2133",
+  "baseSha": "cf074c1a2b6bd8bf2d714b3568ea59788d3d8acf",
   "configuracoesAlteradas": [],
   "resumos": {
-    "avantavendas": "abrir a Sala de Botões ao trocar de perfil"
+    "saldao": "alinhar Voltar e Minhas compras nos detalhes da oferta"
   }
 }

@@ -1,3 +1,7 @@
+<!-- ava-version: 3.4.0.199 -->
+
+> Revisão 3.4.0.199. Sem impacto operacional. Ajuste visual na navegação dos detalhes da oferta do Saldão.
+
 <!-- ava-version: 3.4.0.198 -->
 
 > Revisão 3.4.0.198. Ao trocar ou criar um perfil de vendas, o app abre a Sala de Botões da conta selecionada, inclusive ao voltar para um perfil usado antes.

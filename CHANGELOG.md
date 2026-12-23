@@ -1,3 +1,7 @@
+## 3.4.0.199 — Saldão Ofertas: alinhar Voltar e Minhas compras
+
+- Nos detalhes da oferta, **Voltar** fica à esquerda e **Minhas compras** à direita na mesma linha.
+
 ## 3.4.0.198 — AvantaVendas: abrir a Sala de Botões ao trocar de perfil
 
 - Ao selecionar ou criar outro perfil, o app abre a Sala de Botões sem herdar a página ou rolagem da conta anterior. A retomada normal na mesma conta não muda.
