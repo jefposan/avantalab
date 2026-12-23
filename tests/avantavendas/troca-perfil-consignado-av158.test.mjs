@@ -2,9 +2,48 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { runInNewContext } from 'node:vm';
 
 const raiz = resolve(import.meta.dirname, '../..');
 const app = readFileSync(resolve(raiz, 'app/avantavendas/sistema/app.js'), 'utf8');
+
+test('a troca abre a sala do perfil selecionado antes da carga, inclusive ao voltar para uma conta anterior', async () => {
+  const trecho = (de, ate) => app.slice(app.indexOf(de), app.indexOf(ate, app.indexOf(de)));
+  const estado = { aba: 'clientes', menuAberto: false, busca: 'pesquisa anterior', contasVendas: [{ id: 'a' }, { id: 'b' }], contaVendasAtiva: { id: 'a' } };
+  const cargas = [];
+  const rolagens = [];
+  const contexto = {
+    state: estado, revisaoContaVendasAtiva: 0, revisaoNavegacaoManual: 0,
+    rolagemPorAba: { clientes: 300 }, timerPreferenciasServidor: null,
+    requisicaoConteudosSecundariosVendas: 0, requisicaoAtualizacaoDivulgacao: 0,
+    sessionStorage: { removeItem: () => {} },
+    window: { VendasDb: { definirContaAtiva: () => {} } },
+    fecharSheet: () => {}, fecharCamadasAgenda: () => {},
+    cancelarGestoAtualizacaoDivulgacao: () => {}, limparSelecaoMateriaisDivulgacao: () => {},
+    encerrarPreparoArquivoMaterialDivulgacao: () => {},
+    rolarConteudoPrincipalVendas: (y) => rolagens.push(y),
+    carregarDadosBackend: async (...args) => {
+      cargas.push([estado.contaVendasAtiva.id, estado.aba, estado.menuAberto, ...args]);
+    },
+    toast: () => {}, traduzErro: (erro) => { throw erro; },
+  };
+  runInNewContext(trecho('function prepararTrocaContaVendas(', '\nfunction salvarNomeEmpresaComprovantes(')
+    + trecho('async function trocarContaVendas(', '\nfunction abrirContasVendas('), contexto);
+  await contexto.trocarContaVendas('b');
+  assert.equal(estado.busca, '');
+  assert.equal(Object.keys(contexto.rolagemPorAba).length, 0);
+  estado.aba = 'produtos';
+  estado.menuAberto = false;
+  await contexto.trocarContaVendas('b');
+  assert.equal(estado.aba, 'produtos');
+  await contexto.trocarContaVendas('a');
+  assert.deepEqual(cargas, [
+    ['b', 'dashboard', true, true, false, true],
+    ['a', 'dashboard', true, true, false, true],
+  ]);
+  assert.deepEqual(rolagens, [0, 0]);
+  assert.match(app, /async function criarContaVendas\(\)[\s\S]*?prepararTrocaContaVendas\(conta\.id\);\s*await carregarDadosBackend/);
+});
 
 test('troca de perfil limpa dados visíveis e invalida respostas do perfil anterior', () => {
   const inicioTroca = app.indexOf('function prepararTrocaContaVendas(contaId)');

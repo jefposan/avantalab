@@ -8658,9 +8658,19 @@ function nomeEmpresaParaComprovantes() {
 }
 
 function prepararTrocaContaVendas(contaId) {
-  if (document.getElementById('sheetBackdrop')?.__aoFecharDivulgacaoRapida) fecharSheet(null, true);
+  fecharSheet(null, true);
+  fecharCamadasAgenda();
   const contaSelecionada = (state.contasVendas || []).find((conta) => conta.id === contaId) || { id: contaId };
   revisaoContaVendasAtiva += 1;
+  revisaoNavegacaoManual += 1;
+  state.aba = 'dashboard';
+  state.menuAberto = true;
+  state.busca = '';
+  buscaAplicada = '';
+  assinaturaSalaRenderizada = '';
+  rolagemPorAba = {};
+  try { sessionStorage.removeItem('avantalab.vendas_mobile.rolagem_abas'); } catch { /* armazenamento indisponível */ }
+  rolarConteudoPrincipalVendas(0);
   requisicaoConteudosSecundariosVendas += 1;
   requisicaoAtualizacaoDivulgacao += 1;
   divulgacaoAtualizando = false;
@@ -8724,7 +8734,7 @@ async function trocarContaVendas(contaId) {
 function abrirContasVendas() {
   const contas = state.contasVendas || [];
   const ativa = state.contaVendasAtiva;
-  const linhas = contas.map((conta) => `<button type="button" class="sales-account-choice secondary ${conta.id === ativa?.id ? 'is-selected' : ''}" onclick="trocarContaVendas('${conta.id}');fecharSheet()"><b>${escapeHtml(conta.nome)}</b><span><small>${escapeHtml(conta.empresa_nome || 'Conta independente')}</small><small>${escapeHtml(conta.papel || 'vendedor')}</small></span></button>`).join('');
+  const linhas = contas.map((conta) => `<button type="button" class="sales-account-choice secondary ${conta.id === ativa?.id ? 'is-selected' : ''}" onclick="${conta.id === ativa?.id ? 'fecharSheet()' : `trocarContaVendas('${conta.id}')`}"><b>${escapeHtml(conta.nome)}</b><span><small>${escapeHtml(conta.empresa_nome || 'Conta independente')}</small><small>${escapeHtml(conta.papel || 'vendedor')}</small></span></button>`).join('');
   sheet(`<div class="sheet-header"><div><h2>Perfis de vendas</h2><p class="muted small">Escolha uma conta, crie outra ou compartilhe a conta ativa.</p></div><button class="close" onclick="fecharSheet()">×</button></div><div class="grid sales-account-choice-list">${linhas}</div><div class="actions"><button class="primary" onclick="abrirCriarContaVendas()">${svgIcon('plus')} Criar perfil de vendas</button>${['proprietario','administrador'].includes(ativa?.papel) ? `<button class="secondary" onclick="abrirCompartilharContaVendas()">${svgIcon('users')} Adicionar usuário</button>` : ''}</div>`, 'sheet-backdrop-centered');
 }
 
@@ -8740,7 +8750,7 @@ async function criarContaVendas() {
   try {
     const conta = await window.VendasDb.criarContaVendas(nome, empresaId || null);
     window.VendasDb.definirContaAtiva(conta.id);
-    fecharSheet();
+    prepararTrocaContaVendas(conta.id);
     await carregarDadosBackend(true, false, true);
     toast('Perfil de vendas criado e selecionado.');
   } catch (error) { abrirAvisoSobreSheetVendas('Não foi possível criar o perfil', traduzErro(error), 'novaContaVendasNome'); }

@@ -1,3 +1,7 @@
+## 3.4.0.198 — AvantaVendas: abrir a Sala de Botões ao trocar de perfil
+
+- Ao selecionar ou criar outro perfil, o app abre a Sala de Botões sem herdar a página ou rolagem da conta anterior. A retomada normal na mesma conta não muda.
+
 ## 3.4.0.197 — Saldão Ofertas: login, Minhas compras e checkout vinculado
 
 - O comprador entra ou cria conta, confirma o celular por SMS e retoma a oferta no ponto em que parou. Google e Apple continuam disponíveis.

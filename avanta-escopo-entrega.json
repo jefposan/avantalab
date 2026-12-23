@@ -1,10 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "954bf0c46fed37aeb5e4ecfa6efc243e310f245a",
-  "configuracoesAlteradas": [
-    "saldao"
-  ],
+  "baseSha": "0449d019e7c79d0251824845bfb770918c5b2133",
+  "configuracoesAlteradas": [],
   "resumos": {
-    "saldao": "login, Minhas compras e checkout vinculado"
+    "avantavendas": "abrir a Sala de Botões ao trocar de perfil"
   }
 }

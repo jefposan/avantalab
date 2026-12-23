@@ -1,3 +1,7 @@
+<!-- ava-version: 3.4.0.198 -->
+
+> Revisão 3.4.0.198. Ao trocar ou criar um perfil de vendas, o app abre a Sala de Botões da conta selecionada, inclusive ao voltar para um perfil usado antes.
+
 <!-- ava-version: 3.4.0.197 -->
 
 > Revisão 3.4.0.197. Sem impacto operacional neste ambiente. Login e acompanhamento de pedidos no PWA público Saldão Ofertas.
