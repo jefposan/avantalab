@@ -1,3 +1,7 @@
+<!-- ava-version: 3.4.0.206 -->
+
+> Revisão 3.4.0.206. Em AvantaPreços → Vendas, toque em um mês para ver o total e a variação sobre o mês anterior abaixo do gráfico. A comparação segue o ano e os demais filtros do relatório.
+
 <!-- ava-version: 3.4.0.205 -->
 
 > Revisão 3.4.0.205. Sem impacto operacional neste ambiente.

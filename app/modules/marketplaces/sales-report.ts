@@ -23,7 +23,7 @@ export type ReportLine = {
 };
 export type ReportMonth = { month: number; gross: number; orders: number; units: number; missingGross: number; pendingCosts: number };
 export type SalesReport = {
-  year: number; months: ReportMonth[]; generatedAt: string;
+  year: number; months: ReportMonth[]; previousDecember?: ReportMonth; generatedAt: string;
   accounts: { value: string; label: string; provider: string }[];
   warehouses: { value: string; label: string }[];
 };
@@ -40,21 +40,45 @@ export function reportPeriod(date: string): { year: number; month: number } | nu
   return { year: Number(parts.find(p=>p.type==='year')?.value), month: Number(parts.find(p=>p.type==='month')?.value) };
 }
 export function aggregateSalesReport(lines: ReportLine[], year: number, filters: ReportFilters): ReportMonth[] {
-  const months = Array.from({length:12},(_,i)=>({month:i+1,gross:0,orders:0,units:0,missingGross:0,pendingCosts:0}));
+  return aggregateSalesReportWithPreviousDecember(lines, year, filters).months;
+}
+
+export function aggregateSalesReportWithPreviousDecember(lines: ReportLine[], year: number, filters: ReportFilters) {
+  const emptyMonth = (month: number): ReportMonth => ({ month, gross: 0, orders: 0, units: 0, missingGross: 0, pendingCosts: 0 });
+  const months = Array.from({ length: 12 }, (_, index) => emptyMonth(index + 1));
+  const previousDecember = emptyMonth(12);
   for (const line of lines) {
     // Pending payments, cancelled/refunded and ambiguous partial refunds never become confirmed revenue.
     if (!(line.status==='paid' || line.status==='confirmed' && (line.provider === 'magalu' || isLocalSaleOrigin(line.provider))) || line.currency !== 'BRL') continue;
     if (filters.provider && line.provider!==filters.provider || filters.accountId && line.accountId!==filters.accountId || filters.warehouseId && line.warehouseId!==filters.warehouseId) continue;
     const period=reportPeriod(line.date);
-    if (!period || period.year!==year) continue;
-    const bucket=months[period.month-1];
+    if (!period) continue;
+    const bucket = period.year === year ? months[period.month - 1]
+      : period.year === year - 1 && period.month === 12 ? previousDecember : null;
+    if (!bucket) continue;
     bucket.orders++; bucket.units+=line.units;
     if (line.gross===null) bucket.missingGross++; else bucket.gross+=line.gross;
     // Stored sales do not yet contain verified seller fees and freight, including direct-sale expenses.
     bucket.pendingCosts++;
   }
-  return months;
+  return { months, previousDecember };
 }
+
+export function reportMonthVariation(report: Pick<SalesReport, 'year' | 'months' | 'previousDecember'>, selectedMonth: number | null) {
+  const current = selectedMonth === null
+    ? report.months.findLast(month => month.orders > 0)
+    : report.months[selectedMonth - 1];
+  if (!current) return null;
+
+  const january = current.month === 1;
+  const previous = (january ? report.previousDecember : report.months[current.month - 2]) ?? null;
+  const previousLabel = january ? `dezembro de ${report.year - 1}` : REPORT_MONTHS[current.month - 2].toLowerCase();
+  const ratio = previous && previous.gross > 0 && previous.missingGross === 0 && current.missingGross === 0
+    ? (current.gross - previous.gross) / previous.gross : null;
+
+  return { current, previous, previousLabel, ratio };
+}
+
 export function reportTotal(months: ReportMonth[]): ReportMonth {
   return months.reduce((total,m)=>({month:0,gross:total.gross+m.gross,orders:total.orders+m.orders,units:total.units+m.units,missingGross:total.missingGross+m.missingGross,pendingCosts:total.pendingCosts+m.pendingCosts}),{month:0,gross:0,orders:0,units:0,missingGross:0,pendingCosts:0});
 }

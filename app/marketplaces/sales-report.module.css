@@ -40,6 +40,39 @@
 .barTrack { flex:1;display:flex;align-items:flex-end;border-bottom:1px solid var(--report-line);background:repeating-linear-gradient(to top,transparent 0,transparent 24%,var(--report-line) 25%,transparent 25.5%); }
 .bar { display:block;background:var(--brand);width:100%;border-radius:5px 5px 0 0; }
 .barButton[aria-pressed="true"] .bar { outline:2px solid var(--report-ink);outline-offset:2px; }
+.monthlyComparison {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin-top: 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--report-line);
+  border-radius: 9px;
+  background: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.dark .monthlyComparison { background: color-mix(in srgb, var(--report-ink) 5%, var(--report-surface)); }
+.monthlyComparisonTotal, .monthlyComparisonChange {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.monthlyComparisonTotal strong { white-space: nowrap; }
+.monthlyComparisonTotal small { display: block; font-size: 11px; color: var(--report-muted); }
+.monthlyComparisonChange { text-align: end; }
+.monthlyComparisonChange[data-direction="up"] { color: #136948; }
+.monthlyComparisonChange[data-direction="down"] { color: #a32432; }
+.dark .monthlyComparisonChange[data-direction="up"] { color: #86efac; }
+.dark .monthlyComparisonChange[data-direction="down"] { color: #fca5a5; }
+.monthlyComparisonPrevious {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--report-muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
 .report :is(button,[role="button"],summary):focus-visible { outline:3px solid var(--brand);outline-offset:3px; }
 .composition { min-height:96px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:10px; }
 .composition strong { font-size:clamp(13px,1.1vw,18px);overflow-wrap:anywhere; }

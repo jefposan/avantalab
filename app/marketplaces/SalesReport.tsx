@@ -4,7 +4,7 @@ import BotaoExpandirCard from '@/app/components/BotaoExpandirCard';
 import BotaoAcaoCompacto from '@/app/components/BotaoAcaoCompacto';
 import LoadingPontos from '@/app/components/LoadingPontos';
 import { formatarMoeda } from '@/app/lib/formatters';
-import { REPORT_MONTHS, REPORT_ORIGINS, isLocalSaleOrigin, reportTotal, toggleReportMonth, type SalesReport as Report } from '@/app/modules/marketplaces/sales-report';
+import { REPORT_MONTHS, REPORT_ORIGINS, isLocalSaleOrigin, reportMonthVariation, reportTotal, toggleReportMonth, type SalesReport as Report } from '@/app/modules/marketplaces/sales-report';
 import MarketplaceSelect from './MarketplaceSelect';
 import type {MonthlySaleRow} from '@/app/modules/marketplaces/sales-report-list';
 import MonthlySalesList from './MonthlySalesList';
@@ -16,16 +16,20 @@ import styles from './marketplaces.module.css';
 import reportStyles from './sales-report.module.css';
 import {usePanelExpansion,type PanelExpansionProps} from './panel-expansion';
 
+const monthlyPercentage = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
+
 type Props=PanelExpansionProps & {companyId:string;brand:string;dark:boolean;refreshKey?:number;initialMonth?:number;compactMonthlyChart?:boolean;onOpenSale?:(sale:MonthlySaleRow)=>void;request?:typeof marketplaceClientRequest};
 export default function SalesReport({companyId,brand,dark,refreshKey=0,initialMonth,compactMonthlyChart=false,onOpenSale,request=marketplaceClientRequest,panelExpanded,onPanelExpandedChange}:Props){
   const id=useId(),root=useRef<HTMLElement>(null);
   const [visible,setVisible]=useState(false);
   const [expanded,setExpanded]=usePanelExpansion({panelExpanded,onPanelExpandedChange});
   const [year,setYear]=useState(()=>Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'America/Sao_Paulo'}).format(new Date())));
-  const [provider,setProvider]=useState(''),[accountId,setAccount]=useState(''),[warehouseId,setWarehouse]=useState(''),[month,setMonth]=useState<number|null>(initialMonth ?? null);
+  const [provider,setProvider]=useState(''),[accountId,setAccount]=useState(''),[warehouseId,setWarehouse]=useState(''),[monthOverride,setMonth]=useState<number|null>();
   const [data,setData]=useState<Report|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState(''),[revision,setRevision]=useState(0);
   const scope=JSON.stringify([companyId,year,provider,accountId,warehouseId]),[loadedScope,setLoadedScope]=useState('');
   const current=data&&scope===loadedScope?data:null;
+  const initialReportMonth = initialMonth == null ? null : current?.months.findLast(entry => entry.orders > 0)?.month ?? initialMonth;
+  const month = monthOverride === undefined ? initialReportMonth : monthOverride;
   const [financialResult,setFinance]=useState<{scope:string;months:FinancialMonth[];entries:FinancialEntry[]}>({scope:'',months:emptyFinancialMonths(),entries:[]}),[financialBusy,setFinancialBusy]=useState(false),[financialIssues,setFinancialIssues]=useState<string[]>([]);
   const [salesListOpen,setSalesListOpen]=useState(initialMonth != null);
   useEffect(()=>{
@@ -75,6 +79,7 @@ export default function SalesReport({companyId,brand,dark,refreshKey=0,initialMo
     return()=>controller.abort();
   },[visible,companyId,year,provider,accountId,warehouseId,scope,request,refreshKey,revision]);
   const annual=useMemo(()=>current?reportTotal(current.months):null,[current]);
+  const variation = current ? reportMonthVariation(current, month) : null;
   const selected=current?(month===null?annual:current.months[month-1]):null;
   const maximum=Math.max(1,...(current?.months.map(m=>m.gross)||[]));
   const money=(value:number)=>formatarMoeda(value/100);
@@ -121,7 +126,9 @@ export default function SalesReport({companyId,brand,dark,refreshKey=0,initialMo
               {current.months.map(m=><button type="button" key={m.month} className={reportStyles.barButton} aria-pressed={month===m.month} aria-label={`${REPORT_MONTHS[m.month-1]}: ${money(m.gross)}, ${m.orders} pedidos${m.missingGross?', total incompleto':''}`} onClick={()=>setMonth(toggleReportMonth(month,m.month))}>
                 <span className={reportStyles.barTrack}><span className={reportStyles.bar} style={{height:`${m.gross/maximum*100}%`}}/></span><span>{REPORT_MONTHS[m.month-1].slice(0,3).toUpperCase()}</span>
               </button>)}
-            </div></section>
+            </div>
+              {variation && <MonthlyComparison variation={variation} />}
+            </section>
             <section className={reportStyles.chart} data-compact-composition={compactMonthlyChart || undefined} aria-labelledby={`${id}-composition`}><div className={reportStyles.compositionHeading}><h3 id={`${id}-composition`}>Do bruto ao líquido · {period}</h3>{!compactMonthlyChart && salesListToggle}</div>
               {costs.netOrders===selected.orders&&!selected.missingGross?<FinancialWaterfall gross={selected.gross} fees={costs.fees} freight={costs.freight} adjustments={costs.adjustments} net={costs.net}/>:<div className={reportStyles.composition}>
                 <div><span>Bruto</span><strong>{money(selected.gross)}</strong></div><div data-tone="fees"><span>Taxas</span><strong>{costLabel(costs.fees,costs.feeOrders)}</strong></div><div data-tone="shipping"><span>Frete</span><strong>{costLabel(costs.freight,costs.freightOrders)}</strong></div><div data-tone="net"><span>Líquido</span><strong>{costLabel(costs.net,costs.netOrders)}</strong></div>
@@ -137,6 +144,34 @@ export default function SalesReport({companyId,brand,dark,refreshKey=0,initialMo
       </div>}
     </div>
   </article>;
+}
+
+function MonthlyComparison({ variation }: { variation: NonNullable<ReturnType<typeof reportMonthVariation>> }) {
+  const { current, previous, previousLabel, ratio } = variation;
+  const direction = ratio === null || ratio === 0 ? 'flat' : ratio > 0 ? 'up' : 'down';
+  let previousText: string;
+  if (current.missingGross || previous?.missingGross) {
+    previousText = 'Comparação indisponível porque há vendas sem valor informado';
+  } else if (!previous) {
+    previousText = 'Total do mês anterior indisponível';
+  } else if (previous.gross === 0) {
+    previousText = previous.orders ? 'Total do mês anterior de R$ 0,00' : 'Sem vendas no mês anterior';
+  } else {
+    previousText = `Em relação a ${previousLabel} · ${formatarMoeda(previous.gross / 100)}`;
+  }
+
+  return <div className={reportStyles.monthlyComparison} role="status">
+    <p className={reportStyles.monthlyComparisonTotal}>
+      {REPORT_MONTHS[current.month - 1]} · <strong>{formatarMoeda(current.gross / 100)}</strong>
+      {current.missingGross > 0 && <small>Valor parcial</small>}
+    </p>
+    {ratio !== null && <strong className={reportStyles.monthlyComparisonChange} data-direction={direction}>
+      <span className={reportStyles.srOnly}>{direction === 'up' ? 'Alta de ' : direction === 'down' ? 'Queda de ' : 'Sem variação, '}</span>
+      {direction !== 'flat' && <span aria-hidden="true">{direction === 'up' ? '↑ ' : '↓ '}</span>}
+      {ratio !== 0 && Math.abs(ratio) < 0.0005 ? '< 0,1%' : monthlyPercentage.format(Math.abs(ratio))}
+    </strong>}
+    <p className={reportStyles.monthlyComparisonPrevious}>{previousText}</p>
+  </div>;
 }
 
 function FinancialWaterfall({gross,fees,freight,adjustments,net}:{gross:number;fees:number;freight:number;adjustments:number;net:number}){

@@ -1,8 +1,9 @@
 {
   "schemaVersion": 1,
-  "baseSha": "cab55df2eb2e7ba79de5721bfc427df9649a5b49",
+  "baseSha": "4cb81a7f631bb2fde12d05a84d3e08b1bdd4b0c2",
   "configuracoesAlteradas": [],
   "resumos": {
-    "avantavendas": "recuperar a carga ao trocar de perfil sem deslocar a Sala de Botões"
+    "anuncios": "mostrar a variação das vendas em relação ao mês anterior abaixo do gráfico",
+    "avantaprecos": "mostrar a variação das vendas em relação ao mês anterior abaixo do gráfico"
   }
 }

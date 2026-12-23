@@ -1,3 +1,8 @@
+## 3.4.0.206 — Anúncios Marketplace e AvantaPreços: comparar as vendas com o mês anterior
+
+- Uma faixa abaixo do gráfico mostra o total do mês selecionado, a variação percentual e o total do mês anterior.
+- Janeiro compara com dezembro do ano anterior. A faixa segue os filtros do relatório e sinaliza quando falta base para calcular a variação.
+
 ## 3.4.0.205-av244 - AvantaVendas: recuperar a carga ao trocar de perfil
 
 - A Sala não mostra dados vazios como se estivessem confirmados. O indicador ocupa o lugar do lápis, com novas tentativas em falhas temporárias. Se não recuperar, o card oferece Tentar novamente e, quando houver outra conta, Trocar de perfil.

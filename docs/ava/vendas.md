@@ -1,3 +1,7 @@
+<!-- ava-version: 3.4.0.206 -->
+
+> Revisão 3.4.0.206. Sem impacto operacional em Vendas e Serviços e AvantaVendas.
+
 <!-- ava-version: 3.4.0.205 -->
 
 > Revisão 3.4.0.205-av244: Na troca de conta, Carregando conta… toma temporariamente o lugar do lápis na Sala de Botões. Se a carga falhar, use Tentar novamente ou, quando existir outro perfil disponível, Trocar de perfil. Uma falha de rede não significa que a conta esteja vazia.

@@ -1,6 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { aggregateSalesReport, isLocalSaleOrigin, type ReportFilters, type ReportLine, type SalesReport } from '../sales-report';
+import { aggregateSalesReportWithPreviousDecember, isLocalSaleOrigin, type ReportFilters, type ReportLine, type SalesReport } from '../sales-report';
 import { MarketplaceError } from './management-access';
 import { pedidosVitrinePorVenda } from './pedidos-vitrine';
 
@@ -21,15 +21,16 @@ export async function loadReportOptions(db:SupabaseClient,companyId:string,filte
 export async function loadSalesReport(db:SupabaseClient,companyId:string,year:number,filters:ReportFilters):Promise<SalesReport> {
   const {accounts:accountOptions,warehouses:warehouseOptions}=await loadReportOptions(db,companyId,filters);
   const lines:ReportLine[]=[];
-  // A wider UTC window accounts for São Paulo dates and provider offsets. Final grouping uses business time.
-  const from=`${year-1}-12-31`,until=`${year+1}-01-02`;
+  // Include the preceding December for January's comparison. Online timestamps
+  // need an extra day at each end before grouping by São Paulo business dates.
+  const from=`${year-1}-11-30`,until=`${year+1}-01-02`;
   const deadline=Date.now()+18_000;
   async function read(kind:'online'|'direct') {
     for(let offset=0;offset<20_000;offset+=500){
       if(Date.now()>deadline)throw new MarketplaceError(503,'report_timeout','O relatório demorou para responder. Tente novamente.');
       const query=kind==='online'
         ? db.from('marketplace_sales').select('id,provider,connection_id,status,sold_at:snapshot->>soldAt,total:snapshot->total,items:snapshot->items,currency:snapshot->>currency').eq('empresa_id',companyId).in('status',['paid','confirmed']).gte('snapshot->>soldAt',from).lt('snapshot->>soldAt',until).order('id')
-        : db.from('marketplace_direct_sales').select('id,warehouse_id,sold_on,total_cents,quantity,status').eq('empresa_id',companyId).eq('status','confirmed').gte('sold_on',`${year}-01-01`).lt('sold_on',`${year+1}-01-01`).order('id');
+        : db.from('marketplace_direct_sales').select('id,warehouse_id,sold_on,total_cents,quantity,status').eq('empresa_id',companyId).eq('status','confirmed').gte('sold_on',`${year-1}-12-01`).lt('sold_on',`${year+1}-01-01`).order('id');
       if(kind==='online'){
         if(filters.provider)query.eq('provider',filters.provider);
         if(filters.accountId)query.eq('connection_id',filters.accountId);
@@ -51,5 +52,5 @@ export async function loadSalesReport(db:SupabaseClient,companyId:string,year:nu
   // Online warehouse history was not persisted. Never infer it from today's Online warehouse.
   if(!isLocalSaleOrigin(filters.provider)&&(!filters.warehouseId||filters.warehouseId==='unassigned'))await read('online');
   if((!filters.provider||isLocalSaleOrigin(filters.provider))&&!filters.accountId&&filters.warehouseId!=='unassigned')await read('direct');
-  return {year,months:aggregateSalesReport(lines,year,filters),accounts:accountOptions,warehouses:warehouseOptions,generatedAt:new Date().toISOString()};
+  return {year,...aggregateSalesReportWithPreviousDecember(lines,year,filters),accounts:accountOptions,warehouses:warehouseOptions,generatedAt:new Date().toISOString()};
 }

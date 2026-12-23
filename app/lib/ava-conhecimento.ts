@@ -1,3 +1,4 @@
+// Revisão 3.4.0.206: em Resultado de vendas, a faixa abaixo do gráfico compara o mês selecionado ao anterior.
 // Revisão 3.4.0.204: o filtro Origem da venda distingue APP Saldão de Venda direta, inclusive no histórico de pedidos do Asaas.
 // Revisão 3.4.0.203: sem impacto operacional. A tabela de resultados sinaliza o mês selecionado em todas as linhas.
 // Revisão 3.4.0.202: buscar a venda pelo número enviado ao comprador do Saldão Ofertas.
@@ -3641,3 +3642,7 @@ GUIAS['vendas'] += ' Na NF-e, cartão externo sem integração permite deixar o 
 GUIAS['vendas'] += ' Salvar e emitir confirma a gravação da própria NF-e antes do envio. Após a autorização, o card abre automaticamente com protocolo, DANFE, etiqueta e XML. Em caso de retorno pendente ou rejeição, confira o aviso no editor.';
 
 for (const ambiente of ['gestao-web', 'gestao-mobile'] as const) GUIAS[ambiente] += ' Em Anúncios Marketplace, abra Vendas e cole em Buscar venda o número completo do pedido enviado pelo APP Saldão. No AvantaPreços, abra Vendas e use Buscar pedido do APP Saldão. O código localiza a venda vinculada em qualquer período da empresa selecionada.';
+
+for (const ambiente of ['gestao-web', 'gestao-mobile'] as const) {
+  GUIAS[ambiente] += ' Em Resultado de vendas, selecione um mês na tabela ou no gráfico. A faixa abaixo das barras mostra o valor bruto do mês, o percentual de alta ou queda e o valor do mês anterior com os mesmos filtros. Janeiro compara com dezembro do ano anterior. Na visão anual, a faixa mostra o último mês com vendas. O percentual fica indisponível quando o valor anterior é zero ou a comparação tem valores faltantes.';
+}
