@@ -28,8 +28,12 @@ function decimal(value, fallback = 0) {
   return Number.isFinite(normalized) ? normalized : fallback;
 }
 
+function xmlText(value) {
+  return String(value ?? '').replace(/[\r\n\t]+/g, ' ').trim();
+}
+
 function xmlEscape(value) {
-  return String(value ?? '').replace(/[\r\n\t]+/g, ' ').trim()
+  return xmlText(value)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -194,6 +198,30 @@ function validationError(code, field, message) {
   return { code, field, message };
 }
 
+const itemTextFields = {
+  code: 'Código do produto',
+  description: 'Descrição nesta nota',
+  commercialUnit: 'Unidade comercial',
+  taxableUnit: 'Unidade tributável',
+};
+
+function validateItemText(item, index, errors) {
+  for (const [field, label] of Object.entries(itemTextFields)) {
+    // O tipo TString do XSD aceita apenas caracteres entre espaço e ÿ após a normalização do XML.
+    const invalid = xmlText(item[field]).match(/[^ -ÿ]/u)?.[0];
+    if (!invalid) continue;
+
+    const character = /[\p{C}\p{M}\p{Z}]/u.test(invalid)
+      ? `U+${invalid.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`
+      : `“${invalid}”`;
+    const instructions = /[–—]/u.test(invalid)
+      ? `Troque o traço ${character} pelo hífen comum “-” ou apague o traço.`
+      : `Remova o caractere ${character}, que a NF-e não aceita.`;
+    errors.push(validationError('NFE-ITEM-CARACTERE', `items.${index}.${field}`,
+      `Item ${index + 1} — ${label}. ${instructions}`));
+  }
+}
+
 function validIssuedAt(value) {
   return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/.test(value) && Number.isFinite(new Date(value).getTime());
 }
@@ -278,6 +306,7 @@ export function validateNfeSpXmlInput(inputValue, options) {
     const prefix = `items.${index}`;
     requiredText(item.code, 'NFE-I02', `${prefix}.code`, `Item ${index + 1}: informe o código do produto.`);
     requiredText(item.description, 'NFE-I04', `${prefix}.description`, `Item ${index + 1}: informe a descrição do produto.`);
+    validateItemText(item, index, errors);
     if (item.ncm.length !== 8) errors.push(validationError('NFE-I05', `${prefix}.ncm`, `Item ${index + 1}: o NCM deve possuir oito dígitos.`));
     if (item.cest && !/^\d{7}$/.test(item.cest)) errors.push(validationError('NFE-CEST-FORMATO', `${prefix}.cest`, `${item.description || item.code || 'Item ' + (index + 1)}: o CEST informado é inválido. Confira o código de sete dígitos em Itens da nota → Editar item.`));
     if (item.cfop.length !== 4) errors.push(validationError('NFE-I08', `${prefix}.cfop`, `Item ${index + 1}: o CFOP deve possuir quatro dígitos.`));

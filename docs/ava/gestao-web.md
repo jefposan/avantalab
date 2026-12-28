@@ -1,3 +1,7 @@
+<!-- ava-version: 3.4.0.207 -->
+
+> Revisão 3.4.0.207. Em Vendas e Serviços, o aviso de emissão da NF-e identifica o campo e o caractere inválido no item. Use Revisar item da nota para corrigir a descrição ou unidade.
+
 <!-- ava-version: 3.4.0.206 -->
 
 > Revisão 3.4.0.206. Em Resultado de vendas no Anúncios Marketplace ou no AvantaPreços, selecione um mês para ver o total e a variação em relação ao mês anterior na faixa abaixo do gráfico. Na visão anual, a faixa mostra o último mês com vendas.

@@ -4,8 +4,59 @@ import {normalizeFiscalNoteFields,fiscalFormForXml} from '../../app/vendas/lib/s
 import {buildUnsignedNfeSpXml} from '../../app/vendas/lib/nfe-sp-xml.mjs';
 import {validateNfeXmlAgainstXsd} from '../../app/vendas/lib/server/nfe-xsd-validator.mjs';
 import {createFiscalEditorSettingsRepository,handleFiscalEditorSettings} from '../../app/vendas/lib/server/fiscal-editor-settings.mjs';
+import {runFiscalCheckout} from '../../app/vendas/lib/server/fiscal-checkout.mjs';
+import {fiscalValidationIssue,fiscalValidationTarget} from '../../app/vendas/lib/fiscal-validation.mjs';
 const company='ec9604fd-38f2-429b-9c00-c4bc6c642b0e',other='20000000-0000-4000-8000-000000000001',actor='30000000-0000-4000-8000-000000000001';
 function input(form){return{documentStage:'signature',issuedAt:'2026-11-06T12:00:00-03:00',operationNature:'Venda de mercadoria',series:'1',number:'7',numericCode:'12345678',consumerFinal:false,presence:'Não presencial',issuer:{document:'12345678000195',legalName:'Empresa Sintetica Ltda',stateRegistration:'110042490114',taxRegime:'Simples Nacional',address:{street:'Rua do Comercio',number:'100',district:'Centro',cityCode:'3550308',city:'São Paulo',uf:'SP',cep:'01001000'}},recipient:{document:'17552694000130',name:'Cliente Sintetico',stateRegistrationIndicator:'1',stateRegistration:'669327441110',address:{street:'Rua da Penha',number:'388',district:'Centro',cityCode:'3552205',city:'Sorocaba',uf:'SP',cep:'18010160'}},items:[{code:'A',description:'Produto Sintetico',gtin:'SEM GTIN',ncm:'33049990',cfop:'5102',commercialUnit:'UN',quantity:1,unitValue:10,totalValue:10,origin:'0',icmsCode:'102',pisCst:'49',cofinsCst:'49'}],totals:{products:10,freight:0,insurance:0,discount:0,other:0,invoice:10},payment:{method:'PIX estático',amount:10},additionalInfo:'Observação ao cliente & conferência',matrixReviewConfirmed:true,fiscalReviewConfirmed:true,taxReformReviewConfirmed:true,fiscalForm:form};}
+test('Salvar e emitir aponta o traço inválido na descrição do segundo item da NF-e', async () => {
+  const source = input(newFiscalNoteFields());
+  const description = 'Silhouette Cameo 5 Alpha Preta Bivolt – Plotter de Recorte';
+  source.items.push({ ...source.items[0], code: '08', description });
+  source.totals = { products: 20, invoice: 20 };
+  source.payment.amount = 20;
+
+  const built = buildUnsignedNfeSpXml(source);
+  assert.equal(built.valid, false);
+  assert.equal(built.xml, '');
+  assert.equal(built.errors.length, 1, JSON.stringify(built.errors));
+
+  const draftId = '10000000-0000-4000-8000-000000000001';
+  const runtime = {
+    fiscalExecution: { environment: 'producao', transmissionAllowed: true, productionTransmissionAllowed: true },
+    fiscalDraftRepository: { get: async () => ({ companyId: company, documentType: 'nfe', emission: { state: 'draft', version: 1 } }) },
+    nfePreparationService: { prepare: async () => ({ ok: false, errors: built.errors }) },
+  };
+  const context = { active: true, moduleActive: true, moduleId: 'vendas', companyId: company, actorId: actor,
+    effectivePermissions: { 'fiscal.prepare': true, 'fiscal.issue': true } };
+  const result = await runFiscalCheckout({ runtime, context, input: { action: 'issue', draftId, idempotencyKey: 'nota-traco-invalido' } });
+  const notice = fiscalValidationIssue(result);
+  assert.equal(notice.ok, false);
+  assert.equal(notice.code, 'NFE-ITEM-CARACTERE');
+  assert.equal(notice.field, 'items.1.description');
+  assert.equal(fiscalValidationTarget(notice), 'items');
+  assert.match(notice.message, /Item 2.*Descrição nesta nota.*“–”.*hífen comum “-”/);
+  assert.equal(source.items[1].description, description);
+
+  source.items[0].description = 'Máquina & acessórios';
+  source.items[1].description = description.replace('–', '-');
+  const corrected = buildUnsignedNfeSpXml(source);
+  assert.equal(corrected.valid, true, JSON.stringify(corrected.errors));
+  assert.match(corrected.xml, /<xProd>Máquina &amp; acessórios<\/xProd>/);
+  assert.match(corrected.xml, /<xProd>Silhouette Cameo 5 Alpha Preta Bivolt - Plotter de Recorte<\/xProd>/);
+});
+
+test('emissão identifica caracteres inválidos no código e nas unidades do item', () => {
+  const source = input(newFiscalNoteFields());
+  Object.assign(source.items[0], { code: 'A😀', commercialUnit: 'U\u200BN', taxableUnit: 'U—N' });
+  const result = buildUnsignedNfeSpXml(source);
+  assert.equal(result.valid, false);
+  assert.deepEqual(result.errors.map(issue => issue.field), ['items.0.code', 'items.0.commercialUnit', 'items.0.taxableUnit']);
+  assert.match(result.errors[0].message, /Código do produto.*😀/u);
+  assert.match(result.errors[1].message, /Unidade comercial.*U\+200B/);
+  assert.doesNotMatch(result.errors[1].message, /\u200B/);
+  assert.match(result.errors[2].message, /Unidade tributável.*“—”.*hífen comum “-”/);
+});
+
 test('DANFE imprime inscrição real, isenção ou vazio, nunca o código indIEDest como inscrição',async()=>{
  const {createEphemeralLabSignedNfeXml}=await import('../../app/vendas/lib/server/nfe-signature-lab.mjs');
  const {buildProcessedNfeArtifact}=await import('../../app/vendas/lib/server/nfe-processed-artifact.mjs');

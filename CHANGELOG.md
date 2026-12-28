@@ -1,3 +1,7 @@
+## 3.4.0.207 — Vendas e Serviços: indicar caracteres inválidos nos itens da NF-e
+
+- O aviso de emissão identifica o item, o campo e o caractere recusado. Para traços longos, orienta a usar o hífen comum ou apagar o traço.
+
 ## 3.4.0.206 — Anúncios Marketplace e AvantaPreços: comparar as vendas com o mês anterior
 
 - Uma faixa abaixo do gráfico mostra o total do mês selecionado, a variação percentual e o total do mês anterior.

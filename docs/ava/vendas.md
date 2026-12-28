@@ -1,3 +1,7 @@
+<!-- ava-version: 3.4.0.207 -->
+
+> Revisão 3.4.0.207. Se o aviso de emissão citar um caractere inválido na descrição ou na unidade, use **Revisar item da nota**, corrija o campo indicado na aba **Dados** e clique em **Aplicar somente nesta nota**. Para traços longos (`–` ou `—`), use o hífen comum (`-`) ou apague o traço.
+
 <!-- ava-version: 3.4.0.206 -->
 
 > Revisão 3.4.0.206. Sem impacto operacional em Vendas e Serviços e AvantaVendas.

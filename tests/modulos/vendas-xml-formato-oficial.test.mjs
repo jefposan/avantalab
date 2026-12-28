@@ -70,6 +70,11 @@ test('avisos antigos de XML e retornos técnicos desconhecidos recebem texto pú
  assert.equal(issue.field, 'items');
  assert.match(issue.message, /CEST de sete dígitos/);
  assert.doesNotMatch(issue.message, /240|facet|http/);
+ const oldDescription = "Element '{http://www.portalfiscal.inf.br/nfe}xProd': [facet 'pattern'] The value 'Produto – teste' is not accepted.";
+ const descriptionIssue = fiscalValidationIssue({ code:'NFE-XSD', field:'xml', message:oldDescription });
+ assert.equal(descriptionIssue.field, 'items');
+ assert.match(descriptionIssue.message, /descrição do produto/);
+ assert.doesNotMatch(descriptionIssue.message, /Produto – teste|facet|http/);
  const fallback = fiscalConsultationFeedback({ state:'rejected', statusCode:'999', statusReason:'TypeError: stack /tmp/dados-fiscais.xml' });
  assert.match(fallback.message, /retorno 999 da SEFAZ/);
  assert.doesNotMatch(fallback.message, /TypeError|\/tmp/);
