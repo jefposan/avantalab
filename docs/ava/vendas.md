@@ -1,5 +1,7 @@
 <!-- ava-version: 3.4.0.208 -->
 
+> Revisão 3.4.0.208-av250: Em Clientes, Ligar e WhatsApp ficam cinza e desativados quando não há telefone cadastrado.
+
 > Revisão 3.4.0.208-av249: O botão WhatsApp em Clientes usa o mesmo ícone de Pagamentos, sem alteração de funcionamento.
 
 > Revisão 3.4.0.208-av248: Em Pagamentos, toque nos três pontos do cliente para agendar ou abrir uma conversa no WhatsApp. Se faltar o telefone, cadastre-o em Clientes.
@@ -353,7 +355,7 @@ Referências [NT 2025.001 v1.03, regra 805](https://www.nfe.fazenda.gov.br/PORTA
 > Revisão 3.4.0.28: Revisão das tentativas de publicação em Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.26: Ajustes na publicação de Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
-<!-- avantavendas-asset-revision: 249 -->
+<!-- avantavendas-asset-revision: 250 -->
 
 > Revisão 3.4.0.25: Recarga da lista de Produtos cadastrados na Gestão Web, sem impacto operacional neste aplicativo.
 

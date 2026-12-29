@@ -10085,6 +10085,7 @@ function renderCliente(c, resumoFinanceiro = null, aniversarianteHoje = false) {
   const temEndereco = Boolean(enderecoPrincipal);
   const local = enderecoResumidoCliente(c, enderecoPrincipal);
   const temTelefone = Boolean(String(c.telefone || '').replace(/\D/g, ''));
+  const estadoContato = temTelefone ? '' : 'disabled title="Telefone não informado"';
   return `
     <article class="client-card ${c.ativo === false ? 'inactive' : ''} ${aniversarianteHoje ? 'client-birthday-today' : ''}" data-cliente-id="${escapeAttr(c.id)}">
       <header class="client-card-header">
@@ -10094,7 +10095,10 @@ function renderCliente(c, resumoFinanceiro = null, aniversarianteHoje = false) {
         <button class="client-more" aria-label="Opções do cliente" onclick="abrirMenuCliente('${c.id}')">⋮</button>
       </header>
       <div class="client-contact-list">
-        <div class="client-contact-actions">${temTelefone ? `<button type="button" onclick="ligarCliente('${c.id}')" aria-label="Ligar para ${escapeAttr(c.nome)}">${svgIcon('phone')} Ligar</button><button type="button" onclick="abrirWhatsappCliente('${c.id}')" aria-label="Chamar ${escapeAttr(c.nome)} no WhatsApp">${iconeAcaoCliente('whatsapp')} WhatsApp</button>` : '<span class="client-contact-empty">Telefone não informado</span>'}</div>
+        <div class="client-contact-actions">
+          <button type="button" ${estadoContato} onclick="ligarCliente('${c.id}')" aria-label="Ligar para ${escapeAttr(c.nome)}">${svgIcon('phone')} Ligar</button>
+          <button type="button" ${estadoContato} onclick="abrirWhatsappCliente('${c.id}')" aria-label="Chamar ${escapeAttr(c.nome)} no WhatsApp">${iconeAcaoCliente('whatsapp')} WhatsApp</button>
+        </div>
         ${temEndereco
           ? `<button type="button" class="client-address-link" onclick="abrirMapasCliente('${c.id}')" aria-label="Abrir endereço de ${escapeAttr(c.nome)} no Waze ou mapas">${svgIcon('map-pin')}<span>${escapeHtml(local)}</span><span class="client-address-arrow" aria-hidden="true">›</span></button>`
           : `<div class="client-address-link client-address-empty">${svgIcon('map-pin')}<span>Adicione o endereço.</span><button type="button" class="secondary client-address-insert" onclick="preencherEnderecoClientePorLocalizacao('${c.id}', this)" aria-label="Usar minha localização para preencher o endereço de ${escapeAttr(c.nome)}">${svgIcon('map-pin')}<span>Localização</span></button></div>`}

@@ -2467,7 +2467,7 @@ body.settings-kanban-arrastando { cursor: grabbing; user-select: none; -webkit-u
 .client-contact-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .client-contact-actions button { display: inline-flex; min-height: 32px; align-items: center; justify-content: center; gap: 6px; border: 1px solid #cfe0ec; border-radius: var(--vendas-raio-acao); color: #0A1F44; background: #f5fafc; font-size: 11px; font-weight: 800; }
 .client-contact-actions button:last-child { color: #137a42; border-color: #c7e9d5; background: #f0fbf5; }
-.client-contact-empty { color: #94a3b8; font-size: 11px; font-weight: 700; }
+.client-contact-actions button:disabled { border-color: transparent; }
 .client-address-link { display: flex; width: 100%; min-width: 0; min-height: 38px; align-items: center; gap: 8px; border: 1px solid #b9dff6; border-radius: var(--vendas-raio-acao); padding: 7px 9px; color: #075985; background: #eaf6fd; box-shadow: 0 2px 6px rgba(22,135,217,.08); font-size: 12px; font-weight: 750; text-align: left; transition: border-color .15s ease, background .15s ease, transform .15s ease; }
 .client-address-link:not(.client-address-empty):active { border-color: #1687D9; background: #d9effb; transform: scale(.99); }
 @media (hover: hover) and (pointer: fine) { .client-address-link:not(.client-address-empty):hover { border-color: #1687D9; background: #dff2fc; cursor: pointer; } }
@@ -2700,9 +2700,9 @@ body.settings-kanban-arrastando { cursor: grabbing; user-select: none; -webkit-u
 .payment-client-actions button { justify-content: center; gap: 6px; padding-inline: 4px; font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: normal; }
 .payment-client-actions button.payment-whatsapp { color: #137a42; border: 0; background: #f0fbf5; box-shadow: inset 0 0 0 1px #c7e9d5; }
 .dark-theme .payment-client-actions button.payment-whatsapp { color: #86efac; background: #103729; box-shadow: inset 0 0 0 1px #236747; }
-.payment-client-actions button.payment-whatsapp:disabled { color: #626262; background: #ededed; box-shadow: inset 0 0 0 1px #d6d6d6; opacity: 1; cursor: not-allowed; }
-.dark-theme .payment-client-actions button.payment-whatsapp:disabled { color: #bdbdbd; background: #333; box-shadow: inset 0 0 0 1px #555; }
-.payment-client-actions .payment-whatsapp:disabled .svg-icon { filter: grayscale(1); }
+:is(.client-contact-actions button, .payment-client-actions button.payment-whatsapp):disabled { color: #626262; background: #ededed; box-shadow: inset 0 0 0 1px #d6d6d6; opacity: 1; cursor: not-allowed; }
+.dark-theme :is(.client-contact-actions button, .payment-client-actions button.payment-whatsapp):disabled { color: #bdbdbd; background: #333; box-shadow: inset 0 0 0 1px #555; }
+:is(.client-contact-actions button, .payment-client-actions .payment-whatsapp):disabled .svg-icon { filter: grayscale(1); }
 .dark-theme .payment-client-actions + #avisoSemTelefone { color: #cbd5e1; }
 .client-detail-backdrop { padding: var(--vendas-modal-safe-top) 12px var(--vendas-modal-safe-bottom); }
 .client-detail-backdrop .sheet { display: flex; width: min(92vw, 520px); max-height: calc(var(--vendas-viewport-height) - var(--vendas-modal-safe-top) - var(--vendas-modal-safe-bottom)); box-sizing: border-box; flex-direction: column; overflow: hidden; }

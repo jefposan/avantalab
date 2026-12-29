@@ -33,3 +33,17 @@ test('sem dígitos no telefone, WhatsApp fica desativado e Agendar continua disp
     assert.match(html, /class="primary" onclick="abrirAgendamentoCliente\('1'\)"/);
   }
 });
+
+test('Clientes mantém Ligar e WhatsApp visíveis e só habilita os dois com telefone', () => {
+  const ctx = { escapeAttr: String, escapeHtml: String, svgIcon: String, moeda: String };
+  runInNewContext(trecho('function enderecoPrincipalCliente(', 'function produtosDisponiveisPedido(')
+    + trecho('function iconeAcaoCliente(', 'function abrirMenuCliente('), ctx);
+  for (const telefone of [undefined, null, '', ' ( ) - ', '(11) 99999-1234']) {
+    const card = ctx.renderCliente({ id: '1', nome: 'Ana', telefone });
+    const botoes = card.split('class="client-contact-actions">')[1].split('</div>')[0].match(/<button [^>]+>/g);
+    assert.equal(botoes.length, 2);
+    assert.match(botoes[0], /ligarCliente\('1'\)/);
+    assert.match(botoes[1], /abrirWhatsappCliente\('1'\)/);
+    for (const botao of botoes) assert.equal(botao.includes('disabled'), telefone !== '(11) 99999-1234');
+  }
+});

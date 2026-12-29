@@ -1,3 +1,7 @@
+## 3.4.0.208-av250 - AvantaVendas: desativar os botões de contato sem telefone
+
+- Em Clientes, Ligar e WhatsApp ficam cinza e desativados quando não há telefone cadastrado.
+
 ## 3.4.0.208-av249 - AvantaVendas: unificar o ícone do WhatsApp
 
 - O botão ao lado de Ligar no card de Clientes usa o mesmo SVG de Pagamentos.
