@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "0d9e37c99dcda936b737ebc742f1df3d823b6c72",
+  "baseSha": "0d2597d43146fec4ba631c84047d020668329dc5",
   "configuracoesAlteradas": [],
   "resumos": {
-    "avantavendas": "melhorar Clientes e Pagamentos, revisar preços do catálogo e destacar a troca de perfil"
+    "avantavendas": "realinhar Atualizar e Novo produto no cabeçalho de Produtos"
   }
 }

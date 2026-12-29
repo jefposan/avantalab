@@ -1,3 +1,7 @@
+## 3.4.0.208-av256 - AvantaVendas: realinhar os botões do cabeçalho de Produtos
+
+- Atualizar e Novo produto voltam a compartilhar o mesmo centro vertical.
+
 ## 3.4.0.208-av255 - AvantaVendas: centralizar o carregamento na troca de perfil
 
 - Ao trocar de perfil, Carregando conta… aparece no centro da tela com o fundo desfocado. Aguarde até que a Sala de Botões fique disponível.

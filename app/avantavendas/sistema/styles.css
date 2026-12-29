@@ -1423,7 +1423,7 @@ button.connection-header-indicator .connection-header-divider { height: 12px; }
 .divulgacao-refresh-button:disabled { cursor: wait; opacity: .72; }
 .produtos-page .module-title { flex-wrap: nowrap; align-items: flex-start; }
 .produtos-page .module-title > div:first-child { min-width: 0; flex: 1 1 auto; }
-.product-title-actions { display: inline-flex; flex: 0 0 auto; align-items: flex-start; gap: 8px; }
+.product-title-actions { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 8px; }
 .product-refresh-status { position: relative; display: inline-flex; flex: 0 0 30px; align-items: flex-start; }
 .product-refresh-label { position: absolute; top: 50%; right: calc(100% + 6px); display: none; color: #126fae; font-size: 10px; font-weight: 850; white-space: nowrap; transform: translateY(-50%); }
 .product-refresh-status.is-loading .product-refresh-label { display: inline; }
@@ -4047,6 +4047,7 @@ html.dark-theme:has(.login-screen) body {
   }
   &:focus-visible { outline: 2px solid var(--vendas-pedido); outline-offset: 2px; }
 }
+.vendas-shell-active .product-title-actions > button.product-new-button { margin-block: 0; }
 .dark-theme .client-actions .client-details { border: 0; box-shadow: inset 0 0 0 1px #7dd3fc; }
 /* O espaço entre as faces é de 8px nos dois eixos. Deslocar só a face
    mantém os alvos de 48px contíguos, sem sobreposição. */
