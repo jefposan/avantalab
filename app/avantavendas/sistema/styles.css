@@ -2699,6 +2699,12 @@ body.settings-kanban-arrastando { cursor: grabbing; user-select: none; -webkit-u
 .client-option-list button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; }
 .client-detail-backdrop { padding: var(--vendas-modal-safe-top) 12px var(--vendas-modal-safe-bottom); }
 .client-detail-backdrop .sheet { display: flex; width: min(92vw, 520px); max-height: calc(var(--vendas-viewport-height) - var(--vendas-modal-safe-top) - var(--vendas-modal-safe-bottom)); box-sizing: border-box; flex-direction: column; overflow: hidden; }
+@media (max-width: 850px) and (orientation: portrait) {
+  .client-detail-backdrop .sheet {
+    max-height: min(calc(var(--vendas-viewport-height) * .75),
+      calc(var(--vendas-viewport-height) - var(--vendas-modal-safe-top) - var(--vendas-modal-safe-bottom)));
+  }
+}
 .client-detail-backdrop .sheet > .sheet-header, .client-detail-backdrop .client-detail-tabs { flex: 0 0 auto; }
 .client-detail-backdrop .sheet > .sheet-header { margin-bottom: 11px; }
 .client-detail-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin-bottom: 14px; }
@@ -2712,6 +2718,7 @@ body.settings-kanban-arrastando { cursor: grabbing; user-select: none; -webkit-u
 .client-report-list { display: grid; gap: 8px; }
 .history-visible-count { margin: 0 0 9px; color: #64748b; font-size: 10px; font-weight: 800; text-align: center; }
 .client-report-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid #dbe5ef; border-radius: var(--vendas-raio-acao); padding: 10px; color: #0A1F44; background: #fff; text-align: left; }
+.client-history-compact .client-report-row { min-height: 48px; padding-block: 7px; }
 .client-report-row span { display: grid; gap: 3px; min-width: 0; }
 .client-report-row small { overflow: hidden; color: #64748b; text-overflow: ellipsis; white-space: nowrap; }
 .client-report-row strong { white-space: nowrap; }

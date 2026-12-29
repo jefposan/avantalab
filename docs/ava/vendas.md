@@ -1,5 +1,7 @@
 <!-- ava-version: 3.4.0.208 -->
 
+> Revisão 3.4.0.208-av247: Linhas mais baixas em Pedidos e Pagamentos no histórico do cliente, sem mudança de operação.
+
 > Revisão 3.4.0.208-av246: Ajuste de espaçamento no card de Clientes, sem mudança de operação.
 
 > Revisão 3.4.0.208-av245: Em Pagamentos, use Registrar pagamento para lançar um recebimento ou Ver detalhes para abrir a mesma janela de Clientes na aba Resumo. Consulte Consignado, Pedidos e Pagamentos nas demais abas.
@@ -347,7 +349,7 @@ Referências [NT 2025.001 v1.03, regra 805](https://www.nfe.fazenda.gov.br/PORTA
 > Revisão 3.4.0.28: Revisão das tentativas de publicação em Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.26: Ajustes na publicação de Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
-<!-- avantavendas-asset-revision: 246 -->
+<!-- avantavendas-asset-revision: 247 -->
 
 > Revisão 3.4.0.25: Recarga da lista de Produtos cadastrados na Gestão Web, sem impacto operacional neste aplicativo.
 

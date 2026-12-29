@@ -1,3 +1,8 @@
+## 3.4.0.208-av247 - AvantaVendas: compactar o histórico do cliente
+
+- No celular em posição vertical, a janela ocupa até 75% da altura da tela. A lista rola mantendo o cabeçalho e as abas visíveis.
+- As linhas de Pedidos e Pagamentos têm 6 px a menos de altura e preservam os 8 px entre registros.
+
 ## 3.4.0.208-av246 - AvantaVendas: restaurar o espaçamento dos botões de Clientes
 
 - Ver Detalhes, Pagamento e Pedido mantêm 8 px de distância, 32 px de altura visual e 48 px de área de toque.
