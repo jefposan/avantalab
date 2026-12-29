@@ -1,3 +1,7 @@
+## 3.4.0.208-av248 - AvantaVendas: incluir WhatsApp nas ações do cliente em Pagamentos
+
+- Em Pagamentos, toque nos três pontos do cliente para agendar ou abrir uma conversa no WhatsApp. Se faltar o telefone, cadastre-o em Clientes.
+
 ## 3.4.0.208-av247 - AvantaVendas: compactar o histórico do cliente
 
 - No celular em posição vertical, a janela ocupa até 75% da altura da tela. A lista rola mantendo o cabeçalho e as abas visíveis.

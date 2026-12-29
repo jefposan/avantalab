@@ -11184,6 +11184,10 @@ function abrirMapasCliente(clienteId) {
 
 function iconeAcaoCliente(tipo) {
   const base = 'class="svg-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"';
+  if (tipo === 'whatsapp') return `<svg ${base}>
+    <path fill="#25b944" stroke="#fff" stroke-width="1.6" d="M2 22l1.47-5.27A9.8 9.8 0 1 1 7.2 20.6Z"/>
+    <path fill="#fff" stroke="none" d="M8.2 6.35c.35 0 .5.08.68.5l1.05 2.5c.13.32.08.55-.13.82l-.88 1.08c-.15.18-.16.36-.03.58a10.2 10.2 0 0 0 4.08 3.53c.27.12.44.1.61-.12l1.23-1.51c.2-.24.4-.29.7-.16l2.58 1.22c.3.15.41.25.38.58-.09 1.7-1.54 2.85-3.24 2.74-2.53-.18-5.57-2.05-7.69-4.68C5.6 10.9 5.35 8.6 6.91 6.83c.36-.4.71-.48 1.29-.48Z"/>
+  </svg>`;
   if (tipo === 'editar') return `<svg ${base}><use href="/recursos/padrao-avanta/icones.svg#editar" /></svg>`;
   return `<svg ${base}><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2"/><path d="M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
 }
@@ -11191,9 +11195,19 @@ function iconeAcaoCliente(tipo) {
 function abrirMenuCliente(clienteId, origem = 'clientes') {
   const cliente = state.clientes.find((item) => item.id === clienteId);
   if (!cliente) return;
-  const somenteAgendar = origem === 'pagamentos';
+  const emPagamentos = origem === 'pagamentos';
+  const semTelefone = emPagamentos && !telefoneCliente(clienteId);
   const acaoStatus = cliente.ativo === false ? 'Ativar cliente' : 'Desativar cliente';
-  sheet(`<div class="sheet-header"><div><h2>${escapeHtml(cliente.nome)}</h2><p class="muted small">${somenteAgendar ? 'Agendar cliente' : 'Opções do cliente'}</p></div><button class="close" onclick="fecharSheet()">×</button></div><div class="client-option-list"><button class="primary" onclick="abrirAgendamentoCliente('${clienteId}')">${svgIcon('calendar')} Agendar</button>${somenteAgendar ? '' : `<button class="secondary" onclick="fecharSheet();abrirCliente('${clienteId}')">${iconeAcaoCliente('editar')} Editar</button><button class="danger" onclick="alterarStatusCliente('${clienteId}', ${cliente.ativo === false})">${iconeAcaoCliente('desativar')} ${acaoStatus}</button>`}</div>`, 'sheet-backdrop-centered');
+  const opcoes = emPagamentos
+    ? `<button type="button" class="secondary payment-whatsapp" ${semTelefone ? 'disabled aria-describedby="avisoSemTelefone"' : ''} onclick="abrirWhatsappCliente('${clienteId}')">${iconeAcaoCliente('whatsapp')} WhatsApp</button>`
+    : `<button class="secondary" onclick="fecharSheet();abrirCliente('${clienteId}')">${iconeAcaoCliente('editar')} Editar</button>
+       <button class="danger" onclick="alterarStatusCliente('${clienteId}', ${cliente.ativo === false})">${iconeAcaoCliente('desativar')} ${acaoStatus}</button>`;
+  sheet(`<div class="sheet-header"><div><h2>${escapeHtml(cliente.nome)}</h2><p class="muted small">${emPagamentos ? 'Ações do cliente' : 'Opções do cliente'}</p></div><button class="close" aria-label="Fechar" onclick="fecharSheet()">×</button></div>
+    <div class="client-option-list${emPagamentos ? ' payment-client-actions' : ''}">
+      <button type="button" class="primary" onclick="abrirAgendamentoCliente('${clienteId}')">${svgIcon('calendar')} Agendar</button>
+      ${opcoes}
+    </div>
+    ${semTelefone ? '<p id="avisoSemTelefone" class="muted small">Cadastre um telefone em Clientes para usar o WhatsApp.</p>' : ''}`, 'sheet-backdrop-centered');
 }
 
 function abrirAgendamentoCliente(clienteId) {
@@ -11952,7 +11966,7 @@ function renderClienteDebito(c) {
   const saldo = saldoFinanceiroCliente(c.id);
   const ultimoPagamento = pagamentosDoCliente(c.id)[0];
   const dataUltimoPagamento = ultimoPagamento ? dataCompactaBR(`${ultimoPagamento.data_pagamento}T12:00:00`) : '—';
-  return `<article class="debt-card"><header><span>${svgIcon('user')}</span><div><h3>${escapeHtml(c.nome)}</h3></div><button type="button" class="client-more" aria-label="Agendar cliente" onclick="abrirMenuCliente('${c.id}','pagamentos')">⋮</button></header><div class="debt-values"><div class="pending"><small>Pendente</small><b>${moeda(saldo.debito)}</b></div><div class="consigned"><small>Consignado</small><b>${moeda(saldo.consignado)}</b></div><div class="credit"><small>Crédito</small><b>${moeda(saldo.credito)}</b></div><div class="last-payment"><small>Último pagamento</small><b>${dataUltimoPagamento}</b></div></div><div class="debt-actions">
+  return `<article class="debt-card"><header><span>${svgIcon('user')}</span><div><h3>${escapeHtml(c.nome)}</h3></div><button type="button" class="client-more" aria-label="Ações do cliente" aria-haspopup="dialog" onclick="abrirMenuCliente('${c.id}','pagamentos')">⋮</button></header><div class="debt-values"><div class="pending"><small>Pendente</small><b>${moeda(saldo.debito)}</b></div><div class="consigned"><small>Consignado</small><b>${moeda(saldo.consignado)}</b></div><div class="credit"><small>Crédito</small><b>${moeda(saldo.credito)}</b></div><div class="last-payment"><small>Último pagamento</small><b>${dataUltimoPagamento}</b></div></div><div class="debt-actions">
     <button type="button" class="debt-details debt-register primary" onclick="abrirPagamentoCliente('${c.id}')">${svgIcon('dollar')}<span>Registrar pagamento</span></button>
     <button type="button" class="debt-details debt-history" aria-haspopup="dialog" onclick="abrirDetalhesCliente('${c.id}')">${svgIcon('eye')}<span>Ver detalhes</span></button>
   </div></article>`;
