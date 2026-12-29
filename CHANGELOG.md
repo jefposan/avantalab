@@ -1,3 +1,7 @@
+## 3.4.0.208-av252 - AvantaVendas: compactar o total de produtos e comparar preços de venda
+
+- Em Produtos, toque em “preços diferentes” ao lado do total para comparar o preço de venda do perfil com o último preço de divulgação recebido do Conteúdo AvantaVendas. A consulta inclui todo o perfil, mesmo durante uma pesquisa, e não altera preços. Sem divergências ou sem referência, o botão fica oculto.
+
 ## 3.4.0.208-av251 - AvantaVendas: ocultar o gerenciamento quando não houver pacotes
 
 - Em Produtos, a quantidade de pacotes ativos e o botão Gerenciar só aparecem quando o perfil tem pacotes importados. Sem pacotes, aparece apenas o total de produtos cadastrados. O total ocupa uma linha inteira.

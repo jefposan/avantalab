@@ -9879,6 +9879,7 @@ function aplicarBusca() {
 }
 
 function renderProdutos() {
+  const totalDiferencas = produtosComPrecoDiferente().length;
   const produtos = produtosFiltrados();
   const temBusca = Boolean(String(state.busca || '').trim());
   const botaoAtualizar = `<span class="product-refresh-status${produtosAtualizando ? ' is-loading' : ''}"${produtosAtualizando ? ' role="status" aria-live="polite"' : ''}><span class="product-refresh-label">Atualizando</span><button id="produtosAtualizar" type="button" class="product-refresh-button" onclick="atualizarProdutos()" aria-label="Atualizar produtos" title="${produtosAtualizando ? 'Atualizando produtos' : 'Atualizar produtos'}" aria-busy="${produtosAtualizando}" ${produtosAtualizando ? 'disabled' : ''}>${svgIconEstavel('rotate-ccw', produtosAtualizando ? 'is-spinning' : '')}</button></span>`;
@@ -9887,8 +9888,11 @@ function renderProdutos() {
       <div class="module-sticky-head"><div class="module-title"><div><h2>Produtos</h2><p>Catálogo, custos e preços de venda.</p></div><div class="product-title-actions">${botaoAtualizar}<button class="primary product-new-button" onclick="this.blur();abrirProduto()">＋ Novo produto</button></div></div>${renderBarraBusca('Pesquisar produtos', 'Ordem alfabética')}
         <div class="module-stats product-package-stats">
           <span><b>${state.produtos.length}</b> ${state.produtos.length === 1 ? 'produto cadastrado' : 'produtos cadastrados'}</span>
-          ${state.pacotesProdutos.length ? `<span><b>${state.pacotesProdutos.length}</b> ${state.pacotesProdutos.length === 1 ? 'pacote ativo' : 'pacotes ativos'}</span>
-          <button type="button" class="package-manage-link" onclick="abrirGerenciarPacotes()">${svgIcon('package')} Gerenciar</button>` : ''}
+          ${totalDiferencas ? `<button type="button" class="product-price-diff" aria-haspopup="dialog" onclick="abrirDiferencasPrecos()">${totalDiferencas} ${totalDiferencas === 1 ? 'preço diferente' : 'preços diferentes'} ${svgIcon('chevron-right')}</button>` : ''}
+          ${state.pacotesProdutos.length ? `<div class="product-package-controls">
+            <span><b>${state.pacotesProdutos.length}</b> ${state.pacotesProdutos.length === 1 ? 'pacote ativo' : 'pacotes ativos'}</span>
+            <button type="button" class="package-manage-link" onclick="abrirGerenciarPacotes()">${svgIcon('package')} Gerenciar</button>
+          </div>` : ''}
         </div>
       </div>
       <section class="product-grid module-product-grid">
@@ -9896,6 +9900,29 @@ function renderProdutos() {
     </section>
     </section>
   `;
+}
+
+function produtosComPrecoDiferente() {
+  // A publicação do catálogo grava o preço de divulgação em revenda, separado do custo.
+  return state.produtos.filter((produto) => {
+    const referencia = Number(produto.metadados?.precos_empresa?.revenda);
+    if (produto.ativo === false || !Number.isFinite(referencia) || referencia <= 0) return false;
+    if (produto.preco == null || String(produto.preco).trim() === '') return false;
+    const preco = Number(produto.preco);
+    return Number.isFinite(preco) && Math.round(preco * 100) !== Math.round(referencia * 100);
+  });
+}
+
+function abrirDiferencasPrecos() {
+  const produtos = produtosComPrecoDiferente().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  if (!produtos.length) return;
+  sheet(`<div class="sheet-header"><div><h2>Preços diferentes</h2><p class="muted small">Preços de venda comparados com o Conteúdo AvantaVendas</p></div>
+    <button type="button" class="close" aria-label="Fechar" onclick="fecharSheet()">×</button></div>
+    <div class="price-comparison-list">${produtos.map(p => `<article>
+      <h3>${escapeHtml(p.nome)}</h3>${p.sku ? `<small class="muted">SKU ${escapeHtml(p.sku)}</small>` : ''}
+      <dl><div><dt>Meu perfil</dt><dd>${moeda(p.preco)}</dd></div>
+      <div><dt>AvantaVendas</dt><dd>${moeda(p.metadados.precos_empresa.revenda)}</dd></div></dl>
+    </article>`).join('')}</div>`, 'sheet-backdrop-centered price-comparison-backdrop');
 }
 
 function renderProduto(p) {
