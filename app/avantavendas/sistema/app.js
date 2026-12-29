@@ -9918,11 +9918,104 @@ function abrirDiferencasPrecos() {
   if (!produtos.length) return;
   sheet(`<div class="sheet-header"><div><h2>Preços diferentes</h2><p class="muted small">Preços de venda comparados com o Conteúdo AvantaVendas</p></div>
     <button type="button" class="close" aria-label="Fechar" onclick="fecharSheet()">×</button></div>
-    <div class="price-comparison-list">${produtos.map(p => `<article>
-      <h3>${escapeHtml(p.nome)}</h3>${p.sku ? `<small class="muted">SKU ${escapeHtml(p.sku)}</small>` : ''}
-      <dl><div><dt>Meu perfil</dt><dd>${moeda(p.preco)}</dd></div>
-      <div><dt>AvantaVendas</dt><dd>${moeda(p.metadados.precos_empresa.revenda)}</dd></div></dl>
-    </article>`).join('')}</div>`, 'sheet-backdrop-centered price-comparison-backdrop');
+    <div class="price-comp-selection"><label><input type="checkbox" data-todos-precos> Selecionar todos</label><output aria-live="polite"></output></div>
+    <div class="price-comparison-list">${produtos.map((produto, indice) => `<article>
+      <label class="price-comp-row"><input type="checkbox" data-indice-preco="${indice}" aria-label="Selecionar ${escapeAttr(produto.nome)}">
+      <span class="price-comp-product"><strong>${escapeHtml(produto.nome)}</strong>${produto.sku ? `<small class="muted">SKU ${escapeHtml(produto.sku)}</small>` : ''}
+      <span class="price-comp-values"><span>Meu perfil <b>${moeda(produto.preco)}</b></span>
+      <span>AvantaVendas <b>${moeda(produto.metadados.precos_empresa.revenda)}</b></span></span></span></label>
+    </article>`).join('')}</div>
+    <footer class="client-transaction-footer order-new-footer price-comp-footer"><button type="button" class="ghost" onclick="fecharSheet()">Cancelar</button>
+    <button type="button" class="primary transaction-confirm-button" data-atualizar-precos disabled>Atualizar selecionados</button></footer>`, 'sheet-backdrop-centered price-comparison-backdrop');
+
+  const janela = document.getElementById('sheetBackdrop');
+  const painel = janela.querySelector('.sheet');
+  painel.setAttribute('role', 'dialog');
+  painel.setAttribute('aria-modal', 'true');
+  painel.setAttribute('aria-label', 'Preços diferentes');
+  const todos = janela.querySelector('[data-todos-precos]');
+  const itens = Array.from(janela.querySelectorAll('[data-indice-preco]'));
+  const atualizar = janela.querySelector('[data-atualizar-precos]');
+  const atualizarSelecao = () => {
+    const quantidade = itens.filter(item => item.checked).length;
+    todos.checked = quantidade === itens.length;
+    todos.indeterminate = quantidade > 0 && !todos.checked;
+    atualizar.disabled = quantidade === 0;
+    janela.querySelector('output').textContent = `${quantidade} ${quantidade === 1 ? 'selecionado' : 'selecionados'}`;
+  };
+  janela.addEventListener('change', evento => {
+    if (evento.target === todos) itens.forEach(item => { item.checked = todos.checked; });
+    atualizarSelecao();
+  });
+  atualizar.addEventListener('click', () => aplicarPrecosConteudo(
+    janela, itens.filter(item => item.checked).map(item => produtos[Number(item.dataset.indicePreco)]),
+  ));
+  janela.addEventListener('keydown', evento => {
+    if (evento.key === 'Escape') {
+      evento.preventDefault();
+      if (janela.getAttribute('aria-busy') !== 'true') fecharSheet();
+    }
+    if (evento.key !== 'Tab') return;
+    const controles = Array.from(janela.querySelectorAll('button:not(:disabled), input:not(:disabled)'));
+    const limite = evento.shiftKey ? controles.at(0) : controles.at(-1);
+    if (!limite || limite === document.activeElement) {
+      evento.preventDefault();
+      (evento.shiftKey ? controles.at(-1) : controles.at(0))?.focus();
+    }
+  });
+  atualizarSelecao();
+  todos.focus({ preventScroll: true });
+}
+
+async function aplicarPrecosConteudo(janela, selecionados) {
+  if (!selecionados.length || janela.getAttribute('aria-busy') === 'true') return;
+  if (backendAtivo && estaSemRedeVendas()) {
+    toast('Conecte-se à internet para atualizar os preços.', { tipo: 'erro' });
+    return;
+  }
+  const conta = contaVendasDoContextoAtual();
+  const revisao = revisaoContaVendasAtiva;
+  const divergencias = new Map(produtosComPrecoDiferente().map(produto => [produto.id, produto]));
+  janela.setAttribute('aria-busy', 'true');
+  janela.classList.add('sheet-backdrop-static');
+  janela.querySelectorAll('button, input').forEach(controle => { controle.disabled = true; });
+  janela.querySelector('[data-atualizar-precos]').textContent = 'Atualizando…';
+  let salvos = 0;
+  iniciarMutacaoDadosVendas();
+  try {
+    for (const anterior of selecionados) {
+      if (!contextoContaVendasPermaneceAtual(revisao, conta)) break;
+      const atual = divergencias.get(anterior.id);
+      const referencia = anterior.metadados.precos_empresa.revenda;
+      if (!atual || atual.preco !== anterior.preco || atual.metadados.precos_empresa.revenda !== referencia) continue;
+      try {
+        const preco = Number(referencia);
+        const salvo = backendAtivo
+          ? await window.VendasDb.atualizarPrecoDoConteudo(conta, anterior, referencia)
+          : { preco };
+        if (!salvo || !contextoContaVendasPermaneceAtual(revisao, conta)) continue;
+        state.produtos = state.produtos.map(produto => produto.id === atual.id ? { ...produto, ...salvo } : produto);
+        salvos++;
+      } catch (erro) {
+        console.error('Falha ao atualizar o preço do produto.', erro);
+      }
+    }
+    if (!contextoContaVendasPermaneceAtual(revisao, conta)) return;
+    if (salvos) await confirmarMutacaoDadosVendas();
+  } finally {
+    finalizarMutacaoDadosVendas();
+    if (contextoContaVendasPermaneceAtual(revisao, conta)) {
+      const janelaAberta = document.getElementById('sheetBackdrop') === janela;
+      if (janelaAberta) fecharSheet();
+      render();
+      if (janelaAberta && produtosComPrecoDiferente().length) abrirDiferencasPrecos();
+      const pendentes = selecionados.length - salvos;
+      toast(pendentes
+        ? `${salvos} de ${selecionados.length} preços atualizados. Revise as diferenças e tente novamente.`
+        : salvos === 1 ? '1 preço atualizado.' : `${salvos} preços atualizados.`,
+      pendentes ? { tipo: 'erro' } : undefined);
+    }
+  }
 }
 
 function renderProduto(p) {

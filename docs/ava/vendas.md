@@ -1,5 +1,7 @@
 <!-- ava-version: 3.4.0.208 -->
 
+> Revisão 3.4.0.208-av253: Em Produtos, abra “preços diferentes”, marque os produtos individualmente ou use Selecionar todos. Toque em Atualizar selecionados para aplicar o último preço de venda recebido do Conteúdo AvantaVendas aos itens marcados.
+
 > Revisão 3.4.0.208-av252: Em Produtos, toque em “preços diferentes” ao lado do total para comparar o preço de venda do perfil com o último preço de divulgação recebido do Conteúdo AvantaVendas. A consulta inclui todo o perfil, mesmo durante uma pesquisa, e não altera preços. Sem divergências ou sem referência, o botão fica oculto.
 
 > Revisão 3.4.0.208-av251: Em Produtos, a quantidade de pacotes ativos e o botão Gerenciar só aparecem quando o perfil tem pacotes importados. Sem pacotes, aparece apenas o total de produtos cadastrados.
@@ -359,7 +361,7 @@ Referências [NT 2025.001 v1.03, regra 805](https://www.nfe.fazenda.gov.br/PORTA
 > Revisão 3.4.0.28: Revisão das tentativas de publicação em Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.26: Ajustes na publicação de Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
-<!-- avantavendas-asset-revision: 252 -->
+<!-- avantavendas-asset-revision: 253 -->
 
 > Revisão 3.4.0.25: Recarga da lista de Produtos cadastrados na Gestão Web, sem impacto operacional neste aplicativo.
 

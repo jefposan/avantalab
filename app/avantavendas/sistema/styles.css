@@ -1515,13 +1515,19 @@ button.connection-header-indicator .connection-header-divider { height: 12px; }
 .price-comparison-backdrop .sheet { display: flex; flex-direction: column; max-height: min(calc(var(--vendas-viewport-height) * .75), calc(var(--vendas-viewport-height) - var(--vendas-modal-safe-top) - var(--vendas-modal-safe-bottom))); }
 .price-comparison-backdrop .sheet-header { flex-shrink: 0; }
 .price-comparison-list { overflow-y: auto; overscroll-behavior: contain; }
-.price-comparison-list article { padding: 10px 4px; overflow-wrap: anywhere; }
+.price-comp-selection { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--borda); padding-inline: 4px; }
+.price-comp-selection label { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; font-weight: 650; cursor: pointer; }
+.price-comp-selection output { font-size: 12px; }
+.price-comparison-backdrop input[type="checkbox"] { appearance: auto; accent-color: #1687d9; width: 18px; height: 18px; padding: 0; margin: 0; flex: none; }
 .price-comparison-list article + article { border-top: 1px solid var(--borda); }
-.price-comparison-list h3 { font-size: 14px; margin: 0; }
-.price-comparison-list dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 6px 0 0; }
-.price-comparison-list dt { font-size: 12px; }
-.price-comparison-list dd { margin: 2px 0 0; font-weight: 700; }
-.price-comparison-list dl div:last-child { text-align: right; }
+.price-comp-row { display: grid; grid-template-columns: 18px minmax(0,1fr); align-items: center; gap: 10px; padding: 10px 8px; overflow-wrap: anywhere; cursor: pointer; }
+.price-comp-row:has(input:checked) { background: #eff8ff; }
+.dark-theme .price-comp-row:has(input:checked) { background: #17344b; }
+.price-comp-product > strong, .price-comp-product > small { display: block; }
+.price-comp-values { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-top: 6px; font-size: 12px; }
+.price-comp-values b { display: block; margin-top: 2px; font-size: 15px; }
+.price-comp-values > span:last-child { text-align: right; }
+.price-comparison-backdrop .price-comp-footer { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--vendas-espaco-acoes); margin: 0; padding: 4px 0 0; background: transparent; box-shadow: none; }
 .package-manage-link { display: inline-flex; min-width: 0; min-height: 34px; align-items: center; justify-content: center; gap: 6px; border: 1px solid #1687D9; border-radius: var(--vendas-raio-acao); padding: 7px 10px; color: #fff; background: #1687D9; font-size: 12px; font-weight: 850; box-shadow: 0 4px 10px rgba(22,135,217,.18); }
 .package-manage-link .svg-icon { width: 15px; height: 15px; }
 .product-price-line { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }.product-price-line p { margin: 0; }.product-price small, .product-cost small { display: block; margin-bottom: 2px; color: #7b8794; font-size: 9px; font-weight: 850; letter-spacing: .06em; text-transform: uppercase; }.product-cost { color: #64748b; font-size: 12px; font-weight: 750; text-align: right; }.product-package-badge { position: absolute; right: 7px; bottom: 7px; max-width: calc(100% - 14px); overflow: hidden; border-radius: 999px; padding: 3px 6px; color: #0A1F44; background: rgba(255,255,255,.9); font-size: 9px; font-weight: 850; text-overflow: ellipsis; white-space: nowrap; }.package-import-form .primary, .package-import-form .secondary, .package-import-form .ghost { justify-content: center; gap: 8px; }.package-import-note { margin: 0; text-align: center; }.package-list { display: grid; gap: 9px; }.package-list article { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid #dbe5ef; border-radius: 11px; padding: 10px; }.package-list article > div { display: grid; min-width: 0; gap: 3px; }.package-list b { overflow: hidden; color: #0A1F44; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }.package-list small { color: #64748b; font-size: 11px; }

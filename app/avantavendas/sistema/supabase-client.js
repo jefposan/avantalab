@@ -890,6 +890,21 @@
     return data;
   }
 
+  async function atualizarPrecoDoConteudo(contaId, produto, referencia) {
+    if (!contaId || contaId !== contaAtivaId()) throw new Error('A conta de vendas mudou.');
+    const { data, error } = await requireClient().from('vendas_mobile_produtos')
+      .update({ preco: Number(referencia), atualizado_em: new Date().toISOString() })
+      .eq('conta_id', contaId)
+      .eq('id', produto.id)
+      .eq('ativo', true)
+      .eq('preco', produto.preco)
+      .contains('metadados', { precos_empresa: { revenda: referencia } })
+      .select('preco, atualizado_em')
+      .maybeSingle();
+    if (error) throw error;
+    return data;
+  }
+
   async function deleteProduct(id) {
     const { error } = await requireClient().from('vendas_mobile_produtos').delete().eq('id', id).eq('conta_id', contaAtivaId());
     if (error) throw error;
@@ -1449,5 +1464,5 @@
     return true;
   }
 
-  window.VendasDb = { client, currentUser, hasSession, ensureSession, refreshSession, getAccessToken, verificarPremiumVendas, uploadProductImage, signIn, signInPhone, signInWithGoogle, signInWithApple, iniciarOAuthNativo, exchangeCodeForSession, setSession, resetPassword, updatePassword, updateUserMetadata, signUp, signOut, solicitarAcesso, buscarAcessoVendas, assinarAtualizacoesVinculo, cancelarAtualizacoesVinculo, assinarAtualizacoesCatalogo, cancelarAtualizacoesCatalogo, loadAll, carregarDivulgacao, carregarConteudosSecundarios, loadClientFinancial, listarCatalogoVendas, sincronizarCatalogoVendas, salvarPreferencias, saveProduct, deleteProduct, movimentarEstoque, listarMovimentosEstoque, createPackage, saveProductsBulk, deletePackage, saveClient, deleteClient, saveAgendaItem, deleteAgendaItem, saveOrder, updateOrder, deleteOrder, savePayment, updatePayment, deletePayment, configurarIntegracaoGestao, atualizarRecursoVinculoComercial, resetarSistemaVendas, excluirContaVendas, definirPerfilFinanceiro, desvincularPerfilFinanceiro, registrarAtividadeAplicativo, ativarNotificacoes, desativarNotificacoes, estadoNotificacoes, saveFeedback, listarContasVendas, criarContaVendas, garantirContaVendas, adicionarUsuarioContaVendas, contaAtivaId, definirContaAtiva };
+  window.VendasDb = { client, currentUser, hasSession, ensureSession, refreshSession, getAccessToken, verificarPremiumVendas, uploadProductImage, signIn, signInPhone, signInWithGoogle, signInWithApple, iniciarOAuthNativo, exchangeCodeForSession, setSession, resetPassword, updatePassword, updateUserMetadata, signUp, signOut, solicitarAcesso, buscarAcessoVendas, assinarAtualizacoesVinculo, cancelarAtualizacoesVinculo, assinarAtualizacoesCatalogo, cancelarAtualizacoesCatalogo, loadAll, carregarDivulgacao, carregarConteudosSecundarios, loadClientFinancial, listarCatalogoVendas, sincronizarCatalogoVendas, salvarPreferencias, saveProduct, atualizarPrecoDoConteudo, deleteProduct, movimentarEstoque, listarMovimentosEstoque, createPackage, saveProductsBulk, deletePackage, saveClient, deleteClient, saveAgendaItem, deleteAgendaItem, saveOrder, updateOrder, deleteOrder, savePayment, updatePayment, deletePayment, configurarIntegracaoGestao, atualizarRecursoVinculoComercial, resetarSistemaVendas, excluirContaVendas, definirPerfilFinanceiro, desvincularPerfilFinanceiro, registrarAtividadeAplicativo, ativarNotificacoes, desativarNotificacoes, estadoNotificacoes, saveFeedback, listarContasVendas, criarContaVendas, garantirContaVendas, adicionarUsuarioContaVendas, contaAtivaId, definirContaAtiva };
 })();

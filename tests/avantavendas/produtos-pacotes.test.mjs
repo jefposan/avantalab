@@ -30,10 +30,13 @@ test('aviso compara a revenda em centavos no perfil todo, sem modificar preços'
     produto(null, 20), produto(15, 'inválido'), { preco: 20 }, { ...produto(5, 10), ativo: false },
   ] };
   let modal;
+  const controle = { setAttribute() {}, addEventListener() {}, focus() {} };
+  const janela = { ...controle, querySelector: () => controle, querySelectorAll: () => [] };
   const ctx = {
     state, produtosFiltrados: () => [], produtosAtualizando: false, empty: () => '',
     renderBarraBusca: () => '', svgIcon: String, svgIconEstavel: String,
-    sheet: html => { modal = html; }, moeda: String, escapeHtml: String,
+    sheet: html => { modal = html; }, moeda: String, escapeHtml: String, escapeAttr: String,
+    document: { getElementById: () => janela },
   };
   runInNewContext(codigo, ctx);
   assert.doesNotMatch(ctx.renderProdutos(), /product-price-diff/);
@@ -45,6 +48,6 @@ test('aviso compara a revenda em centavos no perfil todo, sem modificar preços'
   assert.match(ctx.renderProdutos(), /2 preços diferentes[\s\S]*Gerenciar/);
   ctx.abrirDiferencasPrecos();
   assert.equal(modal.match(/<article>/g).length, 2);
-  assert.match(modal, /17.99[\s\S]*<dd>18<\/dd>/);
+  assert.match(modal, /17.99[\s\S]*<b>18<\/b>/);
   assert.equal(JSON.stringify(state), antes);
 });

@@ -1,3 +1,7 @@
+## 3.4.0.208-av253 - AvantaVendas: atualizar preços selecionados com a referência do catálogo
+
+- Em Produtos, abra “preços diferentes”, marque os produtos individualmente ou use Selecionar todos. Toque em Atualizar selecionados para aplicar o último preço de venda recebido do Conteúdo AvantaVendas aos itens marcados.
+
 ## 3.4.0.208-av252 - AvantaVendas: compactar o total de produtos e comparar preços de venda
 
 - Em Produtos, toque em “preços diferentes” ao lado do total para comparar o preço de venda do perfil com o último preço de divulgação recebido do Conteúdo AvantaVendas. A consulta inclui todo o perfil, mesmo durante uma pesquisa, e não altera preços. Sem divergências ou sem referência, o botão fica oculto.
