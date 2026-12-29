@@ -1,3 +1,7 @@
+## 3.4.0.208-av249 - AvantaVendas: unificar o ícone do WhatsApp
+
+- O botão ao lado de Ligar no card de Clientes usa o mesmo SVG de Pagamentos.
+
 ## 3.4.0.208-av248 - AvantaVendas: incluir WhatsApp nas ações do cliente em Pagamentos
 
 - Em Pagamentos, toque nos três pontos do cliente para agendar ou abrir uma conversa no WhatsApp. Se faltar o telefone, cadastre-o em Clientes.
