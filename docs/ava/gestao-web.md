@@ -1,3 +1,7 @@
+<!-- ava-version: 3.4.0.208 -->
+
+> Revisão 3.4.0.208. Sem impacto operacional na Gestão.
+
 <!-- ava-version: 3.4.0.207 -->
 
 > Revisão 3.4.0.207. Em Vendas e Serviços, o aviso de emissão da NF-e identifica o campo e o caractere inválido no item. Use Revisar item da nota para corrigir a descrição ou unidade.

@@ -1,3 +1,8 @@
+## 3.4.0.208-av245 - AvantaVendas: simplificar as ações de Pagamentos e uniformizar os botões
+
+- Em Pagamentos, use Registrar pagamento para lançar um recebimento ou Ver detalhes para abrir a mesma janela de Clientes na aba Resumo. Consulte Consignado, Pedidos e Pagamentos nas demais abas.
+- Ações de acesso e confirmação seguem a altura visual de 32 px dos rodapés de pedido e recebimento, com espaço para toque de 48 px.
+
 ## 3.4.0.207 — Vendas e Serviços: indicar caracteres inválidos nos itens da NF-e
 
 - O aviso de emissão identifica o item, o campo e o caractere recusado. Para traços longos, orienta a usar o hífen comum ou apagar o traço.

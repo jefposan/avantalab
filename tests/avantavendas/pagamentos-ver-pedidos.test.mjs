@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm';
 const app = readFileSync(new URL('../../app/avantavendas/sistema/app.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../../app/avantavendas/sistema/styles.css', import.meta.url), 'utf8');
 
-test('card de pagamentos mantém as duas ações e abre Pedidos para o cliente do card', () => {
+test('card de pagamentos oferece duas ações e abre o Resumo para o cliente do card', () => {
   const estado = {
     clientes: [{ id: 'ester', nome: 'Ester' }, { id: 'outra', nome: 'Outra' }],
     vendas: [
@@ -32,9 +32,16 @@ test('card de pagamentos mantém as duas ações e abre Pedidos para o cliente d
   runInNewContext(codigo, contexto);
   const card = contexto.renderClienteDebito(estado.clientes[0]);
   assert.match(card, /abrirPagamentoCliente\('ester'\)/);
-  assert.match(card, /abrirPagamentosCliente\('ester'\)/);
-  const atalho = card.match(/onclick="([^"]+)"[^>]*><span>Ver pedidos<\/span>/)?.[1];
-  assert.equal(atalho, "abrirDetalhesCliente('ester','pedidos')");
+  const acoes = card.split('class="debt-actions">')[1];
+  assert.equal(acoes.match(/<button /g).length, 2);
+  assert.match(acoes, /Registrar pagamento/);
+  const atalho = acoes.match(/onclick="([^"]+)"[^>]*><span>Ver detalhes<\/span>/)?.[1];
+  assert.equal(atalho, "abrirDetalhesCliente('ester')");
+  runInNewContext(atalho, contexto);
+  assert.equal(contexto.window.currentClientDetailTab, 'resumo');
+  assert.match(modal, /Ester/);
+  assert.match(modal, /Total comprado/);
+  for (const aba of ['Resumo', 'Consignado', 'Pedidos', 'Pagamentos']) assert.ok(modal.includes(aba));
   contexto.abrirDetalhesCliente('ester', 'pedidos');
   assert.match(modal, /Ester/);
   assert.match(modal, /comprovante-ester/);
@@ -44,9 +51,10 @@ test('card de pagamentos mantém as duas ações e abre Pedidos para o cliente d
   assert.doesNotMatch(modal, /comprovante-ester/);
 });
 
-test('ação principal em largura total, duas consultas em colunas e alvo de 44 px', () => {
-  assert.match(css, /\.debt-register\s*\{\s*grid-column: 1 \/ -1/);
-  assert.match(css, /\.debt-actions\s*\{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-  assert.match(css, /\.debt-details\s*\{[^}]*min-height: 44px/);
+test('ações de acesso reservam 48 px para o toque com face de 32 px', () => {
+  assert.match(css, /--vendas-altura-acao: 32px/);
+  assert.match(css, /--vendas-margem-toque: 8px/);
+  assert.match(css, /min-height: var\(--vendas-altura-acao\)/);
+  assert.match(css, /inset: calc\(-1 \* var\(--vendas-margem-toque\)\) 0/);
   assert.match(css, /\.dark-theme \.debt-history\s*\{/);
 });
