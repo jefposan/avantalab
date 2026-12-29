@@ -48,3 +48,10 @@ cache imutável. Toda alteração funcional nesses arquivos exige incrementar
 `avantavendas-asset-revision` de `docs/ava/vendas.md` e no `CHANGELOG.md`.
 O build executa `verificar-revisao-avantavendas.mjs` e falha se a revisão
 executável divergir da revisão operacional mais recente documentada.
+
+## Botões de acesso e confirmação
+
+Nos próximos ajustes, seguir o card de Clientes. Usar 8 px de distância
+visível entre botões, tanto na horizontal quanto na vertical
+(`--vendas-espaco-acoes`). Manter 32 px de altura visual padrão e 48 px de
+altura para o toque. Conferir que as áreas de toque não se sobrepõem.

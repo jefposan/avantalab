@@ -1,3 +1,7 @@
+## 3.4.0.208-av246 - AvantaVendas: restaurar o espaçamento dos botões de Clientes
+
+- Ver Detalhes, Pagamento e Pedido mantêm 8 px de distância, 32 px de altura visual e 48 px de área de toque.
+
 ## 3.4.0.208-av245 - AvantaVendas: simplificar as ações de Pagamentos e uniformizar os botões
 
 - Em Pagamentos, use Registrar pagamento para lançar um recebimento ou Ver detalhes para abrir a mesma janela de Clientes na aba Resumo. Consulte Consignado, Pedidos e Pagamentos nas demais abas.

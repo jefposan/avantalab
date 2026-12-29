@@ -1,5 +1,6 @@
 :root {
   --vendas-altura-acao: 32px;
+  --vendas-espaco-acoes: 8px;
   --vendas-margem-toque: 8px;
   --azul: #00b3a9;
   --azul-escuro: #111827;
@@ -3968,7 +3969,7 @@ html.dark-theme:has(.login-screen) body {
   .order-confirm-actions button, .payment-delete-confirm button):not(
   .order-new-footer > *, .payment-new-footer > *, .quick-action-button,
   .client-search-submit, .payment-search-submit, .search-submit, .financial-flow-option,
-  .login-submit, .product-refresh-button, [data-fechar-aviso]) {
+  .login-submit, .product-refresh-button, .client-address-insert, [data-fechar-aviso]) {
   position: relative;
   box-sizing: border-box;
   height: auto;
@@ -3984,7 +3985,26 @@ html.dark-theme:has(.login-screen) body {
   }
   &:focus-visible { outline: 2px solid var(--vendas-pedido); outline-offset: 2px; }
 }
-.vendas-shell-active .client-actions { row-gap: 0; margin-block: 4px; }
+.dark-theme .client-actions .client-details { border: 0; box-shadow: inset 0 0 0 1px #7dd3fc; }
+/* O espaço entre as faces é de 8px nos dois eixos. Deslocar só a face
+   mantém os alvos de 48px contíguos, sem sobreposição. */
+.vendas-shell-active .client-actions {
+  container-type: inline-size;
+  row-gap: 0;
+  margin-block: 0;
+  --ajuste-linha: calc(var(--vendas-margem-toque) - var(--vendas-espaco-acoes) / 2);
+}
+.vendas-shell-active .client-actions > div { column-gap: var(--vendas-espaco-acoes); }
+.client-actions .client-details { --deslocamento: var(--ajuste-linha); }
+.client-actions :is(.client-payment, .client-order) { --deslocamento: calc(-1 * var(--ajuste-linha)); }
+.vendas-shell-active .client-actions button { top: var(--deslocamento); }
+.vendas-shell-active .client-actions button::after { transform: translateY(calc(-1 * var(--deslocamento))); }
+@container (max-width: 244px) {
+  .vendas-shell-active .client-actions > div { grid-template-columns: 1fr; row-gap: 0; }
+  .client-actions .client-details { --deslocamento: calc(2 * var(--ajuste-linha)); }
+  .client-actions .client-payment { --deslocamento: 0px; }
+  .client-actions .client-order { --deslocamento: calc(-2 * var(--ajuste-linha)); }
+}
 @container (max-width: 340px) {
   .debt-actions .debt-details { font-size: 11px; gap: 3px; }
 }
