@@ -1,3 +1,7 @@
+## 3.4.0.208-av257 - AvantaVendas: compactar o seletor de perfis de vendas
+
+- Em Perfis de vendas, “Em uso” identifica a conta ativa. Criar perfil e Adicionar usuário ficam no rodapé do card.
+
 ## 3.4.0.208-av256 - AvantaVendas: realinhar os botões do cabeçalho de Produtos
 
 - Atualizar e Novo produto voltam a compartilhar o mesmo centro vertical.

@@ -8842,8 +8842,24 @@ function abrirSeletorRecuperacaoVendas() {
 function abrirContasVendas() {
   const contas = state.contasVendas || [];
   const ativa = state.contaVendasAtiva;
-  const linhas = contas.map((conta) => `<button type="button" class="sales-account-choice secondary ${conta.id === ativa?.id ? 'is-selected' : ''}" onclick="${conta.id === ativa?.id ? 'fecharSheet()' : `trocarContaVendas('${conta.id}')`}"><b>${escapeHtml(conta.nome)}</b><span><small>${escapeHtml(conta.empresa_nome || 'Conta independente')}</small><small>${escapeHtml(conta.papel || 'vendedor')}</small></span></button>`).join('');
-  sheet(`<div class="sheet-header"><div><h2>Perfis de vendas</h2><p class="muted small">Escolha uma conta, crie outra ou compartilhe a conta ativa.</p></div><button class="close" onclick="fecharSheet()">×</button></div><div class="grid sales-account-choice-list">${linhas}</div><div class="actions"><button class="primary" onclick="abrirCriarContaVendas()">${svgIcon('plus')} Criar perfil de vendas</button>${['proprietario','administrador'].includes(ativa?.papel) ? `<button class="secondary" onclick="abrirCompartilharContaVendas()">${svgIcon('users')} Adicionar usuário</button>` : ''}</div>`, 'sheet-backdrop-centered');
+  const papeis = { proprietario: 'Proprietário', administrador: 'Administrador', vendedor: 'Vendedor' };
+  const linhas = contas.map(conta => {
+    const emUso = conta.id === ativa?.id;
+    const papel = papeis[conta.papel] || conta.papel || 'Vendedor';
+    const acao = emUso ? 'fecharSheet()' : `trocarContaVendas('${escapeAttr(conta.id)}')`;
+    return `<button type="button" class="sales-account-choice${emUso ? ' is-selected' : ''}" ${emUso ? 'aria-current="true"' : ''} onclick="${acao}">
+      <span class="sales-account-choice-label"><b>${escapeHtml(conta.nome)}</b><small>${escapeHtml(conta.empresa_nome || 'Conta independente')} · ${escapeHtml(papel)}</small></span>
+      ${emUso ? '<span class="sales-account-current">Em uso</span>' : svgIcon('chevron-right')}
+    </button>`;
+  }).join('');
+  const podeAdicionar = ['proprietario','administrador'].includes(ativa?.papel);
+  sheet(`<div class="sheet-header"><div><h2>Perfis de vendas</h2><p class="muted small">Selecione um perfil para trocar de conta.</p></div>
+    <button class="close" aria-label="Fechar" onclick="fecharSheet()">×</button></div>
+    <div class="sales-account-choice-list">${linhas}</div>
+    <footer class="client-transaction-footer order-new-footer sales-account-actions">
+      <button type="button" class="primary transaction-confirm-button" onclick="abrirCriarContaVendas()">${svgIcon('plus')} Criar perfil</button>
+      ${podeAdicionar ? `<button type="button" class="ghost" onclick="abrirCompartilharContaVendas()">${svgIcon('users')} Adicionar usuário</button>` : ''}
+    </footer>`, 'sheet-backdrop-centered sales-account-backdrop');
 }
 
 function abrirCriarContaVendas() {

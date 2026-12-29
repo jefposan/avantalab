@@ -410,7 +410,7 @@ exigir(
   'Comprovantes devem compartilhar imagem e mensagem pronta correspondente; materiais de Divulgação continuam sem mensagem automática.',
 );
 exigir(
-  estilos.includes('.sales-account-choice-list + .actions { margin-top: 14px; }'),
+  /\.sales-account-backdrop \.sales-account-actions\s*\{[^}]*margin: 8px 0 0/.test(estilos),
   'O seletor de perfis de vendas deve separar visualmente a lista de perfis das ações de criação e compartilhamento.',
 );
 exigir(

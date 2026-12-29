@@ -1,5 +1,7 @@
 <!-- ava-version: 3.4.0.208 -->
 
+> Revisão 3.4.0.208-av257: Em Perfis de vendas, “Em uso” identifica a conta ativa. Criar perfil e Adicionar usuário ficam no rodapé do card.
+
 > Revisão 3.4.0.208-av256: Atualizar e Novo produto estão alinhados no cabeçalho de Produtos, sem impacto operacional.
 
 > Revisão 3.4.0.208-av255: Ao trocar de perfil, Carregando conta… aparece no centro da tela com o fundo desfocado. Aguarde até que a Sala de Botões fique disponível.
@@ -367,7 +369,7 @@ Referências [NT 2025.001 v1.03, regra 805](https://www.nfe.fazenda.gov.br/PORTA
 > Revisão 3.4.0.28: Revisão das tentativas de publicação em Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.26: Ajustes na publicação de Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
-<!-- avantavendas-asset-revision: 256 -->
+<!-- avantavendas-asset-revision: 257 -->
 
 > Revisão 3.4.0.25: Recarga da lista de Produtos cadastrados na Gestão Web, sem impacto operacional neste aplicativo.
 
