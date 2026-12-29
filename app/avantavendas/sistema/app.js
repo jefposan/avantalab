@@ -2156,6 +2156,7 @@ function render() {
   const agendamentosHoje = agendamentosHojeVendas();
   const cabecalhoAnterior = app.querySelector('.system-header');
   cabecalhoAnterior?.remove();
+  const carregandoConta = trocaContaVendasEmCurso?.fase === 'carregando';
   app.innerHTML = `
     <aside class="sidebar ${state.menuAberto ? 'open' : ''}" ${trocaContaVendasEmCurso ? 'inert' : ''}>
       <button class="sidebar-brand brand-home" onclick="abrirSalaBotoes()" aria-label="Ir para a sala de botões">${logoVendas()}</button>
@@ -2174,15 +2175,14 @@ function render() {
       <button class="side-link exit" onclick="sairSistema()">${svgIcon('log-out')} Sair</button>
       <footer>Desenvolvido por <b>AvantaLab</b></footer>
     </aside>
-    <div class="main-area" data-vendas-aba="${escapeAttr(state.aba)}">
+    <div class="main-area" data-vendas-aba="${escapeAttr(state.aba)}" ${carregandoConta ? 'inert' : ''}>
       <div data-system-header-slot></div>
-      <main class="content-area">${trocaContaVendasEmCurso
-        ? (trocaContaVendasEmCurso.fase === 'carregando' ? '<p class="troca-conta-status-desktop" role="status">Carregando conta…</p>' : '')
-        : renderConteudo()}</main>
+      <main class="content-area">${trocaContaVendasEmCurso ? '' : renderConteudo()}</main>
     </div>
     ${state.menuAberto ? renderMenuMobile() : ''}
     ${state.aba === 'novo-pedido' ? `<button class="fab" onclick="abrirCarrinho()">${svgIcon('shopping-cart')}</button>` : ''}
     ${state.agendaFormAberto && state.aba !== 'agenda' ? renderFormularioAgendaVendas() : ''}
+    ${renderCarregamentoTrocaContaVendas()}
     ${renderErroTrocaContaVendas()}
   `;
   preservarCabecalhoSistema(cabecalhoAnterior, aniversariantesHoje, agendamentosHoje);
@@ -2982,12 +2982,9 @@ function renderMenuMobile() {
   const vozIndisponivel = estaSemRedeVendas();
   const trocandoConta = Boolean(trocaContaVendasEmCurso);
   const atalhosInertes = trocandoConta ? 'inert' : '';
-  const controleOrganizar = trocandoConta
-    ? (trocaContaVendasEmCurso.fase === 'carregando'
-      ? '<span class="troca-conta-status-sala" role="status"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i>Carregando conta…</span>'
-      : '')
+  const controleOrganizar = trocandoConta ? ''
     : `<button type="button" class="mobile-menu-organize" onclick="alternarOrganizacaoSalaBotoes()" aria-label="${organizando ? 'Concluir organização da sala' : 'Organizar sala'}" title="${organizando ? 'Concluir' : 'Organizar sala'}">${iconeOrganizarSala(organizando)}</button>`;
-  return `<section class="mobile-menu is-loading-images" aria-label="Menu principal" aria-busy="true">
+  return `<section class="mobile-menu is-loading-images" ${trocaContaVendasEmCurso?.fase === 'carregando' ? 'inert' : ''} aria-label="Menu principal" aria-busy="true">
     <header class="mobile-menu-header${agendamentosHoje.length ? ' has-agenda-alert' : ''}"><div class="mobile-menu-brand">${logoVendas()}</div><div class="system-header-actions">${acoesCabecalhoSistema(aniversariantesHoje, agendamentosHoje)}</div></header>
     ${pendenciasVoz.length ? `<button type="button" ${atalhosInertes} class="mobile-voice-pending-notice" onclick="abrirPendenciasSolicitacaoVoz()" aria-label="${pendenciasVoz.length} solicitação${pendenciasVoz.length === 1 ? '' : 'ões'} por voz pendente${pendenciasVoz.length === 1 ? '' : 's'}">
       <span class="mobile-voice-pending-icon">${svgIconEstavel('mic')}</span><span><b>${pendenciasVoz.length} solicitação${pendenciasVoz.length === 1 ? '' : 'ões'} pendente${pendenciasVoz.length === 1 ? '' : 's'}</b><small>Toque para concluir ou cancelar</small></span><i aria-hidden="true">${pendenciasVoz.length}</i>
@@ -8808,6 +8805,16 @@ async function carregarContaSelecionadaVendas(troca = trocaContaVendasEmCurso) {
       render();
     }
   }
+}
+
+function renderCarregamentoTrocaContaVendas() {
+  if (trocaContaVendasEmCurso?.fase !== 'carregando') return '';
+  return `<div class="troca-conta-loading" role="status" aria-live="polite">
+    <div class="troca-conta-loading-card">
+      ${renderLoadingPreparacaoVendas()}
+      <p>Carregando conta…</p>
+    </div>
+  </div>`;
 }
 
 function renderErroTrocaContaVendas() {

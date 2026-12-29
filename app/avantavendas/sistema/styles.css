@@ -1860,14 +1860,19 @@ button.connection-header-indicator .connection-header-divider { height: 12px; }
 .debt-details span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .debt-actions .debt-details { text-transform: none; letter-spacing: normal; font-size: 12px; font-weight: 600; padding-inline: 4px; }
 .debt-history { color: #0A1F44; border: 1px solid #bfdef3; background: #eff8ff; }
-.troca-conta-status-sala { display: flex; align-items: center; min-height: 24px; gap: 4px; color: #0A1F44; font-size: 12px; font-weight: 700; white-space: nowrap; }
-.troca-conta-status-sala i { width: 5px; height: 5px; flex: 0 0 5px; border-radius: 50%; background: var(--vendas-pedido); animation: trocaContaPulso 1s ease-in-out infinite alternate; }
-.troca-conta-status-sala i:nth-child(2) { animation-delay: .16s; }
-.troca-conta-status-sala i:nth-child(3) { margin-right: 4px; animation-delay: .32s; }
-@keyframes trocaContaPulso { from { opacity: .45; } to { opacity: 1; transform: translateY(-2px); } }
-@media (prefers-reduced-motion: reduce) { .troca-conta-status-sala i { animation: none; } }
-.troca-conta-status-desktop { margin: 18px; font-weight: 700; }
-@media (max-width: 850px) { .troca-conta-status-desktop { display: none; } }
+.troca-conta-loading {
+  position: fixed; inset: 0; z-index: var(--vendas-layer-modal); display: grid;
+  place-items: center; padding: 16px; background: rgba(10, 31, 68, .36);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); touch-action: none;
+}
+.troca-conta-loading-card {
+  display: grid; justify-items: center; width: min(100%, 280px); padding: 16px 20px 20px;
+  border: 1px solid #d5e3ed; border-radius: 16px; background: #fff; color: #0a1f44;
+  box-shadow: 0 16px 42px #0a1f4440; text-align: center;
+}
+.troca-conta-loading-card p { margin: 0; font-size: 18px; font-weight: 700; }
+.dark-theme .troca-conta-loading { background: rgba(4, 12, 28, .56); }
+.dark-theme .troca-conta-loading-card { background: #17253a; color: #eff6ff; border-color: #38536d; --av-loading-profile-color: #7dd3fc; }
 .troca-conta-dialog { width: min(320px, calc(100% - 32px)); max-height: calc(100% - 32px); margin: auto; overflow: auto; padding: 18px 16px 14px; border: 1px solid #d5e3ed; border-radius: 16px; color: #0a1f44; background: #fff; box-shadow: 0 16px 42px #0a1f4440; text-align: center; }
 .troca-conta-dialog::backdrop { background: rgba(10,31,68,.42); }
 .troca-conta-dialog-icon { display: block; color: #c32536; }
@@ -1876,7 +1881,6 @@ button.connection-header-indicator .connection-header-divider { height: 12px; }
 .troca-conta-dialog button { display: block; width: 100%; min-height: 44px; margin: 0; }
 .troca-conta-dialog .ghost { margin-top: 4px; color: #075985; }
 .troca-conta-dialog button:focus-visible { outline: 2px solid var(--vendas-pedido); outline-offset: 2px; }
-.dark-theme .troca-conta-status-sala { color: #dbeafe; }
 .dark-theme .troca-conta-dialog { color: #eff6ff; border-color: #38536d; background: #17253a; }
 .dark-theme .troca-conta-dialog .ghost { color: #7dd3fc; }
 .dark-theme .troca-conta-dialog-icon { color: #fda4af; }

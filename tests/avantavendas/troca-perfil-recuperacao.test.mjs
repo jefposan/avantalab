@@ -27,6 +27,7 @@ function ambiente(carregar, ids = ['a', 'b']) {
     erroSessaoExpiradaVendas: () => false,
     invalidarSessaoRetomadaVendas: () => { estado.autenticado = false; },
     svgIconEstavel: () => '',
+    renderLoadingPreparacaoVendas: () => '<span class="avanta-loading-pontos"></span>',
     render: () => fases.push(ctx.trocaContaVendasEmCurso?.fase ?? 'pronta'),
   };
   runInNewContext(trecho('async function trocarContaVendas(', '\nfunction abrirContasVendas('), ctx);
@@ -88,4 +89,14 @@ test('a troca fixa o perfil da consulta e usa a posição absoluta já reservada
   assert.match(db, /listarCatalogoVendas\(contaId\), 'Carregando produtos'/);
   assert.match(fonte, /mobile-menu-organize-row[^\n]*\$\{controleOrganizar\}/);
   assert.match(css, /\.mobile-menu-organize-row \{ position: absolute/);
+});
+
+test('o aviso central só existe durante o carregamento e reutiliza a animação oficial', () => {
+  const { ctx } = ambiente(async () => true);
+  assert.equal(ctx.renderCarregamentoTrocaContaVendas(), '');
+  ctx.trocaContaVendasEmCurso = { fase: 'carregando' };
+  assert.match(ctx.renderCarregamentoTrocaContaVendas(), /role="status"[\s\S]*avanta-loading-pontos[\s\S]*Carregando conta/);
+  assert.match(css, /\.troca-conta-loading\s*\{[^}]*backdrop-filter: blur/);
+  ctx.trocaContaVendasEmCurso.fase = 'erro';
+  assert.equal(ctx.renderCarregamentoTrocaContaVendas(), '');
 });
