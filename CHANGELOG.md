@@ -1,3 +1,7 @@
+## 3.4.0.208-av251 - AvantaVendas: ocultar o gerenciamento quando não houver pacotes
+
+- Em Produtos, a quantidade de pacotes ativos e o botão Gerenciar só aparecem quando o perfil tem pacotes importados. Sem pacotes, aparece apenas o total de produtos cadastrados. O total ocupa uma linha inteira.
+
 ## 3.4.0.208-av250 - AvantaVendas: desativar os botões de contato sem telefone
 
 - Em Clientes, Ligar e WhatsApp ficam cinza e desativados quando não há telefone cadastrado.

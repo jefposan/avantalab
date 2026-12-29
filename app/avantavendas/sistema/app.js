@@ -9884,7 +9884,13 @@ function renderProdutos() {
   const botaoAtualizar = `<span class="product-refresh-status${produtosAtualizando ? ' is-loading' : ''}"${produtosAtualizando ? ' role="status" aria-live="polite"' : ''}><span class="product-refresh-label">Atualizando</span><button id="produtosAtualizar" type="button" class="product-refresh-button" onclick="atualizarProdutos()" aria-label="Atualizar produtos" title="${produtosAtualizando ? 'Atualizando produtos' : 'Atualizar produtos'}" aria-busy="${produtosAtualizando}" ${produtosAtualizando ? 'disabled' : ''}>${svgIconEstavel('rotate-ccw', produtosAtualizando ? 'is-spinning' : '')}</button></span>`;
   return `
     <section class="module-page produtos-page${temBusca ? ' is-searching' : ''}">
-      <div class="module-sticky-head"><div class="module-title"><div><h2>Produtos</h2><p>Catálogo, custos e preços de venda.</p></div><div class="product-title-actions">${botaoAtualizar}<button class="primary product-new-button" onclick="this.blur();abrirProduto()">＋ Novo produto</button></div></div>${renderBarraBusca('Pesquisar produtos', 'Ordem alfabética')}<div class="module-stats product-package-stats"><span><b>${state.produtos.length}</b> produtos cadastrados</span><span><b>${state.pacotesProdutos.length}</b> pacotes ativos</span><button class="package-manage-link" onclick="abrirGerenciarPacotes()">${svgIcon('package')} Gerenciar</button></div></div>
+      <div class="module-sticky-head"><div class="module-title"><div><h2>Produtos</h2><p>Catálogo, custos e preços de venda.</p></div><div class="product-title-actions">${botaoAtualizar}<button class="primary product-new-button" onclick="this.blur();abrirProduto()">＋ Novo produto</button></div></div>${renderBarraBusca('Pesquisar produtos', 'Ordem alfabética')}
+        <div class="module-stats product-package-stats">
+          <span><b>${state.produtos.length}</b> ${state.produtos.length === 1 ? 'produto cadastrado' : 'produtos cadastrados'}</span>
+          ${state.pacotesProdutos.length ? `<span><b>${state.pacotesProdutos.length}</b> ${state.pacotesProdutos.length === 1 ? 'pacote ativo' : 'pacotes ativos'}</span>
+          <button type="button" class="package-manage-link" onclick="abrirGerenciarPacotes()">${svgIcon('package')} Gerenciar</button>` : ''}
+        </div>
+      </div>
       <section class="product-grid module-product-grid">
       ${produtos.length ? produtos.map(renderProduto).join('') : empty('Nenhum produto cadastrado.')}
     </section>
