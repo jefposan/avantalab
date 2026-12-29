@@ -1,3 +1,7 @@
+## 3.4.0.208-av254 - AvantaVendas: distribuir os atalhos de Produtos em uma linha
+
+- Em Produtos, toque no botão com o ícone de caixa e a quantidade de pacotes para abrir o gerenciamento. O atalho só aparece quando há pacotes importados.
+
 ## 3.4.0.208-av253 - AvantaVendas: atualizar preços selecionados com a referência do catálogo
 
 - Em Produtos, abra “preços diferentes”, marque os produtos individualmente ou use Selecionar todos. Toque em Atualizar selecionados para aplicar o último preço de venda recebido do Conteúdo AvantaVendas aos itens marcados.

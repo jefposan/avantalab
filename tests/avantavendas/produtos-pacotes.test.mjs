@@ -15,10 +15,10 @@ test('Produtos mostra as opções de pacotes somente enquanto houver importaçõ
   assert.match(render(), /137<\/b> produtos cadastrados/);
   assert.doesNotMatch(render(), /pacotes ativos|Gerenciar/);
   state.pacotesProdutos.push({ id: 'a' });
-  assert.match(render(), /1<\/b> pacote ativo/);
+  assert.match(render(), />package 1 pacote<\/button>/);
   assert.match(render(), /onclick="abrirGerenciarPacotes\(\)"/);
   state.pacotesProdutos.push({ id: 'b' });
-  assert.match(render(), /2<\/b> pacotes ativos/);
+  assert.match(render(), />package 2 pacotes<\/button>/);
   state.pacotesProdutos = [];
   assert.doesNotMatch(render(), /pacotes ativos|Gerenciar/);
 });
