@@ -1,3 +1,7 @@
+## 3.4.0.208-av260 - AvantaVendas: conferir o comprovante com pedidos antigos
+
+- Ao reemitir o comprovante do último recebimento, o sistema também confere o saldo quando há pedidos antigos de datas anteriores sem horário de inclusão e não há movimentos posteriores.
+
 ## 3.4.0.208-av259 - AvantaVendas: preencher o formulário padrão a partir do comando de voz
 
 - Em novos pedidos e recebimentos por voz, após esclarecer os dados, revise o formulário preenchido da ficha do cliente. Você pode editar, cancelar ou confirmar. A confirmação abre o comprovante padrão para compartilhar.

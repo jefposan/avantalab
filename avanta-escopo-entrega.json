@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "6a55257d172ca143eaa766d9fa2edc39dd5f77e6",
+  "baseSha": "bc8e4aab5da4453eded90fc6b35057d0d86f231b",
   "configuracoesAlteradas": [],
   "resumos": {
-    "avantavendas": "corrigir o saldo do comprovante e abrir formulários preenchidos a partir da voz"
+    "avantavendas": "conferir o comprovante quando há pedidos antigos sem hora de inclusão"
   }
 }

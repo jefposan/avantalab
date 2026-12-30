@@ -11810,8 +11810,24 @@ function saldoHistoricoComprovantePagamento(pagamento) {
   const outrosPagamentos = pagamentosDoCliente(pagamento.cliente_id)
     .filter((item) => item.id !== pagamento.id);
   const centavos = (valor) => Math.round(Number(valor ?? 0) * 100);
-  let saldo = 0;
+  const pedidosLegados = pedidos.filter((item) => !Number.isFinite(Date.parse(item.registrado_em || '')));
+  if (pedidosLegados.length) {
+    // Para o último recebimento, a ficha pode conferir o saldo pelos lançamentos
+    // ativos mesmo quando pedidos antigos só têm uma data comercial.
+    // Se houver movimento posterior, não usar o saldo de hoje como histórico.
+    const dataPagamento = timestampPagamento(pagamento);
+    if (!dataPagamento || pedidos.some((item) => item.__avantaPendenteOffline)
+      || outrosPagamentos.some((item) => item.__avantaPendenteOffline
+        || !Number.isFinite(instante(item)) || instante(item) >= limite)
+      || pedidos.some((item) => Date.parse(item.registrado_em || '') >= limite)
+      || pedidosLegados.some((item) => !timestampPedido(item) || timestampPedido(item) >= dataPagamento)) return null;
 
+    const saldo = pedidos.reduce((soma, item) => soma + centavos(item.total), 0)
+      - outrosPagamentos.reduce((soma, item) => soma + centavos(item.valor) + centavos(item.desconto), 0);
+    return calcularSaldosDoComprovantePagamento(pagamento, saldo);
+  }
+
+  let saldo = 0;
   for (const [registros, abatimento] of [[pedidos, false], [outrosPagamentos, true]]) {
     for (const item of registros) {
       const data = abatimento ? instante(item) : Date.parse(item.registrado_em || '');
@@ -11825,7 +11841,12 @@ function saldoHistoricoComprovantePagamento(pagamento) {
     }
   }
 
-  const abatimentoAtual = centavos(pagamento.valor) + centavos(pagamento.desconto);
+  return calcularSaldosDoComprovantePagamento(pagamento, saldo);
+}
+
+function calcularSaldosDoComprovantePagamento(pagamento, saldo) {
+  const abatimentoAtual = Math.round(Number(pagamento.valor ?? 0) * 100)
+    + Math.round(Number(pagamento.desconto ?? 0) * 100);
   if (!Number.isFinite(saldo) || !Number.isFinite(abatimentoAtual)) return null;
   return {
     saldoAnterior: Math.max(0, saldo) / 100,
