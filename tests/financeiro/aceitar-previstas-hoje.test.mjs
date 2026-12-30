@@ -45,7 +45,7 @@ test('Gestão Mobile oferece aceitar hoje para previsão e abre confirmados em e
   assert.match(mobile, /var periodoConfirmacao = confirmarAgora \? periodoFinanceiroHojeMobile\(\) : null;/);
   assert.match(mobile, /var anoDestino = confirmarAgora \? periodoConfirmacao\.ano : Number\(state\.ano\);/);
   assert.match(mobile, /var mesDestino = confirmarAgora \? periodoConfirmacao\.mes : mesItem;/);
-  assert.match(mobile, /var dia = confirmarAgora \? periodoConfirmacao\.dia : diaInformado;/);
+  assert.match(mobile, /var dia = confirmarAgora \? periodoConfirmacao\.dia : Number\(rascunho\.dia\);/);
   assert.match(mobile, /id="confirmar-edicao-prevista"[\s\S]*?Confirmar hoje/);
   assert.match(mobile, /id="confirmar-prevista-na-data"[\s\S]*?Confirmar na data/);
 });

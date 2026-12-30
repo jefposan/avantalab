@@ -1,3 +1,8 @@
+## 3.4.0.209 - Gestão Mobile: confirmar com os campos editados e compactar despesas fixas
+
+- Confirmar na data usa o dia e o valor informados no card. Aceitar hoje usa a data atual e mantém o valor informado. A edição é preservada durante atualizações da tela.
+- Em Gerenciar despesas fixas, o card respeita as áreas seguras e tem rolagem interna. O campo Meses fica entre Incluir em e Valor. Adicionar tem face de 32 px e alvo de toque de 48 px.
+
 ## 3.4.0.208-av262 - AvantaVendas: unificar os formulários de pagamento e permitir editar desconto
 
 - Editar pagamento usa o mesmo formulário de Registrar pagamento, com valor, desconto, data e forma preenchidos. Salvar alterações atualiza o recebimento existente e abre o comprovante.

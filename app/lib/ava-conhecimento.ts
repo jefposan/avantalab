@@ -2668,7 +2668,7 @@ LANÇAMENTOS E RESULTADOS
 - Ao incluir, editar, excluir ou confirmar uma receita ou despesa, o app bloqueia toda a tela com fundo escuro e informa a operação em andamento até o servidor responder. Aguarde o indicador desaparecer antes de iniciar outra ação.
 - Ao editar uma despesa ou receita, o campo Dia apresenta o valor centralizado horizontalmente, sem alterar o preenchimento ou a validação.
 - O card Lançamentos a confirmar exibe receitas previstas somente durante a data programada e mantém despesas previstas desde a data até confirmação, edição ou exclusão. Despesas pendentes permanecem na Agenda, nos controles financeiros e no saldo previsto.
-- Em Gerenciar despesas fixas, Salvar mostra Salvando… durante a gravação. Depois da confirmação, somente o formulário editado é fechado; o card principal permanece aberto com a lista atualizada.
+- Em Gerenciar despesas fixas, Meses fica entre Incluir em e Valor e indica quantos meses seguintes serão incluídos. Salvar mostra Salvando… durante a gravação. Depois da confirmação, somente o formulário editado é fechado; o card principal permanece aberto com a lista atualizada.
 - Na edição de uma despesa fixa, o campo Valor usa o padrão monetário do sistema e exibe reais com duas casas decimais.
 - Durante o preenchimento de um lançamento, atualizações de notificações, assinatura, ponto ou sincronização financeira aguardam o fim da edição para atualizar a tela, sem fechar o teclado ou apagar o conteúdo digitado.
 - Em Menu > Cadastrar despesas e no cadastro inline do lançamento, novos tipos entram imediatamente em ordem alfabética nas listas e seletores. No cadastro inline, ele já volta selecionado no lançamento aberto, sem fechar ou recarregar a tela. Inclusões, edições e exclusões do catálogo atualizam também a Gestão Web aberta no mesmo perfil. A pílula do perfil ativo mantém a transparência durante salvamentos e edições; sua aparência é recalculada somente pela rolagem do conteúdo.
@@ -2853,7 +2853,7 @@ export function guiaOperacionalAva(valor: string | null | undefined) {
     'gestao-mobile': `FLUXOS ESSENCIAIS — GESTÃO MOBILE (não usar os botões da Web)
 - Lançar uma despesa: use Lançar na barra inferior → Despesa → confira o período e preencha dia, despesa, descrição e valor → Salvar despesa.
 - Menu → Cadastrar despesas administra tipos e categorias, não registra o pagamento nem edita lançamentos mensais.
-- Editar/excluir: toque o lançamento em Despesas do mês ou Receitas do mês. Para despesa pendente já paga no dia lançado, use **Confirmar na data**. **Aceitar hoje** usa a data atual; **Salvar previsto** mantém a pendência.
+- Editar/excluir: toque o lançamento em Despesas do mês ou Receitas do mês. Para uma despesa pendente, **Confirmar na data** usa o dia e o valor preenchidos no card. **Aceitar hoje** usa a data atual e o valor preenchido. **Salvar previsto** mantém a pendência.
 - Exportar relatório: Menu → Exportar relatório → escolha ano/mês com dados, conteúdo e PDF ou Excel.
 - Projetos, Custos e Vendas e Serviços são módulos Web; não invente seus menus dentro deste aplicativo.`,
     vendas: `FLUXOS ESSENCIAIS — AVANTAVENDAS (não confundir com Gestão ou ERP)

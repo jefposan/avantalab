@@ -1,3 +1,7 @@
+<!-- ava-version: 3.4.0.209 -->
+
+> Revisão 3.4.0.209. Em uma despesa prevista, Confirmar na data usa o dia e o valor preenchidos no card. Aceitar hoje usa a data atual e o valor preenchido. Salvar previsto mantém a pendência. Em Gerenciar despesas fixas, o campo Meses fica entre Incluir em e Valor e indica a quantidade de meses seguintes.
+
 <!-- ava-version: 3.4.0.208 -->
 
 > Revisão 3.4.0.208. Sem impacto operacional na Gestão.

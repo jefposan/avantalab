@@ -14,7 +14,7 @@ function editor({cancelar=false,rejeitar=false}={}){
   const original={id:1850,mes:'SETEMBRO',dia:30,valor:100,despesa:'Fornecedor',descricao:'Compra (2/4)',tipo:'parcela'};
   const state={empresa:{id:'empresa'},modalAcao:{tipo:'despesa',modo:'editar',item:original},ano:'2026',mes:'SETEMBRO',erro:'',mensagem:'',carregando:false};
   const chamadas=[];
-  const ctx=executar(['salvarEdicaoLancamentoSelecionado','lerParcelamentoEditavelMobile','descricaoComParcelamentoMobile','iniciarAplicacaoLancamentoMobile','falharAplicacaoLancamentoMobile','setErro','invalidarCacheFinanceiroMobile'],{
+  const ctx=executar(['guardarRascunhoEdicaoLancamentoMobile','salvarEdicaoLancamentoSelecionado','lerParcelamentoEditavelMobile','descricaoComParcelamentoMobile','iniciarAplicacaoLancamentoMobile','falharAplicacaoLancamentoMobile','setErro','invalidarCacheFinanceiroMobile'],{
     state,campo:id=>campos[id]||'',normalizarValor:Number,formatarDescricao:v=>v,maxDias:()=>30,render(){},dataFutura:()=>false,indiceMes:()=>8,
     confirmarDespesasMesmoValorMobile:async()=>true,
     solicitarDialogoSistemaMobile:async()=>cancelar?'cancelar':'reorganizar',

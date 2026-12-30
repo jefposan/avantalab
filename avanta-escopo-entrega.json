@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "71c291af109efb682c4b543ab962749ba43834ff",
+  "baseSha": "03404189bfa840d648a99b9be400a01e179a4ddf",
   "configuracoesAlteradas": [],
   "resumos": {
-    "avantavendas": "usar o formulário padrão para editar pagamentos e reabrir o comprovante"
+    "gestao_mobile": "respeitar dia e valor editados na confirmação e compactar o card de despesas fixas"
   }
 }

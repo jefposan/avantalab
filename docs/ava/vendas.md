@@ -1,3 +1,7 @@
+<!-- ava-version: 3.4.0.209 -->
+
+> Revisão 3.4.0.209. Sem impacto operacional no AvantaVendas.
+
 <!-- ava-version: 3.4.0.208 -->
 
 > Revisão 3.4.0.208-av262: Editar pagamento usa o mesmo formulário de Registrar pagamento, com valor, desconto, data e forma preenchidos. Salvar alterações atualiza o recebimento existente e abre o comprovante.

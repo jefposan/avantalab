@@ -9,16 +9,18 @@ const web = readFileSync('app/gestao/page.tsx', 'utf8');
 const meses = ['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
 const trecho = (inicio, fim) => mobile.slice(mobile.indexOf(inicio), mobile.indexOf(fim, mobile.indexOf(inicio)));
 const conferencia = trecho('function despesasComMesmoValorMobile(', 'function solicitarDialogoSistemaMobile(');
-const salvar = trecho('async function salvarEdicaoLancamentoSelecionado(', 'function periodoFinanceiroHojeMobile()');
+const normalizarValor = trecho('function normalizarValor(', 'function formatarMoedaDigitada(');
+const salvar = trecho('function guardarRascunhoEdicaoLancamentoMobile(', 'function periodoFinanceiroHojeMobile()');
 const datas = trecho('function dataFutura(', 'function lerParcelamentoEditavelMobile(');
 
 class DataFixa extends Date {
   constructor(...args) { super(...(args.length ? args : ['2026-10-07T12:00:00-03:00'])); }
 }
 
-function contextoEditor({ tipo = null, status = 'confirmada', dia = '8', erro = false, confirmarDuplicado = true } = {}) {
+function contextoEditor({ tipo = null, status = 'confirmada', dia = '8', mes = 'OUTUBRO', erro = false, confirmarDuplicado = true } = {}) {
   const item = { id: 'editado', mes: 'OUTUBRO', dia: 6, despesa: 'Fornecedor', descricao: tipo === 'parcela' ? 'Caixas (2/3)' : 'Caixas', valor: 90, status, tipo, revisao: 7, recorrenciaId: tipo === 'fixa' ? 'recorrencia' : null };
-  const state = { empresa: { id: 'empresa' }, ano: '2026', mes: 'OUTUBRO', modalAcao: { tipo: 'despesa', item }, faturamentos: {} };
+  item.mes = mes;
+  const state = { empresa: { id: 'empresa' }, ano: '2026', mes, modalAcao: { tipo: 'despesa', modo: 'editar', item }, faturamentos: {} };
   const campos = { 'editar-dia': dia, 'editar-despesa': 'Fornecedor', 'editar-descricao': 'Caixas', 'editar-valor': '90,00', 'editar-parcela-atual': '2', 'editar-total-parcelas': '3' };
   const eventos = [];
   let dados;
@@ -32,7 +34,7 @@ function contextoEditor({ tipo = null, status = 'confirmada', dia = '8', erro = 
   };
   const ctx = {
     state, Date: DataFixa, maxDias: () => 31, campo: (id) => campos[id] || '',
-    normalizarValor: (valor) => Number(valor.replace(',', '.')), formatarDescricao: (v) => v,
+    formatarDescricao: (v) => v,
     indiceMes: (mes) => meses.indexOf(mes),
     lerParcelamentoEditavelMobile: () => ({ parcelaAtual: 2, totalParcelas: 3 }),
     descricaoComParcelamentoMobile: (base, atual, total) => `${base} (${atual}/${total})`,
@@ -51,7 +53,7 @@ function contextoEditor({ tipo = null, status = 'confirmada', dia = '8', erro = 
     render: () => {}, carregarDados: async () => {},
     db: { from: (tabela) => { assert.equal(tabela, 'lancamentos'); return consulta; } },
   };
-  vm.runInNewContext(`${datas}\n${salvar}\nthis.salvar = salvarEdicaoLancamentoSelecionado;`, ctx);
+  vm.runInNewContext(`${datas}\n${normalizarValor}\n${salvar}\nthis.salvar = salvarEdicaoLancamentoSelecionado;`, ctx);
   return { ctx, state, campos, eventos, resolverBanco, dados: () => dados };
 }
 
@@ -89,6 +91,50 @@ test('mobile: Salvar previsto não interpreta evento de clique como Confirmar ho
   assert.equal(c.dados().status, 'prevista'); assert.equal(c.dados().dia, 8);
   c.resolverBanco(); await p;
   assert.match(mobile, /bind\('salvar-edicao-lancamento', function \(\) \{ salvarEdicaoLancamentoSelecionado\(false\); \}\)/);
+});
+
+test('mobile: Confirmar na data grava o dia e o valor preenchidos para a despesa prevista', async () => {
+  const c = contextoEditor({ status: 'prevista', dia: '5', tipo: 'fixa' });
+  c.campos['editar-valor'] = 'R$ 3.695,60';
+  c.resolverBanco();
+  await c.ctx.salvar('na-data');
+  assert.equal(c.dados().dia, 5);
+  assert.equal(c.dados().mes, 'OUTUBRO');
+  assert.equal(c.dados().valor, 3695.60);
+  assert.equal(c.dados().status, 'confirmada');
+  assert.equal(c.dados().tipo_obs, 'fixa');
+  assert.match(mobile, /bind\('confirmar-edicao-na-data', function \(\) \{ salvarEdicaoLancamentoSelecionado\('na-data'\); \}\)/);
+});
+
+test('mobile: Aceitar hoje usa o período atual e o valor editado', async () => {
+  const c = contextoEditor({ status: 'prevista', dia: '31', mes: 'SETEMBRO' });
+  c.campos['editar-valor'] = '142,50';
+  c.resolverBanco();
+  await c.ctx.salvar(true);
+  assert.equal(c.dados().dia, 7);
+  assert.equal(c.dados().mes, 'OUTUBRO');
+  assert.equal(c.dados().valor, 142.50);
+  assert.equal(c.dados().status, 'confirmada');
+});
+
+test('mobile: dia futuro digitado fica no editor e não é substituído pelo dia original', async () => {
+  const c = contextoEditor({ status: 'prevista', dia: '8' });
+  c.campos['editar-valor'] = '142,50';
+  await c.ctx.salvar('na-data');
+  assert.equal(c.dados(), undefined);
+  assert.ok(c.eventos.some((evento) => /ainda não chegou/.test(evento)));
+  assert.equal(c.state.modalAcao.rascunho.dia, '8');
+  assert.equal(c.state.modalAcao.rascunho.valorDigitado, '142,50');
+});
+
+test('mobile: rascunho reflete os campos antes de salvar, sem alterar o registro original', () => {
+  const c = contextoEditor({ status: 'prevista', dia: '4' });
+  c.campos['editar-valor'] = '';
+  c.ctx.guardarRascunhoEdicaoLancamentoMobile();
+  assert.equal(c.state.modalAcao.rascunho.dia, '4');
+  assert.equal(c.state.modalAcao.rascunho.valorDigitado, '');
+  assert.equal(c.state.modalAcao.item.dia, 6);
+  assert.equal(c.state.modalAcao.item.valor, 90);
 });
 
 test('mobile: falha de gravação local mantém editor e não emite sucesso', async () => {

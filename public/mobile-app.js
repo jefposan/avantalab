@@ -11940,6 +11940,21 @@
     await enfileirarExclusaoFinanceiraMobile(tipo === 'receita' ? 'receita' : 'despesa', itens);
   }
 
+  function guardarRascunhoEdicaoLancamentoMobile() {
+    var acao = state.modalAcao;
+    if (!acao || acao.modo !== 'editar' || acao.tipo === 'caixinha') return;
+    acao.rascunho = {
+      dia: campo('editar-dia'),
+      valorDigitado: campo('editar-valor'),
+      origem: campo('editar-origem'),
+      despesa: campo('editar-despesa'),
+      descricao: campo('editar-descricao'),
+      parcelaAtual: Number(campo('editar-parcela-atual')),
+      totalParcelas: Number(campo('editar-total-parcelas')),
+    };
+    return acao.rascunho;
+  }
+
   async function salvarEdicaoLancamentoSelecionado(confirmarPrevista) {
     if (!state.modalAcao || !state.modalAcao.item || !state.empresa) return;
     if (state.aplicacaoLancamento || state.modalAcao.enfileirando) return;
@@ -11961,6 +11976,8 @@
     var mesItem = item.mes || state.mes;
     var eraPrevista = item.status === 'prevista';
     var confirmarAgora = Boolean(confirmarPrevista === true && eraPrevista);
+    var confirmarNaData = eraPrevista && tipo === 'despesa' && confirmarPrevista === 'na-data';
+    var confirmar = confirmarAgora || confirmarNaData;
     // Confirmar hoje tem data própria: preserva as demais alterações do editor,
     // mas efetiva o lançamento no período financeiro atual automaticamente.
     var periodoConfirmacao = confirmarAgora ? periodoFinanceiroHojeMobile() : null;
@@ -11968,29 +11985,27 @@
     var mesDestino = confirmarAgora ? periodoConfirmacao.mes : mesItem;
     var limite = maxDias(mesDestino, anoDestino);
 
-    // Lê TODOS os campos ANTES do render() — o render reconstrói o DOM e zera os inputs.
-    var diaInformado = Number(campo('editar-dia'));
-    var dia = confirmarAgora ? periodoConfirmacao.dia : diaInformado;
-    var valor = normalizarValor(campo('editar-valor'));
-    var origem = tipo === 'receita' ? campo('editar-origem').trim() : '';
-    var despesaNome = tipo === 'receita' ? '' : campo('editar-despesa').trim();
-    var descricao = tipo === 'receita' ? '' : campo('editar-descricao');
+    // Lê todos os campos antes de diálogos ou atualizações reconstruírem o DOM.
+    var rascunho = guardarRascunhoEdicaoLancamentoMobile();
+    if (!rascunho) return;
+    var dia = confirmarAgora ? periodoConfirmacao.dia : Number(rascunho.dia);
+    var valor = normalizarValor(rascunho.valorDigitado);
+    var origem = rascunho.origem.trim();
+    var despesaNome = rascunho.despesa.trim();
     var parcelamentoOriginal = tipo === 'receita' || item.tipo !== 'parcela'
       ? null
       : lerParcelamentoEditavelMobile(item.descricao);
-    var parcelaAtual = parcelamentoOriginal ? Number(campo('editar-parcela-atual')) : 1;
-    var totalParcelas = parcelamentoOriginal ? Number(campo('editar-total-parcelas')) : 1;
-    var descricaoBase = tipo === 'receita' ? '' : formatarDescricao(descricao);
+    var parcelaAtual = rascunho.parcelaAtual;
+    var totalParcelas = rascunho.totalParcelas;
+    var descricaoBase = tipo === 'receita' ? '' : formatarDescricao(rascunho.descricao);
 
-    // O diálogo e a espera reconstroem o DOM. Preserva a edição, sem alterar o
-    // registro original usado na comparação/concorrência e na identificação do plano.
-    state.modalAcao.rascunho = {
-      dia: diaInformado, valor: valor, origem: origem, despesa: despesaNome,
-      descricao: descricao, parcelaAtual: parcelaAtual, totalParcelas: totalParcelas,
-    };
-
-    if ((!confirmarAgora && (!dia || dia < 1 || dia > limite)) || valor <= 0) {
+    if ((!confirmarAgora && (!Number.isInteger(dia) || dia < 1 || dia > limite)) ||
+        !Number.isFinite(valor) || valor <= 0) {
       setErro('Informe dia e valor validos.');
+      return;
+    }
+    if (confirmarNaData && dataFutura(anoDestino, indiceMes(mesDestino), dia)) {
+      setErro('O dia informado ainda não chegou. Aguarde essa data ou use Aceitar hoje.');
       return;
     }
     if (tipo === 'receita' && !origem) { setErro('Informe a origem.'); return; }
@@ -12032,10 +12047,10 @@
     var ehFuturaEditada = dataFutura(anoDestino, indiceMes(mesDestino), dia);
     var tipoEditado = tipo === 'receita'
       ? (confirmarAgora ? null : (eraPrevista ? 'previsto' : (item.tipo || null)))
-      : confirmarAgora ? (item.tipo === 'previsto' ? null : (item.tipo || null))
+      : confirmar ? (item.tipo === 'previsto' ? null : (item.tipo || null))
         : item.tipo === 'fixa' || item.recorrenciaId ? 'fixa'
           : item.tipo === 'parcela' ? 'parcela' : (ehFuturaEditada || eraPrevista && item.tipo === 'previsto' ? 'previsto' : null);
-    var statusEditado = confirmarAgora ? 'confirmada' : (eraPrevista || tipo !== 'receita' && ehFuturaEditada ? 'prevista' : (item.status || null));
+    var statusEditado = confirmar ? 'confirmada' : (eraPrevista || tipo !== 'receita' && ehFuturaEditada ? 'prevista' : (item.status || null));
     var dados = { ano: anoDestino, mes: mesDestino, dia: dia, valor: valor, status: statusEditado, tipo_obs: tipoEditado };
     if (tipo === 'receita') dados.origem = formatarDescricao(origem);
     else { dados.despesa_nome = despesaNome; dados.descricao = descricaoFinal; }
@@ -14587,6 +14602,7 @@
 
   function modalEditarLancamentoHtml(acao) {
     var item = Object.assign({}, acao.item, acao.rascunho || {});
+    var valorExibido = acao.rascunho ? acao.rascunho.valorDigitado : dinheiro(item.valor);
     var escuro = !!state.darkMode;
     var rotuloCampo = escuro ? 'text-slate-300' : 'text-slate-600';
     var selectCampo = escuro ? 'border-slate-500 bg-slate-800 text-slate-100' : 'border-slate-300 bg-white text-slate-900';
@@ -14619,7 +14635,7 @@
             '<input id="editar-caixinha-data" type="date" value="' + escapeHtml(item.dataMovimento || '') + '" style="font-size:16px" class="h-11 rounded-md border px-3 text-base font-bold normal-case tracking-normal ' + selectCampo + '">' +
           '</label>' +
           campoClaro('editar-caixinha-descricao', 'Descricao', 'value="' + escapeHtml(item.descricao || '') + '"') +
-          campoValor('editar-valor', 'Valor', dinheiro(item.valor)) +
+          campoValor('editar-valor', 'Valor', valorExibido) +
           '<button id="salvar-edicao-lancamento" type="button" ' + (state.carregando ? 'disabled ' : '') + 'class="h-11 rounded-xl bg-cyan-700 px-4 text-sm font-black uppercase tracking-wide text-white disabled:opacity-60">' + (state.carregando ? 'Salvando...' : 'Salvar alteracoes') + '</button>' +
         '</div>'
       );
@@ -14631,7 +14647,7 @@
             campoClaro('editar-dia', 'Dia', 'inputmode="numeric"', item.dia, 'text-center') +
             campoClaro('editar-origem', 'Origem', 'value="' + escapeHtml(item.origem) + '"') +
         '</div>' +
-        campoValor('editar-valor', 'Valor', dinheiro(item.valor)) +
+        campoValor('editar-valor', 'Valor', valorExibido) +
         (item.status === 'prevista'
           ? '<p class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-[11px] font-semibold leading-relaxed text-emerald-800">Ao confirmar, esta receita será registrada automaticamente na data de hoje.</p><div class="grid grid-cols-2 gap-2"><button id="salvar-edicao-lancamento" type="button" ' + (state.carregando ? 'disabled ' : '') + 'class="h-11 rounded-xl border border-slate-300 bg-white px-2 text-[11px] font-black uppercase tracking-wide text-slate-700 disabled:opacity-60">Salvar previsto</button><button id="confirmar-edicao-prevista" type="button" ' + (state.carregando ? 'disabled ' : '') + 'class="h-11 rounded-xl bg-emerald-600 px-2 text-[11px] font-black uppercase tracking-wide text-white disabled:opacity-60">Confirmar hoje</button></div><button id="excluir-lancamento-edicao" type="button" ' + (state.carregando ? 'disabled ' : '') + 'class="h-11 rounded-xl border border-red-200 bg-red-50 px-2 text-xs font-black uppercase tracking-wide text-red-700 disabled:opacity-60">Excluir</button>'
           : '<div class="grid grid-cols-2 gap-2"><button id="salvar-edicao-lancamento" type="button" ' + (state.carregando ? 'disabled ' : '') + 'class="h-11 rounded-xl bg-cyan-500 px-2 text-xs font-black uppercase tracking-wide text-slate-950 disabled:opacity-60">' + (state.carregando ? 'Salvando...' : 'Salvar') + '</button><button id="excluir-lancamento-edicao" type="button" ' + (state.carregando ? 'disabled ' : '') + 'class="h-11 rounded-xl border border-red-200 bg-red-50 px-2 text-xs font-black uppercase tracking-wide text-red-700 disabled:opacity-60">Excluir</button></div>') +
@@ -14652,11 +14668,11 @@
           '</label>' +
         '</div>' +
         campoClaro('editar-descricao', 'Descricao', 'value="' + escapeHtml(parcelamento ? parcelamento.descricaoBase : (item.descricao || '')) + '"') +
-        campoValor('editar-valor', 'Valor', dinheiro(item.valor)) +
+        campoValor('editar-valor', 'Valor', valorExibido) +
         blocoParcelamento +
         '<p id="editar-despesa-aviso-futura" role="status" hidden class="rounded-xl border p-3 text-xs font-semibold ' + (escuro ? 'border-amber-400/30 bg-amber-400/10 text-amber-100' : 'border-amber-200 bg-amber-50 text-amber-900') + '">Este pagamento ficará como previsto ao salvar. Valor e parcelamento serão preservados.</p>' +
         (item.status === 'prevista'
-          ? '<p class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-[11px] font-semibold leading-relaxed text-emerald-800">Confirmar na data mantém o dia já lançado. Aceitar hoje usa a data atual.</p><button id="confirmar-prevista-na-data" type="button" ' + (state.carregando ? 'disabled ' : '') + 'class="min-h-11 rounded-xl bg-emerald-700 px-2 text-xs font-semibold text-white disabled:opacity-60">Confirmar na data</button><div class="grid grid-cols-2 gap-2"><button id="salvar-edicao-lancamento" type="button" ' + (state.carregando ? 'disabled ' : '') + 'class="h-11 rounded-xl border border-slate-300 bg-white px-2 text-[11px] font-black uppercase tracking-wide text-slate-700 disabled:opacity-60">Salvar previsto</button><button id="confirmar-edicao-prevista" type="button" ' + (state.carregando ? 'disabled ' : '') + 'class="h-11 rounded-xl bg-emerald-600 px-2 text-[11px] font-black uppercase tracking-wide text-white disabled:opacity-60">Aceitar hoje</button></div>'
+          ? '<p class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-[11px] font-semibold leading-relaxed text-emerald-800">Confirmar na data usa o dia informado acima. Aceitar hoje usa a data atual. As duas opções usam o valor informado.</p><button id="confirmar-edicao-na-data" type="button" ' + (state.carregando ? 'disabled ' : '') + 'class="min-h-11 rounded-xl bg-emerald-700 px-2 text-xs font-semibold text-white disabled:opacity-60">Confirmar na data</button><div class="grid grid-cols-2 gap-2"><button id="salvar-edicao-lancamento" type="button" ' + (state.carregando ? 'disabled ' : '') + 'class="h-11 rounded-xl border border-slate-300 bg-white px-2 text-[11px] font-black uppercase tracking-wide text-slate-700 disabled:opacity-60">Salvar previsto</button><button id="confirmar-edicao-prevista" type="button" ' + (state.carregando ? 'disabled ' : '') + 'class="h-11 rounded-xl bg-emerald-600 px-2 text-[11px] font-black uppercase tracking-wide text-white disabled:opacity-60">Aceitar hoje</button></div>'
           : '<div class="grid grid-cols-2 gap-2"><button id="salvar-edicao-lancamento" type="button" ' + (state.carregando ? 'disabled ' : '') + 'class="h-11 rounded-xl bg-slate-950 px-2 text-xs font-black uppercase tracking-wide text-white disabled:opacity-60">' + (state.carregando ? 'Salvando...' : 'Salvar') + '</button><button id="excluir-lancamento-edicao" type="button" ' + (state.carregando ? 'disabled ' : '') + 'class="h-11 rounded-xl border border-red-200 bg-red-50 px-2 text-xs font-black uppercase tracking-wide text-red-700 disabled:opacity-60">Excluir</button></div>') +
       '</div>'
     );
@@ -15195,6 +15211,10 @@
     var estiloPainel = painelNotificacoes
       ? 'height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 106px);max-height:680px'
       : 'max-height:calc(100dvh - env(safe-area-inset-bottom) - 102px)';
+    if (state.modalMenu === 'despesasFixas') {
+      estiloOverlay = 'padding-top:calc(env(safe-area-inset-top,0px) + 20px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 100px);padding-left:calc(env(safe-area-inset-left,0px) + 12px);padding-right:calc(env(safe-area-inset-right,0px) + 12px)';
+      estiloPainel = 'max-height:min(60dvh, 100%)';
+    }
     var classeConteudo = painelNotificacoes
       ? 'flex min-h-0 flex-1 flex-col overflow-hidden p-4'
       : 'min-h-0 flex-1 overflow-y-auto p-4 overscroll-contain';
@@ -16674,29 +16694,31 @@
     }).join('');
 
     return (
-      '<div class="grid gap-3">' +
+      '<div class="grid grid-cols-1 gap-3">' +
         msgHtml +
         erroHtml +
-        '<div class="rounded-xl border border-slate-200 bg-slate-50 p-3 grid gap-2">' +
+        '<div class="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">' +
           '<p class="text-[10px] font-black uppercase tracking-wide text-slate-500">Nova despesa fixa</p>' +
           '<div class="grid grid-cols-[64px_1fr] gap-2">' +
             '<input id="nova-recorr-dia" type="number" min="1" max="31" placeholder="Dia" value="' + escapeHtml(state.novaRecorrDia) + '" style="font-size:16px" class="h-11 rounded-md border border-slate-300 bg-white px-2 text-center text-base font-bold text-slate-900 outline-none focus:border-cyan-500" />' +
-            '<select id="nova-recorr-nome" style="font-size:16px" class="h-11 rounded-md border border-slate-300 bg-white px-3 text-base font-bold text-slate-900 outline-none focus:border-cyan-500">' +
+            '<select id="nova-recorr-nome" style="font-size:16px" class="h-11 min-w-0 rounded-md border border-slate-300 bg-white px-3 text-base font-bold text-slate-900 outline-none focus:border-cyan-500">' +
               despesaOptions +
             '</select>' +
           '</div>' +
-          '<input id="nova-recorr-descricao" placeholder="Descrição (opcional)" value="' + escapeHtml(state.novaRecorrDescricao) + '" style="font-size:16px" class="h-11 rounded-md border border-slate-300 bg-white px-3 text-base font-bold text-slate-900 outline-none focus:border-cyan-500" />' +
-          '<div class="flex items-center gap-2">' +
-            '<label class="flex flex-1 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 h-11 min-w-0">' +
+          '<input id="nova-recorr-descricao" placeholder="Descrição (opcional)" value="' + escapeHtml(state.novaRecorrDescricao) + '" style="font-size:16px" class="h-11 min-w-0 rounded-md border border-slate-300 bg-white px-3 text-base font-bold text-slate-900 outline-none focus:border-cyan-500" />' +
+          '<div class="grid items-center gap-1.5" style="grid-template-columns:minmax(0,1fr) 48px minmax(64px,26%)">' +
+            '<label class="flex h-11 min-w-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2">' +
               '<input id="nova-recorr-lancar-agora" type="checkbox"' + (state.novaRecorrLancarAgora ? ' checked' : '') + ' class="h-4 w-4 shrink-0" />' +
-              '<span class="text-[10px] font-black text-slate-600 truncate">Incluir em ' + mesLabel + '</span>' +
+              '<span class="text-[10px] font-black leading-tight text-slate-600">Incluir em ' + mesLabel + '</span>' +
             '</label>' +
-            '<input id="nova-recorr-valor" type="text" inputmode="numeric" placeholder="0,00" value="' + escapeHtml(state.novaRecorrValor) + '" class="h-11 w-24 shrink-0 rounded-md border border-slate-300 bg-white px-2 text-right text-base font-bold text-slate-900 outline-none focus:border-cyan-500" />' +
+            '<label class="flex h-11 min-w-0 flex-col items-center justify-center rounded-md border border-slate-300 bg-white text-[10px] font-black leading-tight text-slate-600 focus-within:border-cyan-500">Meses' +
+              '<input id="nova-recorr-meses-frente" type="text" inputmode="numeric" maxlength="2" aria-label="Aplicar nos próximos meses" value="' + escapeHtml(String(state.novaRecorrMesesFrente || 1)) + '" style="font-size:16px" class="w-full min-w-0 bg-transparent text-center font-bold leading-tight text-slate-900 outline-none" />' +
+            '</label>' +
+            '<input id="nova-recorr-valor" type="text" inputmode="numeric" aria-label="Valor" placeholder="0,00" value="' + escapeHtml(state.novaRecorrValor) + '" class="h-11 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-right text-base font-bold text-slate-900 outline-none focus:border-cyan-500" />' +
           '</div>' +
-          '<label class="grid gap-1 text-[10px] font-black uppercase tracking-wide text-slate-600">Aplicar nos próximos meses' +
-            '<input id="nova-recorr-meses-frente" type="number" min="1" max="60" value="' + escapeHtml(String(state.novaRecorrMesesFrente || 1)) + '" style="font-size:16px" class="h-10 rounded-md border border-slate-300 bg-white px-3 text-base font-bold text-slate-900 outline-none focus:border-cyan-500" />' +
-          '</label>' +
-          '<button id="salvar-nova-recorrencia" type="button" class="h-11 rounded-xl bg-slate-950 px-4 text-xs font-black uppercase text-white">' + (state.recorrSalvando ? 'Salvando...' : '+ Adicionar') + '</button>' +
+          '<button id="salvar-nova-recorrencia" type="button"' + (state.recorrSalvando ? ' disabled aria-busy="true"' : '') + ' class="flex w-full items-center rounded-xl bg-transparent text-xs font-black uppercase text-white focus-visible:outline-2 focus-visible:outline-cyan-500 disabled:opacity-60" style="height:48px">' +
+            '<span class="flex w-full items-center justify-center rounded-[10px] bg-slate-950 px-4" style="height:32px">' + (state.recorrSalvando ? 'Salvando...' : '+ Adicionar') + '</span>' +
+          '</button>' +
         '</div>' +
         (state.recorrencias && state.recorrencias.length > 0
           ? '<div class="grid gap-1.5">' + listaHtml + '</div>'
@@ -17580,6 +17602,7 @@
     var novaRecorrMesesEl = document.getElementById('nova-recorr-meses-frente');
     if (novaRecorrMesesEl) {
       novaRecorrMesesEl.addEventListener('input', function(e) {
+        e.target.value = e.target.value.replace(/\D/g, '').slice(0, 2);
         state.novaRecorrMesesFrente = Math.max(1, Math.min(60, parseInt(e.target.value || '1', 10) || 1));
       });
     }
@@ -18427,13 +18450,19 @@
       aceitarPrevistaMobile('despesa', state.modalAcao.item.id, true);
     });
     bind('salvar-edicao-lancamento', function () { salvarEdicaoLancamentoSelecionado(false); });
+    bind('confirmar-edicao-na-data', function () { salvarEdicaoLancamentoSelecionado('na-data'); });
 	    bind('confirmar-edicao-prevista', function () { salvarEdicaoLancamentoSelecionado(true); });
+    ['editar-dia', 'editar-origem', 'editar-descricao', 'editar-parcela-atual', 'editar-total-parcelas'].forEach(function (id) {
+      bindInput(id, guardarRascunhoEdicaoLancamentoMobile);
+    });
+    bindChange('editar-despesa', guardarRascunhoEdicaoLancamentoMobile);
     bindInput('editar-dia', atualizarAvisoDataFuturaDespesaMobile);
     atualizarAvisoDataFuturaDespesaMobile();
     ['despesa-valor', 'entrada-valor', 'editar-valor'].forEach(function (id) {
       bindInput(id, function () {
         var item = document.getElementById(id);
         if (item) item.value = formatarMoedaDigitada(item.value);
+        if (id === 'editar-valor') guardarRascunhoEdicaoLancamentoMobile();
       });
     });
 
