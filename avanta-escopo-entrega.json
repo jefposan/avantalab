@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "0d2597d43146fec4ba631c84047d020668329dc5",
+  "baseSha": "6a55257d172ca143eaa766d9fa2edc39dd5f77e6",
   "configuracoesAlteradas": [],
   "resumos": {
-    "avantavendas": "realinhar o cabeçalho de Produtos e compactar o seletor de perfis"
+    "avantavendas": "corrigir o saldo do comprovante após excluir um pagamento"
   }
 }

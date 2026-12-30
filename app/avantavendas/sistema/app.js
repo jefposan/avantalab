@@ -11759,15 +11759,49 @@ function resumoFinanceiroParaConfirmarPagamento(pagamento) {
   };
 }
 
+function saldoHistoricoComprovantePagamento(pagamento) {
+  const instante = (registro) => Date.parse(registro.criado_em || '');
+  const limite = instante(pagamento);
+  if (!Number.isFinite(limite)) return null;
+
+  const pedidos = pedidosDoCliente(pagamento.cliente_id)
+    .filter((item) => item.status !== 'cancelada' && pedidoGeraDebito(item));
+  const outrosPagamentos = pagamentosDoCliente(pagamento.cliente_id)
+    .filter((item) => item.id !== pagamento.id);
+  const centavos = (valor) => Math.round(Number(valor ?? 0) * 100);
+  let saldo = 0;
+
+  for (const [registros, abatimento] of [[pedidos, false], [outrosPagamentos, true]]) {
+    for (const item of registros) {
+      const data = abatimento ? instante(item) : Date.parse(item.registrado_em || '');
+      // Nos pedidos, criado_em pode guardar a data comercial escolhida na tela.
+      // Sem ordem comprovada, manter o retrato gravado. A data comercial
+      // pode ser editada e não desempata lançamentos incluídos juntos.
+      if (!Number.isFinite(data) || data === limite) return null;
+      if (data > limite) continue;
+      if (item.__avantaPendenteOffline) return null;
+      saldo += abatimento ? -centavos(item.valor) - centavos(item.desconto) : centavos(item.total);
+    }
+  }
+
+  const abatimentoAtual = centavos(pagamento.valor) + centavos(pagamento.desconto);
+  if (!Number.isFinite(saldo) || !Number.isFinite(abatimentoAtual)) return null;
+  return {
+    saldoAnterior: Math.max(0, saldo) / 100,
+    saldoAtual: Math.max(0, saldo - abatimentoAtual) / 100,
+  };
+}
+
 function resumoComprovantePagamento(pagamento) {
+  const historico = saldoHistoricoComprovantePagamento(pagamento);
+  if (historico) return historico;
   if (pagamento?.comprovante_financeiro_confirmado) {
     return {
       saldoAnterior: Number(pagamento.saldo_anterior || 0),
       saldoAtual: Number(pagamento.saldo_final || 0),
     };
   }
-  // Registros antigos sem retrato confirmado usam apenas a soma atual dos
-  // lançamentos ativos. O comprovante nunca depende de data ou horário.
+  // Compatibilidade com lançamentos antigos sem sequência nem retrato gravado.
   return resumoFinanceiroParaConfirmarPagamento(pagamento);
 }
 

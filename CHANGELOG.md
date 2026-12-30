@@ -1,3 +1,7 @@
+## 3.4.0.208-av258 - AvantaVendas: conferir o saldo do comprovante após excluir um pagamento
+
+- Ao reabrir ou compartilhar um comprovante de pagamento, o saldo é reconstituído com os lançamentos restantes até a inclusão do pagamento quando a sequência está disponível. Um pagamento anterior excluído deixa de afetar esse saldo.
+
 ## 3.4.0.208-av257 - AvantaVendas: compactar o seletor de perfis de vendas
 
 - Em Perfis de vendas, “Em uso” identifica a conta ativa. Criar perfil e Adicionar usuário ficam no rodapé do card.
