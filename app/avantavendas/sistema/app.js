@@ -3265,6 +3265,34 @@ async function requisitarSolicitacaoVozVendas(operacao, payload = {}) {
   }
 }
 
+function abrirLancamentoPreenchidoPorVoz(acao) {
+  if (!['register_payment', 'create_order', 'create_consignment'].includes(acao?.intent)) return false;
+  if (acao.accountId !== contaVendasDoContextoAtual() || trocaContaVendasEmCurso) {
+    throw new Error('O perfil mudou. Inicie uma nova solicitação na conta ativa.');
+  }
+  if (!state.clientes.some(cliente => cliente.id === acao.customerId && cliente.ativo !== false)) {
+    throw new Error('O cliente não está disponível neste perfil. Atualize a lista antes de continuar.');
+  }
+  if (acao.intent === 'register_payment') {
+    abrirPagamentoClienteComSelecao(acao.customerId, false, acao);
+    return true;
+  }
+  const itens = acao.items.map(item => {
+    const produto = state.produtos.find(p => p.id === item.productId && p.ativo !== false);
+    if (!produto) throw new Error('Um produto do pedido não está disponível. Atualize o catálogo antes de continuar.');
+    return {
+      produto_id: produto.id, produto_nome: produto.nome, produto_sku: produto.sku || null,
+      quantidade: item.quantity, preco: item.unitPrice,
+      preco_custo: Number(produto.preco_custo ?? produto.metadados?.preco_custo ?? 0), bonificado: false,
+    };
+  });
+  abrirNovoPedidoCliente(acao.customerId, false, {
+    itens, tipo: acao.intent === 'create_consignment' ? 'consignado' : 'venda',
+    desconto: acao.discountAmount, descontoPercentual: acao.discountPercent,
+  });
+  return true;
+}
+
 async function abrirSolicitacaoVozVendas(acionador = null, pendenciaId = '') {
   if (!state.solicitacaoVozAtiva) {
     toast('Ative a Solicitação por Voz em Configurações.');
@@ -3292,7 +3320,14 @@ async function abrirSolicitacaoVozVendas(acionador = null, pendenciaId = '') {
       },
       request: async (operacao, payload) => {
         try {
-          return await requisitarSolicitacaoVozVendas(operacao, payload);
+          const resultado = await requisitarSolicitacaoVozVendas(operacao, payload);
+          // Uma solicitação antiga pode ter sido executada antes de perder a
+          // resposta. Sua retomada mantém a conferência pelo ID original.
+          if (operacao === 'process' && !pendenciaId && resultado?.kind === 'confirmation'
+            && !payload?.signal?.aborted && abrirLancamentoPreenchidoPorVoz(resultado.action)) {
+            return { kind: 'handoff', replacesPrevious: resultado.replacesPrevious };
+          }
+          return resultado;
         } catch (error) {
           if (operacao !== 'execute' || (error?.status >= 400 && error.status < 500)) throw error;
           let consulta;
@@ -10329,7 +10364,7 @@ function abrirNovoPedidoGeral() {
   abrirNovoPedidoCliente('', true);
 }
 
-function abrirNovoPedidoCliente(clienteId, permitirSelecao = false) {
+function abrirNovoPedidoCliente(clienteId, permitirSelecao = false, dadosVoz = null) {
   const cliente = state.clientes.find((item) => item.id === clienteId) || (permitirSelecao ? clientesDisponiveisPedido()[0] : null);
   if (!cliente) return;
   const dataInicial = isoData(new Date());
@@ -10338,7 +10373,7 @@ function abrirNovoPedidoCliente(clienteId, permitirSelecao = false) {
     clienteId: permitirSelecao ? '' : clienteId,
     clienteBusca: '',
     permitirSelecaoCliente: Boolean(permitirSelecao),
-    tipo: 'venda',
+    tipo: dadosVoz?.tipo || 'venda',
     data: dataInicial,
     dataInicial,
     produtoId: '',
@@ -10346,11 +10381,11 @@ function abrirNovoPedidoCliente(clienteId, permitirSelecao = false) {
     quantidade: 1,
     preco: 0,
     bonificado: false,
-    desconto: 0,
-    descontoTipo: 'valor',
-    descontoPercentual: 0,
+    desconto: Number(dadosVoz?.desconto || 0),
+    descontoTipo: dadosVoz?.descontoPercentual == null ? 'valor' : 'percentual',
+    descontoPercentual: Number(dadosVoz?.descontoPercentual || 0),
     pesquisaClientesRetorno: contextoPesquisaClientesParaLancamento(),
-    itens: [],
+    itens: dadosVoz?.itens || [],
   };
   mostrarCardPedidoCliente();
 }
@@ -10999,17 +11034,23 @@ function solicitarSaidaNovoPagamentoCliente(botaoOrigem) {
   });
 }
 
-function abrirPagamentoClienteComSelecao(clienteId, permitirSelecao = false) {
+function abrirPagamentoClienteComSelecao(clienteId, permitirSelecao = false, dadosVoz = null) {
   const cliente = state.clientes.find((item) => item.id === clienteId) || (permitirSelecao ? clientesDisponiveisPedido()[0] : null);
   if (!cliente) return;
   const clienteSelecionadoId = permitirSelecao ? '' : clienteId;
   const saldo = clienteSelecionadoId ? saldoFinanceiroCliente(clienteSelecionadoId) : { debito: 0 };
-  const dataInicial = isoData(new Date());
+  const saldoAnterior = dadosVoz && dadosVoz.expectedBalance != null ? Number(dadosVoz.expectedBalance) : saldo.debito;
+  const valorPago = Number(dadosVoz?.amount || 0);
+  const desconto = Number(dadosVoz?.discountAmount || 0);
+  const forma = dadosVoz?.paymentMethod || 'Pix';
+  const formas = ['Pix', 'Dinheiro', 'Cartão de crédito', 'Cartão de débito', 'Cheque', 'Boleto'];
+  if (dadosVoz && !formas.includes(forma)) formas.push(forma);
+  const dataInicial = dadosVoz?.paymentDate || isoData(new Date());
   pagamentoClienteRascunho = {
     idPersistencia: uuidPersistenciaVendas(),
     clienteId: clienteSelecionadoId,
     clienteBusca: '',
-    saldoAnterior: saldo.debito,
+    saldoAnterior,
     dataInicial,
     permitirSelecaoCliente: Boolean(permitirSelecao),
     // O comprovante fecha na tela que abriu o lançamento: Pagamentos ou Clientes.
@@ -11021,18 +11062,18 @@ function abrirPagamentoClienteComSelecao(clienteId, permitirSelecao = false) {
     <div class="client-transaction-scroll payment-entry-form">
       ${permitirSelecao ? campoBuscaClienteLancamento('pagamento', '', '') : ''}
       <div class="payment-entry-row">
-        <label class="transaction-field"><span id="pagamentoClienteValorRotulo">Valor pago</span><span class="payment-entry-money"><span aria-hidden="true">R$</span><input id="pagamentoClienteValor" aria-labelledby="pagamentoClienteValorRotulo" type="text" inputmode="numeric" value="0,00" onfocus="this.select()" oninput="formatarCampoMoeda(this);atualizarResumoPagamentoCliente()"></span></label>
-        <label class="transaction-field"><span id="pagamentoClienteDescontoRotulo">Desconto</span><span class="payment-entry-money"><span aria-hidden="true">R$</span><input id="pagamentoClienteDesconto" aria-labelledby="pagamentoClienteDescontoRotulo" type="text" inputmode="numeric" value="0,00" onfocus="this.select()" oninput="formatarCampoMoeda(this);atualizarResumoPagamentoCliente()"></span></label>
+        <label class="transaction-field"><span id="pagamentoClienteValorRotulo">Valor pago</span><span class="payment-entry-money"><span aria-hidden="true">R$</span><input id="pagamentoClienteValor" aria-labelledby="pagamentoClienteValorRotulo" type="text" inputmode="numeric" value="${numeroParaCampoMoeda(valorPago)}" onfocus="this.select()" oninput="formatarCampoMoeda(this);atualizarResumoPagamentoCliente()"></span></label>
+        <label class="transaction-field"><span id="pagamentoClienteDescontoRotulo">Desconto</span><span class="payment-entry-money"><span aria-hidden="true">R$</span><input id="pagamentoClienteDesconto" aria-labelledby="pagamentoClienteDescontoRotulo" type="text" inputmode="numeric" value="${numeroParaCampoMoeda(desconto)}" onfocus="this.select()" oninput="formatarCampoMoeda(this);atualizarResumoPagamentoCliente()"></span></label>
       </div>
       <div class="payment-entry-row payment-entry-context">
         ${campoDataCentralizado('pagamentoClienteData', dataInicial, 'Data do pagamento')}
-        <label class="transaction-field"><span>Forma de pagamento</span><select id="pagamentoClienteForma"><option selected>Pix</option><option>Dinheiro</option><option>Cartão de crédito</option><option>Cartão de débito</option><option>Cheque</option><option>Boleto</option></select></label>
+        <label class="transaction-field"><span>Forma de pagamento</span><select id="pagamentoClienteForma">${formas.map(opcao => `<option${opcao === forma ? ' selected' : ''}>${escapeHtml(opcao)}</option>`).join('')}</select></label>
       </div>
       <section class="payment-balance-summary" aria-labelledby="pagamentoClienteResumoTitulo">
         <h3 id="pagamentoClienteResumoTitulo">Resumo do recebimento</h3>
-        <div><span>Valor total da dívida</span><b id="pagamentoClienteSaldoAnterior">${moeda(saldo.debito)}</b></div>
-        <div><span>Valor pago + desconto</span><b id="pagamentoClienteAbatimento">${moeda(0)}</b></div>
-        <div class="final"><span>Saldo após pagamento</span><b id="pagamentoClienteSaldoFinal">${moeda(saldo.debito)}</b></div>
+        <div><span>Valor total da dívida</span><b id="pagamentoClienteSaldoAnterior">${moeda(saldoAnterior)}</b></div>
+        <div><span>Valor pago + desconto</span><b id="pagamentoClienteAbatimento">${moeda(valorPago + desconto)}</b></div>
+        <div class="final"><span>Saldo após pagamento</span><b id="pagamentoClienteSaldoFinal">${moeda(Math.max(0, saldoAnterior - valorPago - desconto))}</b></div>
       </section>
     </div>
     <footer class="client-transaction-footer payment-new-footer"><button type="button" class="ghost" data-saida-novo-pagamento onclick="solicitarSaidaNovoPagamentoCliente(this)">Cancelar</button><button id="confirmarPagamentoClienteBotao" type="button" class="primary transaction-confirm-button" onclick="confirmarPagamentoCliente()">Confirmar recebimento</button></footer>
