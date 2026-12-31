@@ -11021,9 +11021,18 @@ function solicitarSaidaNovoPagamentoCliente(botaoOrigem) {
   const descartar = () => {
     if (pagamentoClienteSalvando || pagamentoClienteRascunho !== rascunho || document.getElementById('sheetBackdrop') !== origem) return;
     pagamentoClienteRascunho = null;
-    fecharSheet();
+    const edicao = rascunho.edicao;
+    if (edicao) abrirPagamentoClienteDetalhe(edicao.pagamento.id, edicao.clienteId, edicao.aba, edicao.pagina, true);
+    else fecharSheet();
   };
-  const temPreenchimento = resumoPagamentoCliente().abatimento > 0
+  const resumo = resumoPagamentoCliente();
+  const original = rascunho.edicao?.pagamento;
+  const temPreenchimento = original
+    ? !valoresMonetariosConferem(resumo.valorPago, original.valor)
+      || !valoresMonetariosConferem(resumo.desconto, original.desconto)
+      || valor('pagamentoClienteData') !== rascunho.dataInicial
+      || valor('pagamentoClienteForma') !== (original.forma_pagamento || 'Pix')
+    : resumo.abatimento > 0
     || valor('pagamentoClienteData') !== rascunho.dataInicial
     || valor('pagamentoClienteForma') !== 'Pix'
     || Boolean(rascunho.permitirSelecaoCliente && (rascunho.clienteId || rascunho.clienteBusca?.trim()));
@@ -11034,20 +11043,24 @@ function solicitarSaidaNovoPagamentoCliente(botaoOrigem) {
   });
 }
 
-function abrirPagamentoClienteComSelecao(clienteId, permitirSelecao = false, dadosVoz = null) {
+function abrirPagamentoClienteComSelecao(clienteId, permitirSelecao = false, dadosVoz = null, edicao = null) {
   const cliente = state.clientes.find((item) => item.id === clienteId) || (permitirSelecao ? clientesDisponiveisPedido()[0] : null);
   if (!cliente) return;
   const clienteSelecionadoId = permitirSelecao ? '' : clienteId;
   const saldo = clienteSelecionadoId ? saldoFinanceiroCliente(clienteSelecionadoId) : { debito: 0 };
-  const saldoAnterior = dadosVoz && dadosVoz.expectedBalance != null ? Number(dadosVoz.expectedBalance) : saldo.debito;
-  const valorPago = Number(dadosVoz?.amount || 0);
-  const desconto = Number(dadosVoz?.discountAmount || 0);
-  const forma = dadosVoz?.paymentMethod || 'Pix';
+  const original = edicao?.pagamento;
+  const saldoAnterior = original
+    ? resumoFinanceiroParaConfirmarPagamento(original).saldoAnterior
+    : Number(dadosVoz?.expectedBalance ?? saldo.debito);
+  const valorPago = Number(original?.valor ?? dadosVoz?.amount ?? 0);
+  const desconto = Number(original?.desconto ?? dadosVoz?.discountAmount ?? 0);
+  const forma = original?.forma_pagamento || dadosVoz?.paymentMethod || 'Pix';
   const formas = ['Pix', 'Dinheiro', 'Cartão de crédito', 'Cartão de débito', 'Cheque', 'Boleto'];
-  if (dadosVoz && !formas.includes(forma)) formas.push(forma);
-  const dataInicial = dadosVoz?.paymentDate || isoData(new Date());
+  if (!formas.includes(forma)) formas.push(forma);
+  const dataInicial = original?.data_pagamento || dadosVoz?.paymentDate || isoData(new Date());
   pagamentoClienteRascunho = {
-    idPersistencia: uuidPersistenciaVendas(),
+    edicao,
+    idPersistencia: original?.id || uuidPersistenciaVendas(),
     clienteId: clienteSelecionadoId,
     clienteBusca: '',
     saldoAnterior,
@@ -11058,7 +11071,7 @@ function abrirPagamentoClienteComSelecao(clienteId, permitirSelecao = false, dad
     pesquisaClientesRetorno: contextoPesquisaClientesParaLancamento(),
   };
   sheet(`
-    <div class="sheet-header"><div><h2 id="registrarPagamentoTitulo">Registrar pagamento</h2><p class="muted small">${permitirSelecao ? 'Selecione o cliente' : escapeHtml(cliente.nome)}</p></div><button type="button" class="close" data-saida-novo-pagamento onclick="solicitarSaidaNovoPagamentoCliente(this)" aria-label="Fechar registro de pagamento">×</button></div>
+    <div class="sheet-header"><div><h2 id="registrarPagamentoTitulo">${edicao ? 'Editar pagamento' : 'Registrar pagamento'}</h2><p class="muted small">${permitirSelecao ? 'Selecione o cliente' : escapeHtml(cliente.nome)}</p></div><button type="button" class="close" data-saida-novo-pagamento onclick="solicitarSaidaNovoPagamentoCliente(this)" aria-label="Fechar formulário de pagamento">×</button></div>
     <div class="client-transaction-scroll payment-entry-form">
       ${permitirSelecao ? campoBuscaClienteLancamento('pagamento', '', '') : ''}
       <div class="payment-entry-row">
@@ -11076,7 +11089,7 @@ function abrirPagamentoClienteComSelecao(clienteId, permitirSelecao = false, dad
         <div class="final"><span>Saldo após pagamento</span><b id="pagamentoClienteSaldoFinal">${moeda(Math.max(0, saldoAnterior - valorPago - desconto))}</b></div>
       </section>
     </div>
-    <footer class="client-transaction-footer payment-new-footer"><button type="button" class="ghost" data-saida-novo-pagamento onclick="solicitarSaidaNovoPagamentoCliente(this)">Cancelar</button><button id="confirmarPagamentoClienteBotao" type="button" class="primary transaction-confirm-button" onclick="confirmarPagamentoCliente()">Confirmar recebimento</button></footer>
+    <footer class="client-transaction-footer payment-new-footer"><button type="button" class="ghost" data-saida-novo-pagamento onclick="solicitarSaidaNovoPagamentoCliente(this)">Cancelar</button><button id="confirmarPagamentoClienteBotao" type="button" class="primary transaction-confirm-button" onclick="confirmarPagamentoCliente()">${edicao ? 'Salvar alterações' : 'Confirmar recebimento'}</button></footer>
   `, 'sheet-backdrop-centered client-transaction-backdrop payment-transaction-backdrop payment-new-backdrop sheet-backdrop-static');
   const card = document.getElementById('sheetBackdrop')?.querySelector('.sheet');
   card?.setAttribute('role', 'dialog');
@@ -11122,6 +11135,7 @@ async function confirmarPagamentoCliente() {
   const rascunho = pagamentoClienteRascunho;
   if (!rascunho || pagamentoClienteSalvando) return;
   if (!state.clientes.some((cliente) => cliente.id === rascunho.clienteId)) { toast('Selecione o cliente do pagamento.'); return; }
+  const edicao = rascunho.edicao;
   let resumo = resumoPagamentoCliente();
   const dataPagamento = valor('pagamentoClienteData');
   if (resumo.abatimento <= 0) { toast('Informe o valor pago ou o desconto.'); return; }
@@ -11135,14 +11149,18 @@ async function confirmarPagamentoCliente() {
     botaoConfirmar.disabled = true;
     botaoConfirmar.classList.add('is-confirming');
     botaoConfirmar.setAttribute('aria-busy', 'true');
-    botaoConfirmar.textContent = 'Confirmando...';
+    botaoConfirmar.textContent = edicao ? 'Salvando...' : 'Confirmando...';
   }
   let mutacaoIniciada = false;
   try {
     if (backendAtivo && navigator.onLine) {
       try {
-        const saldoConfirmado = await saldoFinanceiroConfirmadoCliente(rascunho.clienteId);
-        rascunho.saldoAnterior = saldoConfirmado.debito;
+        if (edicao) {
+          await reconciliarFinanceiroCliente(rascunho.clienteId);
+        } else {
+          const saldoConfirmado = await saldoFinanceiroConfirmadoCliente(rascunho.clienteId);
+          rascunho.saldoAnterior = saldoConfirmado.debito;
+        }
         resumo = resumoPagamentoCliente();
       } catch (error) {
         if (!erroTemporarioPersistencia(error)) {
@@ -11153,7 +11171,10 @@ async function confirmarPagamentoCliente() {
         }
       }
     }
+    const original = edicao && state.pagamentos.find(item => item.id === rascunho.idPersistencia);
+    if (edicao && !original) { toast('Este pagamento não está mais disponível.'); return; }
     const pagamento = {
+      ...original,
       id: rascunho.idPersistencia || uuidPersistenciaVendas(),
       cliente_id: rascunho.clienteId,
       valor: resumo.valorPago,
@@ -11162,18 +11183,27 @@ async function confirmarPagamentoCliente() {
       saldo_final: resumo.saldoFinal,
       data_pagamento: dataPagamento,
       forma_pagamento: valor('pagamentoClienteForma') || 'Pix',
-      criado_em: new Date().toISOString(),
+      criado_em: edicao ? original.criado_em : new Date().toISOString(),
     };
+    if (edicao) {
+      const atualizado = resumoFinanceiroParaConfirmarPagamento(pagamento);
+      pagamento.saldo_anterior = atualizado.saldoAnterior;
+      pagamento.saldo_final = atualizado.saldoAtual;
+    }
     iniciarMutacaoDadosVendas();
     mutacaoIniciada = true;
     const salvo = backendAtivo
-      ? await executarMutacaoGarantidaVendas('pagamento_salvar', pagamento.id, pagamento, () => window.VendasDb.savePayment(pagamento))
+      ? await executarMutacaoGarantidaVendas(
+        edicao ? 'pagamento_atualizar' : 'pagamento_salvar', pagamento.id, pagamento,
+        () => edicao ? window.VendasDb.updatePayment(pagamento) : window.VendasDb.savePayment(pagamento),
+      )
       : pagamento;
     state.pagamentos = atualizarRegistroPersistido(state.pagamentos, salvo);
     if (backendAtivo && !mutacaoPendenteOfflineVendas(salvo)) {
       await reconciliarFinanceiroCliente(pagamento.cliente_id, { pagamento: salvo });
       const confirmado = (state.pagamentos || []).find((item) => item.id === salvo.id);
-      if (!confirmado || !valoresMonetariosConferem(confirmado.valor, pagamento.valor)) {
+      if (!confirmado || !valoresMonetariosConferem(confirmado.valor, pagamento.valor)
+        || !valoresMonetariosConferem(confirmado.desconto, pagamento.desconto)) {
         throw new Error('O pagamento foi enviado, mas a conferência do saldo não foi concluída.');
       }
     }
@@ -11185,7 +11215,8 @@ async function confirmarPagamentoCliente() {
     await confirmarMutacaoDadosVendas();
     await atualizarDashboardAposLancamento();
     render();
-    abrirPagamentoClienteDetalhe(salvo.id);
+    if (edicao) abrirPagamentoClienteDetalhe(salvo.id, edicao.clienteId, edicao.aba, edicao.pagina, true);
+    else abrirPagamentoClienteDetalhe(salvo.id);
     if (mutacaoPendenteOfflineVendas(salvo)) toast('Pagamento salvo neste aparelho. Ele será enviado automaticamente quando a conexão voltar.');
   } catch (error) {
     toast(traduzErro(error), { tipo: error?.persistenciaPendente ? "informacao" : "erro" });
@@ -11197,7 +11228,7 @@ async function confirmarPagamentoCliente() {
       botaoAtual.disabled = false;
       botaoAtual.classList.remove('is-confirming');
       botaoAtual.removeAttribute('aria-busy');
-      botaoAtual.textContent = 'Confirmar recebimento';
+      botaoAtual.textContent = edicao ? 'Salvar alterações' : 'Confirmar recebimento';
     }
     if (mutacaoIniciada) finalizarMutacaoDadosVendas();
   }
@@ -11230,86 +11261,12 @@ function carregarMaisPagamentosCliente(clienteId, paginaAtual = 0) {
   abrirPagamentosCliente(clienteId, Number(paginaAtual) + 1, painel?.scrollTop || 0);
 }
 
-function saldoClienteComPagamentoAlterado(pagamento, novoValor) {
-  const totalDebitos = pedidosDoCliente(pagamento.cliente_id)
-    .filter((venda) => venda.status !== 'cancelada' && pedidoGeraDebito(venda))
-    .reduce((soma, venda) => soma + Number(venda.total || 0), 0);
-  const abatimentos = (state.pagamentos || [])
-    .filter((item) => item.cliente_id === pagamento.cliente_id && item.id !== pagamento.id)
-    .reduce((soma, item) => soma + Number(item.valor || 0) + Number(item.desconto || 0), 0);
-  const totalAtualizado = abatimentos + Number(novoValor || 0) + Number(pagamento.desconto || 0);
-  return {
-    debito: Math.max(0, totalDebitos - totalAtualizado),
-    credito: Math.max(0, totalAtualizado - totalDebitos),
-  };
-}
-
 function abrirEditarPagamentoCliente(pagamentoId, pagina = 0, retornoClienteId = '', retornoAba = '') {
-  const pagamento = (state.pagamentos || []).find((item) => item.id === pagamentoId);
+  const pagamento = (state.pagamentos || []).find(item => item.id === pagamentoId);
   if (!pagamento) return;
-  const cliente = state.clientes.find((item) => item.id === pagamento.cliente_id);
-  const saldoAtual = saldoFinanceiroCliente(pagamento.cliente_id);
-  const valorFormatado = Number(pagamento.valor || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const formaAtual = String(pagamento.forma_pagamento || 'Pix');
-  const formasPagamento = [...new Set([formaAtual, 'Pix', 'Dinheiro', 'Cartão de crédito', 'Cartão de débito', 'Cheque', 'Boleto'])];
-  const opcoesFormaPagamento = formasPagamento.map((forma) => `<option value="${escapeAttr(forma)}" ${forma === formaAtual ? 'selected' : ''}>${escapeHtml(forma)}</option>`).join('');
-  sheet(`
-    <div class="sheet-header"><div><h2>Editar pagamento</h2><p class="muted small">${escapeHtml(cliente?.nome || 'Cliente não informado')}</p></div><button class="close" onclick="voltarEdicaoPagamento('${pagamento.cliente_id}', ${pagina}, '${retornoClienteId}', '${retornoAba}')">×</button></div>
-    <div class="payment-edit-form">
-      <label class="transaction-field"><span>Valor pago</span><input id="editarPagamentoValor" type="text" inputmode="numeric" value="${escapeAttr(valorFormatado)}" onfocus="this.select()" oninput="formatarCampoMoeda(this);atualizarResumoEdicaoPagamento('${pagamentoId}')"></label>
-      ${campoDataCentralizado('editarPagamentoData', pagamento.data_pagamento || isoData(new Date()), 'Data do pagamento')}
-      <label class="transaction-field"><span>Forma de pagamento</span><select id="editarPagamentoForma">${opcoesFormaPagamento}</select></label>
-      <section class="payment-edit-summary"><div><span>Saldo atual</span><b>${moeda(saldoAtual.debito)}</b></div><div><span>Crédito atual</span><b>${moeda(saldoAtual.credito)}</b></div><div class="final"><span>Novo saldo</span><b id="editarPagamentoNovoSaldo">${moeda(saldoAtual.debito)}</b></div><div><span>Novo crédito</span><b id="editarPagamentoNovoCredito">${moeda(saldoAtual.credito)}</b></div></section>
-      <p class="payment-edit-note">O desconto permanece inalterado.</p>
-    </div>
-    <footer class="payment-edit-footer"><button type="button" class="ghost" onclick="voltarEdicaoPagamento('${pagamento.cliente_id}', ${pagina}, '${retornoClienteId}', '${retornoAba}')">Cancelar</button><button type="button" class="danger" onclick="abrirConfirmacaoExcluirPagamento('${pagamentoId}', ${pagina}, '${retornoClienteId}', '${retornoAba}')">Excluir</button><button type="button" class="primary payment-edit-save" onclick="salvarEdicaoPagamentoCliente('${pagamentoId}', ${pagina}, '${retornoClienteId}', '${retornoAba}')">Salvar</button></footer>
-  `, 'sheet-backdrop-centered payment-edit-backdrop');
-}
-
-function voltarEdicaoPagamento(clienteId, pagina, retornoClienteId = '', retornoAba = '') {
-  if (retornoClienteId && retornoAba) { abrirDetalhesCliente(retornoClienteId, retornoAba, pagina); return; }
-  abrirPagamentosCliente(clienteId, pagina);
-}
-
-function atualizarResumoEdicaoPagamento(pagamentoId) {
-  const pagamento = (state.pagamentos || []).find((item) => item.id === pagamentoId);
-  if (!pagamento) return;
-  const saldo = saldoClienteComPagamentoAlterado(pagamento, Math.max(0, lerCampoMoeda('editarPagamentoValor')));
-  const saldoEl = document.getElementById('editarPagamentoNovoSaldo');
-  const creditoEl = document.getElementById('editarPagamentoNovoCredito');
-  if (saldoEl) saldoEl.textContent = moeda(saldo.debito);
-  if (creditoEl) creditoEl.textContent = moeda(saldo.credito);
-}
-
-async function salvarEdicaoPagamentoCliente(pagamentoId, pagina = 0, retornoClienteId = '', retornoAba = '') {
-  const pagamentoAtual = (state.pagamentos || []).find((item) => item.id === pagamentoId);
-  if (!pagamentoAtual) return;
-  const valorAtualizado = Math.max(0, lerCampoMoeda('editarPagamentoValor'));
-  const dataAtualizada = valor('editarPagamentoData');
-  const formaAtualizada = valor('editarPagamentoForma');
-  if (valorAtualizado <= 0) { toast('Informe um valor de pagamento maior que zero.'); return; }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dataAtualizada)) { toast('Informe uma data válida.'); return; }
-  if (dataEhFutura(dataAtualizada)) { toast('Pagamento não pode ter data futura.'); return; }
-  if (!formaAtualizada) { toast('Selecione a forma de pagamento.'); return; }
-  const candidato = { ...pagamentoAtual, valor: valorAtualizado, data_pagamento: dataAtualizada, forma_pagamento: formaAtualizada };
-  const resumo = resumoFinanceiroParaConfirmarPagamento(candidato);
-  candidato.saldo_anterior = resumo.saldoAnterior;
-  candidato.saldo_final = resumo.saldoAtual;
-  iniciarMutacaoDadosVendas();
-  try {
-    const salvo = backendAtivo
-      ? await executarMutacaoGarantidaVendas('pagamento_atualizar', candidato.id, candidato, () => window.VendasDb.updatePayment(candidato))
-      : candidato;
-    state.pagamentos = (state.pagamentos || []).map((item) => item.id === pagamentoId ? { ...item, ...salvo } : item);
-    await confirmarMutacaoDadosVendas();
-    render();
-    abrirPagamentoClienteDetalhe(pagamentoId, retornoClienteId || pagamentoAtual.cliente_id, retornoAba || 'pagamentos', pagina, true);
-    toast('Pagamento atualizado e saldos recalculados.');
-  } catch (error) {
-    toast(traduzErro(error), { tipo: error?.persistenciaPendente ? "informacao" : "erro" });
-  } finally {
-    finalizarMutacaoDadosVendas();
-  }
+  abrirPagamentoClienteComSelecao(pagamento.cliente_id, false, null, {
+    pagamento, pagina, clienteId: retornoClienteId || pagamento.cliente_id, aba: retornoAba || 'pagamentos',
+  });
 }
 
 function abrirConfirmacaoExcluirPagamento(pagamentoId, pagina = 0, retornoClienteId = '', retornoAba = '', origem = 'edicao') {
@@ -13891,9 +13848,6 @@ window.solicitarSaidaNovoPagamentoCliente = solicitarSaidaNovoPagamentoCliente;
 window.abrirPagamentosCliente = abrirPagamentosCliente;
 window.carregarMaisPagamentosCliente = carregarMaisPagamentosCliente;
 window.abrirEditarPagamentoCliente = abrirEditarPagamentoCliente;
-window.voltarEdicaoPagamento = voltarEdicaoPagamento;
-window.atualizarResumoEdicaoPagamento = atualizarResumoEdicaoPagamento;
-window.salvarEdicaoPagamentoCliente = salvarEdicaoPagamentoCliente;
 window.abrirConfirmacaoExcluirPagamento = abrirConfirmacaoExcluirPagamento;
 window.excluirPagamentoCliente = excluirPagamentoCliente;
 window.carregarMaisClientesPagamentos = carregarMaisClientesPagamentos;

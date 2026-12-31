@@ -28,7 +28,7 @@ function ambiente({ abatimento = 0, data = '2026-12-06', forma = 'Pix', ...rascu
 test('novo pagamento ignora clique externo e oferece Cancelar antes de Confirmar recebimento', () => {
   assert.match(abrir, /payment-new-backdrop sheet-backdrop-static/);
   assert.match(abrir, /class="close" data-saida-novo-pagamento onclick="solicitarSaidaNovoPagamentoCliente\(this\)"/);
-  assert.match(abrir, /payment-new-footer"><button[^>]+>Cancelar<\/button><button[^>]+>Confirmar recebimento<\/button>/);
+  assert.match(abrir, /payment-new-footer"><button[^>]+>Cancelar<\/button><button[^>]+>\$\{edicao \? .Salvar alterações. : .Confirmar recebimento.\}<\/button>/);
   assert.match(app, /event.target === wrap && !wrap.classList.contains\('sheet-backdrop-static'\)/);
   assert.match(css, /payment-new-backdrop \.payment-new-footer \{ display: grid; grid-template-columns:/);
 });

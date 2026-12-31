@@ -1,3 +1,7 @@
+## 3.4.0.208-av262 - AvantaVendas: unificar os formulários de pagamento e permitir editar desconto
+
+- Editar pagamento usa o mesmo formulário de Registrar pagamento, com valor, desconto, data e forma preenchidos. Salvar alterações atualiza o recebimento existente e abre o comprovante.
+
 ## 3.4.0.208-av261 - AvantaVendas: abrir comprovante após salvar edição de pagamento
 
 - Ao salvar uma edição de pagamento, o AvantaVendas abre o comprovante atualizado. Compartilhar mantém o comprovante aberto. Fechar retorna à aba Pagamentos do histórico do cliente.

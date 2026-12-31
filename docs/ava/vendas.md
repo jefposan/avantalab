@@ -1,5 +1,7 @@
 <!-- ava-version: 3.4.0.208 -->
 
+> Revisão 3.4.0.208-av262: Editar pagamento usa o mesmo formulário de Registrar pagamento, com valor, desconto, data e forma preenchidos. Salvar alterações atualiza o recebimento existente e abre o comprovante.
+
 > Revisão 3.4.0.208-av261: Ao salvar uma edição de pagamento, o AvantaVendas abre o comprovante atualizado. Compartilhar mantém o comprovante aberto. Fechar retorna à aba Pagamentos do histórico do cliente.
 
 > Revisão 3.4.0.208-av260: Ao reemitir o comprovante do último recebimento, o sistema também confere o saldo quando há pedidos antigos de datas anteriores sem horário de inclusão e não há movimentos posteriores.
@@ -377,7 +379,7 @@ Referências [NT 2025.001 v1.03, regra 805](https://www.nfe.fazenda.gov.br/PORTA
 > Revisão 3.4.0.28: Revisão das tentativas de publicação em Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
 
 > Revisão 3.4.0.26: Ajustes na publicação de Anúncios Marketplace na Gestão Web, sem impacto operacional neste aplicativo.
-<!-- avantavendas-asset-revision: 261 -->
+<!-- avantavendas-asset-revision: 262 -->
 
 > Revisão 3.4.0.25: Recarga da lista de Produtos cadastrados na Gestão Web, sem impacto operacional neste aplicativo.
 

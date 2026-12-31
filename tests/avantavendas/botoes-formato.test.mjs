@@ -23,7 +23,7 @@ test('ações do AvantaVendas usam cantos de 12 px nas classes base e nos ajuste
     ':where(.vendas-shell-active) .primary', ':where(.vendas-shell-active) .secondary',
     ':where(.vendas-shell-active) .danger', ':where(.vendas-shell-active) .ghost',
     '.orders-title-actions > button.primary', '.order-exit-actions button',
-    '.client-search-submit', '.payment-search-submit', '.payment-order-button', '.payment-edit-footer button',
+    '.client-search-submit', '.payment-search-submit', '.payment-order-button',
     '.date-filter .filter-button', '.divulgacao-page .divulgacao-refresh-button',
     '.material-selection-bar button', '.receipt-view-backdrop .order-share',
   ]) {
