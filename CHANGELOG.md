@@ -1,3 +1,7 @@
+## 3.4.0.208-av261 - AvantaVendas: abrir comprovante após salvar edição de pagamento
+
+- Ao salvar uma edição de pagamento, o AvantaVendas abre o comprovante atualizado. Compartilhar mantém o comprovante aberto. Fechar retorna à aba Pagamentos do histórico do cliente.
+
 ## 3.4.0.208-av260 - AvantaVendas: conferir o comprovante com pedidos antigos
 
 - Ao reemitir o comprovante do último recebimento, o sistema também confere o saldo quando há pedidos antigos de datas anteriores sem horário de inclusão e não há movimentos posteriores.

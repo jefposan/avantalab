@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "baseSha": "bc8e4aab5da4453eded90fc6b35057d0d86f231b",
+  "baseSha": "71c291af109efb682c4b543ab962749ba43834ff",
   "configuracoesAlteradas": [],
   "resumos": {
-    "avantavendas": "conferir o comprovante quando há pedidos antigos sem hora de inclusão"
+    "avantavendas": "abrir o comprovante após salvar uma edição de pagamento"
   }
 }

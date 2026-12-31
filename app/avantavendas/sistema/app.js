@@ -11303,7 +11303,7 @@ async function salvarEdicaoPagamentoCliente(pagamentoId, pagina = 0, retornoClie
     state.pagamentos = (state.pagamentos || []).map((item) => item.id === pagamentoId ? { ...item, ...salvo } : item);
     await confirmarMutacaoDadosVendas();
     render();
-    voltarEdicaoPagamento(pagamentoAtual.cliente_id, pagina, retornoClienteId, retornoAba);
+    abrirPagamentoClienteDetalhe(pagamentoId, retornoClienteId || pagamentoAtual.cliente_id, retornoAba || 'pagamentos', pagina, true);
     toast('Pagamento atualizado e saldos recalculados.');
   } catch (error) {
     toast(traduzErro(error), { tipo: error?.persistenciaPendente ? "informacao" : "erro" });
@@ -11500,13 +11500,13 @@ function voltarParaDetalhesCliente(clienteId = '', aba = '', pagina = 0) {
   fecharSheet();
 }
 
-function abrirPagamentoClienteDetalhe(pagamentoId, retornoClienteId = '', retornoAba = '', retornoPagina = 0) {
+function abrirPagamentoClienteDetalhe(pagamentoId, retornoClienteId = '', retornoAba = '', retornoPagina = 0, aposEdicao = false) {
   const pagamento = (state.pagamentos || []).find((item) => item.id === pagamentoId);
   if (!pagamento) return;
   const cliente = state.clientes.find((item) => item.id === pagamento.cliente_id);
   const resumo = resumoComprovantePagamento(pagamento);
   const descontoHtml = Number(pagamento.desconto || 0) > 0 ? `<div><span>Desconto concedido</span><b>${moeda(pagamento.desconto)}</b></div>` : '';
-  sheet(`<div class="sheet-header"><div><h2>Comprovante de pagamento</h2><p class="muted small">Cliente: ${escapeHtml(cliente?.nome || 'não informado')} · ${dataComprovante(pagamento.data_pagamento)}</p></div><button class="close" onclick="voltarParaDetalhesCliente('${retornoClienteId}','${retornoAba}',${retornoPagina})">×</button></div><section class="payment-detail-summary receipt-detail-summary"><div><span>Saldo anterior</span><b>${moeda(resumo.saldoAnterior)}</b></div><div><span>Forma de pagamento</span><b>${escapeHtml(pagamento.forma_pagamento || 'Não informado')}</b></div>${descontoHtml}<div class="payment-paid-highlight"><span>Valor pago</span><b>${moeda(pagamento.valor)}</b></div><div class="receipt-current-balance"><span>Saldo atual</span><b>${moeda(resumo.saldoAtual)}</b></div></section><footer class="order-view-actions"><button type="button" class="ghost" onclick="voltarParaDetalhesCliente('${retornoClienteId}','${retornoAba}',${retornoPagina})">Fechar</button><button type="button" class="danger" onclick="abrirConfirmacaoExcluirPagamento('${pagamentoId}',${retornoPagina},'${retornoClienteId}','${retornoAba}','detalhe')">Excluir</button><button type="button" class="secondary" onclick="abrirEditarPagamentoCliente('${pagamentoId}',${retornoPagina},'${retornoClienteId}','${retornoAba}')">Editar</button></footer><button class="primary order-share" onclick="compartilharPagamento('${pagamentoId}')">${svgIcon('save')} Compartilhar comprovante</button>`, 'sheet-backdrop-centered receipt-view-backdrop');
+  sheet(`<div class="sheet-header"><div><h2>Comprovante de pagamento</h2><p class="muted small">Cliente: ${escapeHtml(cliente?.nome || 'não informado')} · ${dataComprovante(pagamento.data_pagamento)}</p></div><button class="close" onclick="voltarParaDetalhesCliente('${retornoClienteId}','${retornoAba}',${retornoPagina})">×</button></div><section class="payment-detail-summary receipt-detail-summary"><div><span>Saldo anterior</span><b>${moeda(resumo.saldoAnterior)}</b></div><div><span>Forma de pagamento</span><b>${escapeHtml(pagamento.forma_pagamento || 'Não informado')}</b></div>${descontoHtml}<div class="payment-paid-highlight"><span>Valor pago</span><b>${moeda(pagamento.valor)}</b></div><div class="receipt-current-balance"><span>Saldo atual</span><b>${moeda(resumo.saldoAtual)}</b></div></section><footer class="order-view-actions"><button type="button" class="ghost" onclick="voltarParaDetalhesCliente('${retornoClienteId}','${retornoAba}',${retornoPagina})">Fechar</button><button type="button" class="danger" onclick="abrirConfirmacaoExcluirPagamento('${pagamentoId}',${retornoPagina},'${retornoClienteId}','${retornoAba}','detalhe')">Excluir</button><button type="button" class="secondary" onclick="abrirEditarPagamentoCliente('${pagamentoId}',${retornoPagina},'${retornoClienteId}','${retornoAba}')">Editar</button></footer><button class="primary order-share" onclick="compartilharPagamento('${pagamentoId}'${aposEdicao ? ', true' : ''})">${svgIcon('save')} Compartilhar comprovante</button>`, `sheet-backdrop-centered receipt-view-backdrop${aposEdicao ? ' sheet-backdrop-static' : ''}`);
 }
 
 function abrirPedidoCliente(pedidoId, retornoClienteId = '', retornoAba = '', retornoPagina = 0) {
@@ -12101,7 +12101,7 @@ async function compartilharPedido(pedidoId) {
   return compartilhado;
 }
 
-async function compartilharPagamento(pagamentoId) {
+async function compartilharPagamento(pagamentoId, manterAberto = false) {
   const pagamento = (state.pagamentos || []).find((item) => item.id === pagamentoId);
   if (!pagamento) return false;
   await window.__avantalabCarregarComprovantesVendas?.().catch(() => undefined);
@@ -12140,7 +12140,7 @@ async function compartilharPagamento(pagamentoId) {
       ],
     });
   const compartilhado = await compartilharCanvasComprovante(canvas, `pagamento-${String(pagamento.id).slice(0, 8)}.png`, 'Comprovante de pagamento');
-  if (compartilhado) fecharSheet();
+  if (compartilhado && !manterAberto) fecharSheet();
   return compartilhado;
 }
 
